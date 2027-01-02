@@ -1,7 +1,7 @@
-//! The Rust lane's guards for the calls that reach the world outside a test (seat coreport2, in seat corefix's
-//! pattern): a power action of this PC (`powerdown::act`: sleep, hibernate, shut down) and a window or program the
+//! The Rust lane's guards for the calls that reach the world outside a test:
+//! a power action of this PC (`powerdown::act`: sleep, hibernate, shut down) and a window or program the
 //! notification's buttons start (`handover::hand_over`, `SystemStarter::start_inheriting_nothing`: the Dashboard, the
-//! advanced edition's chat); since seat guardfix also every start of a program of ours (below), this PC's Credential
+//! advanced edition's chat); also every start of a program of ours (below), this PC's Credential
 //! Manager ([`NO_REAL_SECRETS`]: `credman::Windows`) and the network beyond 127.0.0.1 ([`NO_REAL_NETWORK`]:
 //! `winhttp::send`, and the report's gh runner, which asks [`network_refused`]).
 //!
@@ -22,7 +22,7 @@
 //!   `SystemStarter::start_detached` (every start that outlives its caller: the watcher from `start-watcher`, the
 //!   Dashboard's Start and setup, the Dashboard after setup, the launcher's child and relaunch, the link handler's
 //!   core, MW's helper) and `SystemStarter::launch` (a card's link through explorer.exe) answer the refusal as an
-//!   `OSError` ([`LAUNCH_REFUSED`]): no process can be answered in their place (seat guardfix, REVIEW-gate2 FIX 1).
+//!   `OSError` ([`LAUNCH_REFUSED`]): no process can be answered in their place.
 //!
 //! Not guarded, on purpose: `SystemStarter::start_listed` / `start_listed_guarded` and `Starter::run` - the helpers a
 //! caller waits for or whose streams it holds (Codex's engine and app server, PowerShell, the MCP and hook launchers'
@@ -44,11 +44,11 @@ pub const NO_REAL_LAUNCH: &str = "CAR_NO_REAL_LAUNCH";
 pub const LAUNCH_REFUSED: &str =
     "refused: CAR_NO_REAL_LAUNCH is set, so no program of ours is started here";
 
-/// The secrets guard (seat guardfix, REVIEW-gate2 FIX 3): set, `credman::Windows` reads, writes and deletes nothing in
+/// The secrets guard: set, `credman::Windows` reads, writes and deletes nothing in
 /// this PC's Credential Manager - whose targets are not per home, so a scratch home's secret would be the installed
 /// advanced edition's - and records `secret\t<read|write|delete>\t<target>` (never the secret).
 pub const NO_REAL_SECRETS: &str = "CAR_NO_REAL_SECRETS";
-/// The network guard (seat guardfix, REVIEW-gate2 FIX 3): set, `winhttp::send` reaches no address but 127.0.0.1 (a
+/// The network guard: set, `winhttp::send` reaches no address but 127.0.0.1 (a
 /// test's own loopback server), and the report's gh runner (`gh`, Codex's own sign-in and sign-out) starts
 /// nothing; each recorded as `network\t<what>` (the scheme and host, or the program's file name and first word - never
 /// a path, a query or a body, which can hold a token).
@@ -71,6 +71,11 @@ fn refused(variable: &str, line: &str) -> bool {
         let _ = file.write_all(format!("{line}\n").as_bytes());
     }
     true
+}
+
+/// Whether [`NO_REAL_LAUNCH`] is set. Asked without a record, where a test's run must leave this PC's own leftovers alone.
+pub fn launch_guarded() -> bool {
+    std::env::var_os(NO_REAL_LAUNCH).is_some_and(|guard| !guard.is_empty())
 }
 
 /// Whether a power action is refused here (and recorded).
@@ -108,10 +113,10 @@ pub fn network_refused(what: &str) -> bool {
     refused(NO_REAL_NETWORK, &format!("network\t{what}"))
 }
 
-/// The process guard (seat guardfix, after seat coreharness round 3): set, `kernel`'s process lookups that discovery,
+/// The process guard: set, `kernel`'s process lookups that discovery,
 /// the pairing and the doctor use (`processes_named`, `running_images`, `process_identity`, `process_image`) never read
 /// this PC's processes - a test's stand-ins for the process list are Python patches the stub cannot see, and the doctor
-/// read the maintainer's open ChatGPT app - but answer from the stand-in list the variable names: a file of one process a
+/// read this PC's open ChatGPT app - but answer from the stand-in list the variable names: a file of one process a
 /// line, `pid\tparent\tname\tpath\tcreated\tfamily` (an empty field is none), then `\tother account` where it is not
 /// this account's; or nothing at all where it names no such file ("1").
 pub const NO_REAL_PROCESSES: &str = "CAR_NO_REAL_PROCESSES";

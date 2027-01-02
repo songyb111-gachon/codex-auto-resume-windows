@@ -4,6 +4,7 @@
 //! else, so `foreign_keys` is set OFF here, which is Python's sqlite3 default and not the bundled SQLite's.
 //! Every call, a read too, is one `BEGIN IMMEDIATE` transaction.
 
+use car_machine::lax::FaultKind;
 use std::path::{Path, PathBuf};
 
 use car_machine::json::Value;
@@ -83,9 +84,9 @@ impl LegacyStore {
 
     fn transaction<T>(&self, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let connection = self.connection.as_ref().ok_or_else(|| {
-            Error::Python(
-                "AttributeError",
-                "'NoneType' object has no attribute 'execute'".into(),
+            Error::typed(
+                FaultKind::MissingAttribute,
+                "'NoneType' object has no attribute 'execute'",
             )
         })?;
         begin(connection, Begin::Immediate, body)
@@ -97,7 +98,7 @@ impl LegacyStore {
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
         {
-            return Err(Error::Python("ValueError", "not a PRAGMA name".into()));
+            return Err(Error::typed(FaultKind::InvalidValue, "not a PRAGMA name"));
         }
         let connection = self
             .connection
@@ -134,7 +135,10 @@ impl LegacyStore {
                 &[],
             )?
             .ok_or_else(|| {
-                Error::Python("TypeError", "'NoneType' object is not subscriptable".into())
+                Error::typed(
+                    FaultKind::WrongKind,
+                    "'NoneType' object is not subscriptable",
+                )
             })?;
             let was = row.first().is_some_and(crate::value::truthy);
             let armed = if enabled && !was {

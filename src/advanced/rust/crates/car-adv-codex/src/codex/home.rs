@@ -23,6 +23,7 @@ impl car_config::Links for PlatformLinks {
 /// `inuse.home(paths)`: the Codex home the watcher told, else CODEX_HOME's as the watcher finds it; the reference's
 /// raise (`ConfigError`, `OSError`) where none can be named.
 pub fn codex_home(paths: &Paths) -> Result<String, Raised> {
+    #[cfg(feature = "proxy-test")]
     if let Some(home) = CODEX_HOME.get() {
         return home(paths);
     }
@@ -32,13 +33,16 @@ pub fn codex_home(paths: &Paths) -> Result<String, Raised> {
 }
 
 /// A Codex home that answers [`codex_home`] instead of the told home and CODEX_HOME's.
+#[cfg(feature = "proxy-test")]
 pub type CodexHome = dyn Fn(&Paths) -> Result<String, Raised> + Send + Sync;
 
+#[cfg(feature = "proxy-test")]
 static CODEX_HOME: std::sync::OnceLock<Box<CodexHome>> = std::sync::OnceLock::new();
 
 /// A test seam, given once: the advanced proxy (advserve `ops_proxy4b2`) answers [`codex_home`] from the test's own
 /// scratch home only, and refuses otherwise, so no read under the proxy reaches this PC's Codex home. The product
 /// installs none (the told home, else CODEX_HOME's, as before).
+#[cfg(feature = "proxy-test")]
 pub fn install_codex_home(home: Box<CodexHome>) {
     let _ = CODEX_HOME.set(home);
 }
@@ -50,7 +54,7 @@ pub fn codex_os() -> crate::codex::turns::SharedOs {
 
 /// What each file said, kept while its size and time stay as they were: a waiting conversation is asked about at every
 /// look and at every refresh of the page, and one here is over a gigabyte. A file that could not be read said nothing,
-/// and nothing about it is kept: another program letting go of it moves neither its size nor its time (bug hunt ADVE-5).
+/// and nothing about it is kept: another program letting go of it moves neither its size nor its time.
 type Read = HashMap<String, (u64, SystemTime, bool)>;
 const READ_FILES: usize = 256;
 

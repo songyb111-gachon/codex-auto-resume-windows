@@ -4,13 +4,15 @@ every local run of the suite is started): the guard that fails a test which reac
 (tests/no_real_codex.py). It never raises: an interpreter must start whatever happens here.
 
 v0.6.27 (the Rust core port): with CODEX_AR_CORE=rust, also the shim that starts the product's entry points as
-the Rust binary (tests/rustdiff/shim.py). Without that variable the only things this adds are one look at
-os.environ, which `site` has imported already, and CAR_NO_POWER_ACTION set in it for every child (the Rust core's
-power-action guard): no module is loaded and nothing is patched.
+the Rust binary (tests/rustdiff/shim.py). Direct suite runs resolve the two Python packages through ref26 on
+first import. Tools and releases with their own import roots keep those roots.
 
 Not a test module (no `test_` prefix), so discovery does not collect it."""
 import os as _os
 import sys as _sys
+
+_sys.dont_write_bytecode = True
+_os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 # The Rust core's power-action guard (car-platform powerdown): the reference refuses a power action whenever
 # "unittest" is in sys.modules, and a Rust child of a test has no sys.modules, so every interpreter of the suite says
@@ -44,3 +46,23 @@ try:
     _no_real_codex.install()
 except Exception:   # pragma: no cover - the same: never in the way of the interpreter
     pass
+
+
+class _Published:
+    """A direct unittest invocation has no worker. Leave isolated releases and tools alone."""
+    def find_spec(self, name, path=None, target=None):
+        if name not in ("codex_auto_resume", "codex_auto_resume_advanced"):
+            return None
+        _sys.meta_path.remove(self)
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+        if _os.path.join(root, "src") in _sys.path:
+            _sys.path.insert(0, _os.path.join(root, "scripts", "build"))
+            try:
+                import ref26
+            finally:
+                _sys.path.pop(0)
+            ref26.reference_path(preload=False)
+        return None
+
+
+_sys.meta_path.insert(0, _Published())

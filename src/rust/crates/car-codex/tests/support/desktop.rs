@@ -32,6 +32,12 @@ pub struct Stand {
     pub inventories: std::sync::atomic::AtomicUsize,
     pub reads: std::sync::atomic::AtomicUsize,
     pub holders: Mutex<Vec<i64>>,
+    pub answers: Mutex<std::collections::VecDeque<Holders>>,
+    pub lock_times: Mutex<Vec<f64>>,
+    pub cost_ms: u64,
+    /// What the next question about a lock costs on top, once.
+    pub next_cost_ms: std::sync::atomic::AtomicU64,
+    pub clock_ms: std::sync::atomic::AtomicU64,
     pub scoped_holders: std::collections::BTreeMap<PathBuf, Vec<i64>>,
     locks: Mutex<std::collections::BTreeMap<String, Holders>>,
     pub signed_engines: Vec<String>,
@@ -61,6 +67,11 @@ impl Stand {
             inventories: Default::default(),
             reads: Default::default(),
             holders: Mutex::new(holders.to_vec()),
+            answers: Mutex::default(),
+            lock_times: Mutex::default(),
+            cost_ms: 0,
+            next_cost_ms: Default::default(),
+            clock_ms: Default::default(),
             scoped_holders: Default::default(),
             locks: Mutex::default(),
             signed_engines: Vec::new(),
@@ -135,6 +146,15 @@ impl System for Stand {
         }
         let mut users = Vec::new();
         if paths.iter().any(|path| path.ends_with(".lock")) {
+            self.lock_times.lock().unwrap().push(self.monotonic());
+            let once = self
+                .next_cost_ms
+                .swap(0, std::sync::atomic::Ordering::Relaxed);
+            self.clock_ms
+                .fetch_add(self.cost_ms + once, std::sync::atomic::Ordering::Relaxed);
+            if let Some(answer) = self.answers.lock().unwrap().pop_front() {
+                self.set_lock(&paths[0], answer);
+            }
             *self.changed.lock().unwrap() = self.switch.lock().unwrap().take();
             let locks = self.locks.lock().unwrap();
             for path in paths {
@@ -204,6 +224,9 @@ impl System for Stand {
             && self.client_listener == Some((main, writer))
     }
     fn signer(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
+        if path == r"c:\tools\monitor.exe" {
+            return Err(Some("unsigned"));
+        }
         if self
             .signed_engines
             .iter()
@@ -216,8 +239,16 @@ impl System for Stand {
     fn own_pid(&self) -> i64 {
         4242
     }
+    fn pause_lock_read(&self, duration: std::time::Duration) {
+        self.clock_ms.fetch_add(
+            duration.as_millis() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
     fn monotonic(&self) -> f64 {
-        1000.0 + (self.elapsed + self.advance.load(std::sync::atomic::Ordering::Relaxed)) as f64
+        1000.0
+            + (self.elapsed + self.advance.load(std::sync::atomic::Ordering::Relaxed)) as f64
+            + self.clock_ms.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0
     }
     fn resolve(&self, text: &str) -> Option<String> {
         self.questions.lock().unwrap()[3] += 1;
@@ -272,7 +303,10 @@ pub fn home() -> PathBuf {
     // By its long name: a runner's %TEMP% is `RUNNER~1`, and the product names an engine as Windows does.
     let temp = std::env::temp_dir();
     let temp = car_platform::setup::long_path(&temp).unwrap_or(temp);
-    let root = temp.join(format!("car-desktop-{}-{nonce}", std::process::id()));
+    // Two tests that begin in the same 100 ns read the same time.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = temp.join(format!("car-desktop-{}-{own}-{nonce}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
     for name in ["state_5.sqlite", "queue_1.sqlite", "state_4.sqlite"] {
         std::fs::write(root.join(name), b"").unwrap();

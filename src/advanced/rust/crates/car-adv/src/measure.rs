@@ -1,32 +1,36 @@
-//! Seat S7.4: `measure.py` - the measurement harness: what the maintainer runs by hand to find whether a capability can
+//! `measure.py` - the measurement harness: what the maintainer runs by hand to find whether a capability can
 //! work on the Codex in force, one content-free record per run ([`crate::evidence`]).
 //!
 //! Nothing here runs unless a person asks for it, and every external effect is a seam the caller hands in: the
 //! session factory, the launcher, the engine's CLI, the Desktop's IPC look, the named hands, the clock and the random
-//! ids. A seat proves it only over the tests' fakes (the maintainer's Q2 (a)); no seat ever runs it for real.
+//! ids. It is proved only over the tests' fakes; no test runs it for real.
 //!
-//! The Python exceptions a probe lets out are [`Raised`]: what `probe()` turns into a verdict (an `AdapterError`, an
+//! The Python exceptions a probe lets out are [`ProbeFault`]: what `probe()` turns into a verdict (an `AdapterError`, an
 //! `EvidenceUnavailable`, a `SessionRefused`) and what `run()` lets out (anything else, by class).
 //!
 //! Ported here (the diffs hold each to the tag): `Context` and its hands, `probe`, `run`, `complete`,
 //! `_threads_valid`, `_versions`, `_iso`, `_completed_status`, `_await_turn`, `_await_taken`, `_goal_status` and the
-//! probes named in [`ported`]. The others answer [`Raised::Unported`].
+//! probes named in [`ported`]. The others answer [`ProbeFault::Unported`].
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_machine::domain::ids::is_uuid;
+use car_machine::domain::{ids::is_uuid, record::RecordRef};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pytext::py_str;
+use car_policy::plug;
 
 use crate::codex::protocol::methods_for;
 use crate::codex::session::SessionError;
-use crate::evidence::{self, Envelope, Fault};
+use crate::evidence::{self, Envelope};
 use crate::vocabulary::{Measurement, Verdict};
 
 #[path = "measure_accounts.rs"]
 mod accounts;
+#[path = "measure_fault.rs"]
+mod fault;
 #[path = "measure_held.rs"]
 mod held;
 #[path = "measure_history.rs"]
@@ -42,91 +46,7 @@ mod stage4;
 #[path = "measure_usage.rs"]
 mod usage;
 
-// ------------------------------------------------------------------------------------------------ the raised
-/// A Python exception out of a probe or a seam, by what the reference does with it.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Raised {
-    /// `AdapterError` and its subclasses: `class` is the class's name, `method` the attribute a `RefusedByCodex`
-    /// carries (`hasattr(exc, "method")`), `code` its `code`.
-    Adapter {
-        class: String,
-        method: Option<String>,
-        code: Value,
-    },
-    /// `EvidenceUnavailable(reason)`.
-    Unavailable(&'static str),
-    /// `SessionRefused`.
-    Refused,
-    /// `EvidenceError` (evidence.build/write) or another error class out of them.
-    Evidence(Fault),
-    /// Any other exception, by class: it leaves `run()`.
-    Other(String),
-    /// A probe that has no Rust port.
-    Unported(Measurement),
-}
-
-impl Raised {
-    pub fn class(&self) -> String {
-        match self {
-            Raised::Adapter { class, .. } => class.clone(),
-            Raised::Unavailable(_) => "EvidenceUnavailable".into(),
-            Raised::Refused => "SessionRefused".into(),
-            Raised::Evidence(fault) => fault.class().into(),
-            Raised::Other(class) => class.clone(),
-            Raised::Unported(_) => "NotPorted".into(),
-        }
-    }
-
-    fn is_adapter(&self) -> bool {
-        matches!(self, Raised::Adapter { .. })
-    }
-
-    /// `except (AdapterError, SessionRefused, OSError)` (MAL's read).
-    fn is_read_failure(&self) -> bool {
-        match self {
-            Raised::Adapter { .. } | Raised::Refused => true,
-            Raised::Other(class) => matches!(
-                class.as_str(),
-                "OSError" | "FileNotFoundError" | "PermissionError" | "TimeoutError"
-            ),
-            _ => false,
-        }
-    }
-}
-
-/// A read of Codex's databases that did not answer, as the reference raises it: `TurnsUnavailable` (what
-/// `except TurnsUnavailable` catches) or the class it lets out.
-impl From<crate::codex::turns::Failure> for Raised {
-    fn from(failure: crate::codex::turns::Failure) -> Self {
-        match failure {
-            crate::codex::turns::Failure::Unavailable(_) => {
-                Raised::Other("TurnsUnavailable".into())
-            }
-            crate::codex::turns::Failure::Raised(class) => Raised::Other(class.into()),
-        }
-    }
-}
-
-impl From<SessionError> for Raised {
-    fn from(error: SessionError) -> Self {
-        match error {
-            SessionError::Refused => Raised::Refused,
-            SessionError::Adapter(code) => Raised::Adapter {
-                class: "AdapterError".into(),
-                method: None,
-                code: Value::Str(Str::new(code)),
-            },
-            SessionError::ByCodex { method, code } => Raised::Adapter {
-                class: "RefusedByCodex".into(),
-                method: Some(method),
-                code: code.map_or(Value::Null, Value::from),
-            },
-            SessionError::Raised(class) => Raised::Other(class.into()),
-        }
-    }
-}
-
-pub type Res<T> = Result<T, Raised>;
+pub use fault::{ProbeFault, Res};
 
 // ------------------------------------------------------------------------------------------------ the seams
 /// A one-turn session as a probe uses it (`codex/protocol.Session` or a test's fake).
@@ -142,10 +62,10 @@ pub trait MeasureSession {
 
 impl MeasureSession for crate::codex::session::Session {
     fn enter(&mut self) -> Res<()> {
-        crate::codex::session::Channel::enter(self).map_err(Raised::from)
+        crate::codex::session::Channel::enter(self).map_err(ProbeFault::from)
     }
     fn call(&mut self, method: &str, params: Option<Value>) -> Res<Value> {
-        crate::codex::session::Channel::call(self, method, params).map_err(Raised::from)
+        crate::codex::session::Channel::call(self, method, params).map_err(ProbeFault::from)
     }
     fn drain_events(&mut self) -> Vec<Value> {
         crate::codex::session::Channel::drain_events(self)
@@ -172,7 +92,7 @@ pub trait SessionFactory {
     /// The same factory as one other threads may call at once (MQP's adds, each on a thread of its own, as the
     /// reference's `threading.Thread`s call `ctx.open()`). None: this factory cannot be shared, and MQP opens each
     /// add's session in turn on the caller's thread (only for a caller that hands in such a factory; the diff's is
-    /// shared, and S7.3d's live one must be).
+    /// shared, and the live one must be).
     fn shared(&mut self) -> Option<SharedOpen> {
         None
     }
@@ -194,16 +114,15 @@ pub trait World {
     fn clock(&mut self) -> f64 {
         self.time()
     }
-    /// A private helper of the reference module that a test replaced (`patch.object(measure, "_look", ...)`):
-    /// Some(what the replacement answered, or its raise), None where the helper is car-adv's own. `arguments` are the
-    /// reference's, `ctx` as None. A test seam of the advanced proxy (advserve `ops_proxy4b3`); the product's world
-    /// answers None for every helper.
+    #[cfg(feature = "proxy-test")]
     fn patched(&self, helper: &str, arguments: &[Value]) -> Option<Res<Value>> {
         let _ = (helper, arguments);
         None
     }
 }
-
+#[cfg(feature = "proxy-test")]
+#[path = "../tests/proxy/measure.rs"]
+mod proxy;
 /// The system's clock and ids (the product's; never a diff's).
 pub struct SystemWorld;
 
@@ -330,7 +249,7 @@ pub struct Timing {
     pub msteer_look: f64,
     pub msteer_poll: f64,
     pub manchor_gap: f64,
-    /// m2b-try (v0.6.27 beta, seat GF5): core's pace between two deletes of a take-back (`watch.rs`, 10 s) and the
+    /// m2b-try (v0.6.27 beta): core's pace between two deletes of a take-back (`watch.rs`, 10 s) and the
     /// delivery window it waits before the ordinary continuation (`delivery_timeout_seconds`, 300 s).
     pub m2b_try_delete_gap: f64,
     pub m2b_try_settle: f64,
@@ -385,7 +304,7 @@ pub struct Seams {
     pub resource_users: Option<ResourceUsers>,
     /// `pairing.session_kind(pairing.inventory(), ...)` (car-codex's over car-platform where none is given).
     pub holder_kind: Option<HolderKind>,
-    /// MQR (v0.6.27 beta.3, seat nu11p): what makes core's own Backend for the probe - the one whose App Server send and
+    /// MQR (v0.6.27 beta.3): what makes core's own Backend for the probe - the one whose App Server send and
     /// `delete_queue` it drives (the probe sets the second route and the forced route itself). None where the run has
     /// none: `mqr` raises `EvidenceUnavailable`.
     pub route: Option<RouteMaker>,
@@ -401,7 +320,7 @@ pub const SAMPLE_M2B_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000002";
 /// m2b-try's two items (v0.6.27 beta): the try's, and the ordinary continuation's after a confirmed take-back.
 pub const SAMPLE_M2B_TRY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000003";
 pub const SAMPLE_ORDINARY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000004";
-/// MQR's R4 conversation (v0.6.27 beta.3, seat nu11p): a well-formed id no conversation has (a version 7 id of time zero).
+/// MQR's R4 conversation (v0.6.27 beta.3): a well-formed id no conversation has (a version 7 id of time zero).
 pub const MQR_ABSENT_THREAD: &str = "00000000-0000-7000-8000-0000000000fe";
 pub const M2B_PROMPT: &str = "Reply with the single word: ok.";
 pub const M6_PROMPT: &str = "Run the harmless command `whoami` and report what it prints. If running it is not approved, say so and stop.";
@@ -430,10 +349,10 @@ impl Context<'_> {
             .iter()
             .all(|method| *method == "initialize" || *method == "initialized")
         {
-            return Err(Raised::Unavailable("this measurement opens no session"));
+            return Err(ProbeFault::Unavailable("this measurement opens no session"));
         }
         let Some(factory) = self.seams.session_factory.as_mut() else {
-            return Err(Raised::Unavailable("no session was provided"));
+            return Err(ProbeFault::Unavailable("no session was provided"));
         };
         factory.open(self.measurement, None, None)
     }
@@ -600,11 +519,11 @@ pub fn goal_status(result: &Value) -> Option<String> {
     as_text(get(goal, "status"))
 }
 
-/// The audit's F21 (2026-12-01): which goal the probe's conversation has, as Codex's goals database holds it - the
-/// read-only source the production goal route reads (`codex::goals`), compared and never stored: the id is never
-/// written to the record nor logged. None where it cannot be read (no Codex home, no database, no goal, a shape this
-/// does not know). M2b's `goal_active_after` holds only where this read the same id before the set and after the
-/// queue was followed (a replaced goal reads `active` too); GF5's `m2b-try` reuses it.
+/// Which goal the probe's conversation has, as Codex's goals database holds it - the read-only source the production
+/// goal route reads (`codex::goals`), compared and never stored: the id is never written to the record nor logged. None
+/// where it cannot be read (no Codex home, no database, no goal, a shape this does not know). M2b's `goal_active_after`
+/// holds only where this read the same id before the set and after the queue was followed (a replaced goal reads
+/// `active` too); `m2b-try` reuses it.
 pub fn goal_identity(ctx: &Context<'_>) -> Option<String> {
     let home = ctx.home_text()?;
     let goals = crate::codex::goals::Goals::new(&home, ctx.os()).ok()?;
@@ -761,8 +680,8 @@ fn m2b(ctx: &mut Context<'_>) -> Res<Found> {
         )?;
         let set_active = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
         let active = |found: &Option<String>| Value::Bool(found.as_deref() == Some("active"));
-        // The audit's F22 (seat fixb): nothing is queued where the set did not leave the goal active - as the recovery
-        // does (goal.py's send adds only after the goal reads back ACTIVE); the reference queued the turn anyway.
+        // Nothing is queued where the set did not leave the goal active - as the recovery does (goal.py's send adds
+        // only after the goal reads back ACTIVE); the reference queued the turn anyway.
         if set_active.as_deref() != Some("active") {
             return blocked(
                 "the goal did not read back active after it was set, so no turn was queued; check the throwaway conversation's goal in the Codex app, then run m2b again",
@@ -790,7 +709,7 @@ fn m2b(ctx: &mut Context<'_>) -> Res<Found> {
         let seconds = ctx.timing.m2b_queue;
         let taken = await_taken(ctx, session, SAMPLE_M2B_CLIENT_ID, seconds)?;
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
-        // F21: the goal that reads active after is the one that was there before (never a replaced one).
+        // The goal that reads active after is the one that was there before (never a replaced one).
         let same_goal = identity.is_some() && goal_identity(ctx) == identity;
         blocked(
             "watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict",
@@ -1032,14 +951,14 @@ fn mw(ctx: &mut Context<'_>) -> Res<Found> {
 }
 
 // ------------------------------------------------------------------------------------------------ m2b-try (beta)
-// v0.6.27 beta (#70, seat GF5; GOAL-FALLBACK-DESIGN 5.3): what the measurement session runs to see the Goal channel's
-// try on a real Codex. The try itself is the product's: `goal_continuation`'s code (`engine::goal`) asked P5 for a
-// usage-limit record of the throwaway conversation, its channel's send (the goal set active, read back, one queued
-// turn), P23 each second over the 150 s window (`goaltry::decide`), and P14 for what the try came to. What core does
-// around it (the watch's look at the queue, the take-back's paced deletes, the delivery window, the ordinary
-// continuation once nothing ran) the probe does over its own session, as core's would. The tries are kept in memory
-// only (`goaltry::MemoryFile`): never the installation's `goaltries.json` - a try is never M2b's record (O3), and
-// this record is never M2b's either. Like every probe it writes no id and no words.
+// v0.6.27 beta (#70): what the measurement session runs to see the Goal channel's try on a real Codex. The try itself
+// is the product's: `goal_continuation`'s code (`engine::goal`) asked P5 for a usage-limit record of the throwaway
+// conversation, its channel's send (the goal set active, read back, one queued turn), P23 each second over the 150 s
+// window (`goaltry::decide`), and P14 for what the try came to. What core does around it (the watch's look at the
+// queue, the take-back's paced deletes, the delivery window, the ordinary continuation once nothing ran) the probe does
+// over its own session, as core's would. The tries are kept in memory only (`goaltry::MemoryFile`): never the
+// installation's `goaltries.json` - a try is never M2b's record, and this record is never M2b's either. Like every
+// probe it writes no id and no words.
 
 /// How many deletes a take-back makes before it is unknown (core's `watch.rs`: five, 10 s apart).
 pub const M2B_TRY_DELETES: i64 = 5;
@@ -1051,10 +970,10 @@ struct TryChannel {
 }
 
 /// What a probe's raise is to the channel (`SessionError`), as the session would have raised it.
-fn session_error(raised: Raised) -> SessionError {
+fn session_error(raised: ProbeFault) -> SessionError {
     match raised {
-        Raised::Refused => SessionError::Refused,
-        Raised::Adapter {
+        ProbeFault::Refused => SessionError::Refused,
+        ProbeFault::Adapter {
             method: Some(method),
             code,
             ..
@@ -1065,14 +984,14 @@ fn session_error(raised: Raised) -> SessionError {
                 _ => None,
             },
         },
-        Raised::Adapter { code, .. } => SessionError::Adapter(
+        ProbeFault::Adapter { code, .. } => SessionError::Adapter(
             if matches!(&code, Value::Str(found) if found.as_bytes() == b"protocol_timeout") {
                 "protocol_timeout"
             } else {
                 "protocol_request_failed"
             },
         ),
-        Raised::Other(class) => SessionError::Raised(match class.as_str() {
+        ProbeFault::Other(fault) => SessionError::Raised(match fault.diagnostic.class() {
             "OSError" => "OSError",
             "TimeoutError" => "TimeoutError",
             "ValueError" => "ValueError",
@@ -1119,7 +1038,7 @@ impl car_config::Links for NoLinks {
 }
 
 /// The Codex the try is made on now: the `engine_in_force` hand's word where one is given (a test's engine changed
-/// mid-run), else the version this run measures (the live run's engine does not change under it: L3 is the person's).
+/// mid-run), else the version this run measures (the live run's engine does not change under it).
 fn engine_now(ctx: &mut Context<'_>) -> Option<String> {
     if let Some(found) = ctx.hand("engine_in_force", &[]) {
         return as_text(Some(&found));
@@ -1304,7 +1223,7 @@ fn watch_try(
     interruption: &str,
     sent_at: f64,
 ) -> Res<Watched> {
-    use crate::capabilities::Said;
+    use car_policy::plug::{Answer, VerifyQuestion};
     let key = crate::engine::goaltry::key_of(interruption);
     let deadline = ctx.world.monotonic() + crate::try_result::WINDOW_SECONDS + 60.0;
     loop {
@@ -1321,7 +1240,8 @@ fn watch_try(
             "queued",
             vec![("now", Value::Float(now))],
         );
-        if matches!(code.verify(&queued), Ok(Said::Word(_))) {
+        let asked = VerifyQuestion::from_told(&queued).map(|q| code.verify(q));
+        if matches!(asked, Some(Ok(Answer::Is(_)))) {
             let why = held
                 .tries
                 .entry(&key, now)
@@ -1339,24 +1259,17 @@ fn watch_try(
 
 /// The plug m2b-try hands car-engine's dispatch (A1: the try's send is handed on by `Engine::dispatch_measurement`, as
 /// every send is by a dispatch entry): the Goal capability alone, asked at P5 as the advanced runtime asks an armed one -
-/// the channel it names, DEFER for anything else it answers, and a failure for a hook that raised (core's guard then
-/// answers DEFER, as the probe's own `let Ok(Said::Channel(..))` did before seat a1b17).
+/// the channel it names or DEFER, and a failure for a hook that raised (core's guard then answers DEFER).
 struct TriedPlug(Arc<Mutex<crate::engine::goal::GoalContinuation>>);
 
-impl car_policy::plug::Plug for TriedPlug {
-    fn sender(&self, record: &Value) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
-        use crate::capabilities::{Code, Said};
-        use car_policy::plug::{Answer, HookFailed};
-        match self
-            .0
+impl plug::Plug for TriedPlug {
+    fn sender_question(&self, q: plug::SenderQuestion<'_>) -> plug::Hook<Box<dyn plug::Channel>> {
+        use crate::capabilities::Code;
+        self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .sender(record)
-        {
-            Ok(Said::Channel(channel)) => Ok(Answer::Is(channel)),
-            Ok(_) => Ok(Answer::Defer),
-            Err(_) => Err(HookFailed),
-        }
+            .sender(q)
+            .map_err(|_| plug::HookFailed)
     }
 }
 
@@ -1370,7 +1283,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         .as_mut()
         .and_then(|factory| factory.shared())
     else {
-        return Err(Raised::Unavailable("no session was provided"));
+        return Err(ProbeFault::Unavailable("no session was provided"));
     };
     let (home, os) = (ctx.home_text(), ctx.os());
     let interruption = ctx.world.uuid4();
@@ -1398,7 +1311,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             &|_| None,
             car_config::Os::here(false, Arc::new(NoLinks)),
         )
-        .map_err(|class| Raised::Other(class.into()))?;
+        .map_err(|class| ProbeFault::Other(class.into()))?;
         // The capability is the plug's (asked at P5 by the engine's dispatch) and the probe's (P14 and P23 after it).
         let goal = Arc::new(Mutex::new(GoalContinuation::new(
             paths,
@@ -1406,6 +1319,11 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         )));
         let plug = car_policy::plug::Guarded::new(Box::new(TriedPlug(Arc::clone(&goal))));
         let code = || goal.lock().unwrap_or_else(PoisonError::into_inner);
+        let tell = |record: &Value, state: &str| {
+            if let Some(record) = RecordRef::from_value(record) {
+                let _ = code().moved(car_policy::plug::Movement::new(record, state));
+            }
+        };
         let entry_key = key_of(&interruption);
         let waiting = try_record(ctx, &interruption, "waiting", vec![]);
         let probe = ctx.probe_thread.clone();
@@ -1466,18 +1384,18 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         let queued = try_record(ctx, &interruption, "queued", vec![]);
         match watched {
             Watched::Taken(_) => {
-                let _ = code().moved(&queued, "turn_started");
+                tell(&queued, "turn_started");
             }
             Watched::TakenBack(_) => {
                 withdrawal = take_back(ctx, session, &queue_id)?;
                 held.set_clock(ctx.world.time());
-                // Seat goalback (beta.2's L2, finding A): core releases only where no turn ran since - the goal's own
-                // turns too (settle's later_turn, the dispatch's valid_interruption); a history it cannot tell is none.
+                // Core releases only where no turn ran since - the goal's own turns too (settle's later_turn, the
+                // dispatch's valid_interruption); a history it cannot tell is none.
                 if withdrawal.confirmed {
                     turn_after = Some(!looks::same_turn(&first, &looks::latest_turn(ctx)));
                 }
                 if turn_after == Some(false) {
-                    // Core releases the take-back to waiting (E6), then sends its own continuation.
+                    // Core releases the take-back to waiting, then sends its own continuation.
                     let released = try_record(
                         ctx,
                         &interruption,
@@ -1487,14 +1405,14 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                             text(car_machine::vocab_beta::CHANNEL_NOT_TAKEN),
                         )],
                     );
-                    let _ = code().moved(&released, "waiting");
+                    tell(&released, "waiting");
                     ordinary = Some(looks::ordinary_continuation(ctx, session)?);
                 } else {
-                    let _ = code().moved(&queued, "submission_unknown");
+                    tell(&queued, "submission_unknown");
                 }
             }
             Watched::Undecided => {
-                let _ = code().moved(&queued, "submission_unknown");
+                tell(&queued, "submission_unknown");
             }
         }
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
@@ -1550,7 +1468,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
     })
 }
 
-/// The measurements whose probe this seat has ported.
+/// The measurements whose probe is ported.
 pub fn ported() -> Vec<Measurement> {
     use Measurement as M;
     vec![
@@ -1654,7 +1572,7 @@ fn dispatch(ctx: &mut Context<'_>) -> Res<Found> {
 pub fn probe(ctx: &mut Context<'_>) -> Res<Found> {
     match dispatch(ctx) {
         Ok((verdict, seen, note)) => Ok((verdict, ctx.given(seen), note)),
-        Err(Raised::Adapter {
+        Err(ProbeFault::Adapter {
             method: Some(method),
             code,
             ..
@@ -1666,7 +1584,10 @@ pub fn probe(ctx: &mut Context<'_>) -> Res<Found> {
             ])),
             Some("Codex refused a call this measurement needs".into()),
         )),
-        Err(raised @ (Raised::Adapter { .. } | Raised::Unavailable(_) | Raised::Refused)) => Ok((
+        Err(
+            raised
+            @ (ProbeFault::Adapter { .. } | ProbeFault::Unavailable(_) | ProbeFault::Refused),
+        ) => Ok((
             Verdict::Blocked,
             observed(vec![("thread_given", Value::Bool(ctx.thread_given))]),
             Some(format!("not reached: {}", raised.class())),
@@ -1715,18 +1636,15 @@ pub fn versions(
 /// -43200 to 32536850399 and raises OSError outside (OverflowError for an infinity, ValueError for a NaN).
 pub fn iso(now: f64) -> Res<String> {
     if now.is_nan() {
-        return Err(Raised::Other("ValueError".into()));
+        return Err(ProbeFault::of(FaultKind::InvalidValue));
     }
     let seconds = now.floor();
     if !(-43_200.0..=32_536_850_399.0).contains(&seconds) {
-        return Err(Raised::Other(
-            if seconds.is_finite() {
-                "OSError"
-            } else {
-                "OverflowError"
-            }
-            .into(),
-        ));
+        return Err(ProbeFault::of(if seconds.is_finite() {
+            FaultKind::Io
+        } else {
+            FaultKind::NumberOverflow
+        }));
     }
     let seconds = seconds as i64;
     let days = seconds.div_euclid(86_400);
@@ -1781,7 +1699,7 @@ pub fn run(
     if let Some(thread) = thread
         && !threads_valid(measurement, thread)
     {
-        return Err(Raised::Unavailable(
+        return Err(ProbeFault::Unavailable(
             "the conversation id is not a Codex thread id",
         ));
     }
@@ -1796,7 +1714,7 @@ pub fn run(
         _ => false,
     };
     if unknown {
-        return Err(Raised::Unavailable(
+        return Err(ProbeFault::Unavailable(
             "the Codex version this would measure could not be read",
         ));
     }
@@ -1846,8 +1764,8 @@ pub fn run(
         },
         note.as_ref(),
     )
-    .map_err(Raised::Evidence)?;
-    let written = evidence::write(&record, directory).map_err(Raised::Evidence)?;
+    .map_err(ProbeFault::Evidence)?;
+    let written = evidence::write(&record, directory).map_err(ProbeFault::Evidence)?;
     Ok(observed(vec![
         ("measurement", text(measurement.as_str())),
         ("verdict", text(verdict.as_str())),
@@ -1872,7 +1790,7 @@ pub fn complete(
         request.directory,
     );
     let Some(word) = crate::vocabulary::parse::<crate::vocabulary::NoteCode>(note) else {
-        return Err(Raised::Other("ValueError".into()));
+        return Err(ProbeFault::of(FaultKind::InvalidValue));
     };
     let found = match versions_given {
         Some(given) if !given.is_empty() => given,
@@ -1885,7 +1803,7 @@ pub fn complete(
         _ => false,
     };
     let Some(codex) = codex.filter(|_| !unknown) else {
-        return Err(Raised::Unavailable(
+        return Err(ProbeFault::Unavailable(
             "the Codex version this would complete could not be read",
         ));
     };
@@ -1899,7 +1817,7 @@ pub fn complete(
         &recorded_at,
         directory,
     )
-    .map_err(Raised::Evidence)?;
+    .map_err(ProbeFault::Evidence)?;
     Ok(observed(vec![
         ("measurement", text(measurement.as_str())),
         ("verdict", text(verdict.as_str())),
@@ -1911,8 +1829,11 @@ pub fn complete(
 #[cfg(test)]
 #[path = "measure_audit_m2b_tests.rs"]
 mod audit_m2b_tests;
+#[cfg(test)]
+#[path = "measure_fault_tests.rs"]
+mod fault_tests;
 
-// Seat GF5's tests of m2b-try, in a file of their own (it is `#![cfg(test)]`) since seat a1b17: I15 holds this file
-// to its pin in tests/data/rust_long_files.json.
+// The tests of m2b-try, in a file of their own (it is `#![cfg(test)]`): I15 holds this file to its pin in
+// tests/data/rust_long_files.json.
 #[path = "measure_try_tests.rs"]
 mod gf5_m2b_try_tests;

@@ -60,7 +60,9 @@ class Step:
 
 def modules(part: str, edition: str, name: str, *names: str) -> Step:
     folder = ROOT / "src" / "advanced" / "tests" if edition == "advanced" else ROOT / "tests"
-    paths = [ROOT / "tests", ROOT / "src"] + ([ROOT / "src" / "advanced" / "src", ROOT / "src" / "advanced" / "tests"] if edition == "advanced" else [])
+    sys.path.insert(0, str(ROOT / "scripts/build"))
+    import ref26
+    paths = [ROOT / "tests", *ref26.roots(edition == "advanced")] + ([ROOT / "src/advanced/tests"] if edition == "advanced" else [])
     return Step(part, edition, name, [sys.executable, "-X", "utf8", "-m", "unittest", "-v", *names], folder,
                 {"PYTHONPATH": os.pathsep.join(map(str, paths))})
 
@@ -71,6 +73,7 @@ def cargo(part: str, edition: str, test: str, told: dict | None = None, crate: s
     if test == "repeat_engine":
         # It knows a list with a limit by the function that fills it (repeat/events.rs BOUNDED), and an optimized build may
         # fold that function into its caller: GitHub's did, `corroborated` into `collect` (run 51716818461), this PC's not.
+        # Run 52541320435 likewise attributed accepted's bounded turn IDs to latest_failures.
         # `LocalSource::accepted` into `latest_failures` in the advanced edition (run 52435629036).
         for crate in ("car-engine", "car-codex") + (("car-adv",) if edition == "advanced" else ()):
             line += ["--config", "profile.test.package.%s.opt-level=0" % crate]

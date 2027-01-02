@@ -1,4 +1,4 @@
-//! `engine/earlyreset.py` (seat S7.2d): notice a usage limit that lifts early - the advanced edition's answer at P7 and
+//! `engine/earlyreset.py`: notice a usage limit that lifts early - the advanced edition's answer at P7 and
 //! P3 (v0.6.14).
 //!
 //! At P7, asked by core before a usage-limited record's time, it answers EARLY while a probe is open (one every five
@@ -8,11 +8,13 @@
 //! `lifted_at`), and a person's Retry now or Rescan (`check_asked`) opens the next probe at once.
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::classify::gates::Vector;
+use car_policy::plug::{Answer, GateDecision, GateQuestion, ScheduleDecision, ScheduleQuestion};
 
 use super::usage::{Bound, field, is_time, is_word, number};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Told};
 
 /// The waits a record may be looked at early in.
 pub const EARLY_STATES: [&str; 2] = crate::control::earlycheck::EARLY_STATES;
@@ -45,19 +47,11 @@ fn hashable(value: &Value) -> Result<(), Raised> {
     }
 }
 
-/// `tuple(value or ())` compared with LOOKED_EARLY; TypeError where `value` cannot be iterated.
-fn looked_early(value: &Value) -> Result<bool, Raised> {
-    if !car_machine::pyval::truthy(value) {
-        return Ok(false);
-    }
-    match value {
-        Value::Array(items) => Ok(items.len() == 2
-            && is_word(&items[0], LOOKED_EARLY[0])
-            && is_word(&items[1], LOOKED_EARLY[1])),
-        // A text is a tuple of one-character texts, a dict a tuple of its keys: neither is ("PASS", "plugged").
-        Value::Str(_) | Value::Object(_) => Ok(false),
-        _ => Err(Raised::new("TypeError")),
-    }
+/// Whether the record is looked at with a probe: its schedule gate passed as LOOKED_EARLY.
+fn looked_early(gates: &Vector) -> bool {
+    gates
+        .get("schedule")
+        .is_some_and(|(result, reason)| [result.as_str(), reason.as_str()] == LOOKED_EARLY)
 }
 
 impl EarlyReset {
@@ -138,11 +132,9 @@ impl Code for EarlyReset {
     }
 
     /// P7: EARLY while a probe is open - one begins five minutes after the last - and DEFER for anything else.
-    fn schedule(&mut self, record: &Value, eligible_at: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
+        let (record, eligible_at) = (q.record.as_value(), &q.due_value());
         let now = self.now();
-        let Value::Object(_) = record else {
-            return Ok(Said::Defer);
-        };
         let state = field(record, "state");
         let not_before = field(record, "not_before");
         if !is_word(field(record, "category"), USAGE_LIMIT)
@@ -151,7 +143,7 @@ impl Code for EarlyReset {
             || number(eligible_at).unwrap_or(0.0) <= now
             || (is_time(not_before) && number(not_before).unwrap_or(0.0) > now)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let opened = self.probe_at;
         if opened.is_none_or(|opened| !(0.0..WINDOW).contains(&(now - opened))) {
@@ -159,7 +151,7 @@ impl Code for EarlyReset {
                 && (0.0..SPACING).contains(&(now - opened))
                 && !self.asked(Some(opened), now)
             {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             if !self.reached && self.first_available_at.is_some() {
                 self.first_available_at = None;
@@ -176,36 +168,31 @@ impl Code for EarlyReset {
         if !self.released_holds(&id) {
             self.released.push(id);
         }
-        Ok(Said::Word(Alternative::Early))
+        Ok(Answer::Is(ScheduleDecision::Early))
     }
 
     /// `not_taken(record)`: another capability's P7 answer was taken for `record`; it is not one released into this
     /// probe.
-    fn not_taken(&mut self, record: &Value) -> Option<Result<(), Raised>> {
-        if let Value::Object(_) = record {
-            let id = field(record, "interruption_id");
-            if let Err(error) = hashable(id) {
-                return Some(Err(error));
-            }
-            self.released
-                .retain(|held| !car_machine::pyval::eq(held, id));
+    fn not_taken(&mut self, record: RecordRef<'_>) -> Told {
+        let id = field(record.as_value(), "interruption_id");
+        if let Err(error) = hashable(id) {
+            return Some(Err(error));
         }
+        self.released
+            .retain(|held| !car_machine::pyval::eq(held, id));
         Some(Ok(()))
     }
 
     /// P3 `usage` for a record it released into this probe: HOLD on a first yes, DEFER on a second at least five
     /// minutes after it. Every other gate, and every record looked at in its own time, is core's.
-    fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
-        if !is_word(name, USAGE)
-            || !matches!(record, Value::Object(_))
-            || !matches!(facts, Value::Object(_))
-        {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        if q.name != USAGE {
+            return Ok(Answer::Defer);
         }
-        let id = field(record, "interruption_id");
+        let id = field(q.record.as_value(), "interruption_id");
         hashable(id)?;
-        if !self.released_holds(id) || !looked_early(field(facts, "schedule"))? {
-            return Ok(Said::Defer);
+        if !self.released_holds(id) || !looked_early(q.gates) {
+            return Ok(Answer::Defer);
         }
         let probe_at = self.probe_at;
         if !self.reached {
@@ -216,20 +203,20 @@ impl Code for EarlyReset {
             self.first_available_at = probe_at;
             self.stamp("available_at", probe_at);
             self.count("probed");
-            return Ok(Said::Word(Alternative::Hold));
+            return Ok(Answer::Is(GateDecision::Hold));
         };
         let Some(probe) = probe_at else {
             return Err(Raised::new("TypeError"));
         };
         if probe - first < SPACING {
-            return Ok(Said::Word(Alternative::Hold));
+            return Ok(Answer::Is(GateDecision::Hold));
         }
         if self.lifted_at != Some(probe) {
             self.lifted_at = Some(probe);
             self.count("lifted");
             self.stamp("lifted_at", Some(probe));
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 

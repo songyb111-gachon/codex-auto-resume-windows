@@ -1535,40 +1535,6 @@
     "tests/test_host_opener.py"
    ]
   },
-  "test_popup_shape.py": {
-   "holds": "The popup is one module, however many files it is written in.",
-   "tests": 7,
-   "ui_tests": 6,
-   "unaffected": 1,
-   "kind": "scan",
-   "by_kind": {
-    "scan": 4,
-    "pure": 2
-   },
-   "parts": {
-    "scan": {
-     "SurfaceTests": 6
-    }
-   },
-   "route": "scan",
-   "status": "host",
-   "why": "",
-   "needs": "",
-   "host_tests": [],
-   "twins": {
-    "SurfaceTests.test_no_two_modules_define_the_same_name": "test_host_shape.py::OneDefinitionTests.test_no_two_sources_declare_the_same_type",
-    "SurfaceTests.test_the_seven_that_ask_windows_nothing_ask_it_nothing": "test_host_shape.py::AskWindowsNothingTests.test_the_layout_half_declares_no_windows_library_and_names_no_window_class",
-    "SurfaceTests.test_the_sixteen_modules_are_all_there_and_nothing_else_is": "test_host_shape.py::HostListTests.test_every_source_under_gui_is_in_a_list"
-   },
-   "no_twin": {
-    "SurfaceTests.test_nothing_was_added_to_the_surface_without_being_written_down": "a rule about the Python package's re-exports and the order its imports run in: C# has no package surface and no import order (csc is given the whole [surface] list); it stays a test of the Python product",
-    "SurfaceTests.test_the_order_in_the_file_is_the_order_here": "a rule about the Python package's re-exports and the order its imports run in: C# has no package surface and no import order (csc is given the whole [surface] list); it stays a test of the Python product",
-    "SurfaceTests.test_the_package_gives_every_name_the_module_gave": "a rule about the Python package's re-exports and the order its imports run in: C# has no package surface and no import order (csc is given the whole [surface] list); it stays a test of the Python product"
-   },
-   "port": [
-    "tests/test_host_shape.py"
-   ]
-  },
   "test_postpone_and_tiers.py": {
    "holds": "v0.6.11: postponing a record, quiet hours, and how much a conversation asks before it resumes.",
    "tests": 55,
@@ -2861,46 +2827,6 @@
     "tests/test_host_shape.py"
    ]
   },
-  "test_tray_shape.py": {
-   "holds": "The icon is one module and one class, however many files they are written in.",
-   "tests": 10,
-   "ui_tests": 10,
-   "unaffected": 0,
-   "kind": "window",
-   "by_kind": {
-    "scan": 5,
-    "window": 5
-   },
-   "parts": {
-    "scan": {
-     "ShapeTests": 5
-    },
-    "window": {
-     "CompositionTests": 5
-    }
-   },
-   "route": "probe",
-   "status": "host",
-   "why": "",
-   "needs": "",
-   "host_tests": [],
-   "twins": {},
-   "no_twin": {
-    "CompositionTests.test_each_mixin_holds_the_methods_its_file_is_named_for": "which Python mixin holds the menu's, the cards' and the stored settings' methods: Python packaging with no C# counterpart (one partial class; the files are src/gui/host.sources' [surface] list)",
-    "CompositionTests.test_every_method_belongs_to_exactly_one_mixin": "which of the Python Tray's mixin classes defines each method: Python class composition with no C# counterpart (the host's TrayIcon is one partial class over TrayIcon.cs, TrayMenu.cs and the icon's other files, whose one-definition rule is test_host_shape.OneDefinitionTests)",
-    "CompositionTests.test_the_class_has_the_methods_it_had": "the Python Tray's own method list (inspect over ui/tray): Python packaging; the host's icon is C#, and what it is asked is held by the probe twins (test_host_icon_tick, test_host_icon_demo) and test_surface_windows",
-    "CompositionTests.test_the_composition_is_in_icon_not_in_the_front": "which Python file defines the class Tray (srcscan over ui/tray): Python packaging; the host's surfaces' file list is test_host_shape.HostListTests",
-    "CompositionTests.test_the_mixins_are_named_in_the_order_the_front_lists_them": "the Python Tray's bases in MRO order: Python inheritance, which a C# partial class does not have",
-    "ShapeTests.test_each_file_uses_only_what_is_above_it": "the import order of the Python tray package's own files: Python packaging with no C# counterpart (one assembly has no import order); the host's one-definition rule is test_host_shape.OneDefinitionTests",
-    "ShapeTests.test_only_the_four_call_windows": "which of the Python tray package's modules import ctypes/win: Python packaging; the host's layout half that asks Windows nothing is test_host_shape.AskWindowsNothingTests",
-    "ShapeTests.test_the_eleven_are_all_there_and_nothing_else_is": "the Python tray package's own file list (ui/tray's eleven modules): Python packaging; the host's icon is C# under src/gui/host.sources, whose list is held by test_host_shape.HostListTests",
-    "ShapeTests.test_the_order_in_the_file_is_the_order_here": "the order ui/tray/__init__.py loads its modules in: Python packaging with no C# counterpart",
-    "ShapeTests.test_the_process_is_started_in_one_file": "which Python tray module imports subprocess; the host starts no process at all (no Process.Start in any surface: test_host_shape.ReachTests), the opener being car-platform's"
-   },
-   "port": [
-    "tests/test_surface_ledger.py"
-   ]
-  },
   "test_tray_tip_header_ink.py": {
    "holds": "The icon's card's first row reads as one line, measured by its ink (v0.6.24 final).",
    "tests": 4,
@@ -2979,37 +2905,6 @@
    "port": [
     "tests/test_host_tray_tip_messages.py",
     "src/rust/crates/car-tray/src/icon.rs"
-   ]
-  },
-  "test_tray_tip_shape.py": {
-   "holds": "The shape of the icon's tooltip card (v0.6.24): two files, one pure and one that calls Windows, loaded only on a hover.",
-   "tests": 4,
-   "ui_tests": 4,
-   "unaffected": 0,
-   "kind": "window",
-   "by_kind": {
-    "window": 2,
-    "scan": 2
-   },
-   "parts": {
-    "window": {
-     "TipShapeTests": 4
-    }
-   },
-   "route": "probe",
-   "status": "host",
-   "why": "",
-   "needs": "",
-   "host_tests": [],
-   "twins": {
-    "TipShapeTests.test_the_card_is_made_by_the_icon_on_a_hover_and_loaded_by_nothing_else": "test_host_shape.py::TipCardTests.test_the_card_is_made_by_the_icon_on_a_hover_and_by_nothing_else",
-    "TipShapeTests.test_the_cards_window_never_takes_the_focus_or_a_click": "test_host_shape.py::TipCardTests.test_the_cards_window_never_takes_the_focus_or_a_click",
-    "TipShapeTests.test_the_plan_imports_only_the_brand": "test_host_shape.py::AskWindowsNothingTests.test_the_tips_plan_reads_only_the_brand",
-    "TipShapeTests.test_what_the_icon_asks_of_the_card": "test_host_shape.py::TipCardTests.test_what_the_icon_asks_of_the_card"
-   },
-   "no_twin": {},
-   "port": [
-    "tests/test_host_shape.py"
    ]
   },
   "test_tray_tip_whole.py": {
@@ -3339,20 +3234,20 @@
   }
  },
  "summary": {
-  "files": 85,
-  "tests": 1931,
-  "ui_tests": 928,
-  "on_host": 698,
+  "files": 82,
+  "tests": 1910,
+  "ui_tests": 908,
+  "on_host": 678,
   "retired": 6,
   "by_status": {
-   "host": 67,
+   "host": 64,
    "pending": 17,
    "python-only": 1
   },
   "by_kind": {
    "pure": 17,
-   "window": 29,
-   "scan": 11,
+   "window": 27,
+   "scan": 10,
    "drawn": 28
   }
  }

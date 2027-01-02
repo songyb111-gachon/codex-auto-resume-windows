@@ -1,4 +1,4 @@
-//! Gate: a picture is the same bytes every time it is drawn, in this process and in another (WINDOW-DESIGN.md 5).
+//! A picture is the same bytes every time it is drawn, in this process and in another.
 
 mod common;
 

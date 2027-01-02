@@ -1,4 +1,4 @@
-"""State methods a test patched to raise on the class (seat proxy4b2): `patch.object(AdvancedState, "journal",
+"""State methods a test patched to raise on the class: `patch.object(AdvancedState, "journal",
 side_effect=StateError(...))` patches the forwarder class (runtime.AdvancedState), which no instance's `__setattr__`
 sees, so each request names them (`state_faults`) and advserve's runtime `faults` raise them for its duration
 (examples/advserve/ops_proxy4b2.rs ClassFaults; car-adv `runtime::faults::install_class`). pipe.py calls
@@ -17,7 +17,7 @@ def _raises(value) -> bool:
 def class_faults() -> list:
     from .runtime import FAULT_NAMES, AdvancedState
     from .runtime import StateProxy
-    classes = [AdvancedState, StateProxy]       # seat proxy5g: the runtime's own state's class too
+    classes = [AdvancedState, StateProxy]       # the runtime's own state's class too
     reference = AdvancedState.__dict__.get("__advproxy_reference__")
     if reference is not None:
         classes.append(reference)

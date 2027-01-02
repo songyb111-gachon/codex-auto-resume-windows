@@ -17,7 +17,7 @@ The popup is drawn as the product draws it (`ui/popup/renderer.py`), from the sa
   opened, one more second of the sample's clock each.
 - Nothing of the popup is drawn for a pointer over a switch or a row (the renderer's hover face is a button's only,
   and a press has none on a switch), so the pointer is all a viewer sees of it. A pointer over one of its two buttons
-  gives it its hover face, gliding there and back as the popup glides it (v0.6.26, audit-apng M8: `messages._face_glides`
+  gives it its hover face, gliding there and back as the popup glides it (v0.6.26: `messages._face_glides`
   - from what it showed, in `motion.face_length`, on brand's curve), even as it only passes over on its way to a switch.
 - A press on a row's switch only fades the switch (PopupModel.begin: busy) while the control layer's answer is
   awaited; the answer (PopupModel.apply_outcome) changes the row and the switch then glides, knob and track, in
@@ -52,7 +52,8 @@ class PopupFrames:
         from codex_auto_resume.ui import popup as tray_popup
         from codex_auto_resume.ui.popup.motion import glide_amount
         self.shots, self.tray, self.glide_amount = shots, tray_popup, glide_amount
-        self.strings = interface.STRINGS[locale]
+        with shots.shipped():
+            self.strings = interface.STRINGS[locale]
         self.locale = tray_popup.locale_of(self.strings)
         self.scale = scale
         self.design = design or brand.DEFAULT_DESIGN
@@ -93,7 +94,7 @@ class PopupFrames:
             for row in key[1]:
                 model.begin(model.action_for(("check", tasks[row - 1])))
                 vm = model.view(now)
-            with shots.pinned_face():           # the stills' face (make_screenshots.pinned_face, F1)
+            with shots.pinned_face():           # the stills' face (make_screenshots.pinned_face
                 self._views[key] = (vm, self.renderer.layout(vm, self.scale, self.locale), tasks)
         vm, plan, _tasks = self._views[key]
         return vm, plan
@@ -189,7 +190,7 @@ class PopupFrames:
         light = self.tray.halo(vm["light"], moment, moment, design=self.design)
         # `pointer` is in this picture's own pixels, and the picture is laid `below` its place while it rises
         # (make_motion.make, its popup layer): the rise is already out of it, as the product hit-tests in the risen window's
-        # own coordinates. Taken out again, a pointer at a button's top was missed for the opening's 160 ms (audit4 F3).
+        # own coordinates. Taken out again, a pointer at a button's top was missed for the opening's 160 ms.
         hover = self.hovered(pointer)
         faces = self.faces(plan, hover, frame.t)
         with self.shots.pinned_face():

@@ -1,6 +1,8 @@
 //! Exercise the real backend's discovery-to-lock boundary on a scratch engine and synthetic
 //! Restart Manager answers. Only --version and queue --help can run here. No real Codex home.
 
+#[path = "support/bystander.rs"]
+mod bystander;
 #[path = "support/desktop.rs"]
 mod desktop;
 #[path = "support/lock_age.rs"]
@@ -143,10 +145,8 @@ fn main() {
     stand.set_lock(&lock, vec![(23, 150)]);
     assert_eq!(backend.loaded(THREAD, &mixed).unwrap(), "unknown");
     assert_eq!(backend.served_elsewhere, vec![updated.to_string()]);
-    let Some(car_machine::json::Value::Object(layout)) = backend.layout.as_deref() else {
-        panic!("missing layout")
-    };
-    assert_eq!(layout.get("database_holders"), Some(&2.into()));
+    let layout = backend.layout.as_ref().expect("missing layout");
+    assert_eq!(layout.database_holders, Some(2));
     drop(backend);
     // The exec-server a restart left, alone, with nobody seen holding the databases: paired and not proven. The conversation
     // is loaded only where that very process holds its lock, so the app-server that comes next is never mistaken for it.
@@ -185,6 +185,7 @@ fn main() {
         );
     }
     let result = std::panic::catch_unwind(|| {
+        bystander::check(&scratch, &path, &updated);
         two_mains::check(&scratch, &path, &updated);
         parent::without_outside_proof(&scratch, &path, &updated);
         outside::refreshed_descendants(&scratch, &path, &updated);

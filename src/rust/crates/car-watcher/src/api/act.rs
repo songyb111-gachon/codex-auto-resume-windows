@@ -78,7 +78,7 @@ impl Watcher {
                 answer(true)
             }
             Act::NoticeComplete(fields) => {
-                // `notifier.complete(notice, shown is True)`; the host posts it on a worker thread (PowerShell runs).
+                // `notifier.complete(notice, shown is True)`; the host posts it on a worker thread.
                 let id = fields.get("id").cloned().unwrap_or(Value::Null);
                 match self.events.take_posted(&id) {
                     Some(notice) => {
@@ -218,7 +218,10 @@ impl Watcher {
                 (Some(control), Some(paths)) => {
                     let uri = fields.get("uri").cloned().unwrap_or(Value::Null);
                     let word = crate::surface::activate(self, &control, &paths, &uri);
-                    if matches!(word.as_str(), "cancelled" | "already_finished") {
+                    if matches!(
+                        word.as_str(),
+                        "cancelled" | "withdrawing" | "already_finished"
+                    ) {
                         self.refresh_after_action(&control, true);
                     }
                     let mut map = Map::new();

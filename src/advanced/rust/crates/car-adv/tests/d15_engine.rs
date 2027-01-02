@@ -1,8 +1,8 @@
-//! D15 (seat d15a): a panic stands for the Python exception the v0.6.26 reference would have raised at the same place,
+//! A panic stands for the Python exception the v0.6.26 reference would have raised at the same place,
 //! so the advanced engine's update check, wake timer and window anchor catch it in the span the reference's `except`
 //! covers and do what that arm does. Above all, the flag each one sets before its thread starts is cleared after a
-//! panic too: before this seat one panic left `running` (update check, anchor) or `watching` (wake timer) set, and the
-//! capability never ran again until the watcher restarted (D15-PANIC-PLAN 3.2, REVRACE-FINDINGS F4).
+//! panic too: before, one panic left `running` (update check, anchor) or `watching` (wake timer) set, and the
+//! capability never ran again until the watcher restarted.
 //!
 //! Each case forces the panic through a seam the code already takes (the check `run`, the thread `start`/`begin`, the
 //! `Timer`, a harness's request) and runs the code's own thread as the product does: on a thread of its own, joined.
@@ -17,12 +17,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use car_adv::capabilities::{Raised, Said, Spoke};
+use car_adv::capabilities::{Raised, Reply};
 use car_adv::engine::anchor::{Communicate, RequestBackend, UsageSession, WindowAnchor};
 use car_adv::engine::updatecheck::{self, IdleUpdateCheck};
 use car_adv::engine::wake::{Timer, WakeForReset};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, HookFailed, ReadFailed, View};
+use car_policy::plug::{Answer, Errand, HookFailed, Read, SessionSettings, View};
 
 use common::{Case, Script, lock};
 
@@ -59,20 +61,19 @@ fn case(home: &std::path::Path, capability: &str, armed: &[&str], setup: &str) -
 struct Quiet;
 
 impl View for Quiet {
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        let mut settings = Map::new();
-        settings.insert("enabled".into(), Value::Bool(true));
-        Ok(Value::Object(settings))
+    fn read_settings(&self) -> Read<SessionSettings> {
+        let settings = Map::from([("enabled".into(), Value::Bool(true))]);
+        Ok(SessionSettings::from_value(Value::Object(settings)))
     }
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
         Ok(Vec::new())
     }
 }
 
 /// The errand a tick answered, or None for anything else.
-fn errand_of(spoke: Spoke) -> Option<Box<dyn Errand>> {
-    match spoke {
-        Ok(Said::Errand(errand)) => Some(errand),
+fn errand_of(reply: Reply<Box<dyn Errand>>) -> Option<Box<dyn Errand>> {
+    match reply {
+        Ok(Answer::Is(errand)) => Some(errand),
         _ => None,
     }
 }
@@ -366,7 +367,7 @@ enum Begun {
     Panics,
 }
 
-/// window_anchor from a reset seen gone by through two idle reads to its request (fix72's path, no core store), the
+/// window_anchor from a reset seen gone by through two idle reads to its request (no core store), the
 /// request ending as `ends` says and its waiting thread begun as `begun` says. The case's log, every line said.
 fn anchor_through_its_request(
     name: &str,

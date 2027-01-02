@@ -1,17 +1,19 @@
 //! The edition's own continuations, and the conversations kept going (`state/continuations.py`).
 
 mod pending;
-use car_machine::json::Value;
+use car_machine::{json::Value, scalar::scalar_text};
 use pending::cancel_pending;
 pub(super) use pending::option_changed;
 use pending::{allowed, finish};
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::py;
 use super::schema::CONTINUATION_CAPABILITIES;
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, string};
+use super::unlaunched::{Kind, left, withdraw};
 use crate::vocabulary::{
     ContinuationKind, ContinuationReason, KeepReason, KeepState, RecordState, Refusal,
 };
@@ -86,14 +88,14 @@ impl AdvancedState {
     /// `add_continuation(key, capability, kind, thread_id, words, ordinal=..., chain=1, at=None)`: false where
     /// that turn was answered already.
     #[allow(clippy::too_many_arguments)]
-    pub fn add_continuation(
+    pub fn add_continuation<'a>(
         &self,
         key: &Value,
         capability: &Value,
         kind: &Value,
         thread_id: &Value,
         words: &Value,
-        ordinal: &Value,
+        origin: impl Into<super::origin::Origin<'a>>,
         chain: &Value,
         at: &Value,
     ) -> Result<bool> {
@@ -102,6 +104,8 @@ impl AdvancedState {
         let kind = py::closed(kind, ContinuationKind::ALL, "kind")?;
         py::thread(thread_id)?;
         words_of(words)?;
+        let origin = origin.into();
+        let ordinal = origin.ordinal;
         ordinal_chain(ordinal, chain)?;
         let now = self.now(at)?;
         self.writing(|connection| {
@@ -129,6 +133,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
+            origin.save(connection, &scalar_text(capability), &scalar_text(key))?;
             Ok(true)
         })
     }
@@ -136,13 +141,13 @@ impl AdvancedState {
     /// `add_held_continuation(key, capability, kind, thread_id, ordinal=..., chain=1, at=None)`: one kept waiting
     /// with no words of its own.
     #[allow(clippy::too_many_arguments)]
-    pub fn add_held_continuation(
+    pub fn add_held_continuation<'a>(
         &self,
         key: &Value,
         capability: &Value,
         kind: &Value,
         thread_id: &Value,
-        ordinal: &Value,
+        origin: impl Into<super::origin::Origin<'a>>,
         chain: &Value,
         at: &Value,
     ) -> Result<bool> {
@@ -150,6 +155,8 @@ impl AdvancedState {
         capability_of(capability)?;
         let kind = py::closed(kind, ContinuationKind::ALL, "kind")?;
         py::thread(thread_id)?;
+        let origin = origin.into();
+        let ordinal = origin.ordinal;
         ordinal_chain(ordinal, chain)?;
         let now = self.now(at)?;
         self.writing(|connection| {
@@ -176,6 +183,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
+            origin.save(connection, &scalar_text(capability), &scalar_text(key))?;
             Ok(true)
         })
     }
@@ -307,14 +315,20 @@ impl AdvancedState {
             if !matches!(sql::get(&row, "finished_at"), Value::Null) {
                 return Ok(None);
             }
-            let movement = py::py_str(movement);
+            let movement = car_machine::scalar::scalar_text(movement);
+            if self.of_another(connection, record_id, &movement)? {
+                return Ok(None);
+            }
+            // Clearing the words is also the receipt: a replayed move costs nothing, and one whose send was never written
+            // down is counted by the first move that says it had left.
+            if matches!(movement.as_str(), "sent" | "delivered" | "unproven" | "handed_over")
+                && py::is_word(sql::get(&row, "capability"), &[KEEP_GOING])
+                && !matches!(sql::get(&row, "words"), Value::Null)
+            {
+                Self::use_one(connection, sql::get(&row, "thread_id"), now)?;
+            }
             if movement == "sent" {
-                // Clearing the words is also the receipt. Replaying the move costs nothing.
-                if py::is_word(sql::get(&row, "capability"), &[KEEP_GOING])
-                    && !matches!(sql::get(&row, "words"), Value::Null)
-                {
-                    Self::use_one(connection, sql::get(&row, "thread_id"), now)?;
-                }
+                left(connection, Kind::Continuation, record_id)?;
                 sql::exec(
                     connection,
                     "UPDATE continuations SET words=NULL WHERE record_id=?",
@@ -328,11 +342,11 @@ impl AdvancedState {
                     )?;
                 }
             } else if movement == "released" || movement == "not_started" {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), record_id.clone(), string(RecordState::InFlight.as_str())],
-                )?;
+                if sql::get(&row, "words") == &car_machine::json::NULL
+                    || self.hand_back(connection, record_id, now, movement == "released")? == Back::No
+                {
+                    return Ok(None);
+                }
                 sql::exec(
                     connection,
                     "UPDATE continuations SET launching_at=NULL WHERE record_id=?",
@@ -423,6 +437,16 @@ impl AdvancedState {
             let Some(connection) = connection else {
                 return Ok(0);
             };
+            withdraw(
+                connection,
+                Kind::Continuation,
+                &clauses
+                    .join(" AND ")
+                    .replacen("c.state=?", "1", 1)
+                    .replace("n.", "m."),
+                &values[1..],
+                reason,
+            )?;
             finish(connection, &clauses.join(" AND "), &values, reason, now)
         })
     }
@@ -441,45 +465,45 @@ impl AdvancedState {
             .collect())
     }
 
-    /// `release_unlaunched_continuations(after, at=None)`.
-    pub fn release_unlaunched_continuations(&self, after: &Value, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| match connection {
-            None => Ok(0),
-            Some(connection) => release_unlaunched(connection, now, after),
-        })
-    }
-
     // ------------------------------------------------------------------ keep going
     /// `keep_going(thread_id=None)`: one conversation's row (or None), or with no `thread_id` every row.
     pub fn keep_going(&self, thread_id: &Value) -> Result<Value> {
+        if matches!(thread_id, Value::Null) {
+            Ok(Value::Array(
+                self.kept_threads()?
+                    .into_iter()
+                    .map(Value::Object)
+                    .collect(),
+            ))
+        } else {
+            Ok(self
+                .kept_thread(thread_id)?
+                .map_or(Value::Null, Value::Object))
+        }
+    }
+
+    pub fn kept_thread(&self, thread_id: &Value) -> Result<Option<Row>> {
         self.read(|connection| {
             let Some(connection) = connection else {
-                return Ok(if matches!(thread_id, Value::Null) {
-                    Value::Array(Vec::new())
-                } else {
-                    Value::Null
-                });
+                return Ok(None);
             };
-            if !matches!(thread_id, Value::Null) {
-                let thread = py::word(py::thread(thread_id)?);
-                let row = sql::one(
-                    connection,
-                    "SELECT * FROM keep_going WHERE thread_id=?",
-                    &[thread],
-                )?;
-                return Ok(row.map_or(Value::Null, Value::Object));
-            }
-            Ok(Value::Array(
-                sql::all(
-                    connection,
-                    "SELECT * FROM keep_going ORDER BY armed_at DESC, thread_id",
-                    &[],
-                )?
-                .into_iter()
-                .map(Value::Object)
-                .collect(),
-            ))
+            let thread = py::word(py::thread(thread_id)?);
+            sql::one(
+                connection,
+                "SELECT * FROM keep_going WHERE thread_id=?",
+                &[thread],
+            )
+        })
+    }
+
+    pub fn kept_threads(&self) -> Result<Vec<Row>> {
+        self.read(|connection| match connection {
+            None => Ok(Vec::new()),
+            Some(connection) => sql::all(
+                connection,
+                "SELECT * FROM keep_going ORDER BY armed_at DESC, thread_id",
+                &[],
+            ),
         })
     }
 
@@ -547,6 +571,18 @@ impl AdvancedState {
                 thread_id.clone(),
             ],
         )?;
+        if spent {
+            // Decided on while the last one was not known to have gone: past the number the person chose.
+            let last = "n.capability='keep_going' AND n.thread_id=? AND c.state='waiting'";
+            let thread = std::slice::from_ref(thread_id);
+            finish(
+                connection,
+                last,
+                thread,
+                ContinuationReason::ChainSpent.as_str(),
+                now,
+            )?;
+        }
         Ok(true)
     }
 
@@ -597,6 +633,11 @@ pub fn prune(connection: &Connection, now: f64, max_age: f64, limit: i64) -> Res
     }
     sql::exec(
         connection,
+        "DELETE FROM options WHERE choice GLOB 'home:*' AND capability IN ('empty_response','keep_going','subagent_parent','usage_wrap_up','usage_pause') AND NOT EXISTS (SELECT 1 FROM continuations WHERE answer_id=substr(choice,6,64))",
+        &[],
+    )?;
+    sql::exec(
+        connection,
         "DELETE FROM keep_going WHERE state=? AND finished_at < ?",
         &[string(KeepState::Done.as_str()), float(old)],
     )?;
@@ -619,6 +660,13 @@ pub fn end_pending(
     if ended.is_empty() {
         return Ok(());
     }
+    withdraw(
+        connection,
+        Kind::Continuation,
+        &format!("m.capability IN ({})", sql::marks(ended.len())),
+        &ended,
+        ContinuationReason::TurnedOff.as_str(),
+    )?;
     let mut parameters = ended.clone();
     parameters.push(string(RecordState::Waiting.as_str()));
     let filter = format!(
@@ -649,29 +697,4 @@ pub fn end_pending(
         )?;
     }
     Ok(())
-}
-
-/// `release_unlaunched(connection, now, after)`: every continuation claimed `after` seconds ago or more whose launch
-/// never began, handed back; how many.
-pub fn release_unlaunched(connection: &Connection, now: f64, after: &Value) -> Result<i64> {
-    let after = py::minus_operand(after)?;
-    let keys = sql::tuples(
-        connection,
-        "SELECT c.record_id FROM continuations n JOIN records c ON c.record_id = n.record_id WHERE n.finished_at IS NULL \
-         AND n.launching_at IS NULL AND n.words IS NOT NULL AND c.state=? AND c.claimed_at IS NOT NULL \
-         AND c.claimed_at <= ?",
-        &[string(RecordState::InFlight.as_str()), float(now - after)],
-    )?;
-    for key in &keys {
-        sql::exec(
-            connection,
-            "UPDATE records SET state=? WHERE record_id=? AND state=?",
-            &[
-                string(RecordState::Waiting.as_str()),
-                key[0].clone(),
-                string(RecordState::InFlight.as_str()),
-            ],
-        )?;
-    }
-    Ok(keys.len() as i64)
 }

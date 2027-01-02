@@ -2,15 +2,15 @@
 //! its STA and the window. No persistent taskbar or registration changes.
 use super::{Colour, Drawn, Pixels, access::Access, frame::Room, window::Window};
 use std::rc::Rc;
-use windows::Win32::Foundation::POINT;
+
 use windows::Win32::Graphics::Gdi::{
     COLOR_BTNFACE, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW,
     COLOR_WINDOWFRAME, COLOR_WINDOWTEXT, GetSysColor,
 };
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, MB_ICONERROR, MB_OK, MessageBoxW, SPI_GETCLIENTAREAANIMATION,
-    SystemParametersInfoW, WM_DESTROY, WM_GETOBJECT,
+    MB_ICONERROR, MB_OK, MessageBoxW, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    WM_DESTROY, WM_GETOBJECT,
 };
 use windows::core::{BOOL, HSTRING};
 
@@ -42,9 +42,7 @@ pub fn pointer() -> Pixels {
     if let Some(look) = super::elsewhere::look() {
         return Pixels::new(look.pointer.0, look.pointer.1, 1, 1);
     }
-    let mut point = POINT::default();
-    // SAFETY: stack storage for one screen coordinate.
-    let _ = unsafe { GetCursorPos(&mut point) };
+    let point = crate::win::window::cursor().unwrap_or_else(|point| point);
     Pixels::new(point.x, point.y, 1, 1)
 }
 
@@ -142,7 +140,7 @@ pub fn outside(arguments: &str) -> bool {
         return false;
     }
     outside_result(shell(path, arguments, dir), || {
-        wmi(path, arguments, dir).unwrap_or(false)
+        crate::wmi::dashboard(path, arguments, dir)
     })
 }
 
@@ -165,78 +163,6 @@ fn outside_result(desktop: windows::core::Result<bool>, fallback: impl FnOnce() 
             false
         }
         Err(_) => fallback(),
-    }
-}
-
-// HostApp.WmiRun, only for the local window when the desktop Shell is unavailable.
-fn wmi(path: &str, args: &str, dir: &str) -> windows::core::Result<bool> {
-    use windows::Win32::System::{
-        Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
-        Variant::VARIANT,
-        Wmi::{IWbemLocator, WBEM_FLAG_RETURN_WBEM_COMPLETE, WbemLocator},
-    };
-    use windows::core::{BSTR, Error, IUnknown, Interface, w};
-    let _apartment = super::Apartment::enter()
-        .map_err(|e| Error::from_hresult(windows::core::HRESULT(e.code)))?;
-    let line = format!("{} {args}", crate::cmdline::quote_argument(path));
-    let empty = BSTR::new();
-    let flags = WBEM_FLAG_RETURN_WBEM_COMPLETE;
-    // SAFETY: COM objects never leave this apartment. Each synchronous call
-    // borrows its arguments and writes into a separate, initialized out slot.
-    unsafe {
-        let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;
-        let services = locator.ConnectServer(
-            &BSTR::from(r"ROOT\CIMV2"),
-            &empty,
-            &empty,
-            &empty,
-            0,
-            &empty,
-            None,
-        )?;
-        let process = BSTR::from("Win32_Process");
-        let mut class = None;
-        services.GetObject(&process, flags, None, Some(&mut class), None)?;
-        let mut signature = None;
-        let mut output = None;
-        class
-            .ok_or_else(Error::empty)?
-            .GetMethod(w!("Create"), 0, &mut signature, &mut output)?;
-        let input = signature.ok_or_else(Error::empty)?.SpawnInstance(0)?;
-        let mut startup = None;
-        services.GetObject(
-            &BSTR::from("Win32_ProcessStartup"),
-            flags,
-            None,
-            Some(&mut startup),
-            None,
-        )?;
-        let show = startup.ok_or_else(Error::empty)?.SpawnInstance(0)?;
-        show.Put(w!("ShowWindow"), 0, &VARIANT::from(1i32), 0)?;
-        input.Put(w!("CommandLine"), 0, &VARIANT::from(line.as_str()), 0)?;
-        input.Put(w!("CurrentDirectory"), 0, &VARIANT::from(dir), 0)?;
-        input.Put(
-            w!("ProcessStartupInformation"),
-            0,
-            &VARIANT::from(show.cast::<IUnknown>()?),
-            0,
-        )?;
-        let mut result = None;
-        services.ExecMethod(
-            &process,
-            &BSTR::from("Create"),
-            flags,
-            None,
-            &input,
-            Some(&mut result),
-            None,
-        )?;
-        let result = result.ok_or_else(Error::empty)?;
-        let mut status = VARIANT::default();
-        let mut pid = VARIANT::default();
-        result.Get(w!("ReturnValue"), 0, &mut status, None, None)?;
-        result.Get(w!("ProcessId"), 0, &mut pid, None, None)?;
-        Ok(i32::try_from(&status)? == 0 && i32::try_from(&pid)? > 0)
     }
 }
 

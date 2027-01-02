@@ -1,4 +1,4 @@
-"""NU13's two wire differences, explained exactly (seat nud; NU11-13-DESIGN 3.2 and 3.4, intended.json
+"""Two compatibility changes on the wire (intended.json
 `NU13-status-local-*` and `NU13-meaning-compatible-*`).
 
 The beta adds to every view of the Codex compatibility (the `compat` block of `status` over the bridge and the MCP
@@ -14,49 +14,49 @@ JSON string, JSON in that again) and in both of Python's ASCII spellings, with e
 `settle(test, label, reference, rust)` is the caller's one line: an explained difference goes through `intended.held`
 under `<label> [nu13]` as the entry says, and returns True; anything else returns False.
 
-Seat catjson (the maintainer, 2026-12-09: one source per language, the JSON catalogs) moved into every catalog the four
+To keep one source per language, each JSON catalog now includes the four
 words car-words' beta.rs had held (`MOVED`, gen_catalogs.MOVED). A stream that carries a whole catalog carries them as
-it carries NU13's eight keys, so `explain` takes them out the same way and counts them apart (`moved_words`); `settle`
-judges that count under `<label> [catjson]` (intended.json `catjson-moved-words-*`), and NU13's own three under
+it carries the beta's eight keys, so `explain` removes and counts them separately (`moved_words`); `settle`
+judges that count under `<label> [catjson]` (intended.json `catjson-moved-words-*`), and the beta's three under
 `<label> [nu13]` as before, each only where it is not nothing.
 
-Seat setupsmall (v0.6.27-beta.4, the maintainer's decision 6 of 2026-12-10) added three words to every catalog for the
+v0.6.27-beta.4 added three words to every catalog for the
 installer window alone (`SETUP`, gen_catalogs.SETUP_WORDS): the uninstall's wait on Codex as a step, and the Finish page's
 sentence for a plugin left registered. The core never says them; a stream that carries a whole catalog carries them, and
 `take_out` takes them out as it takes the moved words, each exactly as it stands in this checkout's catalogs, counted apart
-(`setup_words`). Seat gate1fix (gate 1, 2026-12-11): that count is judged as the moved words' is, under `<label> [setup]`
-(intended.json `setup-words-*`, the maintainer's decisions 6 and 7 of 2026-12-10), where it used to be dropped unjudged.
+(`setup_words`). That count is judged as the moved words' is, under `<label> [setup]`
+(intended.json `setup-words-*`), where it used to be dropped unjudged.
 
-Seat makerword (the maintainer, 2026-12-10: "제작자" -> "관리자" wherever Korean text means the maintainer) changed one more
+Using "관리자" for "제작자" wherever Korean text means the maintainer changed one more
 catalog value, `MAKER` (compat.meaning.CHECKED, in Korean only). `take_out` puts the tag's value back where ours stands, as it
 does for the Compatible sentence, counted apart (`maker_sentence`); `settle` judges that count under `<label> [makerword]`
 (intended.json `makerword-checked-*`).
 
-Seat hist76 (v0.6.27-beta.8, DECISIONS.md "Discussion #76 goes into beta.8") added six words to every catalog for History's
+v0.6.27-beta.8 (Discussion #76) added six words to every catalog for History's
 filter row alone (`HISTORY`, gen_catalogs.HISTORY_WORDS). The core never says them either; `take_out` takes them out as it
 takes the installer's, counted apart (`history_words`), and `judge` judges that count under `<label> [hist76]` (intended.json
-`hist76-words-*`). Seat histrange (the maintainer 2026-12-15, History's date filter takes a chosen span or range) added seven
+`hist76-words-*`). Support for a chosen span or range added seven
 more to the same row - Last..., Date range..., their inputs' names, the days unit and the refusal of a first day after the
 last - counted with them.
 
-Seat logs76 (v0.6.27-beta.8, Discussion #76) added one word to every catalog, a feature card's View logs... button
+v0.6.27-beta.8 (Discussion #76) added one word to every catalog, a feature card's View logs... button
 (`LOGS76`, gen_catalogs.LOGS76_WORDS). A stream that carries a whole catalog carries it; `take_out` takes it out as it takes
 the installer's words, counted apart (`logs76_words`), and `judge` judges that count under `<label> [logs76]` (intended.json
 `logs76-words-*`).
 
-Seat memnow (v0.6.27, the maintainer 2026-12-16) added one word to every catalog, Diagnostics' row for the watcher's memory
+v0.6.27 added one word to every catalog, Diagnostics' row for the watcher's memory
 now (`MEMNOW`, gen_catalogs.MEMNOW_WORDS). A stream that carries a whole catalog carries it; `take_out` takes it out as it
 takes View logs, counted apart (`memnow_words`), and `judge` judges that count under `<label> [memnow]` (intended.json
-`memnow-words-*`, DECISIONS.md "Diagnostics shows the watcher's memory now beside its peak").
+`memnow-words-*`).
 
-Seat resetname (v0.6.28, the maintainer 2026-12-20: "공식 명칭대로 해줘") changed one value in every catalog, the sentence shown
+v0.6.28 changed one value in every catalog, the sentence shown
 where a weekly limit is used up (`WEEKLY`, usage.weekly_credit): it calls Codex's saved
 usage-limit reset by its official name. `take_out` puts the tag's value back where ours stands, as it does for the Checked
 sentence, counted apart (`weekly_sentence`), and `judge` judges that count under `<label> [resetname]` (intended.json
-`resetname-weekly-*`, DECISIONS.md "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)").
+`resetname-weekly-*`).
 A value changed in place moves no count, so `settle_counts` has none of it.
 
-Seat l10n (v0.6.29) changed values in place all over the catalogs: ten reviewers read every translation whole, and the
+v0.6.29 changed values in place all over the catalogs: ten reviewers read every translation whole, and the
 English sentences were held against the code. A person meets those sentences filled and placed, in streams that carry no key,
 so no reader of streams could put them back. Instead the reference SPEAKS them: `reference.package` is the tag's tree
 with exactly the values of `reviewed()` written over the tag's (`speak`), every key, the order and every other value the
@@ -67,9 +67,9 @@ those Rust carries (intended.json `l10n-reviewed-words`), so one wrong sentence 
 `put_back_reviewed` is left for one use: the digest of a whole stream (diffs_bridge) is taken with the tag's words on
 both sides, so the entry that holds it is moved by no sentence.
 
-`settle_counts(test, label, pairs)` (seat gate1fix) is for an answer that counts a catalog's words rather than carrying
+`settle_counts(test, label, pairs)` is for an answer that counts a catalog's words rather than carrying
 them (the popup's `words.vocabulary`, the tray's `set_strings`): each Rust count must be the reference's plus exactly this
-checkout's added words (NU13's, the moved and the installer's), judged under the same three labels.
+checkout's added words (the beta's, moved and installer words), judged under the same three labels.
 """
 from __future__ import annotations
 
@@ -80,40 +80,40 @@ from pathlib import Path
 import re
 import sys
 
-from rustdiff.gen_catalogs import AGENT_WORDS, READ_WORDS, SORT_WORDS as SORT
+from rustdiff.gen_catalogs import AGENT_WORDS, LONG_HISTORY, MESSAGE_WORDS, READ_WORDS, SORT_WORDS as SORT
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
          "compat.route.queue", "compat.route.app_server", "compat.route.meaning")
 CHANGED = "compat.meaning.COMPATIBLE"
-# Seat makerword: the Korean "maintainer" in the Checked sentence (the one other value a catalog changed).
+# The Korean "maintainer" in the Checked sentence (the one other value a catalog changed).
 MAKER = "compat.meaning.CHECKED"
-# Seat resetname: the saved usage-limit reset by its official name, in every catalog.
+# The saved usage-limit reset by its official name, in every catalog.
 WEEKLY = "usage.weekly_credit"
-# Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
+# The betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
-# Seat setupsmall: the installer window's words of decision 6 (gen_catalogs.SETUP_WORDS).
+# The installer window's words of decision 6 (gen_catalogs.SETUP_WORDS).
 SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left",
-         # seat setupfive: the Options page's line for a reinstall over kept advanced choices
+         # The Options page's line for a reinstall over kept advanced choices
          "installer.options.advanced_help_kept",
-         # seat inst (v0.6.28, issue #80): the Finish page names a program a security program may have taken
+         # v0.6.28 (issue #80): the Finish page names a program a security program may have taken
          "installer.done.blocked",
          # v0.6.30: an install held back by unsaved settings, said by the Dashboard.
          "installer.done.unsaved",
          "dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")
-# Seat hist76: History's filter row (gen_catalogs.HISTORY_WORDS).
+# History's filter row (gen_catalogs.HISTORY_WORDS).
 HISTORY = ("history.filter.all_conversations", "history.filter.all_kinds", "history.filter.all_outcomes",
            "history.filter.clear", "history.filter.day", "history.filter.none",
-           # seat histrange (the maintainer 2026-12-15): the date filter's period of the person's own
+           # The date filter's period of the person's own
            "history.filter.apply", "history.filter.count", "history.filter.custom", "history.filter.days",
            "history.filter.from", "history.filter.last", "history.filter.last_days", "history.filter.last_days_one",
            "history.filter.last_hours", "history.filter.last_hours_one", "history.filter.period", "history.filter.range",
            "history.filter.range_refused", "history.filter.to")
-# Seat logs76: a feature card's View logs... (gen_catalogs.LOGS76_WORDS).
+# A feature card's View logs... (gen_catalogs.LOGS76_WORDS).
 LOGS76 = ("logs.view",)
-# Seat memnow: Diagnostics' Current memory row (gen_catalogs.MEMNOW_WORDS).
+# Diagnostics' Current memory row (gen_catalogs.MEMNOW_WORDS).
 MEMNOW = ("diag.memory_now",)
 LEVELS = (3, 2, 1, 0)
 SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
@@ -129,9 +129,8 @@ def tag_pairs() -> dict:
     global _TAG_PAIRS
     if _TAG_PAIRS is None:
         sys.path[:0] = [str(ROOT / "tests")]
-        import released
         from rustdiff import reference
-        tagged = released.package(reference.TAG) / "codex_auto_resume" / "locales"
+        tagged = reference.raw() / "codex_auto_resume" / "locales"
         _TAG_PAIRS = {each.stem: (json.loads((LOCALES / each.name).read_text(encoding="utf-8")),
                                   json.loads(each.read_text(encoding="utf-8"))) for each in sorted(tagged.glob("*.json"))}
     return _TAG_PAIRS
@@ -214,7 +213,7 @@ def text_of(value) -> str:
 
 
 def explain(reference, rust):
-    """What Rust's text has beyond the reference's, where that is the two differences (and seat catjson's moved words)
+    """What Rust's text has beyond the reference's, where that is the two differences (and moved words)
     and nothing else: a summary (`local`: the states of the `local` objects in order, `catalog_entries`: the amended
     keys taken out, `compatible_sentence`: the extended value put back, `moved_words`: the MOVED keys taken out), else
     None."""
@@ -228,7 +227,7 @@ def explain(reference, rust):
 
 
 def take_out(got: str, want=None) -> tuple[str, dict]:
-    """`got` with NU13's pieces and the moved words taken out, and the summary `explain` gives of them. With `want` (the
+    """`got` with the beta's pieces and the moved words removed, plus their `explain` summary. With `want` (the
     reference's text) the extended value is put back only where the reference has the tag's; without it (a stream whose
     reference answers otherwise, judged whole by an entry), wherever it stands."""
     states = []
@@ -239,11 +238,11 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
     pages = got.count("window.__CODEX_AUTO_RESUME_CATALOGS__=")
-    sorting = dict.fromkeys(SORT + AGENT_WORDS, 0)
+    sorting = dict.fromkeys(SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS, 0)
     reads = dict.fromkeys(READ_WORDS, 0)
     entries = compatible = moved = setup = maker = history = logs76 = memnow = weekly = 0
     for ours, old in pairs():
-        for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW + SORT + AGENT_WORDS + READ_WORDS:
+        for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW + SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS + READ_WORDS:
             value = ours.get(key)
             if value is None:
                 continue
@@ -272,7 +271,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                         logs76 += count
                                     elif key in READ_WORDS:
                                         reads[key] += count
-                                    elif key in SORT + AGENT_WORDS:
+                                    elif key in SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS:
                                         sorting[key] += count
                                     elif key in MEMNOW:
                                         memnow += count
@@ -296,7 +295,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                             logs76 += count
                                         elif key in READ_WORDS:
                                             reads[key] += count
-                                        elif key in SORT + AGENT_WORDS:
+                                        elif key in SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS:
                                             sorting[key] += count
                                         elif key in MEMNOW:
                                             memnow += count
@@ -380,7 +379,7 @@ def put_back(ours: dict, old: dict, key: str, want, box: list) -> int:
 
 
 def settle_stream(test, label: str, rust: bytes) -> bytes:
-    """Seat b3int: Rust's side of a stream an intended entry judges whole (`<label>: stream`) with NU13's pieces and the
+    """Rust's side of a stream an intended entry judges whole (`<label>: stream`) with the beta's pieces and the
     moved words taken out, so the entry's digest holds what the entry is about; what was taken out is judged as
     `settle` judges it (`judge`'s labels), each where it is not nothing."""
     got, made = take_out(text_of(rust))
@@ -401,7 +400,7 @@ NO_WEEKLY = {"weekly_sentence": 0}
 
 
 def judge(test, label: str, made: dict) -> None:
-    """`made` (take_out's summary) through `intended.held`, each part that is not nothing under its own label: NU13's under
+    """`made` (take_out's summary) through `intended.held`, each nonempty part under its own label: the beta's under
     `<label> [nu13]`, the moved words' count under `[catjson]`, the installer's words' under `[setup]`, the Korean
     Checked sentence under `[makerword]`, History's filter words under `[hist76]` and the saved reset's sentence under
     `[resetname]`."""
@@ -423,7 +422,7 @@ def judge(test, label: str, made: dict) -> None:
 
 
 def added_per_catalog() -> dict | None:
-    """How many words each of this checkout's catalogs has beyond the tag's, by kind ({"catalog_entries": NU13's,
+    """Words added since the tag per catalog, by kind ({"catalog_entries": the beta's,
     "moved_words", "setup_words"}); None where a catalog has a key more that none of the three kinds names, lacks one of
     the tag's, or the languages do not all add the same (no count `settle_counts` can explain then)."""
     found = None
@@ -435,6 +434,8 @@ def added_per_catalog() -> dict | None:
                  "memnow_words": sum(key in MEMNOW for key in added),
                  "agent_words": sum(key in AGENT_WORDS for key in added),
                  "read_words": sum(key in READ_WORDS for key in added),
+                 "long_history": sum(key in LONG_HISTORY for key in added),
+                 "message_words": sum(key in MESSAGE_WORDS for key in added),
                  "sort_words": sum(key in SORT for key in added)}
         if sum(kinds.values()) != len(added) or any(key not in ours for key in old) or found not in (None, kinds):
             return None
@@ -443,9 +444,9 @@ def added_per_catalog() -> dict | None:
 
 
 def settle_counts(test, label: str, counts) -> bool:
-    """Seat gate1fix: an answer that counts a catalog's words (the popup's `vocabulary` size, the tray's `set_strings`).
+    """An answer that counts a catalog's words (the popup's `vocabulary` size, the tray's `set_strings`).
     `counts` is [(the reference's count, Rust's)]; True where every Rust count is the reference's plus exactly this
-    checkout's added words, judged as `judge` judges a stream (NU13's eight keys under `[nu13]`, the moved words under
+    checkout's added words, as `judge` checks a stream (the beta's eight keys under `[nu13]`, the moved words under
     `[catjson]`, the installer's under `[setup]`, each times the number of counts); False (nothing judged) otherwise."""
     kinds = added_per_catalog()
     if kinds is None or not counts:
@@ -464,7 +465,7 @@ def settle_counts(test, label: str, counts) -> bool:
 
 
 def settle(test, label: str, reference, rust) -> bool:
-    """True where the difference is NU13's (and catjson's, the installer's words' and makerword's) and `intended.held` has
+    """True if only beta, moved, installer and maintainer text differs and `intended.held` has
     judged it (it fails the test on a DIFFER): `judge`'s labels, each where it is not nothing."""
     made = explain(reference, rust)
     if made is None:

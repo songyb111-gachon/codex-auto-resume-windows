@@ -197,7 +197,7 @@ pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
             autocheck::reset();
             Ok(Value::Null)
         }
-        // W1: `tempfile.gettempdir()`, and the folder `tempfile.mkdtemp(prefix=...)` makes a folder in (made and removed).
+        // `tempfile.gettempdir()`, and the folder `tempfile.mkdtemp(prefix=...)` makes a folder in (made and removed).
         "ac.tempdir" => product::measuring::gettempdir()
             .map(|found| Value::from(found.to_string_lossy().into_owned()))
             .map_err(|_| Failure::new("OSError")),

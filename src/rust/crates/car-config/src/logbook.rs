@@ -12,12 +12,14 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::Mutex;
 
-use car_machine::pyfile;
+use car_machine::files;
 
+use car_machine::chars::is_space;
 use car_machine::domain::ids;
-use car_machine::json::Value;
-use car_machine::pytext::{is_space, py_str};
-use car_machine::pyval::{Py, hashable, text};
+use car_machine::json::{NULL, Value};
+use car_machine::lax::FaultKind;
+use car_machine::pyval::text;
+use car_machine::scalar::scalar_text;
 
 use crate::logbook_gen::{MESSAGES, SKIP_WORDS};
 
@@ -79,7 +81,7 @@ fn broken_down(seconds: i64, offset: i32) -> (i64, i64, i64, i64, i64, i64) {
 /// anything the system cannot say.
 pub fn format_local(timestamp: &Value, clock: &dyn Clock) -> String {
     let unknown = || "unknown-time".to_owned();
-    let Ok(x) = car_machine::pytext::to_float(timestamp) else {
+    let Ok(x) = car_machine::scalar::number_of(timestamp) else {
         return unknown();
     };
     let Some(seconds) = whole_seconds(x) else {
@@ -114,14 +116,32 @@ fn digit_detail(word: &str) -> bool {
     (1..=12).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// What the log says of one event, or why it cannot be said.
+pub type Line = Result<String, FaultKind>;
+
+/// A code, a reason or a detail is one word or number, never a list or an object.
+fn single(value: &Value) -> Result<(), FaultKind> {
+    match value {
+        Value::Array(_) | Value::Object(_) => Err(FaultKind::WrongKind),
+        _ => Ok(()),
+    }
+}
+
+/// The start of a line about a conversation: nothing where its id is none.
+fn about(thread_id: &Value) -> String {
+    text(thread_id)
+        .filter(|_| ids::is_uuid(thread_id))
+        .map_or_else(String::new, |thread| format!("thread {thread}: "))
+}
+
 fn safe_detail(detail: &Value) -> String {
     if matches!(detail, Value::Null) {
         return String::new();
     }
-    let shown = match detail {
-        Value::Array(_) | Value::Object(_) => return "?".to_owned(),
-        other => py_str(other),
-    };
+    if single(detail).is_err() {
+        return "?".to_owned();
+    }
+    let shown = scalar_text(detail);
     if hex_detail(&shown) || digit_detail(&shown) {
         shown
     } else {
@@ -183,18 +203,13 @@ pub fn render(
     reason: &Value,
     detail: &Value,
     clock: &dyn Clock,
-) -> Py<String> {
-    hashable(code)?;
-    hashable(reason)?;
-    let code_text = py_str(code);
+) -> Line {
+    single(code)?;
+    single(reason)?;
+    let code_text = scalar_text(code);
     let reason_text = text(reason);
-    let wanted = if matches!(reason, Value::Null) {
-        None
-    } else {
-        reason_text
-    };
-    let mut sentence = match template(&code_text, wanted) {
-        Some(found) if wanted.is_some() || matches!(reason, Value::Null) => found.to_owned(),
+    let mut sentence = match template(&code_text, reason_text) {
+        Some(found) if reason_text.is_some() || matches!(reason, Value::Null) => found.to_owned(),
         _ => {
             let general =
                 template(&code_text, None).map_or_else(|| code_text.clone(), str::to_owned);
@@ -225,11 +240,7 @@ pub fn render(
     ] {
         sentence = sentence.replace(name, value);
     }
-    let prefix = if ids::is_uuid(thread_id) {
-        format!("thread {}: ", py_str(thread_id))
-    } else {
-        String::new()
-    };
+    let prefix = about(thread_id);
     Ok(sentence
         .split('\n')
         .map(|line| format!("{prefix}{line}"))
@@ -245,28 +256,22 @@ fn kind_word(word: &str) -> bool {
 }
 
 /// `skipped(thread_id, turn_id, reason, kind)`: the one line for a failed turn not taken up.
-pub fn skipped(thread_id: &Value, turn_id: &Value, reason: &Value, kind: &Value) -> Py<String> {
-    hashable(reason)?;
+pub fn skipped(thread_id: &Value, turn_id: &Value, reason: &Value, kind: &Value) -> Line {
+    single(reason)?;
     let known = |word: &str| SKIP_WORDS.iter().any(|(code, _)| *code == word);
     let reason = match text(reason) {
         Some(word) if known(word) => word.to_owned(),
         _ if matches!(reason, Value::Null) => "unknown_conversation".to_owned(),
         _ => "other".to_owned(),
     };
-    let turn = if ids::is_uuid(turn_id) {
-        py_str(turn_id)
-    } else {
-        "?".to_owned()
-    };
+    let turn = text(turn_id)
+        .filter(|_| ids::is_uuid(turn_id))
+        .unwrap_or("?");
     let said = match text(kind) {
         Some(found) if kind_word(found) => format!("{reason}: {found}"),
         _ => reason.clone(),
     };
-    let prefix = if ids::is_uuid(thread_id) {
-        format!("thread {}: ", py_str(thread_id))
-    } else {
-        String::new()
-    };
+    let prefix = about(thread_id);
     let words = SKIP_WORDS
         .iter()
         .find(|(code, _)| *code == reason)
@@ -277,10 +282,10 @@ pub fn skipped(thread_id: &Value, turn_id: &Value, reason: &Value, kind: &Value)
 }
 
 /// `tail(path, count)`: the last `count` lines of a file, line ends dropped; none where it cannot be read. A line ends
-/// at `\r\n`, at `\n` or at a `\r` alone, as Python's universal newlines read one (PLAT-6: a log cut off after a `\r`
+/// at `\r\n`, at `\n` or at a `\r` alone, as Python's universal newlines read one (a log cut off after a `\r`
 /// and written on).
 pub fn tail(path: &Path, count: i64) -> Vec<String> {
-    let Ok(raw) = pyfile::read(path) else {
+    let Ok(raw) = files::read(path) else {
         return Vec::new();
     };
     let decoded = String::from_utf8_lossy(&raw)
@@ -342,9 +347,9 @@ fn skip_lines(text: &str) -> Vec<(String, String)> {
 /// `os.rename(from, to)`, as the rollover asks it.
 pub type Rename = fn(&Path, &Path) -> std::io::Result<()>;
 
-/// The log opened for appending (created where it is not), shared as Python's `open(..., "a")` shares.
+/// The log opened for appending (created where it is not), held as every file of ours is.
 fn append(path: &str) -> Option<File> {
-    pyfile::options().create(true).append(true).open(path).ok()
+    files::options().create(true).append(true).open(path).ok()
 }
 
 /// The rotating log: `logging.RotatingFileHandler` with `maxBytes=1_000_000`, `backupCount=5`, UTF-8, on Windows
@@ -355,7 +360,7 @@ pub struct Logbook {
     /// never for deleting, so nobody renames or deletes the log under it); closed and opened again by a rollover.
     stream: Mutex<Option<File>>,
     /// `os.rename` for the rollover: car-platform's `files::rename` where the binary hands it in
-    /// ([`Logbook::with_rename`]), else car-machine's std-only `pyfile::rename`.
+    /// ([`Logbook::with_rename`]), else car-machine's std-only `files::rename`.
     rename: Rename,
     mark: String,
     said: Option<Vec<(String, String)>>,
@@ -375,7 +380,7 @@ impl Logbook {
 
     /// A failed directory check leaves only the console mirror.
     pub fn checked(log_file: Option<&str>, mark: &str, state_codes: &[&str]) -> Logbook {
-        let log_file = log_file.filter(|path| pyfile::ordinary(Path::new(path), false));
+        let log_file = log_file.filter(|path| files::ordinary(Path::new(path), false));
         if let Some(parent) = log_file.and_then(|path| Path::new(path).parent()) {
             let _ = fs::create_dir_all(parent);
         }
@@ -383,7 +388,7 @@ impl Logbook {
         Logbook {
             file: log_file.unwrap_or_default().to_owned(),
             stream: Mutex::new(stream),
-            rename: |from, to| pyfile::rename(from, to),
+            rename: |from, to| files::rename(from, to),
             mark: mark.to_owned(),
             said: None,
             state_codes: state_codes.iter().map(|each| (*each).to_owned()).collect(),
@@ -425,7 +430,7 @@ impl Logbook {
     }
 
     /// The log and its backups each moved one place down, up to the first place that is free: only a full set drops its
-    /// oldest, and a rollover stopped half way has left a free place, so trying it again drops nothing more (PLAT-3).
+    /// oldest, and a rollover stopped half way has left a free place, so trying it again drops nothing more.
     fn move_down(&self) -> std::io::Result<()> {
         let place = |i: u32| match i {
             0 => self.file.clone(),
@@ -495,7 +500,7 @@ impl Logbook {
         if self.said.is_none() {
             let mut said = Vec::new();
             for path in [format!("{}.1", self.file), self.file.clone()] {
-                let Ok(mut stream) = pyfile::open(&path) else {
+                let Ok(mut stream) = files::open(&path) else {
                     continue;
                 };
                 let end = stream.seek(SeekFrom::End(0)).unwrap_or(0);
@@ -517,12 +522,12 @@ impl Logbook {
         code: &Value,
         detail: &Value,
         clock: &dyn Clock,
-    ) -> Py<()> {
+    ) -> Result<(), FaultKind> {
         if text(code) == Some(SKIPPED)
             && let Value::Array(parts) = detail
             && parts.len() == 3
         {
-            let key = (py_str(&parts[0]), py_str(&parts[1]));
+            let key = (scalar_text(&parts[0]), scalar_text(&parts[1]));
             if !self.already_said().contains(&key) {
                 self.already_said().push(key);
                 let line = skipped(thread_id, &parts[0], &parts[1], &parts[2])?;
@@ -535,18 +540,18 @@ impl Logbook {
         let (reason, detail) = if is_state {
             (
                 if text(detail).is_some() {
-                    detail.clone()
+                    detail
                 } else {
-                    Value::Null
+                    &NULL
                 },
-                Value::Null,
+                &NULL,
             )
         } else {
-            (Value::Null, detail.clone())
+            (&NULL, detail)
         };
-        for line in render(thread_id, code, &reason, &detail, clock)?.split('\n') {
+        for line in render(thread_id, code, reason, detail, clock)?.split('\n') {
             if !self.emit(line, clock) && text(code) == Some("reconciliation_unavailable") {
-                return Err("OSError");
+                return Err(FaultKind::Io);
             }
         }
         Ok(())

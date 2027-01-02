@@ -1,4 +1,4 @@
-//! `courier/resident.py` (seat S7.3b): the resident courier, `courier --serve` - the roles that stay while local_api or
+//! `courier/resident.py`: the resident courier, `courier --serve` - the roles that stay while local_api or
 //! telegram_remote stands on: the loopback API (`api`) and Telegram's long poll (`telegram`).
 //!
 //! It holds a mutex of its own ([`mutex`]), not the short-lived courier's, so a notice is never held behind a server and
@@ -13,6 +13,7 @@
 
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use car_config::Paths;
 use car_machine::json::Value;
@@ -36,9 +37,11 @@ pub const UNREADABLE: &str = "unreadable";
 
 /// This home's resident mutex's name: core's named mutex under a name of the resident's own.
 pub fn mutex_name(paths: &Paths) -> Option<String> {
-    car_platform::sync::Mutex::new(&format!("courier-resident\0{}", paths.state_dir), 0.0)
-        .ok()
-        .map(|mutex| mutex.name.clone())
+    mutex(paths, 0.0).map(into_name)
+}
+
+fn into_name(mut mutex: car_platform::sync::Mutex) -> String {
+    std::mem::take(&mut mutex.name)
 }
 
 /// `mutex(paths, timeout)`.
@@ -51,22 +54,35 @@ pub fn running(paths: &Paths) -> bool {
     mutex_name(paths).is_some_and(|name| car_platform::job::mutex_exists(&name))
 }
 
-/// How `Roles` waits for its poll's thread to end (`join(timeout=1)`'s looks): `std::thread::sleep` unless a harness
-/// set its own.
-static WAITER: std::sync::OnceLock<fn(std::time::Duration)> = std::sync::OnceLock::new();
+/// Only the harness has work to do while waiting for the poller.
+static WAITER: std::sync::OnceLock<fn(Duration)> = std::sync::OnceLock::new();
 
-/// **Test seam** (seat proxy5b4): how `Roles` waits between its looks at the poll's thread - a harness whose poller
+/// **Test seam**: how `Roles` waits between its looks at the poll's thread - a harness whose poller
 /// asks the caller's thread back (advserve's pipe) answers those asks there. Set once; the product never sets it.
-pub fn set_waiter(waiter: fn(std::time::Duration)) {
+pub fn set_waiter(waiter: fn(Duration)) {
     let _ = WAITER.set(waiter);
 }
 
-fn wait(duration: std::time::Duration) {
-    match WAITER.get() {
-        Some(waiter) => waiter(duration),
-        None => std::thread::sleep(duration),
+fn join_poll(thread: JoinHandle<()>, waiter: Option<fn(Duration)>) {
+    let finished = if let Some(answer) = waiter {
+        // The harness must serve the poller's callbacks while it waits.
+        let until = Instant::now() + Duration::from_secs(1);
+        while !thread.is_finished() && Instant::now() < until {
+            answer(Duration::from_millis(10));
+        }
+        thread.is_finished()
+    } else {
+        #[cfg(test)]
+        waits::WAITS.set(waits::WAITS.get() + 1);
+        car_platform::win::thread_ended(&thread, 1000)
+    };
+    if finished {
+        let _ = thread.join();
     }
 }
+
+#[cfg(test)]
+mod waits;
 
 /// A server the resident started (`api::Running`): its own addresses beyond 127.0.0.1, and `close`.
 pub trait Served: Send {
@@ -204,7 +220,7 @@ impl Roles {
             let stop = Stop::new();
             let (runtime, poller, held) = (self.runtime.clone(), self.poller.clone(), stop.clone());
             self.thread = car_machine::stack::try_spawn_deep("telegram", move || {
-                // D15: a panic ends the poll's thread alone; the next check starts it again.
+                // A panic ends the poll's thread alone; the next check starts it again.
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     poller(runtime, held)
                 }));
@@ -281,18 +297,12 @@ impl Roles {
         }
         if let Some(thread) = self.thread.take() {
             // join(timeout=1): a read held open ends by itself and obeys nothing it brought.
-            let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
-            while !thread.is_finished() && std::time::Instant::now() < until {
-                wait(std::time::Duration::from_millis(10));
-            }
-            if thread.is_finished() {
-                let _ = thread.join();
-            }
+            join_poll(thread, WAITER.get().copied());
         }
         self.counted(TELEGRAM, "stopped");
     }
 
-    /// **Test seam** (seat proxy5b4): `roles.thread` as a test reads it - None while no poll runs, else whether its
+    /// **Test seam**: `roles.thread` as a test reads it - None while no poll runs, else whether its
     /// thread is alive (`thread.is_alive()`).
     pub fn thread_alive(&self) -> Option<bool> {
         self.thread.as_ref().map(|thread| !thread.is_finished())
@@ -315,7 +325,7 @@ impl Roles {
 }
 
 /// `serve(runtime, server=, poller=, sleep=, rounds=)`: the resident's life; its exit code. A `sleep` that fails is
-/// the reference's raise out of `serve`: the roles closed (its `finally`), then `Err` (seat proxy5b3).
+/// the reference's raise out of `serve`: the roles closed (its `finally`), then `Err`.
 pub fn serve(
     runtime: SharedRuntime,
     server: ServerFactory,

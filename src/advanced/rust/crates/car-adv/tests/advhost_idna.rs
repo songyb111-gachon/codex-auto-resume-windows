@@ -1,7 +1,6 @@
-//! Seat advhost (AUDIT-LEFT W3, row 396): `lan_addresses` asks Windows for the computer's name as
-//! `socket.getaddrinfo` hands it over - encoded with the `idna` codec (IDNA 2003: nameprep, then punycode) - never its
-//! UTF-16. Each answer below is the reference's Python's own (the bundled 3.14.10, `name.encode("idna")`; None where it
-//! raises UnicodeError).
+//! `lan_addresses` asks Windows for the computer's name as `socket.getaddrinfo` hands it over - encoded with the `idna`
+//! codec (IDNA 2003: nameprep, then punycode) - never its UTF-16. Each answer below is the reference's Python's own
+//! (the bundled 3.14.10, `name.encode("idna")`; None where it raises UnicodeError).
 
 use std::cell::RefCell;
 

@@ -1,4 +1,4 @@
-//! P11 over the proxy (seat proxy3): the plug's ledger asked inside core's claim, answered by car-adv's ledger.
+//! P11 over the proxy: the plug's ledger asked inside core's claim, answered by car-adv's ledger.
 //!
 //! Core's claim runs in the test's process (the scenario proxy's store is the test's own), inside its
 //! `BEGIN IMMEDIATE` and under a savepoint (`store/ledger.py` `_ledger_holds`); there `Runtime.claim` (advproxy
@@ -31,7 +31,7 @@ impl Ledger for OnFile<'_> {
     }
 }
 
-type Answered = Result<Option<Alternative>, car_adv::runtime::Raise>;
+type Answered = car_adv::runtime::HookResult<Option<Alternative>>;
 
 /// `body` asked with a ledger over `file` (None: no connection); its writes committed when it answers DEFER (None),
 /// taken back otherwise.

@@ -1,4 +1,4 @@
-//! `control/sendnow.py` (seat S7.3a): Send now - one waiting recovery a person chose, sent at the watcher's next look
+//! `control/sendnow.py`: Send now - one waiting recovery a person chose, sent at the watcher's next look
 //! (v0.6.14). The request (`request`, the bridge's advanced-send-now) is a FORCE_ONCE override of that record, renewed
 //! by a second click, that lapses after LIFETIME; the hook at P7 (`capabilities::sendnow`) answers SEND_NOW only for a record core holds as
 //! waiting with such a request made since the capability last stood where it stands ([`fresh`], which the claim
@@ -22,26 +22,30 @@ pub const REQUESTED: &str = "requested";
 pub fn wake(paths: &Paths) -> Result<bool, ()> {
     // A test's patch of the reference's `sendnow.wake` answers first (crate::asked; never in the product): its value
     // as the reference's callers read it, or its raise.
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = crate::asked::ask("control.sendnow.wake", &[]) {
         return found
             .map(|value| car_machine::pyval::truthy(&value))
             .map_err(|_| ());
     }
-    if let Some(wake) = WAKE.get() {
-        return wake(paths);
+    car_adv_store::proxy_only! {
+        if let Some(wake) = WAKE.get() {
+            return wake(paths);
+        }
     }
     event_wake(paths)
 }
 
-/// A wake that answers [`wake`] instead of the watcher's named event.
-pub type Wake = dyn Fn(&Paths) -> Result<bool, ()> + Send + Sync;
+car_adv_store::proxy_only! {
+    pub type Wake = dyn Fn(&Paths) -> Result<bool, ()> + Send + Sync;
 
-static WAKE: std::sync::OnceLock<Box<Wake>> = std::sync::OnceLock::new();
+    static WAKE: std::sync::OnceLock<Box<Wake>> = std::sync::OnceLock::new();
 
-/// A test seam, given once: the advanced proxy (advserve `ops_proxy4b`) answers [`wake`] with the test's patch of
-/// `control.sendnow.wake`, else [`event_wake`]. The product installs none.
-pub fn install_wake(wake: Box<Wake>) {
-    let _ = WAKE.set(wake);
+    /// A test seam, given once: the advanced proxy (advserve `ops_proxy4b`) answers [`wake`] with the test's patch of
+    /// `control.sendnow.wake`, else [`event_wake`]. The product installs none.
+    pub fn install_wake(wake: Box<Wake>) {
+        let _ = WAKE.set(wake);
+    }
 }
 
 /// [`wake`] by the watcher's named event of `paths`' state folder.
@@ -62,27 +66,17 @@ pub fn request(runtime: &dyn Context, interruption_id: &Value) -> super::resets:
     if runtime.registry().get(CAPABILITY).is_none() {
         return refusal(Refusal::UnknownCapability);
     }
-    if runtime.states(true, &[]).state_of(CAPABILITY) != ArmingState::Armed {
+    if runtime.states(true, &[])?.state_of(CAPABILITY) != ArmingState::Armed {
         return refusal(Refusal::NotOn);
     }
     let now = runtime.now();
-    let at = Value::Float(now);
-    let wrote = super::resets::call(
-        runtime,
-        "renew_override",
-        &[
-            interruption_id.clone(),
-            text(CAPABILITY),
-            text(OverrideKind::ForceOnce.as_str()),
-        ],
-        &[("at", at.clone())],
-    )
-    .and_then(|_| {
-        super::resets::call(
-            runtime,
-            "counted",
-            &[text(CAPABILITY), text(REQUESTED)],
-            &[("at", at)],
+    let wrote = super::resets::state(runtime, "renew_override").and_then(|state| {
+        state.renew_override(
+            interruption_id,
+            &text(CAPABILITY),
+            &text(OverrideKind::ForceOnce.as_str()),
+            &Value::Float(now),
+            Some(REQUESTED),
         )
     });
     match wrote {

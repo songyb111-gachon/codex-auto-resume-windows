@@ -7,8 +7,11 @@ from codex_auto_resume_advanced import statement
 KEY = "page.diagnostics.local_proof."
 
 
+CATALOGS = statement.Catalogs(Path(__file__).resolve().parents[3] / "src/advanced/src/codex_auto_resume_advanced/locales")
+
+
 def words(locale) -> dict:
-    return statement.CATALOGS.words(locale)
+    return CATALOGS.words(locale)
 
 
 class WordsTests(unittest.TestCase):

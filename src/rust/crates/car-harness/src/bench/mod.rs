@@ -1,5 +1,5 @@
-//! `car-harness bench` (RUSTIFY-DESIGN 3.3 and 5, seat R0): the baseline's Rust side. Dev only, std `Instant`, no new
-//! dependency (Q7), a scratch home and a stand-in Codex only - never the real install, the real CODEX_HOME or codex.exe.
+//! `car-harness bench`: the baseline's Rust side. Dev only, std `Instant`, no new
+//! dependency, a scratch home and a stand-in Codex only - never the real install, the real CODEX_HOME or codex.exe.
 //!
 //! ```text
 //! car-harness bench tick --fixtures DIR [--records 10,100,1000] [--samples 200] [--warmup 20] [--budget 60] [--json FILE]

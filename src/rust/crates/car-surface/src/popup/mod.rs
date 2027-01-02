@@ -1,8 +1,9 @@
 //! The popup's pure halves: its model (`ui/popup/model.py`), and the parts of `ui/popup/words.py` and
 //! `ui/popup/placement.py` the model, the card and the icon read. Its window, renderer, motion and accessibility are
-//! the C# host's (D1).
+//! the C# host's.
 
 pub mod model;
+pub mod once;
 pub mod placement;
 pub mod view;
 pub mod words;

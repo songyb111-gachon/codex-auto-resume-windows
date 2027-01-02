@@ -1,4 +1,4 @@
-//! advserve's calls of seat proxy5d, forwarded by advproxy `proxy5d_*.py`. Call `p5d` with `method`:
+//! advserve's calls, forwarded by advproxy `proxy5d_*.py`. Call `p5d` with `method`:
 //!
 //! * `ipc.open` / `ipc.write` / `ipc.read` / `ipc.close` - car-adv's `codex::ipc::Channel` (a test's `ipc.Channel(name)`),
 //!   kept here by the forwarder's session; `ipc.trusted` - `server_trusted(pid)`; `ipc.turn` - `stop_turn`,

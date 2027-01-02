@@ -1,4 +1,4 @@
-//! REVIEW-adv N1 (F2) and N3: a creating open of the advanced state whose `Paths.ensure()` meets an OSError, and the
+//! A creating open of the advanced state whose `Paths.ensure()` meets an OSError, and the
 //! courier's own addresses as `lan_addresses` finds them.
 
 use std::path::Path;
@@ -25,15 +25,15 @@ pub fn ensure(home: &Path, blocked: &Value) -> Value {
         Some(&text),
         &text,
         &|_| None,
-        car_config::Os::here(false, Arc::new(super::gil::Links)),
+        car_config::Os::here(false, Arc::new(super::attach::Links)),
     ) else {
         return object([("raised", "ConfigError".into())]);
     };
     let state = AdvancedState::new(
         paths,
         Arc::new(registry::shipped(false).expect("the shipped registry")),
-        Box::new(|| super::gil::NOW),
-        Arc::new(super::gil::Counter(Mutex::new(0))),
+        Box::new(|| super::attach::NOW),
+        Arc::new(super::attach::Counter(Mutex::new(0))),
     );
     let answer = state.set_global_hourly(
         &Value::from(5),
@@ -75,7 +75,7 @@ fn texts(value: &Value) -> Vec<String> {
     }
 }
 
-/// [names] -> each one's `name.encode("idna")` as text, or null where the codec raises (seat advhost).
+/// [names] -> each one's `name.encode("idna")` as text, or null where the codec raises.
 pub fn idna(names: &Value) -> Value {
     Value::Array(
         texts(names)
@@ -89,7 +89,7 @@ pub fn idna(names: &Value) -> Value {
 }
 
 /// [names, [addresses]] -> for each name taken as the host name: {"addresses": lan_addresses(), "asked": the names
-/// the lookup was handed}, the lookup answering the given addresses for any name (seat advhost; nothing is resolved).
+/// the lookup was handed}, the lookup answering the given addresses for any name (nothing is resolved).
 pub fn lan_named(names: &Value, canned: &Value) -> Value {
     let canned: Vec<[u8; 4]> = texts(canned)
         .iter()

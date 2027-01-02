@@ -1,11 +1,10 @@
-//! v0.6.27 beta.2 (seat nt-b; NARROW-TRY-DESIGN 2.1 and 2.2, DECISIONS.md "The seven narrowed capabilities"): what a
-//! capability whose part rests on a measurement reads, in the product's world alone, to tell whether that part takes its
-//! wider route on the Codex in force - how the measurement stands there under Q-B ([`crate::proof::standing`]), and the
-//! local evidence ([`LocalProof`]) where the route is evidence-gated.
+//! v0.6.27 beta.2: what a capability whose part rests on a measurement reads, in the product's world alone, to tell
+//! whether that part takes its wider route on the Codex in force - how the measurement stands there under Q-B
+//! ([`crate::proof::standing`]), and the local evidence ([`LocalProof`]) where the route is evidence-gated.
 //!
 //! A world with no [`Narrowing`] - v0.6.26's, every reference diff's stand-in - narrows exactly as the tag does: the
 //! capabilities read it only where their own measurement did not pass (`Scoped::passed`), and answer the tag's narrow
-//! route where it is absent. Everything here is read outside every launch guard and SQLite transaction (seat nu2's note).
+//! route where it is absent. Everything here is read outside every launch guard and SQLite transaction.
 
 use std::sync::Arc;
 
@@ -77,11 +76,11 @@ impl Narrowing {
     }
 }
 
-/// The process's one evidence writer for an advanced folder (seat nu2: "one `LocalProof::real(paths)` per process ...
+/// The process's one evidence writer for an advanced folder ("one `LocalProof::real(paths)` per process ...
 /// shared by `Arc`"): every capability of the product that records asks for it here - `product::worlds::local_proof`
-/// answers this same instance (REVIEW-nt NTR-1) - so two never hold two copies of one file. The one static is
-/// `LocalProof::shared`'s (seat nt-c's, keyed by the file in the advanced folder, which two homes never share): the
-/// beta.2 integration found nt-b's own static here beside it, two stores over one localproof.json (b2int_one_store).
+/// answers this same instance - so two never hold two copies of one file. The one static is
+/// `LocalProof::shared`'s (keyed by the file in the advanced folder, which two homes never share): the
+/// beta.2 had a second static here beside it, two stores over one localproof.json (b2int_one_store).
 pub fn shared(paths: &Paths) -> Arc<LocalProof> {
     LocalProof::shared(paths)
 }
@@ -136,7 +135,7 @@ mod tests {
     #[test]
     fn an_evidence_route_opens_on_one_verified_spend_and_closes_on_a_contradiction() {
         let narrow = narrowing(Some("0.170.0"), Some(Table::new()));
-        // Seat rcnow (Q-C revised 2026-12-04): nothing recorded is UNTRIED - wide, the spend itself is the try.
+        // Nothing recorded is UNTRIED - wide, the spend itself is the try.
         let stand = narrow.stand(Route::ResetCreditAutoSpend, 1.0).unwrap();
         assert!(stand.decision.wide);
         assert_eq!(stand.decision.because, Because::Untried);

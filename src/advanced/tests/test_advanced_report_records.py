@@ -9,6 +9,7 @@ golden/report/ are what the reporter's own `build` wrote of the same homes
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import importlib.util
 import inspect
@@ -35,9 +36,9 @@ from codex_auto_resume_advanced.report.records import ReadRefusal  # noqa: E402
 from codex_auto_resume_advanced.state import journal, schema as ledger_schema  # noqa: E402
 
 GOLDEN = HERE / "golden" / "report"
-PACKAGE = fixtures.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "report"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced") / "report"
 # v0.6.19: what every report of this PC's records reads and counts the same way is core's (the Dashboard's own report).
-CORE = fixtures.ROOT / "src" / "codex_auto_resume" / "ownreport"
+CORE = ref26.source("src/codex_auto_resume") / "ownreport"
 DEFAULT = object()
 ISO = re.compile(r"\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\Z")
 
@@ -201,11 +202,13 @@ class ReadOnlyTests(Case):
         self.assertEqual({Path(line.split("?")[0]).name for line in opened},
                          {"state.sqlite", "advanced.sqlite", "thread_history_10.sqlite"})
         statements = [line for line in said if not line.startswith("file:")]
+        # Of the ledger's choices, how many units were given back and nothing else: a unit deleted for that was not pruned.
+        returned = "SELECT coalesce(sum(value), 0) FROM options WHERE capability = 'returned_claims'"
         for statement in statements:
             with self.subTest(statement):
                 self.assertRegex(statement, r"\A(SELECT|PRAGMA) ")
                 self.assertNotRegex(statement.upper(), r"\b(INSERT|UPDATE|DELETE|CREATE|DROP|ATTACH|REPLACE|ALTER)\b")
-                tables = set(re.findall(r"\bFROM (\w+)", statement))
+                tables = set(re.findall(r"\bFROM (\w+)", statement)) - ({"options"} if statement == returned else set())
                 self.assertLessEqual(tables, {"interruptions", "settings", "spend", "sqlite_master",
                                               "sqlite_sequence", "thread_items"})
         self.assertIn("PRAGMA query_only = ON", statements)

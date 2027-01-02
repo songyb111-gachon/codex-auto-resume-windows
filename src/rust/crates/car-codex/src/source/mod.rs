@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use car_config::winpath;
 use car_machine::domain::{ids, skips, states};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::{Decode, Number};
 use car_machine::pyval;
 use car_policy::classify::{failures, guards, projects};
 use car_policy::settings::os::Os;
@@ -25,14 +26,19 @@ use crate::eligibility::{self, ThreadRow};
 use crate::errors::{Error, Result};
 use crate::labels::label;
 use crate::paths::{DB_KINDS, Kind, child, name_of, newest_generation, parent_of, safe_path};
-use crate::payload::{self, detect, judge, later_turn, queue_has_marker, unknown_reset};
+use crate::payload::{self, Evidence, LaterTurn, ResetHint, queue_has_marker};
 use crate::rollout::{self, SPAN};
 use crate::sql::{self, Cell, Param, Row};
-use crate::values::{
-    AGENT_CREATED_THREAD, COMPOSER, PROGRESS_ITEM_TYPES, epoch, json_of, normalize, row_status,
-};
+use crate::turn::{Failure, Status, Turn, TurnRow};
+use crate::values::{AGENT_CREATED_THREAD, COMPOSER, PROGRESS_ITEM_TYPES, epoch, json_of};
 use crate::workspace;
 
+mod answers;
+pub use answers::{
+    Activity, CaughtUp, Copies, Labels, Latest, Observation, Passed, PassedOver, Progress,
+    QueuePlace, Queued, Stalled, TaskFacts,
+};
+use answers::{Changed, unless_unread};
 mod batch;
 mod fallback;
 mod look;
@@ -52,7 +58,7 @@ mod queue;
 mod turns;
 mod written;
 
-/// The one history column only a hint reads (NU12a; `paths::DB_KINDS`'s `optional`): the byte where a failed turn's event
+/// The one history column only a hint reads (`paths::DB_KINDS`'s `optional`): the byte where a failed turn's event
 /// ends, the reset hint's bound.
 const END_OFFSET: &str = "rollout_end_byte_offset";
 
@@ -142,7 +148,7 @@ fn number_param(value: &Value) -> Param<'static> {
     }
 }
 
-/// b2fix (beta.2 review): how many failed turns' owners [`LocalSource::passed_over_remembered`] keeps, and for how long
+/// How many failed turns' owners [`LocalSource::passed_over_remembered`] keeps, and for how long
 /// (seconds) one stands before it is looked up again.
 pub const OWNERS_HELD: usize = 1024;
 pub const OWNER_HELD_FOR: f64 = 600.0;
@@ -151,7 +157,7 @@ pub const OWNER_HELD_FOR: f64 = 600.0;
 type Owned = (Option<String>, Option<Why>, usize);
 type Observed = (Owned, HistoryChange);
 
-/// b2fix (beta.2 review): the owners [`LocalSource::passed_over_remembered`] already looked up - one threads scan
+/// The owners [`LocalSource::passed_over_remembered`] already looked up - one threads scan
 /// (`instr(rollout_path, ?)`) and a chain each - keyed by the turn's conversation id and turn id, for this reader's life
 /// (the watcher's run): at most [`OWNERS_HELD`], each for at most [`OWNER_HELD_FOR`] seconds, and only under the plug
 /// sets (`widened`, `session_kinds`) they were looked up with.
@@ -199,6 +205,11 @@ impl Owners {
     }
 }
 
+/// Answers for the callers that read them by their fields' names.
+fn maps<T>(found: Vec<T>, to_map: impl Fn(&T) -> Map) -> Vec<Map> {
+    found.iter().map(to_map).collect()
+}
+
 /// Codex's own files, read read-only.
 #[derive(Clone)]
 pub struct LocalSource {
@@ -206,7 +217,7 @@ pub struct LocalSource {
     pub home: String,
     os: Arc<dyn Os + Send + Sync>,
     chains: Arc<Mutex<ChainMemory>>,
-    /// b2fix: what `passed_over_remembered` already looked up, this reader's own.
+    /// What `passed_over_remembered` already looked up, this reader's own.
     owners: Arc<Mutex<Owners>>,
     /// P19 (v0.6.16-beta.3): which conversations besides a person's own `eligibility` takes up - the engine sets it
     /// from its plug each tick; empty, the standard edition's always, it is A15 as ever.
@@ -214,7 +225,7 @@ pub struct LocalSource {
     /// P18 (v0.6.16-beta.4): the kinds of conversation besides the app's `eligibility` takes up, set by the engine
     /// from its plug each tick; empty, the standard edition's always.
     pub session_kinds: BTreeSet<String>,
-    /// NU12b: who answers where a database cannot be read. None for everybody but the watcher.
+    /// Who answers where a database cannot be read. None for everybody but the watcher.
     documented: Option<Arc<dyn crate::documented::Tables>>,
     fallback: Option<Arc<fallback::Memory>>,
     quiet: Arc<Mutex<projections::Quiet>>,
@@ -397,15 +408,12 @@ impl LocalSource {
 }
 
 /// `sorted(placed, key=lambda row: row["rollout_ordinal"])`: numbers sort, a list holding any other pair of values does
-/// not (the class Python raises). F5 (AUDIT-v0628): a turn with no ordinal (a NULL) comes last, in the order it was read -
+/// not (the class Python raises). A turn with no ordinal (a NULL) comes last, in the order it was read -
 /// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
-fn sort_by_ordinal(placed: &mut [Map]) -> Result<()> {
+fn sort_by_ordinal<T: Clone>(placed: &mut [T], ordinal: impl Fn(&T) -> &Value) -> Result<()> {
     let mut failure: Option<&'static str> = None;
     car_machine::pyval::sort_by(placed, &mut |a, b| {
-        let (x, y) = (
-            a.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
-            b.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
-        );
+        let (x, y) = (ordinal(a), ordinal(b));
         match (x, y) {
             (Value::Null, Value::Null) => return std::cmp::Ordering::Equal,
             (Value::Null, _) => return std::cmp::Ordering::Greater,
@@ -460,43 +468,31 @@ pub fn kinds() -> impl Iterator<Item = &'static str> {
 mod fixa_tests {
     use super::*;
 
-    fn turn(name: &str, ordinal: Value) -> Map {
-        let mut row = Map::new();
-        row.insert(Str::lit("turn_id"), Value::from(name));
-        row.insert(Str::lit("rollout_ordinal"), ordinal);
-        row
+    type Placed = (&'static str, Value);
+
+    fn sorted(rows: &mut [Placed]) -> Result<()> {
+        sort_by_ordinal(rows, |row| &row.1)
     }
 
-    fn names(rows: &[Map]) -> Vec<String> {
-        rows.iter()
-            .map(|row| match row.get("turn_id") {
-                Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-                other => panic!("no id: {other:?}"),
-            })
-            .collect()
-    }
-
-    /// F5 (AUDIT-v0628): a turn with no ordinal among two or more comes last, in the order read.
+    /// A turn with no ordinal among two or more comes last, in the order read.
     #[test]
     fn a_turn_with_no_ordinal_comes_last() {
         let mut rows = vec![
-            turn("none-1", Value::Null),
-            turn("nine", Value::from(9i64)),
-            turn("seven", Value::from(7i64)),
-            turn("none-2", Value::Null),
+            ("none-1", Value::Null),
+            ("nine", Value::from(9i64)),
+            ("seven", Value::from(7i64)),
+            ("none-2", Value::Null),
         ];
-        sort_by_ordinal(&mut rows).expect("a sorted list, not an exception");
-        assert_eq!(names(&rows), ["seven", "nine", "none-1", "none-2"]);
+        sorted(&mut rows).expect("a sorted list, not an exception");
+        let names: Vec<_> = rows.iter().map(|row| row.0).collect();
+        assert_eq!(names, ["seven", "nine", "none-1", "none-2"]);
     }
 
     /// A list holding any other pair that cannot be compared still raises the class Python raises.
     #[test]
     fn values_that_cannot_be_compared_still_raise() {
-        let mut rows = vec![
-            turn("text", Value::from("5")),
-            turn("number", Value::from(7i64)),
-        ];
-        assert_eq!(sort_by_ordinal(&mut rows), Err(Error::Python("TypeError")));
+        let mut rows = vec![("text", Value::from("5")), ("number", Value::from(7i64))];
+        assert_eq!(sorted(&mut rows), Err(Error::Python("TypeError")));
     }
 }
 

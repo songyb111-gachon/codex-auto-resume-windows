@@ -7,6 +7,8 @@ import re
 import sys
 import unittest
 
+import current_words
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from codex_auto_resume import controlcli, l10n, poweraction  # noqa: E402
@@ -47,7 +49,7 @@ class VocabularyTests(unittest.TestCase):
         self.assertIn("if self.reading || w.data.loading(Read::Power)", self.card)
 
     def test_every_bridge_reason_and_every_card_word_is_translated(self):
-        english = l10n._read("en")
+        english = current_words.read("en")
         keys = {key for key in english if key.startswith("power.")}
         self.assertGreaterEqual(len(keys), 50)
         for reason in PowerUnavailable:
@@ -72,7 +74,7 @@ class VocabularyTests(unittest.TestCase):
                                    "power.after.", "power.repeat.")):
                 self.assertIn('"' + key + '"', self.card)
         for locale in l10n.LOCALES:
-            table = l10n._read(locale)
+            table = current_words.read(locale)
             path = CRATES / "car-words/locales" / (locale + ".json")
             shipped = json.loads(path.read_text(encoding="utf-8"))
             for key in keys | {"time.minutes", "action.cancel"}:

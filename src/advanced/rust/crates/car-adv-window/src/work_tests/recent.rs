@@ -173,6 +173,87 @@ fn conversations_of_one_name_and_one_minute_are_told_apart() {
 }
 
 #[test]
+fn dashboard_regression_history_loads_names_on_its_own() {
+    let mut bar = crate::schedule::Bar::new(false);
+    bar.shared.replace(ready());
+    let d = Data::default();
+    assert_eq!(
+        calls(send(&mut bar, &d, Message::Shown)),
+        [("advanced-conversations".into(), "{}".into())]
+    );
+}
+
+#[test]
+fn dashboard_regression_history_uses_picker_labels() {
+    let mut state = ready();
+    state.recent = ["12345678a", "12345678b"]
+        .map(|id| (id.into(), "Review".into()))
+        .to_vec();
+    state.prompts = map(
+        r#"{"prompts":[{"completed":true,"prompt_id":5,"thread_id":"12345678b","reason":"delivered","finished_at":7}]}"#,
+    );
+    state.rebuild(&Data::default());
+    let Value::Array(cells) = &state.history[0]["row_cells"] else {
+        panic!()
+    };
+    assert!(
+        cells.contains(&Value::from(state.schedule_choices()[1].1.clone())),
+        "{cells:?}"
+    );
+}
+
+#[test]
+fn dashboard_regression_history_recovers_without_a_revision() {
+    for refused in [false, true] {
+        let mut bar = crate::schedule::Bar::new(false);
+        bar.shared.replace(ready());
+        bar.shared.borrow_mut().prompts.clear();
+        let mut d = Data::default();
+        assert_eq!(
+            calls(send(&mut bar, &d, Message::Tick))[0].0,
+            "advanced-prompts"
+        );
+        if refused {
+            send(&mut bar, &d, ok("advanced-prompts", r#"{"done":false}"#));
+        }
+        for _ in 0..100 {
+            assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+        }
+        // A refused reading soon, one without an answer once the bridge must have given it.
+        d.now += if refused { 15. } else { 181. };
+        assert_eq!(
+            calls(send(&mut bar, &d, Message::Tick)),
+            [("advanced-prompts".into(), "{}".into())],
+            "refused={refused}"
+        );
+        send(
+            &mut bar,
+            &d,
+            ok(
+                "advanced-prompts",
+                r#"{"done":true,"prompts":[{"completed":true,"prompt_id":5,"reason":"delivered","finished_at":7}]}"#,
+            ),
+        );
+        assert_eq!(bar.shared.borrow().history.len(), 1);
+    }
+}
+
+#[test]
+fn dashboard_regression_missing_shared_prompts_and_late_reads() {
+    let mut bar = crate::schedule::Bar::new(false);
+    bar.shared.replace(ready());
+    let d = Data::default();
+    assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+    bar.shared.borrow_mut().prompts.clear();
+    assert_eq!(
+        calls(send(&mut bar, &d, Message::Tick))[0].0,
+        "advanced-prompts"
+    );
+    assert!(send(&mut bar, &d, ok("advanced-list", "{}")).is_empty());
+    assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+}
+
+#[test]
 fn literal_labels_cannot_mask_a_destination() {
     let found = map(r#"{"done":true,"conversations":[
         {"thread_id":"abc","name":"Review"},
@@ -220,4 +301,267 @@ fn scheduled_draft_on_feature_page_holds_install() {
     draft.borrow_mut().words = "edited".into();
     assert!(f.dirty());
     assert_eq!(f.draft_tab().unwrap().1, f.c.w("nav"));
+}
+
+#[test]
+fn due_message_explains_both_rows_and_accepts_an_older_answer() {
+    let mut state = ready();
+    let d = Data::default();
+    state.resets.clear();
+    let words = car_window::display::Words {
+        locale: "en",
+        data: &d,
+    };
+    let time = words.clock_time(1900000000.);
+    for newer in [false, true] {
+        let mut row = map(r#"{"prompt_id":1,"state":"ready","trigger":"after_turn"}"#);
+        if newer {
+            row.insert("retry_at".into(), Value::Float(1900000000.));
+        }
+        state.prompts = fields([("prompts", Value::Array(vec![row.into()]))]);
+        state.rebuild(&d);
+        let said = get(&state.pending[0], "row_said");
+        if !newer {
+            assert!(said.contains("After this turn"));
+            continue;
+        }
+        assert!(said.contains("check") && said.contains(&time), "{said}");
+        assert_eq!(state.history.len(), 1);
+        assert_eq!(get(&state.history[0], "row_said"), said);
+        for row in [&state.pending[0], &state.history[0]] {
+            let cells = car_window::display::items(row, "row_cells");
+            assert_eq!(cells[1], Value::from("retry scheduled"));
+        }
+        assert!(state.completed().next().is_none());
+    }
+}
+
+/// The next try is told while it is ahead and nothing else holds the message. After that it waits as any other does.
+#[test]
+fn a_next_try_that_is_past_or_held_by_a_turn_is_not_promised() {
+    let mut d = Data::default();
+    d.now = 1000.;
+    let look = |at: f64, reason: &str, d: &Data| {
+        let mut state = ready();
+        state.resets.clear();
+        let mut row = map(r#"{"prompt_id":1,"state":"ready","trigger":"at_time","due_at":900}"#);
+        if at > 0. {
+            row.insert("retry_at".into(), Value::Float(at));
+        }
+        if !reason.is_empty() {
+            row.insert("reason".into(), reason.into());
+        }
+        state.prompts = fields([("prompts", Value::Array(vec![row.into()]))]);
+        state.rebuild(d);
+        let row = &state.pending[0];
+        (
+            get(row, "row_said").to_owned(),
+            row["row_cells"].clone(),
+            state.history.len(),
+        )
+    };
+    let plain = look(0., "", &d);
+    assert_eq!(plain.2, 0);
+    for reason in ["", "expired"] {
+        let ahead = look(1001., reason, &d);
+        assert!(ahead.0.contains("check") && ahead.2 == 1, "{ahead:?}");
+        assert_ne!(ahead.1, plain.1);
+        for at in [999., 1000.] {
+            assert_eq!(look(at, reason, &d), plain, "{reason} {at}");
+        }
+    }
+    for reason in ["turn_running", "other_home"] {
+        assert_eq!(look(1001., reason, &d), plain, "{reason}");
+    }
+}
+
+#[test]
+fn history_replacement_through_book_ignores_both_orders_of_late_answers() {
+    use car_window::{data::Read, page::Book, pages::PageSpec};
+    thread_local! {static LIST: crate::lists::Shared = Default::default();}
+    const PAGE: &str = "edition.history";
+    for old_first in [true, false] {
+        let mut book = Book::default();
+        let mut d = Data::default();
+        book.page(PageSpec {
+            name: PAGE,
+            tab: "",
+            create: || {
+                let mut bar = crate::schedule::Bar::new(false);
+                bar.shared = LIST.with(Clone::clone);
+                bar.shared.replace(ready());
+                bar.shared.borrow_mut().prompts.clear();
+                Box::new(bar)
+            },
+        });
+        let mut tick = |now| {
+            d.now = now;
+            book.deliver(PAGE, Message::Tick, &d);
+            book.flush(&mut d, 0);
+            d.drain()
+                .into_iter()
+                .filter_map(|(read, c)| match read {
+                    Read::Page(id) if c.command == "advanced-prompts" => Some(id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = tick(100.)[0];
+        assert!(tick(279.).is_empty());
+        let replacement = tick(281.);
+        assert_eq!(replacement.len(), 1);
+        let second = replacement[0];
+        assert_ne!(first, second);
+        for id in if old_first {
+            [first, second]
+        } else {
+            [second, first]
+        } {
+            let word = if id == first { "old" } else { "new" };
+            book.reply(
+                id,
+                Ok(Reply::Ok(fields([(
+                    "result",
+                    fields([("done", true.into()), ("marker", word.into())]).into(),
+                )]))),
+                &mut d,
+            );
+            LIST.with(|s| {
+                assert_eq!(
+                    get(&s.borrow().prompts, "marker"),
+                    if old_first && id == first { "" } else { "new" }
+                )
+            });
+        }
+    }
+}
+
+#[test]
+fn history_replacement_survives_an_older_pending_reply() {
+    let mut pending = crate::schedule::Bar::new(true);
+    let mut history = crate::schedule::Bar::new(false);
+    history.shared = pending.shared.clone();
+    pending.shared.replace(ready());
+    pending.shared.borrow_mut().prompts.clear();
+    let d = Data::default();
+    for bar in [&mut pending, &mut history] {
+        assert_eq!(calls(send(bar, &d, Message::Tick))[0].0, "advanced-prompts");
+    }
+    send(
+        &mut history,
+        &d,
+        ok("advanced-prompts", r#"{"done":true,"marker":"new"}"#),
+    );
+    send(
+        &mut pending,
+        &d,
+        ok("advanced-prompts", r#"{"done":true,"marker":"old"}"#),
+    );
+    assert_eq!(get(&history.shared.borrow().prompts, "marker"), "new");
+}
+
+/// The reset rules a failed reading would have brought stay as they were, and the bar that is shown asks for them again.
+#[test]
+fn a_failed_reading_of_the_rules_keeps_them_and_either_bar_asks_again() {
+    let mut history = crate::schedule::Bar::new(false);
+    let mut pending = crate::schedule::Bar::new(true);
+    pending.shared = history.shared.clone();
+    history.shared.replace(ready());
+    let mut d = data(
+        r#"{"ok":true,"status":{"advanced":{"messages":1}},"pending":[],"history":[],"week":{}}"#,
+    );
+    let list =
+        r#"{"done":true,"generation":3,"capabilities":[{"id":"prompt_queue","state":"armed"}]}"#;
+    // Every reading is answered at once, the rules' only while they can be read.
+    let look = |bar: &mut crate::schedule::Bar, d: &Data, rules: bool| {
+        let mut asked = calls(send(bar, d, Message::Tick));
+        let mut all = vec![];
+        while let Some((cmd, _)) = asked.pop() {
+            let answer = match cmd.as_str() {
+                "advanced-list" => ok("advanced-list", list),
+                "advanced-resets" if rules => ok(
+                    "advanced-resets",
+                    r#"{"done":true,"rules":[{"rule_id":7,"state":"counting"}]}"#,
+                ),
+                "advanced-resets" => {
+                    Message::Reply("advanced-resets", Err(car_window::bridge::Error::Lost))
+                }
+                "advanced-prompts" => ok("advanced-prompts", r#"{"done":true,"prompts":[]}"#),
+                other => panic!("{other}"),
+            };
+            all.push(cmd);
+            asked.extend(calls(send(bar, d, answer)));
+        }
+        all
+    };
+    let rules = |bar: &crate::schedule::Bar| {
+        let s = bar.shared.borrow();
+        let keys = s.pending.iter().map(|m| get(m, "row_key").to_owned());
+        keys.filter(|k| k.starts_with("rule")).collect::<Vec<_>>()
+    };
+    let resets = |all: &[String]| all.iter().filter(|c| *c == "advanced-resets").count();
+    assert_eq!(resets(&look(&mut history, &d, false)), 1);
+    assert_eq!(rules(&history), ["rule 1"]);
+    for now in [1., 9.] {
+        d.now = now;
+        assert_eq!(resets(&look(&mut pending, &d, true)), 0, "{now}");
+    }
+    d.now = 11.;
+    assert_eq!(resets(&look(&mut pending, &d, true)), 1);
+    assert_eq!(rules(&pending), ["rule 7"]);
+    d.now = 40.;
+    for bar in [&mut history, &mut pending] {
+        assert_eq!(resets(&look(bar, &d, true)), 0, "nothing is owed any more");
+    }
+}
+
+/// A bridge that takes 12 s for each answer, one after another, as on a slow PC.
+#[test]
+fn an_answer_slower_than_ten_seconds_is_shown_and_asked_for_once() {
+    use car_window::{data::Read, page::Book, pages::PageSpec};
+    thread_local! {static LIST: crate::lists::Shared = Default::default();}
+    const PAGE: &str = "edition.history";
+    let mut book = Book::default();
+    let mut d = Data::default();
+    book.page(PageSpec {
+        name: PAGE,
+        tab: "",
+        create: || {
+            let mut bar = crate::schedule::Bar::new(false);
+            bar.shared = LIST.with(Clone::clone);
+            bar.shared.replace(ready());
+            bar.shared.borrow_mut().prompts.clear();
+            Box::new(bar)
+        },
+    });
+    let mut line = std::collections::VecDeque::new();
+    let (mut asked, mut began) = (0, 0);
+    for now in 0..60 {
+        d.now = f64::from(now);
+        if now - began >= 12
+            && let Some(id) = line.pop_front()
+        {
+            began = now;
+            let result = fields([("done", true.into()), ("marker", (id as i64).into())]);
+            let answer = fields([("result", result.into())]);
+            book.reply(id, Ok(Reply::Ok(answer)), &mut d);
+        }
+        book.deliver(PAGE, Message::Tick, &d);
+        book.flush(&mut d, 0);
+        for (read, c) in d.drain() {
+            if let Read::Page(id) = read
+                && c.command == "advanced-prompts"
+            {
+                if line.is_empty() {
+                    began = now;
+                }
+                line.push_back(id);
+                asked += 1;
+            }
+        }
+        let shown = LIST.with(|s| s.borrow().prompts.contains_key("marker"));
+        assert_eq!(shown, now >= 12, "{now}");
+        assert!(line.len() <= 1, "{now}");
+    }
+    assert_eq!(asked, 1);
 }

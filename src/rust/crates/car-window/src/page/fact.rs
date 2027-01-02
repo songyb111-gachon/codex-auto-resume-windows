@@ -1,4 +1,4 @@
-//! A label with a W1 placeholder. One Wait per group, one sweep across the page.
+//! A label with a placeholder. One Wait per group, one sweep across the page.
 use super::{Label, Wait};
 use car_platform::ui::{Colour, Rect};
 use car_ui::{

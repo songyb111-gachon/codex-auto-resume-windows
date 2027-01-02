@@ -1,4 +1,4 @@
-# Codex Auto Resume roadmap: v0.6.3 → v0.6.31
+# Codex Auto Resume roadmap: v0.6.3 → v0.6.32
 
 This is the current development direction for Codex Auto Resume from v0.6.3.
 
@@ -1722,6 +1722,22 @@ their headings, and a scheduled message stays with the Codex home it was written
 - Move the installer's and the uninstaller's own work from PowerShell into the Rust programs. The script that downloads stays.
 - Review the size of the downloads right before the final.
 
+### v0.6.31-beta 🚧 — Updates that start fewer programs, and recoveries that keep going (a pre-release)
+
+The first beta of v0.6.31. The setup program installs by itself, and from this beta on the app puts an ordinary update in its place without
+starting a program out of the temporary folder. One damaged record no longer holds the other recoveries back, and choices made while
+something is being saved stay. In the advanced edition, messages keep to their time and their Codex home, and three more lists sort by
+their headings. The Python program of v0.6.26 is gone from the sources.
+
+---
+
+## v0.6.32 — A Rust program through and through
+
+- Take out the rest of what Python left behind. What Codex, a file or a person gives the app gets a type of its own where it comes in, and
+  nothing behind that place works with loose values.
+- Take every gain in speed, memory and safety that v0.6.31 left open, or say with a measurement why not.
+- What you and Codex see stays the same.
+
 ## Long-term direction
 
 The intended final stack is:
@@ -1737,7 +1753,7 @@ against the Rust builds - and the scripts that build and check a release are sti
 
 There is currently **no planned v0.7.0 feature cycle**.
 
-After v0.6.31, the project is expected to move primarily into maintenance:
+After v0.6.32, the project is expected to move primarily into maintenance:
 
 - Codex compatibility updates,
 - Compatibility Registry updates,
@@ -2061,8 +2077,18 @@ Recoveries go on through changes in Codex, and the app says what holds them back
 </details>
 
 ```text
+v0.6.31-beta  🚧 In development
+The first beta: updates that start fewer programs, and recoveries that keep going
+
+        ↓
+
 v0.6.31
-Rust code without the traces of Python, and the installer's work in Rust
+Most traces of Python out of the Rust code, and the installer's work in Rust
+
+        ↓
+
+v0.6.32
+The rest of them out, and everything Rust gives
 
         ↓
 

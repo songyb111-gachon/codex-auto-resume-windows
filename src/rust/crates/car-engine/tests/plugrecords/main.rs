@@ -7,7 +7,7 @@ use car_machine::{
     json::{Str, Value},
     pyval::Py,
 };
-use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, View};
+use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, RecordCandidates, RecordQuery};
 use r6_world::{NOW, World};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
@@ -16,21 +16,23 @@ impl Plug for Records {
     fn edition(&self) -> Edition {
         Edition::Advanced
     }
-    fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+    fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
         let id = "b".repeat(64);
-        Ok(Answer::Is(vec![Value::Object(row(vec![
-            ("thread_id", "0a1b2c3d-0001-7000-8000-000000000001".into()),
-            ("record_id", id.as_str().into()),
-            (
-                "marker",
-                car_machine::domain::ids::short_marker(&id).as_str().into(),
-            ),
-            ("purpose", "message".into()),
-            ("ordinal", Value::Null),
-            ("state", "waiting".into()),
-            ("words", "hello".into()),
-            ("sent_at", Value::Null),
-        ]))]))
+        Ok(Answer::Is(RecordCandidates::new(vec![Value::Object(row(
+            vec![
+                ("thread_id", "0a1b2c3d-0001-7000-8000-000000000001".into()),
+                ("record_id", id.as_str().into()),
+                (
+                    "marker",
+                    car_machine::domain::ids::short_marker(&id).as_str().into(),
+                ),
+                ("purpose", "message".into()),
+                ("ordinal", Value::Null),
+                ("state", "waiting".into()),
+                ("words", "hello".into()),
+                ("sent_at", Value::Null),
+            ],
+        ))])))
     }
 }
 
@@ -81,12 +83,18 @@ impl Backend for Transport {
         if matches!(self.replace, "refused" | "unreadable") {
             self.age.set(16);
         }
+        if self.replace == "waited" {
+            self.age.set(31);
+        }
         self.changed.set(self.replace == "preflight");
         if !guard.prepared() {
             return Ok(refused());
         }
         self.changed
             .set(self.replace == "guard" || self.changed.get());
+        if self.replace == "asleep" {
+            self.age.set(31);
+        }
         guard.enter(&mut |allowed| {
             if !allowed {
                 return refused();
@@ -184,5 +192,37 @@ fn final_usage_refusal_ends_the_older_approval_for_the_next_conversation() {
             assert_eq!(transport.starts.get(), 0, "{replace} {calls:?}");
             assert!(transport.reads.get() >= 2);
         }
+    }
+}
+
+/// The claim was made on a usage reading, and the start goes by one that is no older than half a minute.
+#[test]
+fn a_reading_that_grew_old_after_the_claim_starts_nothing() {
+    for (replace, reads, starts) in [
+        ("", 1, 1),
+        ("waited", 2, 1),
+        ("refused", 2, 0),
+        ("unreadable", 2, 0),
+        ("asleep", 1, 0),
+    ] {
+        let world = World {
+            channel: true,
+            ..World::default()
+        };
+        let transport = Transport {
+            replace,
+            ..Default::default()
+        };
+        let mut engine = world.engine();
+        let (clock, monotonic) = (transport.age.clone(), transport.age.clone());
+        engine.clock = Box::new(move || NOW + f64::from(clock.get()));
+        engine.monotonic = Box::new(move || 1000.0 + f64::from(monotonic.get()));
+        engine.backend = Box::new(transport.clone());
+        engine.plug = Arc::new(Guarded::new(Box::new(Records)));
+        engine.plug_records(NOW);
+        let calls = world.calls.borrow();
+        assert!(calls.iter().any(|c| c == "reserve_record"), "{calls:?}");
+        let found = (transport.reads.get(), transport.starts.get());
+        assert_eq!(found, (reads, starts), "{replace}");
     }
 }

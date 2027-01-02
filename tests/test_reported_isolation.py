@@ -93,7 +93,7 @@ class StructureTests(unittest.TestCase):
 
     def test_the_package_does_not_hand_it_on(self):
         """compat/__init__.py does not re-export it, so `compat.X` never reaches it by accident."""
-        source = (srcscan.SRC / PACKAGE / "compat" / "__init__.py").read_text(encoding="utf-8")
+        source = (srcscan.PYTHON / PACKAGE / "compat" / "__init__.py").read_text(encoding="utf-8")
         self.assertNotIn("reported", source)
 
     def deciding_files(self):
@@ -124,7 +124,7 @@ class StructureTests(unittest.TestCase):
     def test_the_watchers_report_never_carries_it(self):
         """The report file has one writer, the watcher, and Reported is not in it: a view attaches
         it for a person to read, and the watcher never computes it."""
-        source = (srcscan.SRC / PACKAGE / "compat" / "report.py").read_text(encoding="utf-8")
+        source = (srcscan.PYTHON / PACKAGE / "compat" / "report.py").read_text(encoding="utf-8")
         start = source.index("def build_report")
         end = source.index("\ndef ", source.index("def validate_report") + 1)
         self.assertNotIn("reported", source[start:end])

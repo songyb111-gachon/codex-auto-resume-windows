@@ -1,6 +1,6 @@
 //! `runtime/toasts.py`: notifications raised from the watcher's own thread, one at a time.
 //!
-//! Showing one runs PowerShell and can take many seconds. The engine only ever puts an event on this queue; a
+//! Showing one can take many seconds. The engine only ever puts an event on this queue; a
 //! thread of its own shows them one at a time and ends after `IDLE_SECONDS` with nothing to show. A full queue drops
 //! the event and says so: a notification must never delay or decide a recovery.
 
@@ -91,7 +91,7 @@ impl Toasts {
             let shared = Arc::clone(&self.shared);
             // A notice's detail is a document the engine made: the thread holds it on a deep stack (car-machine `stack`).
             let started = car_machine::stack::try_spawn_deep("toasts", move || {
-                // D15: a panic in the loop itself (outside one notice's span) ends this worker as an escaped exception
+                // A panic in the loop itself (outside one notice's span) ends this worker as an escaped exception
                 // ended Python's thread; the queue is marked not alive, so the next notice starts another worker, as
                 // `is_alive()` saw a dead thread. Only a panic: a worker that ended idle marked it under the lock.
                 if car_machine::caught::catch(|| run(&shared)).is_err() {
@@ -122,7 +122,7 @@ impl Toasts {
     }
 }
 
-/// `_run`: one at a time until none came for the idle wait; a notice that raised (or panicked, D15) is one line.
+/// `_run`: one at a time until none came for the idle wait; a notice that raised (or panicked) is one line.
 fn run(shared: &Shared) {
     loop {
         let next = {
@@ -147,7 +147,7 @@ fn run(shared: &Shared) {
         let Some((event, detail, _ticket)) = next else {
             return;
         };
-        // The panic test's place in the loop, outside the notice's own span (D15).
+        // The panic test's place in the loop, outside the notice's own span.
         crate::trip::wire("toasts-loop");
         if guarded(|| {
             crate::trip::wire("worker");
@@ -167,7 +167,7 @@ mod tests {
     /// The panic test's variable is process-wide: the toasts tests run one at a time.
     static SERIAL: Mutex<()> = Mutex::new(());
 
-    /// P6-DESIGN 1.3: a panic inside the worker (the panic test's wire, `CAR_CORE_PANIC=worker`) costs that notice and
+    /// A panic inside the worker (the panic test's wire, `CAR_CORE_PANIC=worker`) costs that notice and
     /// nothing more - it is said as a failed notification and the next notice is shown by the same worker.
     #[cfg(feature = "panic-test")]
     #[test]
@@ -197,7 +197,7 @@ mod tests {
         unsafe { std::env::remove_var("CAR_CORE_PANIC") };
     }
 
-    /// D15: a panic in the worker's loop outside a notice's span (the panic test's wire, `CAR_CORE_PANIC=toasts-loop`)
+    /// A panic in the worker's loop outside a notice's span (the panic test's wire, `CAR_CORE_PANIC=toasts-loop`)
     /// ends that worker as an escaped exception ended Python's thread, costing the notice it held; the queue is no
     /// longer taken for alive, so the next notice starts a worker again and is shown.
     #[cfg(feature = "panic-test")]

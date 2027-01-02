@@ -18,6 +18,7 @@ something) or `completed_no_progress`.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from contextlib import contextmanager
 import json
 import os
@@ -38,14 +39,13 @@ from codex_auto_resume.engine import BACKOFF_LADDER, Engine, backoff_delay  # no
 from codex_auto_resume.codex import LocalSource, detect  # noqa: E402
 from codex_auto_resume.store import Store  # noqa: E402
 
-SRC = str(Path(__file__).resolve().parents[1] / "src")
+SRC = str(ref26.roots()[0])
 T1 = "11111111-1111-7111-8111-111111111111"
 T2 = "22222222-2222-7222-8222-222222222222"
 TURN_A = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
 TURN_B = "bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb"
 TURN_C = "cccccccc-cccc-7ccc-8ccc-cccccccccccc"
 DAY = 86400.0
-
 
 # ------------------------------------------------------------------ Codex-side helpers
 def fail_turn(home, thread_id, turn_id, *, usage=False, code="serverOverloaded", reset=None,
@@ -71,7 +71,6 @@ def fail_turn(home, thread_id, turn_id, *, usage=False, code="serverOverloaded",
     home.set_turn(thread_id, turn_id, **columns)
     home.catch_up(thread_id)
     return turn_id
-
 
 def dispatch_and_fail(home, thread_id, *, usage=False, progress=False, reset=None, code="serverOverloaded"):
     """Codex starts our queued continuation, and that turn fails."""

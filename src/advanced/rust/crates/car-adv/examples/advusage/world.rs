@@ -1,4 +1,4 @@
-//! The scripted world of the probe: everything the S7.2d codes read of the outside, answered from the request's
+//! The scripted world of the probe: everything the codes read of the outside, answered from the request's
 //! `world` and logged in order, as `tests/rustdiff/advusage.py`'s reference stands it in.
 
 use std::collections::HashMap;
@@ -13,8 +13,12 @@ use car_adv_codex::codex::session::{Channel, SessionError};
 use car_adv_machine::jsonx::object;
 use car_adv_policy::statement::Catalogs;
 use car_config::Paths;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
+use car_machine::domain::usage::LastUsage;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{HookFailed, ReadFailed, View};
+use car_machine::lax::{Fault, FaultKind};
+use car_policy::plug::{HookFailed, Read, View};
 
 pub fn get<'a>(map: &'a Map, name: &str) -> &'a Value {
     static NULL: Value = Value::Null;
@@ -175,7 +179,7 @@ impl Shared {
                 *held += 1;
                 format!("00000000-0000-4000-8000-{held:012}")
             }),
-            // seat proxy5c2: with saved accounts in the world, the product's own `_switched_at` (the World's
+            // With saved accounts in the world, the product's own `_switched_at` (the World's
             // default) reads them in the home; else the world's `switched`
             switched: {
                 let product = usage::World::installed().switched;
@@ -196,24 +200,32 @@ impl Shared {
 pub struct ScriptView<'a>(pub &'a Arc<Shared>);
 
 impl View for ScriptView<'_> {
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
         let world = self.0.world();
-        match at(at(&world, "view"), "records") {
-            Value::Array(items) => Ok(items.clone()),
-            Value::Str(_) => Err(ReadFailed("RuntimeError")),
-            _ => Ok(Vec::new()),
-        }
+        let rows = match at(at(&world, "view"), "records") {
+            Value::Array(items) => items.clone(),
+            Value::Str(_) => return Err(Fault::from_class("RuntimeError")),
+            _ => Vec::new(),
+        };
+        rows.into_iter()
+            .map(|row| row.into_object().map(Record::from_row))
+            .collect::<Result<_, _>>()
+            .map_err(|_| Fault::new(FaultKind::WrongKind, ""))
     }
-    fn thread_enabled(&self, thread_id: &str) -> Result<bool, ReadFailed> {
+    fn read_thread_enabled(&self, thread_id: &str) -> Read<bool> {
         let world = self.0.world();
         match at(at(at(&world, "view"), "enabled"), thread_id) {
             Value::Bool(found) => Ok(*found),
-            Value::Str(_) => Err(ReadFailed("RuntimeError")),
+            Value::Str(_) => Err(Fault::from_class("RuntimeError")),
             _ => Ok(true),
         }
     }
-    fn last_usage(&self) -> Value {
-        at(at(&self.0.world(), "view"), "last_usage").clone()
+    fn usage_reading(&self) -> Option<LastUsage> {
+        let read = at(at(&self.0.world(), "view"), "last_usage").clone();
+        let mut pair = read.into_array().ok()?;
+        let windows = pair.pop()?.into_array().ok()?;
+        let at = car_machine::pyval::Num::of(&pair.pop()?)?.as_f64();
+        Some(LastUsage { at, windows })
     }
 }
 

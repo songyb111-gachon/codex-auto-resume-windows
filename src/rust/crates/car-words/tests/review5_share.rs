@@ -1,4 +1,4 @@
-//! Review 5: `share` and `countdown` on the numbers the harness's JSON channel cannot carry (REVIEW-int5.md).
+//! `share` and `countdown` on the numbers the harness's JSON channel cannot carry.
 //!
 //! ui/words.py's `share` is `100 if used >= 100 else int(used // 1)`: a NaN is not >= 100, and `int(nan)` raises
 //! ValueError; `-inf // 1` is a NaN in Python, so that is a ValueError too. `countdown` is `int(seconds)`, which reads a
@@ -16,14 +16,17 @@ fn window(used: Value) -> Value {
 
 #[test]
 fn a_nan_share_is_a_value_error() {
-    assert_eq!(share(&window(Value::Float(f64::NAN))), Err("ValueError"));
+    assert_eq!(
+        share(&window(Value::Float(f64::NAN))),
+        Err(car_machine::lax::FaultKind::InvalidValue)
+    );
 }
 
 #[test]
 fn a_minus_infinite_share_is_a_value_error() {
     assert_eq!(
         share(&window(Value::Float(f64::NEG_INFINITY))),
-        Err("ValueError")
+        Err(car_machine::lax::FaultKind::InvalidValue)
     );
 }
 

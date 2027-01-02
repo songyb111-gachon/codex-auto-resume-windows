@@ -105,7 +105,7 @@ pub fn word(value: &Value) -> Option<&str> {
     }
 }
 
-// ------------------------------------------------------------------ asks from a thread of car-adv's own (seat proxy5a)
+// ------------------------------------------------------------------ asks from a thread of car-adv's own
 //
 // car-adv's headless follower follows a turn on a thread of its own (`car-headless`) and calls the session it was
 // handed - a test's fake app server - from there, while the test's thread goes on with its own calls. The pipe is one
@@ -130,11 +130,11 @@ fn on_main() -> bool {
         .is_none_or(|main| *main == std::thread::current().id())
 }
 
-/// A thread of car-adv's that runs beside the pipe's own: the headless follower's (`car-headless`); seat proxy5b4: the
+/// A thread of car-adv's that runs beside the pipe's own: the headless follower's (`car-headless`): the
 /// loopback API's request threads (`local-api-request`, courier::api - each asks the test's layer, Secrets and clock)
 /// and the resident's Telegram poll (`telegram`, courier::resident - a test's poller started and watched). Any other
 /// thread (a document read on `car_machine::stack::spawn_deep`'s big stack, whose caller waits for it) asks on the
-/// pipe itself, as before - its caller is not using it. Seat proxy5e2: the report's job threads (`compat-report`,
+/// pipe itself, as before - its caller is not using it. The report's job threads (`compat-report`,
 /// report::flow `start`) queue too - their command's caller waits only until the job takes the mutex, then goes on with
 /// the pipe.
 fn beside() -> bool {
@@ -177,7 +177,9 @@ pub fn ask(kind: &str, fields: Vec<(&str, Value)>) -> Result<Value, Raised> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push_back((message, reply));
-        return answer.recv().unwrap_or_else(|_| {
+        // The main thread may be waiting for the runtime that this thread is in.
+        let answer = car_adv_machine::without_runtime_turns(|| answer.recv());
+        return answer.unwrap_or_else(|_| {
             Err(Raised {
                 class: "RuntimeError".to_owned(),
                 cause: None,

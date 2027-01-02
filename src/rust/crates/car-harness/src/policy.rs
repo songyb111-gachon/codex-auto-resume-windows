@@ -1,4 +1,4 @@
-//! car-policy's calls of the S2.2 seat (settings and the plug), one batch at a time: `policy.batch`.
+//! car-policy's calls (settings and the plug), one batch at a time: `policy.batch`.
 //!
 //! The request is read as Python's `json.loads` reads it (NaN, lone surrogates and ints of any size kept: the
 //! settings files hold them), so `main.rs` hands this module the raw line. `cases` is a list of `[name, arg, ...]`;
@@ -11,6 +11,10 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::facade::{self, Args, facts, row as as_map, word as text};
+
+use crate::byvalue::{ByValue, Loose, Values};
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_policy::plug::{self, Alternative, Answer, Guarded, HookFailed, Plug, Point, hands};
@@ -100,13 +104,6 @@ fn of_py(found: Py<Value>) -> Value {
     }
 }
 
-fn text(value: &Value) -> &str {
-    match value {
-        Value::Str(text) => text.as_str().unwrap_or_default(),
-        _ => "",
-    }
-}
-
 fn texts(items: Vec<&str>) -> Value {
     Value::Array(items.into_iter().map(Value::from).collect())
 }
@@ -175,13 +172,6 @@ pub(crate) fn managed_value(held: &managed::Managed) -> Value {
         ("fields", texts(managed::fields(held))),
         ("ceilings", Value::Object(managed::ceilings(held))),
     ])
-}
-
-fn as_map(value: &Value) -> Map {
-    match value {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    }
 }
 
 /// The policy values car-platform reads from a stand-in registry, as `policykeys.read()` hands them to `parse`.
@@ -353,8 +343,8 @@ impl config::Home for ConfigHome {
             car_config::paths::EnsureError::Config(refused) => {
                 config::ConfigFailure::ConfigError(Str::from(refused.0))
             }
-            car_config::paths::EnsureError::Os { class, .. } => {
-                config::ConfigFailure::Raised(class)
+            car_config::paths::EnsureError::Os { fault, .. } => {
+                config::ConfigFailure::Raised(fault.class())
             }
         })
     }
@@ -425,7 +415,7 @@ impl Answering {
     }
 }
 
-impl Plug for Answering {
+impl Values for Answering {
     fn edition(&self) -> plug::Edition {
         plug::Edition::Advanced
     }
@@ -468,7 +458,7 @@ impl Plug for Answering {
 /// A plug that wants P21 and answers it with one value: `Guarded.power`'s check, end to end.
 struct Powered(Value);
 
-impl Plug for Powered {
+impl Values for Powered {
     fn edition(&self) -> plug::Edition {
         plug::Edition::Advanced
     }
@@ -499,7 +489,7 @@ fn consult(point: &str, word: &Value) -> Py<Value> {
         Value::Null => None,
         other => Some(Alternative::parse(text(other)).ok_or("ValueError")?),
     };
-    let guarded = Guarded::new(Box::new(Answering(answering)));
+    let guarded = Guarded::new(Box::new(Loose(Answering(answering))));
     let record = Value::Object(Map::new());
     let answer = match point {
         Point::Gates => guarded.gate("consent", &record, &record),
@@ -520,90 +510,115 @@ fn consult(point: &str, word: &Value) -> Py<Value> {
 
 /// What NULL answers at every hook, and what core takes of it through `Guarded` - in the reference's own words.
 fn null_answers() -> Value {
+    /// Whether NULL left it to core.
+    fn left<T>(answer: plug::Hook<T>, word: &str) -> Value {
+        Value::from(match answer {
+            Ok(Answer::Defer) => word,
+            _ => "?",
+        })
+    }
     let null = &plug::NULL;
-    let record = Value::Object(Map::new());
-    let defer = |found: bool| Value::from(if found { "DEFER" } else { "?" });
-    let is_defer = |answer: &Result<Answer<()>, HookFailed>| matches!(answer, Ok(Answer::Defer));
-    let decided = |answer: plug::Hook<Alternative>| matches!(answer, Ok(Answer::Defer));
+    let raw = Value::Object(Map::new());
+    let row = Record::from_row(Map::new());
+    let record = row.as_ref();
+    let none = plug::GateQuestion::read_gates(&raw).unwrap_or_default();
+    let view: &dyn plug::View = &NoView;
     let hooks = object(vec![
         (
             "records",
-            defer(matches!(null.records(&NoView), Ok(Answer::Defer))),
+            left(null.record_candidates(view.into()), "DEFER"),
         ),
         (
             "gate",
-            defer(decided(null.gate("consent", &record, &record))),
+            left(
+                null.gate_question(plug::GateQuestion::new("consent", record, &none)),
+                "DEFER",
+            ),
         ),
         (
             "text",
-            defer(matches!(
-                null.text(&record, &Str::from("x")),
-                Ok(Answer::Defer)
-            )),
+            left(
+                null.text_question(plug::TextQuestion::new(record, &Str::from("x"))),
+                "DEFER",
+            ),
         ),
         (
             "sender",
-            Value::from(if matches!(null.sender(&record), Ok(Answer::Defer)) {
-                "BACKEND"
-            } else {
-                "?"
-            }),
+            left(null.sender_question(record.into()), "BACKEND"),
         ),
         (
             "outcome",
-            defer(decided(null.outcome(&record, "recovered"))),
+            left(
+                null.outcome_question(plug::OutcomeQuestion::new(record, "recovered")),
+                "DEFER",
+            ),
         ),
         (
             "schedule",
-            defer(decided(null.schedule(&record, &Value::Float(0.0)))),
+            left(
+                null.schedule_question(plug::ScheduleQuestion::from_due(
+                    record,
+                    &Value::Float(0.0),
+                )),
+                "DEFER",
+            ),
         ),
-        (
-            "tick",
-            defer(matches!(null.tick(&NoView), Ok(Answer::Defer))),
-        ),
+        ("tick", left(null.tick_question(view.into()), "DEFER")),
         (
             "start_route",
-            defer(matches!(null.start_route(&record), Ok(Answer::Defer))),
+            left(null.start_request((&raw).into()), "DEFER"),
         ),
         (
             "surface",
-            defer(matches!(
-                null.surface(plug::Surface::Status, &record),
-                Ok(Answer::Defer)
-            )),
+            left(
+                null.surface_question(plug::SurfaceFacts::new(plug::Surface::Status, &raw)),
+                "DEFER",
+            ),
         ),
         (
             "claim_ledger",
-            defer(decided(null.claim_ledger(&mut NoLedger, &record, 0.0, &[]))),
+            left(
+                null.claim_question(plug::ClaimQuestion::new(&mut NoLedger, record, 0.0, &[])),
+                "DEFER",
+            ),
         ),
         (
             "partition",
-            defer(matches!(null.partition(&[]), Ok(Answer::Defer))),
+            left(
+                null.partition_question(plug::PartitionQuestion::new(&[])),
+                "DEFER",
+            ),
         ),
-        ("supervise", defer(decided(null.supervise(&record)))),
-        ("moved", defer(is_defer(&null.moved(&record, "recovered")))),
-        ("delivery", defer(decided(null.delivery(&record)))),
+        (
+            "supervise",
+            left(null.supervision_question((&raw).into()), "DEFER"),
+        ),
+        (
+            "moved",
+            left(
+                null.movement(plug::Movement::new(record, "recovered")),
+                "DEFER",
+            ),
+        ),
+        (
+            "delivery",
+            left(null.delivery_question(record.into()), "DEFER"),
+        ),
         (
             "unloaded",
-            defer(matches!(null.unloaded(&record), Ok(Answer::Defer))),
-        ),
-        ("admission", defer(decided(null.admission(&record)))),
-        (
-            "sessions",
-            defer(matches!(null.sessions(), Ok(Answer::Defer))),
+            left(null.unloaded_question(record.into()), "DEFER"),
         ),
         (
-            "eligibility",
-            defer(matches!(null.eligibility(), Ok(Answer::Defer))),
+            "admission",
+            left(null.admission_question(record.into()), "DEFER"),
         ),
-        ("notice", defer(is_defer(&null.notice(&record)))),
-        (
-            "power",
-            defer(matches!(null.power(&record), Ok(Answer::Defer))),
-        ),
+        ("sessions", left(null.session_kinds(), "DEFER")),
+        ("eligibility", left(null.widenings(), "DEFER")),
+        ("notice", left(null.notice_question((&raw).into()), "DEFER")),
+        ("power", left(null.power_question((&raw).into()), "DEFER")),
         (
             "resident",
-            defer(matches!(null.resident(&NoView), Ok(Answer::Defer))),
+            left(null.resident_question(view.into()), "DEFER"),
         ),
     ]);
     let points: Vec<&str> = Point::ALL.iter().map(|point| point.as_str()).collect();
@@ -613,6 +628,7 @@ fn null_answers() -> Value {
             .map(|point| Value::Bool(null.wants(*point).unwrap_or(true)))
             .collect(),
     );
+    let record = raw.clone();
     let guarded = Guarded::null();
     let told = std::cell::Cell::new(false);
     guarded.notice(&|| {
@@ -817,94 +833,37 @@ fn plug_tables() -> Value {
     ])
 }
 
-/// `[kind, items]`: a set or tuple (`"tuple"`) as P18/P19 answer it, or any other value (`"other"`).
-fn collection(value: &Value) -> Option<Vec<Value>> {
-    match value {
-        Value::Array(parts) if parts.len() == 2 && text(&parts[0]) == "tuple" => match &parts[1] {
-            Value::Array(items) => Some(items.clone()),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
 // ------------------------------------------------------------------------------------------ the cases
-
-/// Arguments of one case.
-struct Args<'a>(&'a [Value]);
-
-impl<'a> Args<'a> {
-    fn get(&self, at: usize) -> &'a Value {
-        static NULL: Value = Value::Null;
-        self.0.get(at).unwrap_or(&NULL)
-    }
-}
-
-fn facts(value: &Value) -> poweraction::Facts {
-    let map = as_map(value);
-    let get = |key: &str| map.get(key).cloned();
-    let mut facts = poweraction::Facts::new(get("now").unwrap_or(Value::Float(0.0)));
-    if let Some(read) = get("read") {
-        facts.read = text(&read).to_owned();
-    }
-    if let Some(found) = get("document") {
-        facts.document = found;
-    }
-    if let Some(found) = get("managed") {
-        facts.managed = found;
-    }
-    if let Some(found) = get("ok") {
-        facts.ok = found;
-    }
-    if let Some(found) = get("paused") {
-        facts.paused = found;
-    }
-    if let Some(rows) = get("rows").and_then(|v| v.into_array().ok()) {
-        facts.rows = rows;
-    }
-    if let Some(Value::Bool(saw)) = get("saw_open") {
-        facts.saw_open = saw;
-    }
-    if let Some(found) = get("follow_window") {
-        facts.follow_window = found;
-    }
-    if let Some(found) = get("tasks") {
-        facts.tasks = found;
-    }
-    facts
-}
 
 fn case(index: usize, name: &str, a: &Args) -> Value {
     let words = |found: Option<&'static str>| found.map_or(Value::Null, Value::from);
     match name {
         // settings
         "settings.defaults" => ok(Value::Object(settings::defaults())),
-        "settings.coerce" => ok(Value::Object(settings::coerce(&OS, a.get(0)))),
-        "settings.validate" => settings_result(settings::validate_update(&OS, a.get(0))),
+        "settings.coerce" => ok(Value::Object(facade::settings(a.get(0)).into_map())),
+        "settings.validate" => settings_result(facade::validate(a.get(0))),
         "settings.migrate" => ok(Value::Object(settings::migrate(a.get(0)))),
-        "settings.field_type" => ok(Value::from(settings::field_type(text(a.get(0))))),
-        "settings.ranges" => {
-            ok(settings::ranges(text(a.get(0))).map_or(Value::Null, Value::Object))
-        }
+        "settings.field_type" => ok(Value::from(settings::field_type(a.word(0)))),
+        "settings.ranges" => ok(settings::ranges(a.word(0)).map_or(Value::Null, Value::Object)),
         "settings.describe" => ok(Value::Array(schema::describe(&|| "en".to_owned()))),
         "settings.whole_text" => ok(Value::Bool(settings::whole_text(a.get(0)))),
-        "settings.is_custom_text" => ok(Value::Bool(settings::is_custom_text(text(a.get(0))))),
+        "settings.is_custom_text" => ok(Value::Bool(settings::is_custom_text(a.word(0)))),
         "settings.high_limits" => ok(texts(settings::high_limits(a.get(0)))),
-        "settings.theme_preference" => ok(settings::theme_preference(a.get(0))),
-        "settings.design_preference" => ok(settings::design_preference(a.get(0))),
+        "settings.theme_preference" => ok(facade::preference(a.get(0), settings::keys::theme())),
+        "settings.design_preference" => ok(facade::preference(a.get(0), settings::keys::design())),
         "settings.tier_of" => ok(settings::tier_of(a.get(0), a.get(1))),
         "settings.category_enabled" => {
-            of_py(settings::category_enabled(a.get(0), text(a.get(1))).map(Value::Bool))
+            of_py(settings::category_enabled(a.get(0), a.word(1)).map(Value::Bool))
         }
         "settings.notification_enabled" => {
-            of_py(settings::notification_enabled(a.get(0), text(a.get(1))).map(Value::Bool))
+            of_py(settings::notification_enabled(a.get(0), a.word(1)).map(Value::Bool))
         }
-        "settings.bytes" => match settings::file_bytes(&settings::coerce(&OS, a.get(0))) {
+        "settings.bytes" => match settings::file_bytes(facade::settings(a.get(0)).as_map()) {
             Ok(bytes) => ok(Value::from(hex(&bytes))),
             Err(refused) => settings_error(&refused),
         },
-        "settings.file" => ok(file_case(index, a.get(0), text(a.get(1)), a.get(2))),
-        "config.file" => ok(config_case(index, a.get(0), text(a.get(1)), a.get(2))),
+        "settings.file" => ok(file_case(index, a.get(0), a.word(1), a.get(2))),
+        "config.file" => ok(config_case(index, a.get(0), a.word(1), a.get(2))),
         // ownvalues
         "own.amount" => match own_spec(a.get(0)) {
             Some(spec) => ok(measured(ownvalues::amount(spec, a.get(1)))),
@@ -986,8 +945,8 @@ fn case(index: usize, name: &str, a: &Args) -> Value {
             chosen.dedup();
             ok(strings(chosen))
         }
-        "kinds.stays" => ok(Value::Bool(notice_kinds::stays(text(a.get(0)), a.get(1)))),
-        "kinds.labels" => ok(notice_kinds::edition_labels(text(a.get(0)))),
+        "kinds.stays" => ok(Value::Bool(notice_kinds::stays(a.word(0), a.get(1)))),
+        "kinds.labels" => ok(notice_kinds::edition_labels(a.word(0))),
         // memory guard
         "mem.mode" => ok(Value::from(memguard::mode(a.get(0)))),
         "mem.limit_mib" => ok(Value::from(memguard::limit_mib(a.get(0)))),
@@ -1041,7 +1000,7 @@ fn case(index: usize, name: &str, a: &Args) -> Value {
             ))
         }
         "status.clean" => of_py(statusfile::clean(a.get(0))),
-        "status.file" => ok(status_case(index, a.get(0), text(a.get(1)), a.get(2))),
+        "status.file" => ok(status_case(index, a.get(0), a.word(1), a.get(2))),
         // power action
         "power.read_document" => of_py(poweraction::read_document(a.get(0), a.get(1))),
         "power.blank" => ok(poweraction::blank()),
@@ -1096,20 +1055,17 @@ fn case(index: usize, name: &str, a: &Args) -> Value {
         // the plug
         "plug.tables" => ok(plug_tables()),
         "plug.null" => ok(null_answers()),
-        "plug.consult" => of_py(consult(text(a.get(0)), a.get(1))),
+        "plug.consult" => of_py(consult(a.word(0), a.get(1))),
         "plug.records_of" => {
-            let items = match a.get(0) {
-                Value::Array(items) => Some(items.as_slice()),
-                _ => None,
-            };
+            let items = a.list(0);
             of_py(hands::records_of(items).map(Value::Array))
         }
         "plug.workers" => ok(Value::from(hands::workers(Some(a.get(0))))),
         "plug.fields" => ok(hands::fields(a.get(0)).unwrap_or_else(|| Value::from("DEFER"))),
-        "plug.kinds_of" => ok(strings(hands::kinds_of(collection(a.get(0)).as_deref()))),
-        "plug.widening_of" => ok(strings(hands::widening_of(collection(a.get(0)).as_deref()))),
+        "plug.kinds_of" => ok(strings(hands::kinds_of(a.tuple(0)))),
+        "plug.widening_of" => ok(strings(hands::widening_of(a.tuple(0)))),
         "plug.power" => {
-            let guarded = Guarded::new(Box::new(Powered(a.get(0).clone())));
+            let guarded = Guarded::new(Box::new(Loose(Powered(a.get(0).clone()))));
             let facts = Value::Object(Map::new());
             ok(guarded.power(&facts).unwrap_or(Value::Null))
         }
@@ -1118,10 +1074,10 @@ fn case(index: usize, name: &str, a: &Args) -> Value {
             car_policy::plug::vocab_gen::MODULES,
         ])),
         "edition.name" => ok(Value::from(
-            plug::edition::name(Path::new(text(a.get(0)))).as_str(),
+            plug::edition::name(Path::new(a.word(0))).as_str(),
         )),
         "edition.cached_copy" => ok(plug::edition::cached_copy(
-            Path::new(text(a.get(0))),
+            Path::new(a.word(0)),
             &car_platform::links::is_symlink,
         )
         .map_or(Value::Null, |found| Value::from(found.as_str()))),

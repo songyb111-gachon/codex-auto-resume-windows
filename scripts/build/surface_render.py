@@ -16,9 +16,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+import ref26
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FORMAT = "car-surface-job/1"
@@ -135,9 +134,10 @@ def session(pinned=True) -> Session:
     face = None
     if pinned:
         import make_screenshots
-        from codex_auto_resume.ui.popup import fonts
-        with make_screenshots.pinned_face():
-            face = fonts._ui_face()
+        with ref26.tool_imports():
+            from codex_auto_resume.ui.popup import fonts
+            with make_screenshots.pinned_face():
+                face = fonts._ui_face()
     return Session(face)
 
 
@@ -173,7 +173,8 @@ class Renderer:
         return plan
 
     def _use(self, locale):
-        from codex_auto_resume.ui.popup import fonts
+        with ref26.tool_imports():
+            from codex_auto_resume.ui.popup import fonts
         self.letters = fonts._letters(locale)
 
     def layout(self, vm, scale, locale) -> Plan:
@@ -241,8 +242,9 @@ class Card:
     frame the host paints is checked against the reference's own motion arithmetic for the same moment."""
 
     def __init__(self, session: Session, notice, *, now_ms, where, drawn, hold):
-        from codex_auto_resume import notice_card
-        from codex_auto_resume.ui.popup import fonts
+        with ref26.tool_imports():
+            from codex_auto_resume import notice_card
+            from codex_auto_resume.ui.popup import fonts
         self.session = session
         self.notice = notice
         view = notice_card.view(notice)
@@ -292,7 +294,8 @@ class Card:
         self.light_band(now_ms)
 
     def paint(self, now_ms) -> dict:
-        from codex_auto_resume import notice_card
+        with ref26.tool_imports():
+            from codex_auto_resume import notice_card
         answer = self.session.call("card_paint", card=self.handle, ms=float(now_ms))
         frame = notice_card.Frame(**answer["frame"])
         if self.motion is not None:

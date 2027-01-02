@@ -1,7 +1,8 @@
 //! The usage windows and their thresholds, as the meter's code and the surfaces read them (`engine/usage.py`,
 //! `engine/wrapwords.py`).
 
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::Value::{Bool, Float, Int};
+use car_machine::json::{Map, Value};
 
 use crate::state::sql::Row;
 
@@ -37,8 +38,8 @@ pub const SWITCH: [i64; 2] = [ON, OFF];
 /// `value` as a float for a number (`int` or `float`, never a bool); None otherwise.
 pub fn number(value: &Value) -> Option<f64> {
     match value {
-        Value::Int(number) => number.as_i64().map(|n| n as f64),
-        Value::Float(number) => Some(*number),
+        Int(number) => number.as_i64().map(|n| n as f64),
+        Float(number) => Some(*number),
         _ => None,
     }
 }
@@ -46,9 +47,9 @@ pub fn number(value: &Value) -> Option<f64> {
 /// `value == number` as Python compares a JSON value with an int (`True == 1`, `300.0 == 300`).
 pub fn num_eq(value: &Value, number: i64) -> bool {
     match value {
-        Value::Bool(flag) => i64::from(*flag) == number,
-        Value::Int(int) => int.as_i64() == Some(number),
-        Value::Float(x) => *x == number as f64,
+        Bool(flag) => i64::from(*flag) == number,
+        Int(int) => int.as_i64() == Some(number),
+        Float(x) => *x == number as f64,
         _ => false,
     }
 }
@@ -63,11 +64,11 @@ pub fn lookup(table: &[(i64, &'static str)], value: &Value) -> Option<&'static s
 
 /// `type(value) is int`: an int, never a bool.
 pub fn is_int(value: &Value) -> bool {
-    matches!(value, Value::Int(_))
+    matches!(value, Int(_))
 }
 
 fn cell<'a>(row: &'a Row, name: &str) -> &'a Value {
-    row.get(&Str::new(name)).unwrap_or(&car_machine::json::NULL)
+    row.get(name).unwrap_or(&car_machine::json::NULL)
 }
 
 /// The option a capability's stage keeps its percentage under for a window.
@@ -82,10 +83,38 @@ pub fn option<'a>(options: &'a Map, key: &str) -> Option<&'a Value> {
     options.get(key)
 }
 
-/// `percent(options, capability, minutes)`: the percentage a capability's stage acts at for a window, or None.
+/// Both choices from one read, in display order.
+#[derive(Clone, Copy)]
+pub struct WindowPair<T>([T; 2]);
+
+impl<T> WindowPair<T> {
+    pub fn read(keys: &[(i64, &'static str); 2], mut read: impl FnMut(&'static str) -> T) -> Self {
+        Self(keys.map(|(_, key)| read(key)))
+    }
+
+    pub fn at(&self, minutes: &Value) -> Option<&T> {
+        WINDOWS
+            .iter()
+            .position(|n| num_eq(minutes, *n))
+            .map(|i| &self.0[i])
+    }
+}
+
+impl<'a> WindowPair<Option<&'a Value>> {
+    pub fn thresholds(options: &'a Row, stage: &str) -> Option<Self> {
+        let (_, keys) = STAGE_OPTIONS.iter().find(|(name, _)| *name == stage)?;
+        Some(Self::read(keys, |key| option(options, key)))
+    }
+
+    pub fn threshold(&self, minutes: &Value) -> Option<&'a Value> {
+        self.at(minutes).copied().flatten().filter(|v| is_int(v))
+    }
+}
+
 pub fn percent(options: &Map, capability: &str, minutes: &Value) -> Option<Value> {
-    let value = option(options, stage_key(capability, minutes)?)?;
-    is_int(value).then(|| value.clone())
+    WindowPair::thresholds(options, capability)?
+        .threshold(minutes)
+        .cloned()
 }
 
 /// `reached(row, threshold, now)`: at or over `threshold` with its reset still ahead (and known).
@@ -114,11 +143,20 @@ pub fn switched_on(options: &Map, key: &str) -> bool {
     option(options, key).is_none_or(|value| num_eq(value, ON))
 }
 
-/// `acting(options)`: the windows a person lets a capability act on, from its own options - both by default.
+impl WindowPair<bool> {
+    pub fn switches(options: &Row) -> Self {
+        Self::read(&WINDOW_OPTIONS, |key| switched_on(options, key))
+    }
+
+    pub fn enabled(&self, minutes: &Value) -> bool {
+        self.at(minutes).copied().unwrap_or(false)
+    }
+}
+
 pub fn acting(options: &Map) -> Vec<i64> {
-    WINDOW_OPTIONS
-        .iter()
-        .filter(|(_, key)| switched_on(options, key))
-        .map(|(minutes, _)| *minutes)
+    WINDOWS
+        .into_iter()
+        .zip(WindowPair::switches(options).0)
+        .filter_map(|(minutes, on)| on.then_some(minutes))
         .collect()
 }

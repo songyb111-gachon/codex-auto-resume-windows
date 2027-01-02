@@ -2,17 +2,41 @@
 
 use std::collections::BTreeSet;
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Point, View};
+use car_policy::plug::{Answer, KeptRecovery, Point, RecordCandidates, View};
 
-use super::ask::{hook, null_answer};
-use super::{Py, Runtime, caught, field, key_value, number};
-use crate::capabilities::Said;
+use super::ask::question::Question;
+use super::{HookResult, Runtime, caught, field, key_value, number};
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
-use crate::state::resets::UNLAUNCHED_AFTER;
-use crate::vocabulary::{ArmingState, ContinuationReason, JournalCode, KeepReason, PromptReason};
+use crate::engine::supervise::raised;
+use crate::kept::Kept;
+use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
+use crate::vocabulary::{ArmingState, JournalCode};
+use car_adv_policy::cloud::ID as CLOUD;
+
+mod homes;
+mod off;
+
+/// What the looks at the records keep between them: how many looks there were, and which records handed to core are
+/// the chat's.
+pub(super) struct Handed {
+    turn: Kept<usize>,
+    waiting: Kept<usize>,
+    chats: Kept<BTreeSet<String>>,
+}
+
+impl Default for Handed {
+    fn default() -> Handed {
+        Handed {
+            turn: Kept::new(0),
+            waiting: Kept::new(0),
+            chats: Kept::new(BTreeSet::new()),
+        }
+    }
+}
 
 /// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
 /// `records`, as the reference's `except StateError` lets it.
@@ -23,9 +47,11 @@ fn raise_on(class: &'static str) -> crate::state::Error {
 impl Runtime {
     /// `records(view)`: the records of this edition's own that core is to try, or to watch - every message in flight
     /// (handed back first where its launch never began), then what each capability that is on answers.
-    pub fn records(&self, view: &dyn View) -> Py<Vec<Value>> {
+    pub fn record_candidates(&self, view: &dyn View) -> HookResult<RecordCandidates> {
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
+        // What an off could not end is over before anything is offered.
+        let owing = caught(self.end_owed())?.is_none();
         // A claim whose launch never began is handed back first (state/resets.release_unlaunched); tried again at the
         // next P2 where the state refuses.
         if !view.watch_only() {
@@ -49,22 +75,48 @@ impl Runtime {
             }
         };
         let mut unproven = Vec::new();
+        let mut over = Vec::new();
         let flying = (|| -> Result<Vec<Option<Value>>, crate::state::Error> {
             let mut flying: Vec<Option<Value>> = Vec::new();
-            for rule in read("messages_in_flight", &|| self.state.messages_in_flight())? {
-                flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
-            }
-            for row in read("continuations_in_flight", &|| {
-                self.state.continuations_in_flight()
-            })? {
-                flying.push(crate::engine::continued::handed(&Value::Object(row)));
-            }
             let home = std::cell::OnceCell::new();
             let current = || {
                 home.get_or_init(|| crate::codex::home::codex_home(&self.paths).ok())
                     .clone()
             };
+            let rules = read("messages_in_flight", &|| self.state.messages_in_flight())?;
+            let mut rules = self.at_home(MESSAGE, rules, current(), &mut over)?;
+            let at_launch = |rule: &crate::state::sql::Row| {
+                let at = |name: &str| number(crate::state::sql::get(rule, name));
+                at("launching_at").filter(|_| at("sent_at").is_none())
+            };
+            if rules.iter().any(|rule| at_launch(rule).is_some()) {
+                // Also with reset messages off: from its launch on, one a watcher that ended left there is watched.
+                let _ = self.state.settle_launched_messages();
+            }
+            for rule in &mut rules {
+                if let Some(launched) = at_launch(rule) {
+                    rule.insert("sent_at".into(), launched.into());
+                }
+            }
+            for rule in rules {
+                flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
+            }
+            let answers = read("continuations_in_flight", &|| {
+                self.state.continuations_in_flight()
+            })?;
+            if let Some(home) = current() {
+                for row in self.state.local_answers(&home, answers)? {
+                    flying.push(crate::engine::continued::handed(&Value::Object(row)));
+                }
+            }
             let prompts = read("prompts_in_flight", &|| self.state.watched_prompts(current))?;
+            if let (false, Some(definition)) = (prompts.is_empty(), self.registry.get(PROMPT_QUEUE))
+            {
+                let _ = self.call_own(definition, |code| {
+                    code.recall(&prompts);
+                    Some(Ok(()))
+                });
+            }
             if prompts.iter().any(|row| {
                 let none = |name: &str| matches!(crate::state::sql::get(row, name), Value::Null);
                 none("sent_at") && !none("launching_at")
@@ -90,7 +142,12 @@ impl Runtime {
                 }
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
-            for row in read("chats_in_flight", &|| self.state.chats_in_flight())? {
+            let chats = read("chats_in_flight", &|| self.state.chats_in_flight())?;
+            *self.records.chats.borrow_mut() = chats
+                .iter()
+                .map(|row| key_value(crate::state::sql::get(row, "record_id")))
+                .collect();
+            for row in self.at_home(CHAT, chats, current(), &mut over)? {
                 let thread = row.get("thread_id").cloned().unwrap_or(Value::Null);
                 let stops: Vec<Value> = self
                     .state
@@ -117,7 +174,10 @@ impl Runtime {
             )?;
             row.insert("capability".into(), capability);
             row.insert("trip".into(), Value::Bool(true));
-            self.follow_move(&row, "unproven");
+            self.follow_move(&row, "unproven")?;
+        }
+        for record in over {
+            self.record_moved(&record.into(), "unproven")?;
         }
         let flying = caught(flying)?.unwrap_or_default();
         // P2's eight: the longest in flight first, from a place that moves on each tick when there are more than core
@@ -133,16 +193,17 @@ impl Runtime {
                 .partial_cmp(&sent_at(b))
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
+        let turn = self.records.turn.get();
         if flying.len() > RECORDS_LIMIT {
-            let start = (self.records_turn.get() * RECORDS_LIMIT) % flying.len();
+            let start = (turn * RECORDS_LIMIT) % flying.len();
             flying.rotate_left(start);
         }
-        self.records_turn.set(self.records_turn.get() + 1);
-        if view.watch_only() {
+        self.records.turn.set(turn + 1);
+        if view.watch_only() || owing {
             flying.truncate(RECORDS_LIMIT);
-            return Ok(flying);
+            return Ok(RecordCandidates::new(flying));
         }
-        let states = self.states(false, &[]);
+        let states = self.states(false, &[])?;
         let mut due: Vec<Vec<Value>> = Vec::new();
         for definition in self.registry.at(Point::Records) {
             let state = states.state_of(&definition.id);
@@ -156,74 +217,116 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.records(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };
-            match answer {
-                Said::Value(value) => due.extend(value.into_array().ok()),
-                Said::Tuple(found) => due.push(found),
-                _ => {}
+            let found = match answer {
+                Answer::Is(found) => Some(found.into_values()),
+                Answer::Defer => None,
+            };
+            if definition.id == CHAT {
+                let ids = found.iter().flatten();
+                let ids = ids.map(|record| key_value(field(record, "record_id")));
+                self.records.chats.borrow_mut().extend(ids);
             }
+            due.extend(found);
         }
-        let firsts: Vec<Value> = due
-            .iter()
-            .filter_map(|answer| answer.first().cloned())
-            .collect();
-        let rest: Vec<Value> = due
-            .iter()
-            .flat_map(|answer| answer.iter().skip(1).cloned())
-            .collect();
+        let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
+        let rest = due.iter().flat_map(|answer| answer.iter().skip(1)).cloned();
         let held = self.holders(&states)?;
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut found = Vec::new();
-        for answer in [flying, firsts, rest] {
-            for record in answer {
-                let key = match &record {
-                    Value::Object(map) => map
-                        .get("record_id")
-                        .filter(|key| !matches!(key, Value::Null))
-                        .map(key_value),
-                    _ => None,
-                };
-                let Some(key) = key else {
-                    continue;
-                };
-                if self.held(&held, &record) {
-                    continue; // held back this tick (usage_pause's `holds`)
-                }
-                if seen.insert(key) {
-                    found.push(record);
-                }
+        let mut active = 0;
+        let flights = flying.len();
+        for (index, record) in flying.into_iter().chain(firsts).chain(rest).enumerate() {
+            let key = match &record {
+                Value::Object(map) => map
+                    .get("record_id")
+                    .filter(|key| !matches!(key, Value::Null))
+                    .map(key_value),
+                _ => None,
+            };
+            let Some(key) = key else {
+                continue;
+            };
+            if self.held(&held, &record) {
+                continue; // held back this tick (usage_pause's `holds`)
+            }
+            if seen.insert(key) {
+                active += usize::from(index < flights);
+                found.push(record);
             }
         }
-        Ok(found)
+        // One rotation, after eligibility and deduplication. Only advance
+        // by the places left for waiting records on this look.
+        let places = RECORDS_LIMIT.saturating_sub(active);
+        let waiting = &mut found[active..];
+        if waiting.len() > places && places > 0 {
+            let mut next = self.records.waiting.borrow_mut();
+            let start = *next % waiting.len();
+            waiting.rotate_left(start);
+            *next = (start + places) % waiting.len();
+        }
+        Ok(RecordCandidates::new(found))
     }
 
     /// `_holders(states)`: the `holds` of every capability on (v0.6.16-beta.3, usage_pause); each says whether a record
     /// of the edition's own waiting is held back this tick, True only. One that raises holds nothing; a code without
     /// `holds` answers None and holds nothing. The codes are made here, as `_own(self._code_of(definition), ...)` is.
-    fn holders(&self, states: &crate::arming::States) -> Py<Vec<String>> {
+    fn holders(&self, states: &crate::arming::States) -> HookResult<Vec<String>> {
         let mut found = Vec::new();
         for definition in self.registry.iter() {
             if states.state_of(&definition.id) != ArmingState::Armed {
                 continue;
             }
-            if let Err(raised) = self.code_of(definition) {
-                return Err(super::Raise(super::ask::class_of(&raised)));
-            }
+            self.code_of(definition)?;
             found.push(definition.id.clone());
         }
         Ok(found)
     }
 
+    /// The recoveries this edition keeps in a place of its own, while what sends them is on.
+    pub fn recoveries(&self) -> HookResult<Vec<KeptRecovery>> {
+        let mut ticking = self.registry.at(Point::Tick).into_iter();
+        let Some(definition) = ticking.find(|each| each.id == CLOUD) else {
+            return Ok(Vec::new());
+        };
+        if self.states(false, &[])?.state_of(CLOUD) != ArmingState::Armed {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .call_own(definition, |code| {
+                let kept = code.recoveries()?;
+                Some(kept.map_err(|error| raised(&error)))
+            })?
+            .transpose()?
+            .unwrap_or_default())
+    }
+
+    /// Whether a capability that is on, other than `asking`, holds a continuation of this edition back now.
+    pub(crate) fn holds_back(&self, asking: &str) -> bool {
+        let states = self.states.borrow().clone();
+        let waiting = car_policy::classify::value::object([
+            ("state", "waiting".into()),
+            ("purpose", "continuation".into()),
+        ]);
+        let on = |id: &&String| states.state_of(id) == ArmingState::Armed && *id != asking;
+        let holders = self.registry.iter().map(|definition| &definition.id);
+        let holders: Vec<_> = holders.filter(on).cloned().collect();
+        self.held(&holders, &waiting)
+    }
+
     /// Whether one of `holders` holds `record` back this tick (`holds(dict(record)) is True`).
     fn held(&self, holders: &[String], record: &Value) -> bool {
+        let Some(record) = RecordRef::from_value(record) else {
+            return false;
+        };
         holders.iter().any(|id| {
             self.registry.get(id).is_some_and(|definition| {
                 matches!(
                     self.call_own(definition, |code| code.holds(record)),
-                    Ok(Some(Ok(Value::Bool(true))))
+                    Ok(Some(Ok(true)))
                 )
             })
         })
@@ -235,125 +338,82 @@ impl Runtime {
         &self,
         definition: &crate::registry::CapabilityDef,
         view: &dyn View,
-    ) -> Py<()> {
+    ) -> HookResult<()> {
         let keys = match self.call_own(definition, |code| code.watched_due(view)) {
-            Err(raised) => return Err(super::Raise(super::ask::class_of(&raised))),
+            Err(raised) => return Err(raised.into()),
             Ok(None) => return Ok(()),
             Ok(Some(Err(_))) => return Ok(()), // a watched one's look costs nothing, and trips nothing
             Ok(Some(Ok(keys))) => keys,
         };
-        // `for key in keys or ()`: a false answer is none; one that is not iterable raises out of P2.
-        let keys: Vec<Value> = if !keys.truthy() {
-            Vec::new()
-        } else {
-            let items = match keys {
-                Said::Tuple(items) | Said::Set(items) => Some(items),
-                Said::Value(value) => match value.into_array() {
-                    Ok(items) => Some(items),
-                    Err(value) => match &value {
-                        Value::Object(map) => {
-                            Some(map.keys().map(|key| Value::Str(key.clone())).collect())
-                        }
-                        Value::Str(text) => Some(
-                            text.as_str()
-                                .unwrap_or_default()
-                                .chars()
-                                .map(|each| Value::Str(each.to_string().into()))
-                                .collect(),
-                        ),
-                        _ => None,
-                    },
-                },
-                _ => None,
-            };
-            items.ok_or(super::Raise("TypeError"))?
-        };
-        for key in keys {
-            if let Value::Str(_) = key {
-                let mut record = car_machine::json::Map::new();
-                record.insert("interruption_id".into(), key);
-                let record = Value::Object(record);
-                self.once(
-                    JournalCode::WouldHave,
-                    definition,
-                    Point::Records,
-                    Point::Records.as_str(),
-                    Some(&record),
-                )?;
-            }
+        #[cfg(feature = "proxy-test")]
+        if crate::capabilities::anycode::keys_were_no_list() {
+            return Err(super::HookFault::of(car_machine::lax::FaultKind::WrongKind));
         }
-        Ok(())
-    }
-
-    /// `conversation_off(thread_id)`: every message, continuation, keep going and prompt waiting there ends at once.
-    pub fn conversation_off(&self, thread_id: &Value) -> Py<()> {
-        let ended = (|| -> Result<(), crate::state::Error> {
-            self.state
-                .end_messages_in(thread_id, &Value::Float(self.now()))?;
-            self.state.end_continuations(
-                &Value::Str(ContinuationReason::ConversationOff.as_str().into()),
-                &Value::Null,
-                thread_id,
-                &Value::Float(self.now()),
+        for key in keys {
+            let mut record = car_machine::json::Map::new();
+            record.insert("interruption_id".into(), Value::Str(key));
+            let record = Value::Object(record);
+            self.once(
+                JournalCode::WouldHave,
+                definition,
+                Point::Records,
+                Point::Records.as_str(),
+                Some(&record),
             )?;
-            self.state.stop_keep_going(
-                &Value::Str(KeepReason::ConversationOff.as_str().into()),
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state.end_prompts(
-                &Value::Str(PromptReason::ConversationOff.as_str().into()),
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            Ok(())
-        })();
-        caught(ended)?;
+        }
         Ok(())
     }
 
     /// `_own_record_answer(point, arguments)`: P5 and P15 for a record of this edition's own - the prompt queue's
     /// pictures, the chat's own channel while chat is on, and NULL's answer for everything else.
-    pub(crate) fn own_record_answer(&self, point: Point, args: &[&Value]) -> Py<Said> {
-        let record = args.first().copied().unwrap_or(&car_machine::json::NULL);
-        if let Some(pictured) = self.pictured_answer(point, args) {
+    pub(crate) fn own_record_answer<Q: Question>(
+        &self,
+        q: &Q,
+        record: RecordRef<'_>,
+    ) -> HookResult<Answer<Q::Answer>> {
+        let point = q.point();
+        if let Some(pictured) = self.pictured_answer(q, record)? {
             return Ok(pictured);
         }
-        let armed = self.states(false, &[]).state_of(CHAT) == ArmingState::Armed;
+        let armed = self.states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
         if point == Point::Delivery || (point == Point::Sender && armed) {
             let definition = self.registry.get(CHAT);
+            // One handed out as a chat's stays one while its row cannot be read: looked for under another proof, it
+            // would seem somebody else's, and be over while Codex still holds it.
+            let id = field(record.as_value(), "record_id");
             let owned = definition.is_some()
-                && matches!(
-                    caught(self.state.chat_by_record(field(record, "record_id"))),
-                    Ok(Some(Some(_)))
-                );
+                && (self.records.chats.borrow().contains(&key_value(id))
+                    || matches!(caught(self.state.chat_by_record(id)), Ok(Some(Some(_)))));
             if let (true, Some(definition)) = (owned, definition) {
-                return match self.call(definition, |code| hook(code, point, args)) {
-                    Ok(said) => Ok(said),
-                    Err(raised) => Err(super::Raise(super::ask::class_of(&raised))),
-                };
+                return Ok(self.call(definition, |code| q.put(code))?);
             }
         }
-        Ok(null_answer(point))
+        Ok(q.unanswered())
     }
 
     /// `_pictured_answer(point, arguments)`: P5 and P15 for a scheduled message with pictures (v0.6.20).
-    fn pictured_answer(&self, point: Point, args: &[&Value]) -> Option<Said> {
+    fn pictured_answer<Q: Question>(
+        &self,
+        q: &Q,
+        record: RecordRef<'_>,
+    ) -> HookResult<Option<Answer<Q::Answer>>> {
+        let point = q.point();
         if !matches!(point, Point::Sender | Point::Delivery) {
-            return None;
+            return Ok(None);
         }
-        let definition = self.registry.get(PROMPT_QUEUE)?;
+        let Some(definition) = self.registry.get(PROMPT_QUEUE) else {
+            return Ok(None);
+        };
         if point == Point::Sender
-            && self.states(false, &[]).state_of(PROMPT_QUEUE) != ArmingState::Armed
+            && self.states(false, &[])?.state_of(PROMPT_QUEUE) != ArmingState::Armed
         {
-            return None;
+            return Ok(None);
         }
-        let record = args.first().copied().unwrap_or(&car_machine::json::NULL);
-        // `if not code.images_of(record)`: inside the reference's try, so a raise - or no code - is None.
-        match self.call_own(definition, |code| code.images_of(record)) {
-            Ok(Some(Ok(images))) if images.truthy() => {}
-            _ => return None,
+        // A code that raises here, or that could not be made, is one without pictures.
+        match self.call_own(definition, |code| code.pictured(record)) {
+            Ok(Some(Ok(true))) => {}
+            _ => return Ok(None),
         }
-        self.call(definition, |code| hook(code, point, args)).ok()
+        Ok(self.call(definition, |code| q.put(code)).ok())
     }
 }

@@ -1,4 +1,4 @@
-//! Start the 5-hour window early's last start on the status (v0.6.27-beta.8, Discussion #76, seat logs76): while
+//! Start the 5-hour window early's last start on the status (v0.6.27-beta.8, Discussion #76): while
 //! window_anchor stands on, the status the Dashboard reads carries `window_anchor_last` - when it last started a window,
 //! how that start's request ended (its own journal code, the first at or after the start), and that turn's input and
 //! output tokens where Codex reported them, only beside an end. Before any start, or while it is off, no key; the
@@ -227,6 +227,7 @@ fn arm_it(shared: &Shared, id: &str) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");

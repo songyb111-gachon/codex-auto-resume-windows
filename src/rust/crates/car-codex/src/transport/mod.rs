@@ -14,9 +14,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use car_config::winpath;
+use car_machine::chars::strip;
 use car_machine::domain::ids::is_uuid;
 use car_machine::json::{Map, Value};
-use car_machine::pytext::strip;
 use car_machine::pyval;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 use car_policy::classify::continuation::{
@@ -32,11 +32,13 @@ use crate::system::{System, object};
 use crate::usage::parse_usage;
 
 mod output;
+mod receipt;
 mod recovery;
 mod route;
 mod telemetry;
 pub use output::offers;
 pub(crate) use output::*;
+pub use receipt::{EngineChecks, Receipt};
 pub use route::*;
 pub use telemetry::telemetry_off;
 
@@ -121,7 +123,7 @@ pub struct Backend {
     pub bundled: Option<String>,
     pub session_holder: Option<(Value, Value)>,
     version_signature: Option<(u64, u64)>,
-    last_checks: Option<Map>,
+    last_checks: Option<EngineChecks>,
     pub engine_version: Option<String>,
     pub engine_verified: bool,
     pub queue_remote_supported: bool,
@@ -134,10 +136,10 @@ pub struct Backend {
     pub server_holds: Option<bool>,
     pub named_engine: bool,
     pub app_look_why: Option<&'static str>,
-    pub layout: Option<Arc<Value>>,
+    pub layout: Option<Arc<layout::Snapshot>>,
     /// What the helper last met on this backend (`protocol_results`).
     pub protocol_results: Results,
-    /// NU11: whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
+    /// Whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
     pub second_route: bool,
     /// Measurement only, off by default. Require the schema route even when CLI flags pass.
     pub force_app_server: bool,
@@ -238,78 +240,59 @@ impl Backend {
             .all(|flag| offers(&result.stdout, flag)))
     }
 
-    fn keep(&mut self, checks: &Map) -> Map {
+    fn keep(&mut self, checks: EngineChecks) -> EngineChecks {
         self.last_checks = Some(checks.clone());
-        checks.clone()
+        checks
     }
 
     /// `engine_checks()`: the engine's three structural checks, with the version and the signature they were made on.
     pub fn engine_checks(&mut self) -> Map {
+        self.engine_checks_typed().to_map()
+    }
+
+    pub fn engine_checks_typed(&mut self) -> EngineChecks {
         self.last_route = None;
         self.queue_add_check = None;
-        let mut checks = Map::new();
-        for (key, value) in [
-            ("official_location", Value::from(FAIL)),
-            ("version_runs", Value::from(UNAVAILABLE)),
-            ("queue_flags", Value::from(UNAVAILABLE)),
-            ("version", Value::Null),
-            ("signature", Value::Null),
-        ] {
-            checks.insert(key.into(), value);
-        }
+        let mut checks = EngineChecks::REFUSED;
         if !pairing::official_engine(self.system.as_ref(), &self.codex_exe).0 {
-            return self.keep(&checks);
+            return self.keep(checks);
         }
-        checks.insert("official_location".into(), Value::from(PASS));
+        checks.official_location = PASS;
         let Ok(found) = std::fs::metadata(&self.codex_exe) else {
-            return self.keep(&checks);
+            return self.keep(checks);
         };
         let signature = (found.len(), mtime_ns(found.last_write_time()));
-        checks.insert(
-            "signature".into(),
-            Value::Array(vec![
-                Value::from(signature.0 as i64),
-                Value::from(signature.1 as i64),
-            ]),
-        );
+        checks.signature = Some(signature);
         if Some(signature) == self.version_signature {
             let route = self.route.unwrap_or(Route::Cli);
-            checks.insert("version_runs".into(), Value::from(PASS));
-            checks.insert(
-                "queue_flags".into(),
-                Value::from(if route == Route::Cli { PASS } else { FAIL }),
-            );
+            checks.version_runs = PASS;
+            checks.queue_flags = if route == Route::Cli { PASS } else { FAIL };
             if route == Route::AppServer {
                 self.queue_add_check = Some(PASS);
             }
             self.last_route = Some(route);
-            checks.insert(
-                "version".into(),
-                self.engine_version
-                    .as_deref()
-                    .map_or(Value::Null, Value::from),
-            );
-            return self.keep(&checks);
+            checks.version = self.engine_version.clone();
+            return self.keep(checks);
         }
         let Ok(result) = self.run(&["--version"], VERSION_SECONDS) else {
-            return self.keep(&checks);
+            return self.keep(checks);
         };
         if result.code != 0 {
-            return self.keep(&checks);
+            return self.keep(checks);
         }
         let version = strip(&result.stdout).to_owned();
-        checks.insert("version_runs".into(), Value::from(PASS));
-        checks.insert("version".into(), Value::from(version.as_str()));
+        checks.version_runs = PASS;
+        checks.version = Some(version.clone());
         let Ok(flags) = self.queue_interface_ok() else {
-            return self.keep(&checks);
+            return self.keep(checks);
         };
-        // The MQR probe's forced route (`force_app_server`, second route on): the flags are not looked at - the schema
-        // decides, and `queue_flags` reads FAIL as it does on the route.
+        // The measuring probe's forced route (`force_app_server`, second route on): the flags are not looked at - the
+        // schema decides, and `queue_flags` reads FAIL as it does on the route.
         let forced = self.second_route && self.force_app_server;
         if !flags || forced {
-            checks.insert("queue_flags".into(), Value::from(FAIL));
+            checks.queue_flags = FAIL;
             if self.second_route {
-                // NU11 (1.2): the help ran and no longer offers the flags - the engine's own schema decides.
+                // The help ran and no longer offers the flags - the engine's own schema decides.
                 let verdict = self.schema_verdict(signature);
                 self.queue_add_check = Some(verdict);
                 if verdict == PASS {
@@ -321,36 +304,37 @@ impl Backend {
                     self.last_route = Some(Route::AppServer);
                 }
             }
-            return self.keep(&checks);
+            return self.keep(checks);
         }
-        checks.insert("queue_flags".into(), Value::from(PASS));
-        self.engine_version = Some(version.clone());
+        checks.queue_flags = PASS;
         self.engine_verified =
             verified_versions(self.bundled.as_deref(), &self.product_version).contains(&version);
+        self.engine_version = Some(version);
         self.version_signature = Some(signature);
         self.route = Some(Route::Cli);
         self.last_route = Some(Route::Cli);
-        self.keep(&checks)
+        self.keep(checks)
     }
 
     /// `last_checks()`: the result of the most recent `engine_checks()`, or None before the first.
     pub fn last_checks(&self) -> Option<Map> {
-        self.last_checks.clone()
+        self.last_checks.as_ref().map(EngineChecks::to_map)
+    }
+
+    pub fn last_checks_typed(&self) -> Option<&EngineChecks> {
+        self.last_checks.as_ref()
     }
 
     /// `_compatible()`.
     pub fn compatible(&mut self) -> Result<()> {
-        let checks = self.engine_checks();
-        let is = |key: &str, word: &str| {
-            pyval::is(checks.get(key).unwrap_or(&car_machine::json::NULL), word)
-        };
-        if !is("official_location", PASS) {
+        let checks = self.engine_checks_typed();
+        if checks.official_location != PASS {
             return Err(Error::Adapter("unsupported_codex_location"));
         }
-        if !is("version_runs", PASS) || is("queue_flags", UNAVAILABLE) {
+        if checks.version_runs != PASS || checks.queue_flags == UNAVAILABLE {
             return Err(Error::Adapter("codex_binary_unavailable"));
         }
-        if !is("queue_flags", PASS) && self.queue_add_check != Some(PASS) {
+        if checks.queue_flags != PASS && self.queue_add_check != Some(PASS) {
             return Err(Error::Adapter("unsupported_codex_version"));
         }
         Ok(())
@@ -417,47 +401,6 @@ impl Backend {
         }
     }
 
-    /// `holder(thread_id)`: "none", "session", "ours" or "unknown".
-    pub fn holder(&mut self, thread_id: &str) -> Result<&'static str> {
-        let found = (|| -> Result<&'static str> {
-            canonical_uuid(thread_id)?;
-            self.compatible()?;
-            let Some(rows) = self.rows.clone() else {
-                return Ok("unknown");
-            };
-            if pairing::app_running(self.system.as_ref(), &rows)? {
-                return Ok("unknown");
-            }
-            let users = self.users(thread_id)?;
-            if users.is_empty() {
-                return Ok("none");
-            }
-            if users.len() == 1
-                && pairing::session_kind(
-                    self.system.as_ref(),
-                    Some(&rows),
-                    &users[0],
-                    &self.codex_exe,
-                )?
-            {
-                return Ok("session");
-            }
-            if users.len() == 1 && pairing::own_holder(&users[0])? {
-                return Ok("ours");
-            }
-            Ok("unknown")
-        })();
-        match found {
-            Ok(word) => Ok(word),
-            Err(
-                Error::Adapter(_)
-                | Error::Os
-                | Error::Python("ValueError" | "KeyError" | "TypeError"),
-            ) => Ok("unknown"),
-            Err(other) => Err(other),
-        }
-    }
-
     /// `usage()`: the usage the App Server reports, or the one answer that says it could not be read.
     pub fn usage(&mut self) -> Result<Map> {
         let read = (|| -> Result<Map> {
@@ -469,14 +412,14 @@ impl Backend {
         })();
         match read {
             Ok(found) => Ok(found),
-            Err(Error::Adapter(_) | Error::Os | Error::Python("ValueError")) => {
-                let mut answer = Map::new();
-                answer.insert("available".into(), Value::Null);
-                answer.insert("reset_at".into(), Value::Null);
-                answer.insert("limit_type".into(), Value::from("unknown"));
-                answer.insert("reason".into(), Value::from("usage_probe_unavailable"));
-                Ok(answer)
-            }
+            Err(Error::Adapter(_) | Error::Os | Error::Python("ValueError")) => Ok(object(vec![
+                ("available", Value::Null),
+                ("reset_at", Value::Null),
+                ("limit_type", Value::from("unknown")),
+                ("reason", Value::from("usage_probe_unavailable")),
+            ])
+            .into_object()
+            .unwrap_or_default()),
             Err(other) => Err(other),
         }
     }
@@ -496,7 +439,7 @@ impl Backend {
     }
 
     /// `send(thread_id, prompt, launch_guard=)`: only a spawn failure permits a retry; every uncertainty after it is
-    /// terminal. On the second route (NU11) the "spawn" is the add's one write to the helper opened before the guard.
+    /// terminal. On the second route the "spawn" is the add's one write to the helper opened before the guard.
     pub fn send(
         &mut self,
         thread_id: &str,
@@ -505,19 +448,20 @@ impl Backend {
     ) -> Map {
         let start = match self.send_preflight(thread_id, prompt) {
             Ok(prepared) => self.ready_start(thread_id, prepared),
-            Err(refused) => return refused,
+            Err(refused) => return refused.to_map(),
         };
         let mut guard = launch_guard;
         if let Some(guard) = guard.as_mut() {
             let permitted = match guard.enter() {
                 Ok(permitted) => permitted,
-                Err(Raised) => return not_started("queue_spawn_failed"),
+                Err(Raised) => return Receipt::NotStarted("queue_spawn_failed").to_map(),
             };
             if !matches!(permitted, Value::Bool(true)) {
                 return match guard.exit() {
-                    Ok(()) => not_started("queue_consent_refused"),
-                    Err(Raised) => not_started("queue_spawn_failed"),
-                };
+                    Ok(()) => Receipt::NotStarted("queue_consent_refused"),
+                    Err(Raised) => Receipt::NotStarted("queue_spawn_failed"),
+                }
+                .to_map();
             }
         }
         let started = start();
@@ -525,10 +469,10 @@ impl Backend {
             // A guard exit can fail after Popen; the process then already exists, and its receipt is read below.
             let _ = guard.exit();
         }
-        sent(thread_id, Ok(()), Some(started))
+        sent(thread_id, Ok(()), Some(started)).to_map()
     }
 
-    /// `send(...)` with a launch guard of the other shape (Integration 6, for car-engine's `store.submission_guard`):
+    /// `send(...)` with a launch guard of the other shape (for car-engine's `store.submission_guard`):
     /// `scope(body)` enters the guard, runs `body(permitted)` inside it and leaves it - an `Err` is an exception the
     /// guard raised entering or leaving. The process is started inside `body`, where `with launch_guard as permitted:`
     /// starts it; every answer is `send`'s: refused before the guard is asked, `queue_consent_refused` where it did not
@@ -543,7 +487,7 @@ impl Backend {
     ) -> Map {
         let mut start = match self.send_preflight(thread_id, prompt) {
             Ok(prepared) => Some(self.ready_start(thread_id, prepared)),
-            Err(refused) => return refused,
+            Err(refused) => return refused.to_map(),
         };
         let mut started: Option<Started> = None;
         let entered = scope(&mut |permitted: bool| {
@@ -551,7 +495,7 @@ impl Backend {
                 started = Some(start());
             }
         });
-        sent(thread_id, entered, started)
+        sent(thread_id, entered, started).to_map()
     }
 
     /// `send_within` of a backend several threads share (car-engine's transport, whose P12 workers send beside the
@@ -559,7 +503,7 @@ impl Backend {
     /// while the start is made ready (on the second route: the helper's opening), both before the guard, and never
     /// inside the guard or while the receipt is waited for. The guard is the state database's write lock and the tick
     /// holds the backend across a whole App Server call (up to 25 s): a send that took the backend inside it held every
-    /// other writer - a Pause, a Cancel - past SQLite's busy time (REVRACE F2). Inside the guard only the ready start
+    /// other writer - a Pause, a Cancel - past SQLite's busy time. Inside the guard only the ready start
     /// runs (`codex queue`'s process, or the add's one write), so sends wait for their receipts beside each other and
     /// the tick's own calls go on, as Python's unlocked backend does. Every answer is `send_within`'s.
     pub fn send_shared(
@@ -577,7 +521,7 @@ impl Backend {
             let mut backend = held();
             match backend.send_preflight(thread_id, prompt) {
                 Ok(prepared) => Some(backend.ready_start(thread_id, prepared)),
-                Err(refused) => return refused,
+                Err(refused) => return refused.to_map(),
             }
         };
         let mut started: Option<Started> = None;
@@ -586,18 +530,18 @@ impl Backend {
                 started = Some(start());
             }
         });
-        sent(thread_id, entered, started)
+        sent(thread_id, entered, started).to_map()
     }
 
     /// `send`'s checks before the guard: a canonical id, a prompt that fits, a compatible engine, a command line
     /// that fits; the prompt as text and whether the managed daemon is spoken to, or the answer that refuses. On the
-    /// second route (NU11) the helper is opened here, before the guard: a helper that cannot be opened is
+    /// second route the helper is opened here, before the guard: a helper that cannot be opened is
     /// `queue_spawn_failed` with nothing written, as a `codex queue` that never started.
     fn send_preflight(
         &mut self,
         thread_id: &str,
         prompt: &Value,
-    ) -> std::result::Result<Prepared, Map> {
+    ) -> std::result::Result<Prepared, Receipt> {
         let preflight = (|| -> Result<(String, bool, Option<Route>)> {
             canonical_uuid(thread_id)?;
             let text = match prompt {
@@ -628,13 +572,13 @@ impl Backend {
         }
         match Protocol::open_helper(self) {
             Ok(helper) => Ok(Prepared::AppServer { text, helper }),
-            Err(_) => Err(not_started("queue_spawn_failed")),
+            Err(_) => Err(Receipt::NotStarted("queue_spawn_failed")),
         }
     }
 
     /// The one place that starts a send: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the
     /// managed daemon), console-less, its output piped. All but the start is made ready here, the engine read and held: that
-    /// is never done inside the guard, and calling the answer needs no backend (REVRACE F2).
+    /// is never done inside the guard, and calling the answer needs no backend.
     fn send_start(&self, thread_id: &str, text: &str, remote: bool) -> SendStart {
         let spawn = Spawn::new(self.send_argv(thread_id, text, remote))
             .with_env(self.environment())
@@ -684,48 +628,24 @@ impl Backend {
 /// A send [`Backend::send_start`] made ready: calling it starts the process, with no backend held.
 type SendStart = Box<dyn FnOnce() -> std::result::Result<Child, car_platform::spawn::SpawnError>>;
 
-/// The answer of a send no process was started for.
-fn not_started(code: &str) -> Map {
-    answer(vec![
-        ("outcome", Value::from("not_started")),
-        ("error_code", Value::from(code)),
-    ])
-}
-
-fn answer(pairs: Vec<(&str, Value)>) -> Map {
-    object(pairs).into_object().unwrap_or_default()
-}
-
 /// What a send answers once the guard was left: the receipt of a process that exists (or the add's answer), else
 /// why none was started.
 fn sent(
     thread_id: &str,
     entered: std::result::Result<(), Raised>,
     started: Option<Started>,
-) -> Map {
+) -> Receipt {
     match (entered, started) {
         (_, Some(Started::Process(process))) => receipt(thread_id, process),
-        (_, Some(Started::Added(pending))) => add_receipt(pending.answer()),
-        (_, Some(Started::AddUnconfirmed)) => unknown("queue_result_unknown"),
-        (Ok(()), None) => not_started("queue_consent_refused"),
-        _ => not_started("queue_spawn_failed"),
+        (_, Some(Started::Added(pending))) => added(pending.answer()),
+        (_, Some(Started::AddUnconfirmed)) => Receipt::unknown("queue_result_unknown"),
+        (Ok(()), None) => Receipt::NotStarted("queue_consent_refused"),
+        _ => Receipt::NotStarted("queue_spawn_failed"),
     }
 }
 
-fn unknown(code: &str) -> Map {
-    answer(vec![
-        ("outcome", Value::from("unknown")),
-        ("error_code", Value::from(code)),
-    ])
-}
-
-fn receipt(thread_id: &str, mut process: Child) -> Map {
-    let unknown = |code: &str| {
-        answer(vec![
-            ("outcome", Value::from("unknown")),
-            ("error_code", Value::from(code)),
-        ])
-    };
+fn receipt(thread_id: &str, mut process: Child) -> Receipt {
+    let unknown = Receipt::unknown;
     let Some(stdout) = process.stdout.take() else {
         return unknown("queue_result_unknown");
     };
@@ -762,22 +682,11 @@ fn receipt(thread_id: &str, mut process: Child) -> Map {
         if canonical_uuid(queue_id).is_err() {
             return unknown("queue_result_unknown");
         }
-        return answer(vec![
-            ("outcome", Value::from("accepted")),
-            ("queue_id", Value::from(queue_id)),
-        ]);
+        return Receipt::Accepted {
+            queue_id: queue_id.to_owned(),
+        };
     }
-    let unconfirmed = |detail: &str, exit: Option<i64>| {
-        let mut pairs = vec![
-            ("outcome", Value::from("unknown")),
-            ("error_code", Value::from("queue_response_unconfirmed")),
-            ("receipt_detail", Value::from(detail)),
-        ];
-        if let Some(exit) = exit {
-            pairs.push(("exit_code", Value::from(exit)));
-        }
-        answer(pairs)
-    };
+    let unconfirmed = Receipt::unconfirmed;
     if code != 0 {
         return unconfirmed("nonzero_exit", (0..=255).contains(&code).then_some(code));
     }
@@ -817,7 +726,7 @@ mod tests {
         )
     }
 
-    /// D15: an output whose read panics is read as empty, and its reader thread ends clean.
+    /// An output whose read panics is read as empty, and its reader thread ends clean.
     #[test]
     fn an_output_whose_read_panics_is_empty_and_its_reader_ends_clean() {
         struct Panicking;

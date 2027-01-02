@@ -1,0 +1,1426 @@
+
+== accepted
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+    LOG Some("thread") queued null
+    LOG Some("thread") continuation_submitted null
+    notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #2 missing | #3 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+claim.thread_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+after.interruption_id: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #10 word
+after.thread_id: #11 missing | #12 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #13 empty word
+after.state: #14 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.first_queued_at: = missing null false 0 -0.0 -2 nan inf huge empty word surrogate list listed map | #15 true 7 1.5 later
+after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: #16 missing | #17 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@53 0
+entered_before(KEY,submission_unknown)
+@54 4
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+
+#2
+@54 1
+ror": null, "queue_id": <"queue"> null
+
+#3
+@54 1
+ror": null, "queue_id": <"queue"> <it>
+
+#4
+@39 0
+gone(thread)
+@41 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@54 4
+RELEASE(,superseded,latest_turn_changed,Some(1790000000.0))
+LOG Some("thread") superseded "latest_turn_changed"
+
+#5
+@39 0
+gone(thread)
+@41 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@54 4
+RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0))
+LOG Some("thread") superseded "latest_turn_changed"
+
+#6
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#7
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+#8
+@54 1
+UPDATE(<KEY> 
+@57 1
+ad", "interruption_id": <"KEY"> null
+
+#9
+@54 1
+UPDATE(<KEY> 
+@57 1
+ad", "interruption_id": <"KEY"> <it>
+
+#10
+@54 1
+UPDATE(<KEY> odd
+@57 1
+ad", "interruption_id": <"KEY"> <it>
+
+#11
+@55 1
+LOG <Some("thread")> None
+@57 1
+(starting,{"thread_id": <"thread"> null
+
+#12
+@55 1
+LOG <Some("thread")> None
+@57 1
+(starting,{"thread_id": <"thread"> <it>
+
+#13
+@55 1
+LOG Some(<"thread"> <it>
+@57 1
+(starting,{"thread_id": <"thread"> <it>
+
+#14
+@51 7
+
+#15
+@54 1
+ue", "first_queued_at": <1790000000.0> <it>
+
+#16
+@57 1
+id": "KEY", "category": <"server_5xx"> null
+
+#17
+@57 1
+id": "KEY", "category": <"server_5xx"> <it>
+
+== never started
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_retry "queue_process_not_started"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+claim.thread_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+after.interruption_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+after.thread_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #9 empty word
+after.state: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: #12 missing null -2 1.5 nan inf huge empty word surrogate list listed map | = false 0 | #13 true | #14 -0.0 | #15 7 | #16 later
+after.recovery_attempts: #17 missing null -2 1.5 nan inf huge empty word surrogate list listed map | = false true 0 -0.0 | #18 7 later
+after.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@53 2
+entered_before(KEY,submission_unknown)
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+
+#2
+@39 0
+gone(thread)
+@41 10
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@53 2
+<UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None> RELEASE(,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_retry "queue_process_not_started"> superseded "latest_turn_changed"
+
+#3
+@39 0
+gone(thread)
+@41 10
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@53 2
+<UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None> RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_retry "queue_process_not_started"> superseded "latest_turn_changed"
+
+#4
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#5
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+#6
+@53 1
+UPDATE(<KEY>
+
+#7
+@53 1
+UPDATE(<KEY> odd
+
+#8
+@54 1
+LOG <Some("thread")> None
+
+#9
+@54 1
+LOG Some(<"thread"> <it>
+
+#10
+@51 4
+
+#11
+@53 2
+RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
+
+#12
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 5, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#13
+@53 1
+tarted", "retry_count": <1> 2
+
+#14
+@53 1
+tarted", "retry_count": <1> 1.0
+
+#15
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 8, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#16
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 1790000501.0, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#17
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 1, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#18
+@53 1
+null, "next_retry_at": <1790000005.0> 1790000120.0
+
+== never started, at a limit
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000030.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_retry "queue_process_not_started"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+claim.thread_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+after.interruption_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+after.thread_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #9 empty word
+after.state: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: #12 missing null -2 1.5 nan inf huge empty word surrogate list listed map | = false 0 | #13 true | #14 -0.0 | #15 7 | #16 later
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: #17 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@53 2
+entered_before(KEY,submission_unknown)
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+
+#2
+@39 0
+gone(thread)
+@41 10
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@53 2
+<UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000030.0},Some(1790000000.0),None> RELEASE(,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_retry "queue_process_not_started"> superseded "latest_turn_changed"
+
+#3
+@39 0
+gone(thread)
+@41 10
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@53 2
+<UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000030.0},Some(1790000000.0),None> RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_retry "queue_process_not_started"> superseded "latest_turn_changed"
+
+#4
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#5
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+#6
+@53 1
+UPDATE(<KEY>
+
+#7
+@53 1
+UPDATE(<KEY> odd
+
+#8
+@54 1
+LOG <Some("thread")> None
+
+#9
+@54 1
+LOG Some(<"thread"> <it>
+
+#10
+@51 4
+
+#11
+@53 2
+RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
+
+#12
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 5, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#13
+@53 1
+tarted", "retry_count": <1, "submitted_at": null, "next_retry_at": 1790000030.0> 2, "submitted_at": null, "next_retry_at": 1790000060.0
+
+#14
+@53 1
+tarted", "retry_count": <1> 1.0
+
+#15
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 8, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#16
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 1790000501.0, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#17
+@53 1
+null, "next_retry_at": <1790000030.0> 1790000005.0
+
+== refused by consent
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    clock
+    RELEASE(KEY,waiting_backoff,released_before_send,Some(1790000060.0))
+    LOG Some("thread") waiting_backoff "released_before_send"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+claim.thread_id: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #6 word
+after.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.state: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@53 0
+entered_before(KEY,submission_unknown)
+@54 2
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+
+#2
+@53 3
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "queue_process_not_started"
+
+#3
+@39 0
+gone(thread)
+@41 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@54 2
+RELEASE(<KEY,waiting_backoff,released_before_send,Some(1790000060.0> ,superseded,latest_turn_changed,Some(1790000000.0
+LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
+
+#4
+@39 0
+gone(thread)
+@41 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@54 2
+RELEASE(<KEY,waiting_backoff,released_before_send,Some(1790000060.0> odd,superseded,latest_turn_changed,Some(1790000000.0
+LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
+
+#5
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#6
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+#7
+@51 5
+
+#8
+@53 3
+RELEASE(KEY,cancelled,user_cancelled,Some(1790000060.0))
+LOG Some("thread") cancelled "user_cancelled"
+
+== refused here
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    clock
+    clock
+    REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060)
+    LOG Some("thread") waiting_backoff "released_before_send"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.submitted_at: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #6 word
+claim.thread_id: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #8 word
+after.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@50 0
+get(KEY)
+@52 2
+entered_before(KEY,submission_unknown)
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+
+#2
+@50 0
+get(KEY)
+@52 2
+<REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None
+LOG Some("thread") <waiting_backoff "released_before_send"> waiting_retry "queue_process_not_started"
+
+#3
+@52 1
+REFUND("KEY",<1790000000.0> null
+
+#4
+@52 1
+REFUND("KEY",<1790000000.0> <it>
+
+#5
+@39 0
+gone(thread)
+@41 9
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@52 2
+<REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> RELEASE(,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
+
+#6
+@39 0
+gone(thread)
+@41 9
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@52 2
+<REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
+
+#7
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#8
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+== refused by the engine
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    clock
+    REFUND("KEY",1790000000.0,waiting_for_app,engine_incompatible,1790000060)
+    LOG Some("thread") waiting_for_app "engine_incompatible"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.submitted_at: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #6 word
+claim.thread_id: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #8 word
+after.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@50 0
+get(KEY)
+@51 2
+clock
+entered_before(KEY,submission_unknown)
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+
+#2
+@50 0
+get(KEY)
+@51 2
+clock
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "queue_process_not_started", "retry_count": 1, "submitted_at": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "queue_process_not_started"
+
+#3
+@51 1
+REFUND("KEY",<1790000000.0> null
+
+#4
+@51 1
+REFUND("KEY",<1790000000.0> <it>
+
+#5
+@39 0
+gone(thread)
+@41 7
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@49 1
+@51 2
+<REFUND("KEY",1790000000.0,waiting_for_app,engine_incompatible,1790000060> RELEASE(,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_for_app "engine_incompatible"> superseded "latest_turn_changed"
+
+#6
+@39 0
+gone(thread)
+@41 7
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@49 1
+@51 2
+<REFUND("KEY",1790000000.0,waiting_for_app,engine_incompatible,1790000060> RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0)
+LOG Some("thread") <waiting_for_app "engine_incompatible"> superseded "latest_turn_changed"
+
+#7
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#8
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+== unconfirmed
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+    LOG Some("thread") queue_receipt_exit_nonzero "3"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: #2 missing false true -0.0 -2 1.5 later nan inf huge empty word surrogate list listed map | #3 null | #4 0 | #5 7
+claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+claim.thread_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+after.interruption_id: #10 missing | #11 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
+after.thread_id: #13 missing | #14 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #15 empty word
+after.state: #16 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@58 1
+
+#2
+@58 1
+ue_receipt_exit_nonzero <"3"> null
+
+#3
+@58 1
+ue_receipt_exit_nonzero <"3"> <it>
+
+#4
+@58 1
+ue_receipt_exit_nonzero <"3"> "0"
+
+#5
+@58 1
+ue_receipt_exit_nonzero <"3"> "7"
+
+#6
+@39 0
+gone(thread)
+@41 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@53 1
+@55 4
+RELEASE(,superseded,latest_turn_changed,Some(1790000000.0))
+LOG Some("thread") superseded "latest_turn_changed"
+
+#7
+@39 0
+gone(thread)
+@41 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@53 1
+@55 4
+RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0))
+LOG Some("thread") superseded "latest_turn_changed"
+
+#8
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@46 1
+SEND(<thread>
+
+#9
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@46 1
+SEND(<thread> odd
+
+#10
+@53 1
+entered_before(<KEY> 
+@55 1
+UPDATE(<KEY> 
+@57 1
+ad", "interruption_id": <"KEY"> null
+
+#11
+@53 1
+entered_before(<KEY> 
+@55 1
+UPDATE(<KEY> 
+@57 1
+ad", "interruption_id": <"KEY"> <it>
+
+#12
+@53 1
+entered_before(<KEY> odd
+@55 1
+UPDATE(<KEY> odd
+@57 1
+ad", "interruption_id": <"KEY"> <it>
+
+#13
+@56 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+
+#14
+@56 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+
+#15
+@56 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+
+#16
+@51 8
+
+#17
+@57 1
+id": "KEY", "category": <"server_5xx"> null
+
+#18
+@57 1
+id": "KEY", "category": <"server_5xx"> <it>
+
+== unconfirmed, for the plug
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    plug.schedule(1789999999.0)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    plug.gate(known_failure,1789999970.0)
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    plug.delivery
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    plug.moved(submitting)
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    plug.moved(submission_unknown)
+    LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
+    LOG Some("thread") queue_receipt_exit_nonzero "3"
+
+answer: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.receipt_detail: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.exit_code: #2 missing false true -0.0 -2 1.5 later nan inf huge empty word surrogate list listed map | #3 null | #4 0 | #5 7
+claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claim.interruption_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+claim.thread_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+after.interruption_id: #10 missing | #11 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
+after.thread_id: #13 missing | #14 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #15 empty word
+after.state: #16 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@63 1
+
+#2
+@63 1
+ue_receipt_exit_nonzero <"3"> null
+
+#3
+@63 1
+ue_receipt_exit_nonzero <"3"> <it>
+
+#4
+@63 1
+ue_receipt_exit_nonzero <"3"> "0"
+
+#5
+@63 1
+ue_receipt_exit_nonzero <"3"> "7"
+
+#6
+@43 0
+gone(thread)
+@45 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@57 1
+@59 5
+RELEASE(,superseded,latest_turn_changed,Some(1790000000.0))
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#7
+@43 0
+gone(thread)
+@45 11
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@57 1
+@59 5
+RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0))
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#8
+@40 2
+thread_enabled(<thread> 
+latest(<thread> 
+@43 1
+projection(<thread> 
+@45 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@50 1
+SEND(<thread>
+
+#9
+@40 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@43 1
+projection(<thread> odd
+@45 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@50 1
+SEND(<thread> odd
+
+#10
+@57 1
+entered_before(<KEY> 
+@59 1
+UPDATE(<KEY> 
+@62 1
+ad", "interruption_id": <"KEY"> null
+
+#11
+@57 1
+entered_before(<KEY> 
+@59 1
+UPDATE(<KEY> 
+@62 1
+ad", "interruption_id": <"KEY"> <it>
+
+#12
+@57 1
+entered_before(<KEY> odd
+@59 1
+UPDATE(<KEY> odd
+@62 1
+ad", "interruption_id": <"KEY"> <it>
+
+#13
+@61 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+
+#14
+@61 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+
+#15
+@61 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+
+#16
+@55 9
+
+#17
+@62 1
+id": "KEY", "category": <"server_5xx"> null
+
+#18
+@62 1
+id": "KEY", "category": <"server_5xx"> <it>

@@ -1,4 +1,4 @@
-//! Reproductions for BUGHUNT-ADVSURF.md. No real services or credentials.
+//! Faults of the advanced surfaces, each reproduced. No real services or credentials.
 
 use car_adv_control::control::courier as card;
 use car_adv_courier::courier::main::{PUSH, Runtime};
@@ -23,6 +23,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+#[path = "bughunt_advs/late.rs"]
+mod late;
 
 const NOW: u64 = 1_800_000_000;
 
@@ -118,6 +121,8 @@ struct Vault {
     /// Changes still taken before one is refused (0: the next one), and whether every later one is refused too.
     refuse: Mutex<Option<(usize, bool)>>,
     fail_read: AtomicBool,
+    /// The one entry that cannot be read, where only one cannot.
+    unread: Mutex<Option<&'static str>>,
     /// Changes still made before the process ends (a panic): None, it goes on.
     dies: Mutex<Option<usize>>,
     /// Run once, right after the entry of this name was written.
@@ -154,7 +159,10 @@ impl Vault {
 }
 impl Backend for Vault {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
-        if self.fail_read.load(Ordering::Relaxed) {
+        let unread = *self.unread.lock().unwrap();
+        if self.fail_read.load(Ordering::Relaxed)
+            || unread.is_some_and(|name| target.ends_with(name))
+        {
             return Err(CredError("unavailable"));
         }
         Ok(self.values.lock().unwrap().get(target).cloned())
@@ -201,7 +209,7 @@ fn save(home: &Home, secrets: &Secrets<'_>, args: Value) -> bool {
         start: &|_| unreachable!(),
         run: &|_, _| unreachable!(),
     };
-    let Value::Object(result) = &card::save(home, &args, secrets, &seams) else {
+    let Value::Object(result) = &card::save(home, &args, secrets, &seams).unwrap() else {
         unreachable!()
     };
     result.get("done") == Some(&Value::Bool(true))
@@ -365,8 +373,9 @@ fn resident(
         offered: None,
         ignored_at: None,
         name: None,
-        alone: false,
-        cut: 0,
+        mailbox: car_adv_courier::courier::mailbox::Mailbox::new(
+            car_adv_courier::courier::telegram::UPDATES,
+        ),
     }
 }
 
@@ -516,7 +525,7 @@ fn replacing_a_code_invalidates_an_outstanding_pair_request() {
     assert!(save(&home, &secrets, bot(BOT)));
     let now = AtomicU64::new(NOW);
     let service = Service(|_: &http::Request| {
-        let result = card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+        let result = card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| true).unwrap();
         assert!(matches!(&result, Value::Object(m) if m.get("code")==Some(&"654321".into())));
         now.store(NOW + 1, Ordering::Relaxed);
         update(10, 42, NOW + 1, "123456")
@@ -589,7 +598,7 @@ fn a_run_of_a_strangers_long_messages_does_not_hold_the_paired_chats_command() {
             assert!(waited <= 20.0, "{units}: {waited} seconds and not read yet");
         }
         assert_eq!(poller.once(None).unwrap(), 0.0, "nothing is left to read");
-        assert_eq!(poller.cut, 0);
+        assert_eq!(poller.mailbox.cut, 0);
     }
 }
 
@@ -786,7 +795,7 @@ fn failed_pair_launch_keeps_existing_remote_commands_working() {
     });
     let mut poller = resident(home.clone(), vault.clone(), tasks.clone(), service);
     let secrets = Secrets::new(home.registry(), vault);
-    let result = card::begin_pair(&*home, &secrets, &|| "123456".into(), &|_| false);
+    let result = card::begin_pair(&*home, &secrets, &|| Ok("123456".into()), &|_| false).unwrap();
     assert!(matches!(&result, Value::Object(m) if m.get("done")==Some(&Value::Bool(false))));
     let wait = poller.once(None).unwrap();
     assert!(
@@ -898,8 +907,8 @@ fn turning_push_off_stops_subsequent_posts_in_the_same_pass() {
     assert_eq!(posts.load(Ordering::Relaxed), 1);
 }
 
-// ------------------------------------------------------------------------------------ beside the findings
-/// ADVS-2: whichever step of a save is refused, once or from there on, no address stands beside the other's token - and
+// ------------------------------------------------------------------------------------ beside these
+/// Whichever step of a save is refused, once or from there on, no address stands beside the other's token - and
 /// refused once, what was kept before is kept whole.
 #[test]
 fn a_save_refused_at_any_step_never_mixes_two_services() {
@@ -939,7 +948,7 @@ fn a_save_refused_at_any_step_never_mixes_two_services() {
     }
 }
 
-/// ADVS-2 for a bot: a new token never stands beside the old bot's chat, its name or its place in the messages, and a
+/// The same for a bot: a new token never stands beside the old bot's chat, its name or its place in the messages, and a
 /// save refused once leaves the old bot as it was, its place kept.
 #[test]
 fn a_bot_refused_at_any_step_never_stands_with_the_other_bots_chat() {
@@ -975,7 +984,7 @@ fn a_bot_refused_at_any_step_never_stands_with_the_other_bots_chat() {
     }
 }
 
-/// ADVS-2 read from the courier's side: a pair saved between the read of the address and the read of the token.
+/// The same read from the courier's side: a pair saved between the read of the address and the read of the token.
 #[test]
 fn a_pair_saved_while_the_old_one_is_read_is_never_mixed() {
     struct Moving(Vault, AtomicU64, u64);
@@ -1051,7 +1060,7 @@ fn code_kept(home: &Home) -> Option<Value> {
         .filter(|code| *code != Value::Null)
 }
 
-/// ADVS-4: a code counts up to its last second; after it nothing in a reply does, not even five wrong ones (which would
+/// A code counts up to its last second; after it nothing in a reply does, not even five wrong ones (which would
 /// turn the remote control off: `trip` is unreachable here).
 #[test]
 fn a_code_counts_until_it_expires_and_nothing_after() {
@@ -1082,7 +1091,7 @@ fn a_code_counts_until_it_expires_and_nothing_after() {
     assert_eq!(chat(&secrets).as_deref(), Some("42"));
 }
 
-/// ADVS-6: the courier that listened for the first code goes on for the one that took its place - a second courier
+/// The courier that listened for the first code goes on for the one that took its place - a second courier
 /// finds the first one's mutex held and ends at once, so no other would.
 #[test]
 fn the_code_that_took_the_first_ones_place_pairs() {
@@ -1093,7 +1102,7 @@ fn the_code_that_took_the_first_ones_place_pairs() {
     let reads = AtomicU64::new(0);
     let service = Service(|_: &http::Request| {
         if reads.fetch_add(1, Ordering::Relaxed) == 0 {
-            card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+            card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| true).unwrap();
             return accepted(r#"{"ok":true,"result":[]}"#);
         }
         updates(&[(10, 41, "123456"), (11, 42, "654321")])
@@ -1102,7 +1111,7 @@ fn the_code_that_took_the_first_ones_place_pairs() {
     assert_eq!(chat(&secrets).as_deref(), Some("42"));
 }
 
-/// ADVS-5 and 6, one step earlier: another bot saved while the first one's reply is waited for is not paired by it.
+/// The same, one step earlier: another bot saved while the first one's reply is waited for is not paired by it.
 #[test]
 fn a_bot_saved_during_a_pairing_is_not_paired_by_the_old_bots_reply() {
     let home = Home::new("bot-during");
@@ -1132,7 +1141,7 @@ fn a_bot_saved_during_a_pairing_is_not_paired_by_the_old_bots_reply() {
     assert_eq!(chat(&secrets), None);
 }
 
-/// ADVS-12 with the name refused: the chat is paired, and no name says it is another.
+/// The same with the name refused: the chat is paired, and no name says it is another.
 #[test]
 fn a_chat_whose_name_cannot_be_kept_is_paired_without_one() {
     let home = Home::new("name-refused");
@@ -1157,7 +1166,7 @@ fn a_chat_whose_name_cannot_be_kept_is_paired_without_one() {
     assert_eq!(keep::chat_name(&secrets).unwrap(), None);
 }
 
-/// ADVS-7 one step later, and ADVS-5 from the resident's side: a bot replaced, or a pairing begun, while the resident's
+/// The same one step later and from the resident's side: a bot replaced, or a pairing begun, while the resident's
 /// read is held open - what it brought is not obeyed, and its place in the messages is not written over the new one's.
 #[test]
 fn a_read_held_open_across_a_change_moves_nothing() {
@@ -1172,7 +1181,7 @@ fn a_read_held_open_across_a_change_moves_nothing() {
             if change == "bot" {
                 assert!(save(&held, &secrets, bot(OTHER)));
             } else {
-                card::begin_pair(&*held, &secrets, &|| "123456".into(), &|_| true);
+                card::begin_pair(&*held, &secrets, &|| Ok("123456".into()), &|_| true).unwrap();
             }
             updates(&[(980, 42, "/pause"), (981, 42, "123456")])
         });
@@ -1186,7 +1195,7 @@ fn a_read_held_open_across_a_change_moves_nothing() {
     }
 }
 
-/// ADVS-7 between two messages of one read.
+/// The same between two messages of one read.
 #[test]
 fn a_chat_forgotten_between_two_of_its_messages_is_not_obeyed_after() {
     let home = Arc::new(Home::new("between"));
@@ -1206,7 +1215,7 @@ fn a_chat_forgotten_between_two_of_its_messages_is_not_obeyed_after() {
     assert!(!tasks.paused.load(Ordering::Relaxed));
 }
 
-/// ADVS-8: the last place shown is taken, the next is not, and neither is any after a new process that sent no list.
+/// The last place shown is taken, the next is not, and neither is any after a new process that sent no list.
 #[test]
 fn every_place_shown_can_be_cancelled_and_none_beyond() {
     let home = Arc::new(Home::new("places"));
@@ -1235,14 +1244,14 @@ fn every_place_shown_can_be_cancelled_and_none_beyond() {
     assert_eq!(*tasks.cancelled.lock().unwrap(), ["fixture-20".into()]);
 }
 
-/// ADVS-16 with a code given before: it is the one under way again, and pairs.
+/// The same with a code given before: it is the one under way again, and pairs.
 #[test]
 fn a_launch_that_fails_leaves_the_code_given_before() {
     let home = Home::new("before");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
     assert!(save(&home, &secrets, bot(BOT)));
     let service = Service(|_: &http::Request| {
-        card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| false);
+        card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| false).unwrap();
         updates(&[(10, 41, "654321"), (11, 42, "123456")])
     });
     assert_eq!(
@@ -1283,7 +1292,7 @@ fn hooked(home: &Home, secrets: &Secrets<'_>) {
     ));
 }
 
-/// ADVS-3: what the hour has no room for waits, asks for no courier until there is room, and goes then; and the hour is
+/// What the hour has no room for waits, asks for no courier until there is room, and goes then; and the hour is
 /// counted from when each went, not from when its pass began.
 #[test]
 fn what_the_hour_has_no_room_for_goes_in_the_next() {
@@ -1320,8 +1329,8 @@ fn what_the_hour_has_no_room_for_goes_in_the_next() {
     assert!(outbox::waiting(&home.0, now + 3900.0 + outbox::MAX_AGE).unwrap());
 }
 
-/// ADVS-14 for the other answers: a body cut, or a time that ran out, after a success is a success; after anything else
-/// it is not, and an answer with no status is none.
+/// The same for the other answers: a body cut, or a time that ran out, after a success is a success; after anything
+/// else it is not, and an answer with no status is none.
 #[test]
 fn only_the_status_says_whether_a_post_was_taken() {
     let answers = [
@@ -1356,8 +1365,9 @@ fn only_the_status_says_whether_a_post_was_taken() {
     assert!(http::get("https://first.example/a", 1.0, &service, 10).is_err());
 }
 
-/// ADVS-15 one step later: a courier that ended during the last try leaves no row that waits for a fourth, or for seven
-/// days; a try whose outcome alone cannot be written is still one of the three.
+/// The same one step later: a courier that ended during the last try leaves no row that waits for a fourth, or for
+/// seven days; a try whose outcome alone cannot be written is still one of the three. (One a service took is not tried
+/// again at all: `late`.)
 #[test]
 fn a_try_is_counted_before_it_is_made() {
     let home = Home::new("counted");
@@ -1367,7 +1377,10 @@ fn a_try_is_counted_before_it_is_made() {
     let posts = AtomicU64::new(0);
     let service = Service(|_: &http::Request| {
         posts.fetch_add(1, Ordering::Relaxed);
-        accepted("")
+        http::Answer {
+            status: Some(500),
+            ..accepted("")
+        }
     });
     let sql = |text: &str| {
         let connection = rusqlite::Connection::open(&home.0.path).unwrap();
@@ -1387,7 +1400,7 @@ fn a_try_is_counted_before_it_is_made() {
     assert_eq!(rows(&home), [("dropped".to_owned(), 3)]);
 }
 
-/// ADVS-19: a pause during the pass stops it too, and what it did not reach waits.
+/// A pause during the pass stops it too, and what it did not reach waits.
 #[test]
 fn a_pause_during_a_pass_leaves_the_rest_waiting() {
     let home = Home::new("paused");
@@ -1449,7 +1462,7 @@ impl LocalClock for Changing {
     }
 }
 
-/// ADVS-10 in autumn, at every half hour of the days about each change, over a year's end and in a leap year: the
+/// The same in autumn, at every half hour of the days about each change, over a year's end and in a leap year: the
 /// first of N days is N - 1 days of the calendar before today.
 #[test]
 fn the_first_of_so_many_days_is_a_day_of_the_calendar() {
@@ -1482,7 +1495,7 @@ fn the_first_of_so_many_days_is_a_day_of_the_calendar() {
     assert_eq!(first(&fixed, 1_709_251_200, 2), "2024-02-29"); // 2024-03-01 09:00 there
 }
 
-/// ADVS-11 for the other damaged times, and the ordinary ones unchanged; a log that holds one is still read.
+/// The same for the other damaged times, and the ordinary ones unchanged; a log that holds one is still read.
 #[test]
 fn any_time_is_rounded_down_to_its_minute() {
     let said = |at: Value| car_machine::pytext::py_str(&car_adv_store::watchlog::minute(&at));
@@ -1517,7 +1530,7 @@ fn any_time_is_rounded_down_to_its_minute() {
     assert_eq!(shown[0].get("last"), Some(&(-60).into()));
 }
 
-/// ADVS-1 at both edges, From as well as To: 78 bytes stay on one line, an address that fits a line of its own is
+/// The same at both edges, From as well as To: 78 bytes stay on one line, an address that fits a line of its own is
 /// folded to it, and one longer than a line is not (measured on CPython 3.13's EmailMessage).
 #[test]
 fn an_address_is_folded_only_where_a_line_of_its_own_holds_it() {
@@ -1546,7 +1559,7 @@ fn an_address_is_folded_only_where_a_line_of_its_own_holds_it() {
     }
 }
 
-// ------------------------------------------------------------------------------------ after an independent review
+// ------------------------------------------------------------------------------------ found later
 /// Two Dashboards save two webhooks at once: whichever is kept is kept whole.
 #[test]
 fn two_saves_at_once_never_mix_two_services() {
@@ -1753,7 +1766,7 @@ fn a_silent_bot_is_left_for_the_one_that_replaced_it() {
             Some(BOT)
         );
         assert!(save(&home, &secrets, bot(OTHER)));
-        card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+        card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| true).unwrap();
         http::Answer {
             status: Some(409),
             ..accepted("")
@@ -2106,7 +2119,7 @@ fn a_pause_during_the_pass_stops_the_feed_after_it() {
     assert_eq!(asked.load(Ordering::Relaxed), 1);
 }
 
-// ------------------------------------------------------------------------------------ WADV2-2: the watcher's own end
+// ------------------------------------------------------------------------------------ the watcher's own end
 /// Push notices as the watcher `pid` has them, over `home`'s state and core's heartbeat in `store`; the courier's starts
 /// counted.
 struct Watcher {
@@ -2162,10 +2175,10 @@ impl Watcher {
         Watcher { code, started }
     }
     fn tick(&mut self) {
-        use car_adv::capabilities::{Code, Said};
+        use car_adv::capabilities::Code;
         struct Nothing;
         impl car_policy::plug::View for Nothing {}
-        if let Ok(Said::Errand(errand)) = self.code.tick(&Nothing) {
+        if let Ok(car_policy::plug::Answer::Is(errand)) = self.code.tick(&Nothing) {
             errand.run(&Nothing, &mut |_| Ok(Value::Null)).unwrap();
         }
     }
@@ -2319,15 +2332,17 @@ fn an_end_that_is_no_news_is_not_told() {
 /// The memory guard's stop is told by the watcher after it, not by the one that is about to end.
 #[test]
 fn the_memory_guards_stop_waits_for_the_next_start() {
-    use car_adv::capabilities::{Code, Said};
+    use car_adv::capabilities::Code;
     use car_adv_machine::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
+    use car_policy::plug::Answer;
     let (home, store) = pushed("guard-notice", &[StoppedUnexpectedly, Restarted]);
     let mut watcher = Watcher::new(&home, &store, false);
     let facts = object([
         ("kind", "memory_stopped".into()),
         ("at", Value::Float(NOW as f64)),
     ]);
-    assert!(matches!(watcher.code.notice(&facts), Ok(Said::Defer)));
+    let answer = watcher.code.notice((&facts).into());
+    assert!(matches!(answer, Ok(Answer::Defer)));
     assert_eq!(told(&home), [""; 0]);
 }
 

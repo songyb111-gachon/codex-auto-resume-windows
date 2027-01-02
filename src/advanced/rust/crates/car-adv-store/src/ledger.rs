@@ -8,6 +8,7 @@
 //! HOLD is all this can say. It never grants anything core would refuse.
 
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 use car_policy::classify::ladder::RESET_PER_DAY;
 use rusqlite::Connection;
 
@@ -15,7 +16,7 @@ use crate::registry::{CORE_COOLDOWN_SECONDS, CORE_DAILY_CAP, CapabilityDef};
 use crate::state::ask::{DefinitionAsked, RegistryAsked};
 use crate::state::errors::{Error, Result};
 use crate::state::py;
-use crate::state::records::{not_among, own_paced};
+use crate::state::records::{ClaimTime, RecordPace, own_paced};
 use crate::state::schema::ATTACHED;
 use crate::state::seam::hooks;
 use crate::state::session::AdvancedState;
@@ -94,31 +95,17 @@ fn plus(a: &Value, b: &Value) -> Result<Value> {
     }
 }
 
-/// `held_by_records(connection, thread_id, now, own=(), cap=CORE_DAILY_CAP)`: whether this edition's records on
-/// `thread_id`, and the Stop hook's continuations there, hold a claim core's own rows allow.
+/// Whether local records and the Stop hook hold a claim core's own rows allow.
 pub fn held_by_records(
     connection: &Connection,
     thread_id: &Value,
-    now: f64,
+    at: impl Into<ClaimTime>,
     own: &[&str],
     cap: i64,
 ) -> Result<bool> {
+    let ClaimTime { now, home } = at.into();
     let (hooks, hooked) = hooks::spent_on(connection, ATTACHED, thread_id, now)?;
-    let mut parameters = vec![string(RecordState::InFlight.as_str()), float(now - DAY)];
-    parameters.extend(own.iter().map(|id| string(id)));
-    parameters.extend(own.iter().map(|id| string(id)));
-    parameters.push(thread_id.clone());
-    let row = sql::first(
-        connection,
-        &format!(
-            "SELECT coalesce(sum(state=?), 0), \
-             coalesce(sum(CASE WHEN claimed_at > ? AND {among} THEN max(claims, 1) ELSE 0 END), 0), \
-             max(CASE WHEN {among} THEN claimed_at END) FROM {ATTACHED}.records WHERE thread_id=?",
-            among = not_among(own)
-        ),
-        &parameters,
-    )?
-    .unwrap_or_default();
+    let row = crate::state::returns::totals(connection, own, now, thread_id, home.as_deref())?;
     let in_flight = row.first().cloned().unwrap_or(Value::Null);
     if sql::truthy(&in_flight) {
         return Ok(true);
@@ -175,17 +162,18 @@ fn answered(words: &[Value], word: &str) -> bool {
 }
 
 impl ClaimLedger<'_> {
-    /// `claim(connection, record, now, acted=(), verified=frozenset(), unvouched=False)`: HOLD or DEFER for one claim
-    /// of core's.
+    /// HOLD or DEFER for one claim of core's in the watching home.
     pub fn claim(
         &self,
         connection: &Connection,
         record: &Value,
-        now: f64,
+        at: impl Into<ClaimTime>,
         acted: &Value,
         verified: &Value,
         unvouched: bool,
     ) -> Result<Answer> {
+        let at = at.into();
+        let now = at.now;
         let mut acted = acted_of(acted)?;
         let verified: Vec<Value> = match verified {
             Value::Null => Vec::new(),
@@ -216,7 +204,7 @@ impl ClaimLedger<'_> {
         } else {
             RESET_PER_DAY
         };
-        if held_by_records(connection, &thread_id, now, &own, cap)? {
+        if held_by_records(connection, &thread_id, at, &own, cap)? {
             return Ok(Answer::Hold);
         }
         if unvouched
@@ -238,7 +226,7 @@ impl ClaimLedger<'_> {
         )?;
         let mut paid: Vec<i64> = Vec::new();
         let mut at: Option<f64> = None;
-        acted.sort_by_key(|a| py::py_str(&a.0));
+        acted.sort_by_key(|a| scalar_text(&a.0));
         for (capability, words) in &acted {
             let definition = self.state.registry.get_value(capability).cloned();
             let row = sql::first(
@@ -249,7 +237,9 @@ impl ClaimLedger<'_> {
             let (Some(definition), Some(row)) = (definition, row) else {
                 return Ok(Answer::Hold);
             };
-            if !py_eq(&row[0], &string(ArmingState::Armed.as_str())) {
+            if definition.id == car_adv_policy::cloud::ID
+                || !py_eq(&row[0], &string(ArmingState::Armed.as_str()))
+            {
                 return Ok(Answer::Hold);
             }
             let counts = spend::counts(connection, ATTACHED, capability, &thread_id, now, &paid)?;
@@ -292,19 +282,40 @@ impl ClaimLedger<'_> {
         let Value::Object(fields) = record else {
             return Ok(Answer::Hold);
         };
+        self.record_in(connection, fields, now, || None)
+    }
+
+    /// Re-read the destination under each claim, launch and confirmation lock.
+    pub fn record_in(
+        &self,
+        connection: &Connection,
+        fields: &Row,
+        now: f64,
+        home: impl FnOnce() -> Option<String>,
+    ) -> Result<Answer> {
         if !self.state.attach(connection)? {
             return Ok(Answer::Hold);
         }
         let field = |name: &str| fields.get(name).cloned().unwrap_or(Value::Null);
         let (key, phase) = (field("record_id"), field("phase"));
-        let Some(found) = owned(connection, &key)? else {
+        let confirming = phase == string("confirm");
+        let stamp = car_store::value::float_or_null(confirming.then_some(now));
+        let Some(found) = owned(connection, &key, &stamp)? else {
             return Ok(Answer::Hold);
         };
         if !py_eq(&found.thread, &field("thread_id")) {
             return Ok(Answer::Hold);
         }
-        if py::is_word(&found.capability, &["prompt_queue"]) {
-            let prompt = py::py_str(&found.row);
+        if found.table == "reset_rules" && crate::state::small::holds_pending(connection, ATTACHED)?
+        {
+            return Ok(Answer::Hold);
+        }
+        let home = home();
+        if found.table == "prompts" {
+            if !found.assigned(connection, home.as_deref())? {
+                return Ok(Answer::Hold);
+            }
+            let prompt = scalar_text(&found.row);
             if crate::state::prompt_save::pictures_missing(
                 connection,
                 ATTACHED,
@@ -325,6 +336,23 @@ impl ClaimLedger<'_> {
                 return Ok(Answer::Hold);
             }
         }
+        if found.table == "continuations"
+            && !crate::state::origin::matches(
+                connection,
+                ATTACHED,
+                &scalar_text(&found.capability),
+                &scalar_text(&key),
+                home.as_deref(),
+                (confirming || phase == string("launch"))
+                    .then(|| scalar_text(&field("turn_id")))
+                    .as_deref(),
+            )?
+        {
+            return Ok(Answer::Hold);
+        }
+        if !found.here(connection, home.clone())? || found.early(connection, now)? {
+            return Ok(Answer::Hold);
+        }
         let definition = self.state.registry.get_value(&found.capability).cloned();
         let armed = sql::first(
             connection,
@@ -337,7 +365,7 @@ impl ClaimLedger<'_> {
         if !py_eq(&armed[0], &string(ArmingState::Armed.as_str())) {
             return Ok(Answer::Hold);
         }
-        if py::is_word(&phase, &["claim"]) {
+        if phase == string("claim") {
             if !py_eq(&found.state, &string(RecordState::Waiting.as_str())) {
                 return Ok(Answer::Hold);
             }
@@ -357,13 +385,29 @@ impl ClaimLedger<'_> {
             if ceiling_reached(&counts, &definition, &global_hourly, false)?.is_some() {
                 return Ok(Answer::Hold);
             }
+            let delay =
+                crate::state::returns::next_delay(connection, py::thread(&found.thread)?, now)?;
+            let pace = RecordPace {
+                own: definition.departs("A20"),
+                home,
+            };
             if !self
                 .state
-                .claim_record(connection, &key, &float(now), definition.departs("A20"))?
+                .claim_record(connection, &key, &float(now), pace)?
             {
                 return Ok(Answer::Hold);
             }
-            self.state.record_spend(
+            // A debit written without a count was one all the same: its refund must find it.
+            if found.previous != Value::Null {
+                sql::exec(
+                    connection,
+                    &format!(
+                        "UPDATE {ATTACHED}.records SET claims=2 WHERE record_id=? AND claims=1"
+                    ),
+                    std::slice::from_ref(&key),
+                )?;
+            }
+            let unit = self.state.record_spend(
                 connection,
                 ATTACHED,
                 &found.capability,
@@ -371,12 +415,21 @@ impl ClaimLedger<'_> {
                 &Value::Null,
                 &float(now),
             )?;
+            self.state.attempt_paid(&key, unit, delay);
             return Ok(Answer::Defer);
         }
-        if py::is_word(&phase, &["launch"])
+        if py::is_word(&phase, &["launch", "confirm"])
             && py_eq(&found.state, &string(RecordState::InFlight.as_str()))
         {
-            if py::is_word(&found.capability, &["prompt_queue"])
+            // Withdrawn, or another try's: nothing leaves, whatever the choices say again by now.
+            if found.withdrawn
+                || !self
+                    .state
+                    .attempt_stands(connection, &key, &found.capability)?
+            {
+                return Ok(Answer::Hold);
+            }
+            if found.table == "prompts"
                 && field("turn_idle") != Value::Bool(true)
                 && sql::exists(
                     connection,
@@ -389,7 +442,7 @@ impl ClaimLedger<'_> {
                 return Ok(Answer::Hold);
             }
             // Opening a channel is only the first consent check. Its still() records the one launch.
-            if field("opening") == Value::Bool(true) {
+            if confirming || field("opening") == Value::Bool(true) {
                 return Ok(Answer::Defer);
             }
             sql::exec(
@@ -508,17 +561,67 @@ fn for_open(
 
 /// What `_owned` finds of a record of this edition's own still to be launched.
 struct Owned {
+    previous: Value,
+    withdrawn: bool,
     state: Value,
     capability: Value,
     thread: Value,
     row: Value,
+    /// The table it is a row of.
+    table: &'static str,
     /// The statement that writes when its launch began, `%s` for the schema.
     launch: &'static str,
 }
 
+impl Owned {
+    /// A message whose own time is still to come: a clock that ran ahead made it ready, and was put right since. A
+    /// minute is let by, for the clocks of one look read moments apart.
+    fn early(&self, db: &Connection, now: f64) -> Result<bool> {
+        let query = match self.table {
+            "prompts" => format!(
+                "SELECT 1 FROM {ATTACHED}.prompts WHERE prompt_id=? AND trigger<>'after_turn' AND due_at>?"
+            ),
+            "reset_rules" => format!(
+                "SELECT 1 FROM {ATTACHED}.reset_rules r JOIN {ATTACHED}.windows w
+                 ON w.bucket=r.bucket AND w.minutes=r.minutes WHERE r.rule_id=? AND w.last_closed_at>?"
+            ),
+            _ => return Ok(false),
+        };
+        sql::exists(db, &query, &[self.row.clone(), float(now + 60.0)])
+    }
+
+    /// Whether a chat message or a message at a reset is not known to be another home's than `current`'s.
+    fn here(&self, db: &Connection, current: Option<String>) -> Result<bool> {
+        let capability = match self.table {
+            "chat_messages" => crate::state::chat::CAPABILITY,
+            "reset_rules" => crate::state::resets::MESSAGE,
+            _ => return Ok(true),
+        };
+        match py::small(&self.row) {
+            Some(id) => crate::state::homes::here(db, ATTACHED, capability, id, current),
+            None => Ok(false),
+        }
+    }
+
+    /// The one persisted assignment and the active home must agree, both read under this lock. The offer names no
+    /// home: P2 offers a row only in its own, and core drops one with a key it does not know.
+    fn assigned(&self, db: &Connection, current: Option<&str>) -> Result<bool> {
+        let Some(path) = current.filter(|path| !path.is_empty()) else {
+            return Ok(false);
+        };
+        let expected = crate::state::prompt_save::note(&self.row, path);
+        let query = format!(
+            "SELECT count(*)=1 AND min(choice)=?2 AND min(value)=?1
+             FROM {ATTACHED}.options WHERE capability='prompt_queue'
+             AND choice >= 'home:'||?1||':' AND choice < 'home:'||?1||';'"
+        );
+        Ok(sql::number(db, &query, &[self.row.clone(), string(&expected)])? == 1)
+    }
+}
+
 /// `_owned(connection, key)`: a message at a reset (its rule due, not launched), one of the edition's continuations
 /// (not finished, not launched), a prompt's occurrence (ready, not launched) or a chat message (waiting, not sent).
-fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
+fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<Owned>> {
     let joined = |table: &str,
                   alias: &str,
                   id: &str,
@@ -528,27 +631,30 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         sql::first(
             connection,
             &format!(
-                "SELECT c.state, c.capability, c.thread_id, {alias}.{id}, {alias}.{a}, {alias}.{b} \
+                "SELECT c.state, c.capability, c.thread_id, {alias}.{id}, {alias}.{a}, {alias}.{b}, c.claimed_at, c.withdraw \
                  FROM {ATTACHED}.records c JOIN {ATTACHED}.{table} {alias} ON {alias}.record_id = c.record_id \
                  WHERE c.record_id=?"
             ),
             std::slice::from_ref(key),
         )
     };
-    let make = |found: Vec<Value>, launch: &'static str| Owned {
+    let make = |found: Vec<Value>, table: &'static str, launch: &'static str| Owned {
+        previous: found[6].clone(),
+        withdrawn: sql::truthy(&found[7]),
         state: found[0].clone(),
         capability: found[1].clone(),
         thread: found[2].clone(),
         row: found[3].clone(),
+        table,
         launch,
     };
     if let Some(found) = joined("reset_rules", "r", "rule_id", "state", "launching_at")? {
-        if !py_eq(&found[4], &string(RuleState::Ready.as_str())) || !matches!(found[5], Value::Null)
-        {
+        if !py_eq(&found[4], &string(RuleState::Ready.as_str())) || !py_eq(&found[5], stamp) {
             return Ok(None);
         }
         return Ok(Some(make(
             found,
+            "reset_rules",
             "UPDATE %s.reset_rules SET launching_at=? WHERE rule_id=?",
         )));
     }
@@ -559,29 +665,32 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         "finished_at",
         "launching_at",
     )? {
-        if !matches!(found[4], Value::Null) || !matches!(found[5], Value::Null) {
+        if !matches!(found[4], Value::Null) || found[5] != *stamp {
             return Ok(None);
         }
         return Ok(Some(make(
             found,
+            "continuations",
             "UPDATE %s.continuations SET launching_at=? WHERE answer_id=?",
         )));
     }
     if let Some(found) = joined("prompts", "p", "prompt_id", "state", "launching_at")? {
-        if !py_eq(&found[4], &string("ready")) || !matches!(found[5], Value::Null) {
+        if !py_eq(&found[4], &string("ready")) || !py_eq(&found[5], stamp) {
             return Ok(None);
         }
         return Ok(Some(make(
             found,
+            "prompts",
             "UPDATE %s.prompts SET launching_at=? WHERE prompt_id=?",
         )));
     }
     if let Some(found) = joined("chat_messages", "m", "chat_id", "state", "sent_at")? {
-        if !py_eq(&found[4], &string("waiting")) || !matches!(found[5], Value::Null) {
+        if !py_eq(&found[4], &string("waiting")) || !py_eq(&found[5], stamp) {
             return Ok(None);
         }
         return Ok(Some(make(
             found,
+            "chat_messages",
             "UPDATE %s.chat_messages SET sent_at=? WHERE chat_id=?",
         )));
     }

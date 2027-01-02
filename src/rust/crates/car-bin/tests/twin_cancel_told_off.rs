@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_cli.py `test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not`
-//! (Integration 16, item a; seat amend2's port gap): the tag test hands the command line a plug of its own through a
+//! The tag test hands the command line a plug of its own through a
 //! patch of `edition.plug`, which car-core-stub cannot see. Here car-bin's command line runs in process with a
 //! recording plug through the edition's factory, on tests/twin_machine's guarded machine: `enable` tells it nothing,
 //! `disable` tells it the conversation is off, and so does `cancel` - v0.6.26 `commands/records.py` `cmd_cancel` calls

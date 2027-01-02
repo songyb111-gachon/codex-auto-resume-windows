@@ -1,16 +1,16 @@
-"""Review install2's findings, proved against the REAL Rust core (seat instfix): B1, B2, and with the proof core S1, S2
-and H1.
+"""Installer regressions tested against the real Rust core
+and the proof core.
 
-* B2: in a Rust installation (the real core at app\\bin, car-legacy at runtime\\, P6's host stood in at app\\bin by
+* in a Rust installation (the real core at app\\bin, car-legacy at runtime\\, the host stood in at app\\bin by
   car-platform's dev-only `standin_host` example, which takes the watcher mutex by car-platform's own rule), the
   Dashboard's Start watcher - `codex-auto-resume.exe bridge --home H start-watcher`, what the window and the MCP tool
   ask - starts the host and answers as v0.6.26's controlcli answers on a v0.6.26 home whose watcher-launcher.py takes
   that version's mutex; with no watcher at all, both refuse alike.
-* B1: the host the core starts holds none of its caller's pipes: a Python caller reading the core's two streams, and
+* the host the core starts holds none of its caller's pipes: a Python caller reading the core's two streams, and
   Windows PowerShell 5.1's `& $Core ... | ForEach-Object` (install.ps1's Invoke-Setup), return when the core ends,
   not when the host does.
 
-* H1 (with S1 and S2): the proof core - the real codex-auto-resume.exe built with car-platform's `proof-registry`
+* The proof core - the real codex-auto-resume.exe built with car-platform's `proof-registry`
   feature into src/rust/target/proofreg, whose registry is the scratch hive CAR_PROOF_REGISTRY_HIVE names and never HKCU
   or HKLM - runs `setup` under src/setup/rust/install.ps1 as the release stages it (test_rust_install's stage and
   stand-ins, the stub core replaced by the proof core): the install returns while the watcher runs, the watcher it
@@ -37,7 +37,7 @@ for _folder in (ROOT / "tests", ROOT / "scripts" / "build"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
-import released  # noqa: E402
+import ref26  # noqa: E402
 from rustdiff import refguard, refpython  # noqa: E402
 
 REFERENCE = "v0.6.26"
@@ -77,7 +77,8 @@ class Scratch:
     """One scratch PC: a profile, the other per-user folders, a Codex home."""
 
     def __init__(self, test: unittest.TestCase, name: str):
-        self.folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-%s-" % name))
+        # Its long name: what the programs say and are started with, where a CI runner's TEMP is given in 8.3 form.
+        self.folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-%s-" % name)).resolve()
         test.addCleanup(self.clean)
         self.profile = self.folder / "profile"
         self.home = self.profile / ".codex-auto-resume"
@@ -154,7 +155,7 @@ def run(argv: list, env: dict, cwd: Path, timeout: float = 180) -> tuple:
 
 
 def tag_source() -> Path:
-    return released.package(REFERENCE)
+    return ref26.published(optional=True) / "src"
 
 
 def tag_bridge(scratch: Scratch, home: Path, *words: str) -> tuple:
@@ -172,6 +173,7 @@ def tag_launcher(home: Path, seconds: int) -> None:
     home.mkdir(parents=True, exist_ok=True)
     (home / "watcher-launcher.py").write_text(
         "import sys, time\n"
+        "sys.dont_write_bytecode = True\n"
         "sys.path.insert(0, %r)\n"
         "from pathlib import Path\n"
         "from codex_auto_resume import config\n"
@@ -183,7 +185,7 @@ def tag_launcher(home: Path, seconds: int) -> None:
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
 class StartWatcherTests(unittest.TestCase):
-    """B2: the Dashboard's Start watcher (and the MCP tool, the same `start_watcher`) in a Rust installation."""
+    """The Dashboard's Start watcher (and the MCP tool, the same `start_watcher`) in a Rust installation."""
 
     def setUp(self):
         reason = missing_build()
@@ -231,7 +233,7 @@ class StartWatcherTests(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
 class CallerPipeTests(unittest.TestCase):
-    """B1: the host the core starts inherits none of its caller's pipes."""
+    """The host the core starts inherits none of its caller's pipes."""
 
     def setUp(self):
         reason = missing_build()
@@ -330,9 +332,10 @@ class HomeFallbackTests(unittest.TestCase):
 
     def test_verify_home_names_the_same_home_as_the_tag(self):
         scratch = Scratch(self, "homepath")
-        source = tag_source()
-        scripts = source.parent / "scripts"
-        scripts.mkdir(exist_ok=True)
+        installation = scratch.folder / "installation"
+        shutil.copytree(tag_source(), installation / "src", ignore=shutil.ignore_patterns("__pycache__"))
+        scripts = installation / "scripts"
+        scripts.mkdir()
         (scripts / "plugin_setup.py").write_bytes(subprocess.run(
             ["git", "-C", str(ROOT), "show", REFERENCE + ":scripts/plugin_setup.py"], capture_output=True, check=True,
             creationflags=NO_WINDOW).stdout)
@@ -346,7 +349,7 @@ class HomeFallbackTests(unittest.TestCase):
                 env.pop("USERPROFILE")
             else:
                 env["USERPROFILE"] = profile
-            tag = run([refpython.interpreter(), "-I", "-X", "utf8", scripts / "plugin_setup.py", "verify-home"], env,
+            tag = run([refpython.interpreter(), "-I", "-B", "-X", "utf8", scripts / "plugin_setup.py", "verify-home"], env,
                       cwd)
             rust = run([CORE, "verify-home"], env, cwd)
             self.assertEqual(rust[:2], tag[:2], (profile, rust, tag))
@@ -392,7 +395,7 @@ class UninstallWordsTests(unittest.TestCase):
         for sentence in self.TAG_WORDS:
             self.assertIn(sentence, tag)
             self.assertIn(sentence, rust)
-        # INST-10: the archive can unregister a copy whose installed trees are both aside.
+        # The archive can unregister a copy whose installed trees are both aside.
         skipped = "No installed runtime found; skipping watcher removal."
         self.assertIn(skipped, tag)
         self.assertNotIn(skipped, rust)
@@ -454,7 +457,7 @@ def quoted(*words: str) -> str:
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
 class ProofCoreTests(unittest.TestCase):
-    """H1: the real core's `setup` and `start_watcher` under the installer, its registry a scratch hive (S1, S2)."""
+    """The real core's `setup` and `start_watcher` under the installer, its registry a scratch hive."""
 
     def setUp(self):
         reason = missing_build()
@@ -485,12 +488,13 @@ class ProofCoreTests(unittest.TestCase):
         scratch = Scratch(self, "install")
         installs = self.installs
         machine = installs.Scratch(scratch.folder / "pc")
+        self.assertEqual(machine.home, machine.home.resolve())
         stage = installs.rust_stage(scratch.folder / "stage", "standard", machine.lock)
         bin_folder = stage / "payload" / "app" / "bin"
         shutil.copyfile(PROOF, bin_folder / "codex-auto-resume.exe")
         shutil.copyfile(STANDIN, bin_folder / "CodexAutoResume.exe")
-        # The link handler's windowless program, where the release is to ship it (note 3; rust_release.py's
-        # EDITION_BINARIES gains it in Integration 15).
+        # The link handler's windowless program, where the release is to ship it (rust_release.py's
+        # EDITION_BINARIES includes it).
         shutil.copyfile(LINK, bin_folder / "codex-auto-resume-link.exe")
         hive = scratch.folder / "registry.hive"
         log = scratch.folder / "standin.log"
@@ -499,6 +503,8 @@ class ProofCoreTests(unittest.TestCase):
         extra = {"CAR_PROOF_REGISTRY_HIVE": str(hive), "CAR_STANDIN_LOG": str(log),
                  "CAR_STANDIN_LIFETIME": str(STAYS * 3), "CAR_NO_REAL_ENGINE": "1",
                  refguard.ENGINE_VARIABLE: refguard.NO_CODEX,
+                 # The lane's guard refuses every start of ours; here the one started is the stand-in, which is the proof.
+                 "CAR_NO_REAL_LAUNCH": "",
                  # The setup window's request: install.ps1 hands it to setup alone.
                  "CODEX_AUTO_RESUME_PROGRESS_LINES": "1"}
         started = time.monotonic()
@@ -510,12 +516,12 @@ class ProofCoreTests(unittest.TestCase):
         self.assertEqual(len(starts), 1, said[-3000:])
         self.assertEqual(starts[0]["words"], ["--home", str(machine.home), "run"])
         self.assertTrue(starts[0]["mutex"])
-        # S1: the watcher never gets the setup window's request; setup itself did (its lines were counted).
+        # The watcher never gets the setup window's request; setup itself did (its lines were counted).
         self.assertIsNone(starts[0]["progress_lines"])
         self.assertTrue(pid_alive(starts[0]["pid"]), "the watcher still runs")
-        # B1 under the installer: it returned long before the watcher would have let its pipe go.
+        # Under the installer: it returned long before the watcher would have let its pipe go.
         self.assertLess(took, STAYS * 2, "install.ps1 returned after %.1f s" % took)
-        # What setup registered, in the scratch hive: the Rust installation's own values (PLAN 6.4).
+        # What setup registered, in the scratch hive: the Rust installation's own values.
         home = str(machine.home)
         core = str(machine.home / "app" / "bin" / "codex-auto-resume.exe")
         link = str(machine.home / "app" / "bin" / "codex-auto-resume-link.exe")
@@ -526,7 +532,7 @@ class ProofCoreTests(unittest.TestCase):
         # Note 3: the link handler is the windowless program, never the console core.
         self.assertEqual(hive_value(hive, PROTOCOL_COMMAND_KEY, None),
                          quoted(link, "--home", home, "activate") + ' "%1"')
-        # S2: the Dashboard's Start at sign-in, off and on again, writes the value setup wrote.
+        # The Dashboard's Start at sign-in, off and on again, writes the value setup wrote.
         env = machine.env(**extra)
         for enabled in ("false", "true"):
             code, out, err = run([core, "bridge", "--home", home, "startup", '{"enabled": %s}' % enabled], env,

@@ -22,15 +22,19 @@ CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framewo
 class LookTests(unittest.TestCase):
     def test_the_pump_checks_the_same_image_as_the_allocation_probe(self):
         source = (test_host_shell.TRAY / "pump.rs").read_text(encoding="utf-8")
-        self.assertIn("let probe = image_probe(&image);", source)
+        self.assertIn("let replaced = Arc::new(replacement(image, home));", source)
+        source = source.split("fn replacement(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("let probe = image_probe(image);", source)
         self.assertIn("let original = probe();", source)
-        self.assertIn("if original.is_none() || probe() == original {", source)
+        self.assertRegex(source, r"if original\.is_none\(\)\s*\|\| asked\.load\(Ordering::Relaxed\)"
+                                 r"\s*\|\| probe\(\) == original\s*\|\| asked\.swap\(true, Ordering::Relaxed\)"
+                                 r"\s*\{\s*return false;")
         cost = test_host_shell.TRAY.parent / "tests/image_cost.rs"
         self.assertIn("let probe = car_platform::files::image_probe(&path);",
                       cost.read_text(encoding="utf-8"))
 
 
-# Seat memfix2: the soak's 24 hours still rose +6.51 MiB against v0.6.26's +3.12, linearly (about +0.27 MiB an hour).
+# The soak's 24 hours still rose +6.51 MiB against v0.6.26's +3.12, linearly (about +0.27 MiB an hour).
 # The core's probe (soak.py --probe) put it in the process heap that car_core.dll allocates from (Rust's System allocator
 # and SQLite's malloc both take it): over 345 accelerated events its committed pages went 5.9 -> 10.0 MiB while what its
 # blocks held went 2.4 -> 3.6 MiB. Each tick reads more as the world grows (the newest records, the failed turns, the

@@ -1,6 +1,6 @@
 """No word a person reads from the Rust build names a Python it does not have, but the ones listed below.
 
-Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서".
+"설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서".
 The product uses the Rust core, the native watcher and settings windows and the
 setup, link and MCP launchers; runtime\\python.exe and pythonw.exe are car-legacy's stand-ins. Each hit was
 read and classed: (A) true as it stands, (B) unreachable in the Rust build, (C) reachable and
@@ -44,17 +44,37 @@ STANDARD_KEYS = {
 REFERENCE_ONLY_KEYS = {
     "msg.not_installed_hint": "the tag's sentence, 'no Python', kept in src/ as the reference; the Rust copy drops it (nopy)",
 }
-# python_choice's words (D8, Q1 (a): its definition stays, hidden and waiting, never deleted): the Rust
+# python_choice's words (its definition stays, hidden and waiting, never deleted): the Rust
 # build shows none of them.
 PYTHON_CHOICE = re.compile(r"^(name\.python_choice|statement\.python_choice\.\w+|page\.python\.[\w.]+|"
                            r"page\.confirm\.python_(use|back)|page\.refused\.python_busy)$")
 
 # Sentences in the shipped code that name Python, by file and a piece of the literal, each with its class and why.
 SENTENCES = {
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [x]  A watcher held the state when it was to be converted for the Python version, so that version was not put back.\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [x]  The state could not be converted for the Python version that was installed, so that version was not put back.\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [!]  The Python version that was installed names no version this installer can read, so the state was not converted for it.\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [ok] The Python version that was installed here was put back as it was\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  Part of the Python version is still open in a running program, usually the window that started this update; it is removed after that program has closed, at the latest when the watcher next starts\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [ok] The Python runtime of the version this replaced was removed\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [x]  Setup did not complete, so the Python version that was installed is put back; read the message above.\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [ok] Removed the Pythons chosen in the advanced edition, which this version does not use\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  A Python chosen in the advanced edition is still in use; it is removed by the next update or repair\""):
+        "A: an update from a Python version says what became of it",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"[ok] Bundled Python\""):
+        "A: the progress reader matches a line from older installers (src/setup/python/install.ps1)",
     ("src/rust/crates/car-bin/src/cli.rs", "its interpreter"):
         "A: the health check says it only of a sign-in value that is not the Rust host's - a Python version's, whose "
         "first word is its interpreter (autostart_missing)",
-    ("src/rust/crates/car-control/src/host.rs", "no pythonw.exe beside {name}"):
+    ("src/rust/crates/car-control/src/host/system.rs", "no pythonw.exe beside {name}"):
         "A: python_launcher's refusal, reached only where a Python version's launcher stands and no host does; it is "
         "that launcher which needs pythonw.exe, and the sentence says what was looked for",
     ("src/rust/crates/car-brand/src/make_brand.rs", "scripts/build/make_brand.py"):
@@ -195,7 +215,7 @@ class CatalogScanTests(unittest.TestCase):
         """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py) in everything but
         two kinds of key. `msg.not_installed_hint` says the same without its Python clause (nopy:
         tests/rustdiff/gen_catalogs.py NOPY, the intended entry nopy-not-installed-hint). The betas' words that car-words'
-        beta.rs held are keys of both since seat catjson, so nothing else is left out (tests/test_catalog_copies.py holds
+        beta.rs held are keys of both, so nothing else is left out (tests/test_catalog_copies.py holds
         the two equal in order too)."""
         found = catalogs()
         for locale, catalog in found["src/codex_auto_resume/locales"].items():

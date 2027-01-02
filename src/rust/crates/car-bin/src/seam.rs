@@ -1,12 +1,12 @@
 //! What the command line asks of the machine beyond car-control's Host, behind one trait, so that a test stands in
-//! for every answer and nothing here writes the registry, a shortcut or the real installation (brief rule 3).
+//! for every answer and nothing here writes the registry, a shortcut or the real installation.
 //!
 //! Two kinds of method:
 //!
 //! * **the registrations** (`startup.register_aumid`, `install_protocol`, `shortcut.*`, `addremove.*`): car-platform's,
 //!   which [`SystemOutside`] calls over `WinRegistry::current_user()` and PowerShell;
 //! * **the engine and the watcher** (`App.backend()`, the app's pairing, `compatio.engine_word`, the Restart Manager,
-//!   the history's readability, `App.run`, the notifier, opening the Dashboard): S3.3's (car-codex `codex/pairing`,
+//!   the history's readability, `App.run`, the notifier, opening the Dashboard): (car-codex `codex/pairing`,
 //!   `compat/*`), P6's (car-watcher `runtime/app.py`) and car-surface's. A method's default refuses
 //!   as the reference meets a failure of that call; [`SystemOutside`] asks the real ones.
 //!
@@ -15,6 +15,7 @@
 use std::path::Path;
 
 use car_machine::json::Value;
+use car_policy::settings::keys;
 
 use crate::cli::App;
 
@@ -130,7 +131,7 @@ pub trait Outside: Send + Sync {
         Ok(Box::new(Held(mutex)))
     }
 
-    // ------------------------------------------------------------------ the engine and the watcher (S3.3, P6)
+    // ------------------------------------------------------------------ the engine and the watcher
     /// `app.backend()`: the engine, or the ConfigError/AdapterError it raised (`str(exc)`). `app` names the override
     /// (`app.codex_exe_override`) and the Codex home.
     fn backend(&self, app: &App) -> Result<Backend, Raised>;
@@ -144,7 +145,7 @@ pub trait Outside: Send + Sync {
         let _ = (app, version);
         None
     }
-    /// NU11: whether the engine [`Outside::backend`] found was accepted on the second route (Codex's app server,
+    /// whether the engine [`Outside::backend`] found was accepted on the second route (Codex's app server,
     /// `codex queue` having changed), for the words of `status` and `doctor`. A seam that has no engine says false.
     fn engine_on_app_server(&self) -> bool {
         false
@@ -182,7 +183,7 @@ pub trait Outside: Send + Sync {
     fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {
         let _ = (app, thread_id, open_codex);
     }
-    /// `tray.open_dashboard(home, page)` (cut C6) and `tray.open_chat(home, thread)`: whether a window took it or was
+    /// `tray.open_dashboard(home, page)` and `tray.open_chat(home, thread)`: whether a window took it or was
     /// started, or what they raised (which ends the reference's command).
     fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
         let _ = (home, page);
@@ -199,7 +200,7 @@ pub trait Outside: Send + Sync {
         let _ = (app, uri, log);
         "refused".to_owned()
     }
-    /// `codex.pairing.official_engine(path)`: (official, reason), or None where it cannot be told (S3.3's).
+    /// `codex.pairing.official_engine(path)`: (official, reason), or None where it cannot be told.
     fn official_engine(&self, path: &Path) -> Option<(bool, String)> {
         let _ = path;
         None
@@ -218,7 +219,7 @@ impl Drop for Held {
 }
 
 /// The real machine: car-platform's registrations over `HKCU`; the engine found, checked and asked as the reference's
-/// command line does (car-watcher `cliengine`, seat coreport), the watcher run in this process, and the cancel's
+/// command line does (car-watcher `cliengine`), the watcher run in this process, and the cancel's
 /// notice raised as Windows' toast. The pairing, the history, the Dashboard and the power stop are asked of this machine
 /// as well.
 pub struct SystemOutside;
@@ -446,16 +447,16 @@ impl Outside for SystemOutside {
         .map_err(|class| Raised::new(&class, ""))
     }
     fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
-        // Seat guardfix (REVIEW-gate2 NOTE 1): a `run` that would draw the watcher's icon runs it in the home's host,
+        // A `run` that would draw the watcher's icon runs it in the home's host,
         // which alone draws it in the Rust product; where the host cannot be started, here as before.
-        let setting = match app.settings.get("codex_exe") {
-            Some(car_machine::json::Value::Str(named)) => named.as_str().map(str::to_owned),
+        let setting = match keys::codex_exe().lookup(&app.settings) {
+            Some(Value::Str(named)) => named.as_str(),
             _ => None,
         };
-        let argument = app.codex_exe_override.is_some() && app.codex_exe_override != setting;
-        let show_tray = app
-            .settings
-            .get("show_tray")
+        let argument =
+            app.codex_exe_override.is_some() && app.codex_exe_override.as_deref() != setting;
+        let show_tray = keys::show_tray()
+            .lookup(&app.settings)
             .is_none_or(car_machine::pyval::truthy);
         let host_there = car_platform::startup::host_program(Path::new(&app.paths.home)).is_file();
         if car_watcher::cliengine::hands_to_host(
@@ -541,8 +542,8 @@ impl Outside for SystemOutside {
             car_words::l10n::current(&|name| host.environ(name), &|| host.windows_languages());
         let speech = car_surface::speech::Speech::new(locale, &car_platform::localclock::Crt);
         if let Some(content) = crate::uris::failure(&speech, uri) {
-            let shell = car_surface::seam::SystemPowerShell::system();
-            let _ = car_surface::notify::show_content(&shell, &content, false);
+            let _ =
+                car_surface::notify::show_content(&car_platform::toast::Native, &content, false);
         }
     }
     fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {

@@ -1,4 +1,4 @@
-//! `engine/autoswitch.py` (seat S7.2b): the watcher's side of account_auto_switch - at a usage limit, switch to another
+//! `engine/autoswitch.py`: the watcher's side of account_auto_switch - at a usage limit, switch to another
 //! saved account with room.
 //!
 //! At P8, as an errand, at most every LOOK_EVERY seconds while it stands on: what a kill left in plain text is swept; a
@@ -20,18 +20,24 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_machine::{pyval, scalar};
+use car_policy::plug::{
+    Answer, Errand, Guards, HookFailed, ScheduleDecision, ScheduleQuestion, View,
+};
 
+mod closing;
+mod pick;
 mod times;
+use closing::{put_in, restart_now};
+use pick::{Pick, choose};
 use times::{set_number, still_wanted};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use super::resetwatch::core_waiting;
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
 use crate::codex::swap::{self, World};
-use crate::control::autoswitch::choice::{best, seen};
-use crate::profiles::{self, Profiles};
+use crate::profiles::Profiles;
 use crate::state::scoped::Scoped;
 use crate::vocabulary::OptionKey;
 
@@ -187,19 +193,25 @@ impl AutoSwitch {
         put_in(&mut lock(&self.inner), target, now, manual, &mut |_| true)
     }
 
-    /// `choose(store, now)` (the advanced proxy's test seam, seat proxy5c: the reference's method a test calls by name):
+    /// `choose(store, now)` (the advanced proxy's test seam: the reference's method a test calls by name):
     /// the saved account to switch to, or None; `others` kept as the look keeps it.
+    #[cfg(feature = "proxy-test")]
     pub fn choose_now(&self, now: f64) -> Result<Option<Value>, Fault> {
-        choose(&mut lock(&self.inner), now)
+        Ok(match choose(&mut lock(&self.inner), now)? {
+            Pick::Account(id) => Some(id),
+            Pick::Moved | Pick::NoRoom => None,
+        })
     }
 
-    /// `_not_finished(target)` (the advanced proxy's test seam, seat proxy5c2: the reference's private method a test
+    /// `_not_finished(target)` (the advanced proxy's test seam: the reference's private method a test
     /// calls by name): one notice that a switch did not finish, keyed by its target.
+    #[cfg(feature = "proxy-test")]
     pub fn not_finished_now(&self, target: &Value) {
         not_finished(&mut lock(&self.inner), target);
     }
 
-    /// `_why_not(view, rows)` (test seam, seat proxy5c2): the closed word that holds this look, or None.
+    /// `_why_not(view, rows)` (test seam): the closed word that holds this look, or None.
+    #[cfg(feature = "proxy-test")]
     pub fn why_not_now(
         &self,
         view: &dyn View,
@@ -207,59 +219,11 @@ impl AutoSwitch {
     ) -> Result<Option<&'static str>, Fault> {
         why_not(&mut lock(&self.inner), view, rows)
     }
-
-    /// `schedule(record, eligible_at)` on this capability's own `Scoped`.
-    pub fn schedule_in(&self, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
-        schedule(&lock(&self.inner), scoped, record, eligible_at)
-    }
-
-    /// The fields a diff compares after a look: the episode, the last switch, the notice, the others counted, what
-    /// was told.
-    pub fn memory(&self) -> Value {
-        let inner = lock(&self.inner);
-        let mut found = Map::new();
-        found.insert(
-            Str::new("episode"),
-            inner.episode.as_ref().map_or(Value::Null, |each| {
-                let mut sorted = each.clone();
-                sorted.sort_by_key(car_machine::pytext::py_str);
-                Value::Array(sorted)
-            }),
-        );
-        found.insert(
-            Str::new("switched_at"),
-            inner.switched_at.map_or(Value::Null, Value::Float),
-        );
-        found.insert(
-            Str::new("notice"),
-            inner.notice.clone().unwrap_or(Value::Null),
-        );
-        found.insert(Str::new("others"), Value::from(inner.others));
-        found.insert(
-            Str::new("told"),
-            Value::Array(
-                inner
-                    .told
-                    .iter()
-                    .map(|(word, from, to, put_in, step)| {
-                        Value::Array(vec![
-                            text(word),
-                            from.clone(),
-                            to.clone(),
-                            put_in.clone(),
-                            step.clone(),
-                        ])
-                    })
-                    .collect(),
-            ),
-        );
-        found.insert(
-            Str::new("looked"),
-            inner.looked.map_or(Value::Null, Value::Float),
-        );
-        Value::Object(found)
-    }
 }
+
+#[path = "../../tests/proxy/autoswitch.rs"]
+#[cfg(feature = "proxy-test")]
+mod proxy;
 
 fn count(scoped: &Scoped<'_>, code: &str) {
     let _ = scoped.count(&text(code));
@@ -269,47 +233,13 @@ fn busy(inner: &Inner) -> Result<bool, Fault> {
     (inner.seams.hands.busy)()
 }
 
-/// `_restart_now(between, away=)`: codex/restart.restart for a switch or a later look's put-back - None where it may
-/// not restart now (something runs or is queued, someone uses this PC, or it is `still` wanted no more), looked at
-/// again right before the close.
-fn restart_now(
-    seams: &mut Hands,
-    between: &mut dyn FnMut() -> Result<(), Fault>,
-    away: bool,
-    still: &mut dyn FnMut() -> bool,
-) -> Result<Option<(Value, Value)>, Fault> {
-    if (seams.busy)()? {
-        return Ok(None);
-    }
-    let idle = if away {
-        (seams.idle)()
-    } else {
-        Value::Float(IDLE)
-    };
-    if !number(Some(&idle)) || pyval::less(&idle, &Value::Float(IDLE)).unwrap_or(true) {
-        return Ok(None);
-    }
-    if !still() {
-        return Ok(None);
-    }
-    if let Some(restart) = seams.restart.as_mut() {
-        return restart(between);
-    }
-    let hands = crate::codex::restart::LiveHands::new(&seams.paths);
-    let mut adapter = || {
-        let _ = between();
-    };
-    let (outcome, how) = crate::codex::restart::restart(&hands, Some(&mut adapter))?;
-    Ok(Some((text(outcome), how.map_or(Value::Null, text))))
-}
-
 /// `waiting(view, now)`: core's records that have waited for a usage limit at least SETTLE seconds.
 pub fn waiting(view: &dyn View, now: f64) -> Result<Vec<Value>, Fault> {
-    let rows = view
-        .records_in(car_machine::vocab_gen::domain_states::WAITING)
-        .map_err(|failed| Fault::new(failed.0, "a view read failed"))?;
+    let rows =
+        core_waiting(view).map_err(|failed| Fault::new(failed.class(), "a view read failed"))?;
     Ok(rows
         .into_iter()
+        .map(|row| Value::Object(row.into_row()))
         .filter(|row| {
             get(row, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT))
                 && !get(row, "hold").is_some_and(pyval::truthy)
@@ -330,11 +260,7 @@ fn why_not(
     view: &dyn View,
     rows: &[Value],
 ) -> Result<Option<&'static str>, Fault> {
-    let settings = view.settings().unwrap_or(Value::Null);
-    if !matches!(settings, Value::Object(_))
-        || !matches!(get(&settings, "enabled"), Some(Value::Bool(true)))
-        || get(&settings, "observe_only").is_some_and(pyval::truthy)
-    {
+    if !view.read_settings().is_ok_and(|read| read.recovering()) {
         return Ok(Some("paused"));
     }
     if rows.is_empty() {
@@ -347,9 +273,7 @@ fn why_not(
     if busy(inner)? {
         return Ok(Some("busy"));
     }
-    let world = inner.seams.world.world();
-    let rows_now = (world.inventory)();
-    if swap::other_engines(rows_now.as_deref(), true, &(world.own)(), world.system)? {
+    if swap::another(&inner.seams.world.world())? {
         return Ok(Some("engine_alive")); // a TUI, IDE or exec-server engine of its own: it waits
     }
     let idle = (inner.seams.hands.idle)();
@@ -415,31 +339,37 @@ fn settled_word(inner: &mut Inner, scoped: &Scoped<'_>, settled: &str, intent: &
 }
 
 fn intent_of(inner: &Inner) -> Result<Value, Fault> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced("store.intent", &[]) {
         return found;
     }
     Ok(inner.seams.store.intent()?)
 }
 
-/// **Test seam** (seat proxy5c2; the product installs none): a method of the reference's class (`waiting`,
+/// **Test seam** (the product installs none): a method of the reference's class (`waiting`,
 /// `why_not`, `choose`) or a `swap` function (`swap.recover`, `swap.switch`) a harness's test replaced, answered by
 /// name with the look's own arguments - None where it was not replaced, and car-adv's own runs. A store a test handed
 /// that is not saved accounts of its own (a stand-in object) is asked the same way: `store.intent`,
 /// `store.attempts`, `store.note_attempts`.
+#[cfg(feature = "proxy-test")]
 pub type Replaced = Box<dyn Fn(&str, &[Value]) -> Option<Result<Value, Fault>> + Send + Sync>;
 
+#[cfg(feature = "proxy-test")]
 static REPLACED: std::sync::OnceLock<Replaced> = std::sync::OnceLock::new();
 
 /// Install the test seam [`Replaced`], once (advserve).
+#[cfg(feature = "proxy-test")]
 pub fn install_replaced(hook: Replaced) {
     let _ = REPLACED.set(hook);
 }
 
+#[cfg(feature = "proxy-test")]
 fn replaced(name: &str, args: &[Value]) -> Option<Result<Value, Fault>> {
     REPLACED.get().and_then(|hook| hook(name, args))
 }
 
 /// A replaced swap function's word as the closed words hold it (an unknown word is kept as it was said).
+#[cfg(feature = "proxy-test")]
 fn outcome_word(found: &Value) -> Option<&'static str> {
     let Value::Str(word) = found else {
         return None;
@@ -456,6 +386,7 @@ fn outcome_word(found: &Value) -> Option<&'static str> {
 
 /// `swap.recover(paths, store, home, read_real=, restart=_restart_now)`.
 fn recover_now(inner: &mut Inner, home: &std::path::Path) -> Result<Option<&'static str>, Fault> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced("swap.recover", &[]) {
         return Ok(outcome_word(&found?));
     }
@@ -511,16 +442,22 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     if !matches!(intent_of(inner)?, Value::Null) {
         return Ok(()); // a switch not settled yet: no other
     }
+    #[cfg(feature = "proxy-test")]
     let rows = match replaced("waiting", &[Value::Float(now)]) {
         Some(found) => found?
             .into_array()
             .map_err(|_| Fault::new("TypeError", "the waiting rows"))?,
         None => waiting(view, now)?,
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let rows = waiting(view, now)?;
+    #[cfg(feature = "proxy-test")]
     let why = match replaced("why_not", &[Value::Array(rows.clone())]) {
         Some(found) => !matches!(found?, Value::Null),
         None => why_not(inner, view, &rows)?.is_some(),
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let why = why_not(inner, view, &rows)?.is_some();
     if why {
         return Ok(());
     }
@@ -539,8 +476,7 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
                 .iter()
                 .all(|each| episode.iter().any(|other| pyval::eq(each, other)))
     });
-    // One attempt for each set of waiting records: another set between, or a watcher that ended, forgets none (bug hunt
-    // ADVE-9).
+    // One attempt for each set of waiting records: another set between, or a watcher that ended, forgets none.
     let set = set_number(&episode);
     if same || scoped.state.switch_tried(set).map_err(state_fault)? {
         inner.episode = Some(episode);
@@ -560,11 +496,25 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         }
         return Ok(());
     }
+    #[cfg(feature = "proxy-test")]
     let target = match replaced("choose", &[Value::Float(now)]) {
-        Some(found) => Some(found?).filter(|found| !matches!(found, Value::Null)),
+        Some(found) => match found? {
+            Value::Null => Pick::NoRoom,
+            found => Pick::Account(found),
+        },
         None => choose(inner, now)?,
     };
-    let Some(target) = target else {
+    #[cfg(not(feature = "proxy-test"))]
+    let target = choose(inner, now)?;
+    if matches!(target, Pick::Moved) {
+        // Another switch was made meanwhile, or the accounts are held: nothing was tried.
+        inner.episode = None;
+        return scoped
+            .state
+            .note_switch_tried(set, false)
+            .map_err(state_fault);
+    }
+    let Pick::Account(target) = target else {
         if inner.others == 0 {
             return Ok(()); // nothing saved but the account in use: nothing to be at a limit
         }
@@ -581,7 +531,7 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
                 }
             })
             .unwrap_or(Value::Null);
-        let at = car_machine::pytext::to_float(&first).unwrap_or(0.0).trunc() as i64;
+        let at = scalar::number_of(&first).unwrap_or(0.0).trunc() as i64;
         let mut notice = Map::new();
         notice.insert(Str::new("key"), text(&format!("autoswitch:{at}")));
         inner.notice = Some(Value::Object(notice));
@@ -602,7 +552,9 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
             wanted
         })?);
     }
-    let Some((outcome, closed)) = found.filter(|_| wanted) else {
+    // Where the accounts were held, or a Codex had begun by then, nothing was tried either.
+    let Some((outcome, closed)) = found.filter(|(outcome, _)| wanted && *outcome != swap::LOCKED)
+    else {
         inner.episode = None;
         return scoped
             .state
@@ -633,116 +585,6 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     Ok(())
 }
 
-/// `put_in(target, now, manual=)`: the switch itself through this capability's restart hands; `begins`: whether it is
-/// still wanted, asked once, right before the app is closed. The restart that puts the account before back is part of a
-/// switch already made: it is never asked about.
-fn put_in(
-    inner: &mut Inner,
-    target: &Value,
-    now: f64,
-    manual: bool,
-    begins: &mut dyn FnMut(&Profiles) -> bool,
-) -> Result<(&'static str, Vec<Value>), Fault> {
-    let home = (inner.seams.home)()?;
-    if let Some(found) = replaced("swap.switch", &[target.clone(), Value::Float(now)]) {
-        let found = found?;
-        let outcome = outcome_word(&found).ok_or_else(|| Fault::new("TypeError", "an outcome"))?;
-        return Ok((outcome, Vec::new()));
-    }
-    let mut closed: Vec<Value> = Vec::new();
-    let Seams {
-        store,
-        world,
-        read_real,
-        hands,
-        ..
-    } = &mut inner.seams;
-    let store: &Profiles = store;
-    let mut begun = false;
-    let mut restart = |between: &mut dyn FnMut() -> Result<(), Fault>| {
-        let found = restart_now(hands, between, !manual, &mut || {
-            std::mem::replace(&mut begun, true) || begins(store)
-        })?;
-        if let Some((_, how)) = &found
-            && !matches!(how, Value::Null)
-        {
-            closed.push(how.clone());
-        }
-        Ok(found)
-    };
-    let world = world.world();
-    let outcome = swap::switch(
-        &world,
-        store,
-        &home,
-        target,
-        &mut restart,
-        &|| read_real(),
-        Some(now),
-    )?;
-    Ok((outcome, closed))
-}
-
-/// `choose(store, now)`: the saved account to switch to - the most room, ties to the least recently used - or None;
-/// how many saved accounts other than the one in use there are is kept in `others`.
-fn choose(inner: &mut Inner, now: f64) -> Result<Option<Value>, Fault> {
-    inner.others = 0;
-    let Some(current) = account::identity(&(inner.seams.read_real)())? else {
-        return Ok(None); // who is signed in cannot be told: nothing is read or switched
-    };
-    let mut candidates: Vec<(Value, Value, Value)> = Vec::new();
-    for profile_id in inner.seams.store.ids() {
-        let id = text(&profile_id);
-        let profile = match inner.seams.store.get(&id) {
-            Ok(profile) => profile,
-            Err(error) => {
-                let fault = Fault::from(error);
-                if fault.is_profile() {
-                    continue;
-                }
-                return Err(fault);
-            }
-        };
-        let email = match profile.get("email") {
-            Some(found) if pyval::truthy(found) => match found {
-                Value::Str(email) => {
-                    Str::from_code_points(car_policy::classify::text::lower(email))
-                        .map_or(Value::Null, Value::Str)
-                }
-                _ => {
-                    return Err(Fault::new(
-                        "AttributeError",
-                        "object has no attribute 'lower'",
-                    ));
-                }
-            },
-            _ => text(""),
-        };
-        if pyval::eq(&email, &current) {
-            seen(&inner.seams.store, &id, now);
-            continue;
-        }
-        inner.others += 1;
-        if inner.seams.store.state(&profile, Some(now)) != profiles::READY {
-            continue;
-        }
-        let world = inner.seams.world.world();
-        let found = swap::read_profile(
-            &world,
-            &inner.seams.store,
-            &id,
-            inner.seams.session_for.as_ref(),
-            Some(now),
-        )?;
-        candidates.push((
-            id,
-            Value::Object(found),
-            profile.get("used_at").cloned().unwrap_or(Value::Null),
-        ));
-    }
-    best(&candidates)
-}
-
 /// `settle()`: the unfinished switch settled, nothing else.
 fn settle(inner: &mut Inner, scoped: &Scoped<'_>) -> Result<(), Fault> {
     let intent = intent_of(inner)?;
@@ -755,15 +597,18 @@ fn settle(inner: &mut Inner, scoped: &Scoped<'_>) -> Result<(), Fault> {
 
 /// `schedule(record, eligible_at)`: EARLY for a record that waits for a usage limit, for EARLY_FOR seconds after this
 /// capability (or a person's Switch to this account) switched the account; DEFER for anything else.
-fn schedule(inner: &Inner, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
-    if !matches!(record, Value::Object(_))
-        || !get(record, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT))
-    {
-        return Ok(Said::Defer);
+fn schedule(
+    inner: &Inner,
+    scoped: &Scoped<'_>,
+    q: ScheduleQuestion<'_>,
+) -> Reply<ScheduleDecision> {
+    let (record, eligible_at) = (q.record.as_value(), &q.due_value());
+    if !get(record, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT)) {
+        return Ok(Answer::Defer);
     }
     let now = scoped.now();
     let Ok(stamped) = scoped.stamped(&text(OptionKey::AutoSwitchedAt.as_str())) else {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     };
     let kept: Vec<Value> = [inner.switched_at.map(Value::Float), Some(stamped)]
         .into_iter()
@@ -776,16 +621,16 @@ fn schedule(inner: &Inner, scoped: &Scoped<'_>, record: &Value, eligible_at: &Va
             let all: Vec<&Value> = kept.iter().collect();
             match pyval::max(&all) {
                 Ok(found) => Some(found.clone()),
-                Err(_) => return Ok(Said::Defer),
+                Err(_) => return Ok(Answer::Defer),
             }
         }
     };
     let Some(switched) = switched else {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     };
     let since = pyval::minus(&Value::Float(now), &switched).unwrap_or(f64::NAN);
     if !(0.0..EARLY_FOR).contains(&since) {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     }
     let state = get(record, "state").cloned().unwrap_or(Value::Null);
     let waiting = pyval::in_set(&state, car_machine::vocab_gen::domain_states::WAITING)
@@ -794,9 +639,9 @@ fn schedule(inner: &Inner, scoped: &Scoped<'_>, record: &Value, eligible_at: &Va
         || !number(Some(eligible_at))
         || pyval::less_or_equal(eligible_at, &Value::Float(now)).unwrap_or(true)
     {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     }
-    Ok(Said::Word(Alternative::Early))
+    Ok(Answer::Is(ScheduleDecision::Early))
 }
 
 /// The P8 errand: one look.
@@ -850,42 +695,42 @@ impl Code for AutoSwitch {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = self.binding.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Some(now) = self.due(&binding) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(LookErrand {
+        Ok(Answer::Is(Box::new(LookErrand {
             inner: Arc::clone(&self.inner),
             binding,
             now,
         })))
     }
 
-    fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         let Some(binding) = self.binding.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let inner = lock(&self.inner);
         binding
-            .with(|scoped| schedule(&inner, scoped, record, due))
-            .unwrap_or(Ok(Said::Defer))
+            .with(|scoped| schedule(&inner, scoped, q))
+            .unwrap_or(Ok(Answer::Defer))
     }
 
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         let Some(binding) = self.binding.clone() else {
-            return Some(Ok(Said::Defer));
+            return Some(Ok(Answer::Defer));
         };
         if self.due(&binding).is_none() {
-            return Some(Ok(Said::Defer));
+            return Some(Ok(Answer::Defer));
         }
         let pending = matches!(intent_of(&lock(&self.inner)), Ok(Value::Object(_)));
         if !pending {
-            return Some(Ok(Said::Defer));
+            return Some(Ok(Answer::Defer));
         }
-        Some(Ok(Said::Errand(Box::new(SettleErrand {
+        Some(Ok(Answer::Is(Box::new(SettleErrand {
             inner: Arc::clone(&self.inner),
             binding,
         }))))

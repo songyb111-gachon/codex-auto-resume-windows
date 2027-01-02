@@ -24,6 +24,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from scripts.build import ref26
 import unittest.mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -141,13 +143,13 @@ class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
         log = self._git("show", "%s:docs/CHANGELOG.md" % self.TAG)
         if script.returncode != 0 or log.returncode != 0:
             self.fail("%s is not here (CI fetches the tags, fetch-depth: 0): %s" % (self.TAG, script.stderr or log.stderr))
-        # The tag's script, run as the file it was, in build/: its root is this tree, its imports this tree's tools.
-        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
+        # The tag's script, run as the file it was, in build/: its data is the tag's and its imports are this tree's tools.
+        namespace = {"__name__": "release_notes_tag", "__file__": str(ref26.published() / "build" / "release_notes.py")}
         sys.modules.pop("release_notes_tag", None)
         tools = str(ROOT / "scripts" / "build")
         if tools not in sys.path:
             sys.path.insert(0, tools)
-        exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
+        exec(compile(script.stdout, str(ref26.published() / "build" / "release_notes.py"), "exec"), namespace)
         current = _load("release_notes_current", ROOT / "scripts" / "build" / "release_notes.py")
         versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)
         self.assertGreater(len(versions), 50)
@@ -225,8 +227,8 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", self.source)), {"GITHUB_TOKEN"})
         self.assertEqual(set(re.findall(r"\bvars\.([A-Za-z0-9_]+)", self.source)), {"ATTEST_PRIVATE"})
         # And every action is GitHub's own, so a repository that allows only those runs it.
-        # The others are this repository's own rust.yml, called as the release's test gate (seat relrust), and
-        # rustdiff.yml, the diff families' call (seat diffci), whose actions are GitHub's own too.
+        # The others are this repository's own rust.yml, called as the release's test gate, and
+        # rustdiff.yml, the diff families' call, whose actions are GitHub's own too.
         for used in re.findall(r"uses: (\S+)", self.source):
             if used in ("./.github/workflows/rust.yml", "./.github/workflows/rustdiff.yml", "./.github/workflows/long-days.yml"):
                 for inner in re.findall(r"uses: (\S+)", _text(used.rsplit("/", 1)[1])):
@@ -278,12 +280,12 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["codex-early.yml", "community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "long-days.yml", "python-lanes.yml",
                "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml", "sync-ko.yml"]
-    # Turned off in the private repository's own settings instead (the maintainer, 2026-11-29, DECISIONS.md "Gate check 2 and
-    # the tag's edited tests", Q5: the main session disables it with gh when that repository is made). Until the Rust gate
-    # (seat gate, v0.6.27-beta.3) that kept the file in v0.6.26's shape for the tag's tests/test_split_runs.py.
+    # Turned off in the private repository's own settings instead.
+    # Until the Rust gate
+    # (v0.6.27-beta.3) that kept the file in v0.6.26's shape for the tag's tests/test_split_runs.py.
     DISABLED = ["test.yml"]
     TAG = "v0.6.26"
-    # What test.yml's two Python-core jobs added to the tag's text until the Rust gate (the main session, 2026-11-29, for
+    # What test.yml's two Python-core jobs added to the tag's text until the Rust gate (for
     # the native build): the MCP launcher Cargo builds, restored from the cache or built before the suite. From then the
     # suite runs where rust.yml's build is taken, and that build holds the launcher.
     ADDED = ("Restore the native MCP launcher", "Build the native MCP launcher where the cache has none")
@@ -294,7 +296,7 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                          "a new workflow is decided here: guarded, disabled in the private repository, or the release")
 
     def test_the_workflow_the_private_repository_disables_is_off_there_by_its_settings_alone(self):
-        # Until the Rust gate (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml kept
+        # Until the Rust gate test.yml kept
         # the tag's text but the launcher's steps, so the tag's tests/test_split_runs.py read it unedited. From then it is
         # the Rust gate - it calls rust.yml and runs the release lane's rest and the tooling job - and test_split_runs is
         # amended under that decision (tests/tag_amendments.json). What stays: it is off in the private repository by the
@@ -369,8 +371,8 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                     self.assertTrue(rest == "" or rest.startswith("&&"), condition)
 
     def test_the_test_workflows_do_not_run_the_suite_in_the_private_repository_twice(self):
-        # test.yml and rust.yml are the public repository's CI. The maintainer, 2026-11-28 (DECISIONS.md "Audit draft
-        # answers and the private release run"): release.yml's suite runs in the public repository only, and a private
+        # test.yml and rust.yml are the public repository's CI.
+        # release.yml's suite runs in the public repository only, and a private
         # run builds and checks without it - by the repository's own `private`, as the attestation reads it, never by
         # a slug (tests/test_release_rust_payload.py evaluates both conditions). test.yml is off in the private
         # repository's settings (DISABLED above); rust.yml's every job carries the guard.

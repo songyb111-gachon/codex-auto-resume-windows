@@ -31,7 +31,34 @@ use car_ui::{
     clock::{BREATH, Clock},
     theme::Design,
 };
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::Duration;
+
+// The card and the worker can disappear in either order. A success or a
+// painted refusal disarms the fallback before the last owner goes away.
+struct Answer {
+    actions: Actions,
+    delivered: AtomicBool,
+}
+impl Drop for Answer {
+    fn drop(&mut self) {
+        if !self.delivered.load(Ordering::Acquire) {
+            self.actions.missed_card.store(true, Ordering::Release);
+            self.actions.log.write("notification card action failed");
+            self.actions.waker().wake();
+        }
+    }
+}
+fn accepted(reply: &Value) -> bool {
+    flag(reply, "ok")
+        && matches!(
+            text(reply, "result"),
+            "cancelled" | "withdrawing" | "already_finished" | "stopped" | "ignored"
+        )
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Screen {
@@ -41,6 +68,30 @@ pub(crate) struct Screen {
     pub dpi: f64,
 }
 impl Screen {
+    fn fit(&self, scale: f64, measure: impl Fn(f64) -> Result<Plan, ()>) -> Result<Plan, ()> {
+        let mut fitted = measure(scale)?;
+        let [l, t, r, b] = self.work;
+        let fits = |p: &Plan| p.size[0] <= (r - l) / 2 && p.size[1] <= (b - t) / 2;
+        let mut low = self.dpi / 96.;
+        if scale > low && !fits(&fitted) {
+            // Only enlarged, overflowing cards need another layout. Wrapping can
+            // change between scales, so keep the last measured fit above base DPI.
+            let mut high = scale;
+            fitted = measure(low)?;
+            for _ in 0..10 {
+                let mid = (low + high) / 2.;
+                let trial = measure(mid)?;
+                if fits(&trial) {
+                    low = mid;
+                    fitted = trial;
+                } else {
+                    high = mid;
+                }
+            }
+        }
+        Ok(fitted)
+    }
+
     pub fn read(icon: &Icon) -> Result<Self, ()> {
         let anchor = icon.rect().or_else(notice::corner).map(edges);
         let monitor = paint::screen(anchor.unwrap_or([0, 0, 1, 1])).map_err(|_| ())?;
@@ -65,14 +116,19 @@ pub fn layout(view: &Value, scale: f64, m: &dyn Measure) -> Option<Value> {
         return None;
     };
     let ko = text(view, "locale") == "ko";
-    model::layout(map, &scale.into(), &|role, s, w, wrap| {
-        let (a, b) = if ko && wrap {
-            m.size(role, &lines(m, role, s, w as i32), w as i32, true)
-        } else {
-            m.size(role, s, w as i32, wrap)
-        };
-        (a.into(), b.into())
-    })
+    model::layout(
+        map,
+        &scale.into(),
+        &|role, s, w, wrap| {
+            let (a, b) = if ko && wrap {
+                m.size(role, &lines(m, role, s, w as i32), w as i32, true)
+            } else {
+                m.size(role, s, w as i32, wrap)
+            };
+            (a.into(), b.into())
+        },
+        true,
+    )
     .ok()
 }
 pub(crate) fn plan(raw: &Value) -> Option<Plan> {
@@ -103,8 +159,10 @@ pub(crate) fn plan(raw: &Value) -> Option<Plan> {
         rtl: flag(raw, "rtl"),
     })
 }
-fn action(i: usize) -> Value {
-    Value::Array(vec!["action".into(), (i as u64).into()])
+fn action(i: Option<usize>) -> Value {
+    i.map_or(Value::Null, |i| {
+        Value::Array(vec!["action".into(), (i as u64).into()])
+    })
 }
 fn click(vm: &Value, i: Option<usize>) -> Option<Action> {
     let uri = match i {
@@ -113,14 +171,35 @@ fn click(vm: &Value, i: Option<usize>) -> Option<Action> {
     };
     (!uri.is_empty()).then(|| Action::NoticeAction(uri.to_owned()))
 }
-fn tree(plan: &Plan, vm: &Value, at: (i32, i32)) -> Vec<car_platform::ui::access::Node<'static>> {
+// Layers samples about the centre of the body, before shadow padding.
+fn drawn(plan: &Plan, bounds: BoxPx, scale: i32) -> BoxPx {
+    if scale >= 9999 {
+        return bounds;
+    }
+    std::array::from_fn(|i| {
+        let mid = f64::from(plan.size[i % 2]) / 2.;
+        round(mid + (f64::from(bounds[i]) - mid) * f64::from(scale) / 10000.)
+    })
+}
+fn tree(
+    plan: &Plan,
+    vm: &Value,
+    at: (i32, i32),
+    scale: i32,
+) -> Vec<car_platform::ui::access::Node<'static>> {
     let title = ["product", "title", "line", "origin", "chip"]
         .map(|k| text(vm, k))
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
-    let mut root = node(ROOT, Role::Dialog, &title, plan.card, at);
+    let mut root = node(
+        ROOT,
+        Role::Dialog,
+        &title,
+        drawn(plan, plan.card, scale),
+        at,
+    );
     root.said.live = Live::Polite;
     if click(vm, None).is_some() {
         root.said.press = Some(Press)
@@ -132,7 +211,7 @@ fn tree(plan: &Plan, vm: &Value, at: (i32, i32)) -> Vec<car_platform::ui::access
                 car_platform::ui::access::Key(i as u64 + 2),
                 Role::Button,
                 text(a, "label"),
-                r,
+                drawn(plan, r, scale),
                 at,
             );
             button.said.press = Some(Press);
@@ -185,6 +264,7 @@ pub(crate) struct Card {
     breath: bool,
     suspended: bool,
     reply: Option<std::sync::mpsc::Receiver<Value>>,
+    answer: Option<Arc<Answer>>,
 }
 impl Card {
     pub(crate) fn suspended(&self) -> bool {
@@ -228,6 +308,7 @@ impl Card {
             breath: false,
             suspended: false,
             reply: None,
+            answer: None,
         })
     }
     fn prepare(
@@ -239,7 +320,6 @@ impl Card {
         let c = Canvas::new(text(vm, "locale"), &icon.content.settings, letters).map_err(|_| ())?;
         let reduced = icon.content.reduced() || icon.held() || c.skin.theme().is_contrast();
         let scale = screen.scale(c.text_scale());
-        c.set_scale(scale);
         let mut shown = vm.clone();
         if c.skin.theme().design() != Design::Classic
             && !c.skin.theme().is_contrast()
@@ -247,9 +327,15 @@ impl Card {
         {
             set(&mut shown, "scene", day)
         }
-        let raw = layout(&shown, scale, &c).ok_or(())?;
-        let plan = plan(&raw).ok_or(())?;
-        Ok((c, plan, reduced))
+        let measure = |scale| {
+            c.set_scale(scale);
+            plan(&layout(&shown, scale, &c).ok_or(())?).ok_or(())
+        };
+        let fitted = screen.fit(scale, measure)?;
+        if fitted.scale != scale {
+            c.set_scale(fitted.scale);
+        }
+        Ok((c, fitted, reduced))
     }
     pub fn resize(&mut self, screen: Screen, icon: &Icon) -> Result<(), ()> {
         (self.canvas, self.plan, self.reduced) =
@@ -266,7 +352,10 @@ impl Card {
     }
     fn hit(&self, p: (i32, i32)) -> Option<usize> {
         let d = self.picture.as_ref()?.layers.pad;
-        self.plan.hit((p.0 - d, p.1 - d))
+        let scale = self.last?.4;
+        self.plan.targets.iter().find_map(|&(i, r)| {
+            contains(drawn(&self.plan, r, scale), (p.0 - d, p.1 - d)).then_some(i)
+        })
     }
     fn redraw(&mut self, clock: &Clock) -> Result<(), ()> {
         let frame = Frame {
@@ -307,9 +396,18 @@ impl Slot<Card> {
             if parse_cancel_uri(&value).is_some() || parse_power_stop_uri(&value).is_some() {
                 let (tx, rx) = std::sync::mpsc::channel();
                 self.body.reply = Some(rx);
+                self.answering = true;
                 self.motion.hold_left = model::UNTIL_CLICKED;
                 self.seen = true;
+                let answer = Arc::new(Answer {
+                    actions: actions.clone(),
+                    delivered: AtomicBool::new(false),
+                });
+                self.body.answer = Some(answer.clone());
                 actions.ask(Action::NoticeAction(uri.clone()), move |v| {
+                    if accepted(&v) {
+                        answer.delivered.store(true, Ordering::Release);
+                    }
                     let _ = tx.send(v);
                 });
                 return;
@@ -330,12 +428,8 @@ impl Slot<Card> {
                 result => {
                     self.body.reply = None;
                     let reply = result.unwrap_or(Value::Null);
-                    if flag(&reply, "ok")
-                        && matches!(
-                            text(&reply, "result"),
-                            "cancelled" | "already_finished" | "stopped" | "ignored"
-                        )
-                    {
+                    if accepted(&reply) {
+                        self.answering = false;
                         self.take_click(now);
                     } else {
                         let words = car_words::l10n::catalog(text(&self.body.vm, "locale"));
@@ -360,7 +454,7 @@ impl Slot<Card> {
                 Input::Settings | Input::Screen => refresh = true,
                 Input::Move(p) => {
                     self.hover = true;
-                    let target = c.hit(p).map(action);
+                    let target = c.hit(p).map(|i| action(Some(i)));
                     if c.ui.hover != target {
                         c.ui.hover = target;
                         c.dirty = true
@@ -377,7 +471,7 @@ impl Slot<Card> {
                     point,
                     down: true,
                 } => {
-                    c.ui.down = Some(c.hit(point).map_or(Value::Null, action));
+                    c.ui.down = Some(action(c.hit(point)));
                     c.dirty = true
                 }
                 Input::Button {
@@ -388,7 +482,7 @@ impl Slot<Card> {
                     let target = c.hit(point);
                     let pressed = c.ui.down.take();
                     c.dirty = true;
-                    if pressed == Some(target.map_or(Value::Null, action)) {
+                    if pressed == Some(action(target)) {
                         let request = click(&c.vm, target);
                         self.clicked(actions, now, request)
                     }
@@ -456,7 +550,7 @@ impl Slot<Card> {
             pic.layers
                 .compose(&c.canvas, clock, &c.plan, frame)
                 .map_err(|_| ())?;
-            let mut body = pixels(c.plan.card);
+            let mut body = pixels(drawn(&c.plan, c.plan.card, key.4));
             body.x += at.0;
             body.y += at.1;
             c.layer.body(body);
@@ -465,8 +559,9 @@ impl Slot<Card> {
             if (!self.seen || c.suspended) && alpha > 0 && !allowed() {
                 return Err(());
             }
-            if c.last.is_none_or(|k| (k.0, k.1) != at) {
-                c.layer.update(tree(&c.plan, &c.vm, (pad, pad)), None)
+            if c.last.is_none_or(|k| (k.0, k.1) != at || k.4 != key.4) {
+                c.layer
+                    .update(tree(&c.plan, &c.vm, (pad, pad), key.4), None)
             }
             c.layer
                 .show(&pic.layers.joined, (at.0 - pad, at.1 - pad), alpha)
@@ -479,6 +574,12 @@ impl Slot<Card> {
         // The last two frames can have identical rounded layer keys.
         if frame.alpha >= 1. {
             self.seen = true;
+            if self.answering && !c.awaiting_reply() {
+                self.answering = false;
+                if let Some(answer) = c.answer.take() {
+                    answer.delivered.store(true, Ordering::Release);
+                }
+            }
         }
         if self.motion.moving(now) || moving {
             return Ok(Some(Duration::from_millis(model::FRAME_MS as u64)));

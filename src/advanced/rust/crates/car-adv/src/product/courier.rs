@@ -1,4 +1,4 @@
-//! The courier's product world (`courier/__main__.py`'s defaults, seat S7.3d): what `codex-auto-resume.exe courier
+//! The courier's product world (`courier/__main__.py`'s defaults): what `codex-auto-resume.exe courier
 //! --home <home> ...` runs over, and core's control layer as the remote reach sees it (`control/remote.py` `control`).
 //!
 //! | `courier::main::World` | the reference's default |
@@ -6,7 +6,7 @@
 //! | `runtime` | `Runtime(paths)` (the product's options) |
 //! | `backend` | Credential Manager (`keep.secrets_of`: `credentials.Secrets` over Windows) |
 //! | `opener` | `http.urlopen` (WinHTTP: `courier::http::SystemOpener`) |
-//! | `smtp` | `smtplib.SMTP_SSL`/`SMTP` with `socket.getfqdn()` (`channels::smtp::TcpWire`) |
+//! | `smtp` | `smtplib.SMTP_SSL`/`SMTP` that names no PC (`channels::smtp::TcpWire`) |
 //! | `catalogs`, `local` | `statement.CATALOGS`, the C runtime's local time |
 //! | `paused` | `report.records.paused(paths)` |
 //! | `server`, `poller` | `api.start(runtime, port, lan)`, `telegram.run(runtime, stop)` with core's layer |
@@ -92,7 +92,6 @@ impl crate::courier::main::World for SystemWorld {
 
     fn smtp(&self) -> Box<dyn crate::courier::channels::smtp::Wire> {
         Box::new(crate::courier::channels::smtp::TcpWire::new(
-            car_platform::network::fqdn(),
             None,
             std::time::Duration::from_secs(
                 u64::try_from(crate::courier::channels::MAIL_SECONDS).unwrap_or(0),
@@ -144,7 +143,7 @@ impl crate::courier::main::World for SystemWorld {
                         .collect();
                     crate::courier::page::render(&catalog, &Value::from(locale.as_str()))
                 }),
-                // the product replaces nothing (a test seam, seat proxy5b4)
+                // the product replaces nothing (a test seam)
                 replaced: None,
             };
             crate::courier::api::start_on(service, crate::courier::api::bind_address(lan), port)
@@ -175,8 +174,9 @@ impl crate::courier::main::World for SystemWorld {
                     offered: None,
                     ignored_at: None,
                     name: None,
-                    alone: false,
-                    cut: 0,
+                    mailbox: crate::courier::mailbox::Mailbox::new(
+                        crate::courier::telegram::UPDATES,
+                    ),
                 };
                 crate::courier::telegram::run(poller, &stop);
             },

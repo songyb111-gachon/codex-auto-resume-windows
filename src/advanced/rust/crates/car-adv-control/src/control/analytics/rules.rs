@@ -47,7 +47,7 @@ fn round1(value: f64) -> f64 {
 /// `pace(samples, row, now)`: one usage window's share now, the change over the last hour, and when it would be full
 /// at this pace (`eta`) - given only with enough samples, a rising slope, and an answer before the window resets.
 pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static str> {
-    // `row.get(...)` of a row that is no dict raises AttributeError (matched since seat proxy4a2)
+    // `row.get(...)` of a row that is no dict raises AttributeError
     if !matches!(row, Value::Object(_)) {
         return Err("AttributeError");
     }
@@ -71,7 +71,7 @@ pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static 
     }
     let mut points: Vec<(f64, f64)> = Vec::new();
     for sample in samples {
-        // `sample.get("bucket")` of a sample that is no dict raises AttributeError (seat proxy4a2: it was skipped)
+        // `sample.get("bucket")` of a sample that is no dict raises AttributeError
         if !matches!(sample, Value::Object(_)) {
             return Err("AttributeError");
         }
@@ -102,8 +102,8 @@ pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static 
         };
         let share = match share {
             Value::Bool(flag) => f64::from(u8::from(*flag)),
-            // `float(text)`: the number a text says (its spaces stripped), else ValueError (seat proxy4a2: TypeError)
-            Value::Str(text) => car_machine::pytext::py_str(&Value::Str(text.clone()))
+            // `float(text)`: the number a text says (its spaces stripped), else ValueError
+            Value::Str(text) => car_machine::scalar::scalar_text(&Value::Str(text.clone()))
                 .trim()
                 .parse::<f64>()
                 .map_err(|_| "ValueError")?,
@@ -180,10 +180,10 @@ pub fn route_here(standing: Standing, record: Option<&Record>, readable: bool) -
     }
 }
 
-/// Whether [`route_here`]'s lifetime totals were decided at runtime (seat ntc, NARROW-TRY-DESIGN 2.6 "the narrower
-/// route, decided at runtime"): the last pass on the Codex in force was CONTRADICTED while MTOK did not settle it here -
-/// unmeasured, or failed only on another Codex with evidence that can be read. False for every other answer (a FAIL made
-/// here, unreadable evidence, per day), where the card keeps v0.6.26's sentence.
+/// Whether [`route_here`]'s lifetime totals were decided at runtime: the last pass on the Codex in force was
+/// CONTRADICTED while MTOK did not settle it here - unmeasured, or failed only on another Codex with evidence that can
+/// be read. False for every other answer (a FAIL made here, unreadable evidence, per day), where the card keeps
+/// v0.6.26's sentence.
 pub fn decided_by_check(standing: Standing, record: Option<&Record>, readable: bool) -> bool {
     let unsettled = match standing {
         Standing::Unsettled => true,

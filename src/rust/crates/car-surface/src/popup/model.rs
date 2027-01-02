@@ -5,17 +5,23 @@
 //! snapshot are the rules every surface keeps (tests/data/light_states.json). Rows and statuses are the control
 //! layer's dicts, read as the reference reads them: a value of the wrong kind raises what Python raises.
 
-use car_machine::json::{Map, Str, Value};
+use crate::wire::{Activity, popup::flag};
+use car_machine::domain::public::note::{Field, StoredNote};
+use car_machine::json::{Map, NULL, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_public::IMPORTANCE_TIERS;
 use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::classify::clock::LocalClock;
 use car_policy::classify::reasons;
 use car_words::words::{countdown, usage_line};
+use std::borrow::Borrow;
 
+use super::once::OnceWords;
 use super::words::{kept, one_line, say};
-use crate::py::{self, object, str_of};
-use crate::seam::{PopupControl, Raised, caught};
+use crate::popup::words::display_value;
+use crate::py::{self, object};
+use crate::seam::{PopupControl, SurfaceError, caught};
 use crate::usage;
 
 pub const MAX_TASKS: usize = 3;
@@ -84,37 +90,25 @@ pub struct Ctx<'a> {
     pub clock: &'a dyn LocalClock,
 }
 
-static NULL: Value = Value::Null;
-
-fn empty() -> Value {
-    Value::Object(Map::new())
-}
-
-/// `value or {}` then `.get(key)`.
 fn get_or<'a>(value: &'a Value, key: &str) -> Py<&'a Value> {
     py::get_or_empty(value, key)
 }
 
 /// `(row.get("overlays") or ())`.
-fn overlays_of(row: &Value) -> Py<Value> {
-    let found = pyval::get(row, "overlays")?;
-    Ok(if pyval::truthy(found) {
-        found.clone()
-    } else {
-        Value::Array(Vec::new())
-    })
+fn overlays_of(row: &Value) -> Py<&Value> {
+    static EMPTY: Value = Value::Array(Vec::new());
+    Ok(py::or(pyval::get(row, "overlays")?, &EMPTY))
 }
 
-/// `_blocked(watcher)` (v0.6.26).
+/// Every supplied non-null blocking cell counts, including an unknown or damaged word.
 pub fn blocked(watcher: &Value) -> bool {
-    let check = match watcher {
-        Value::Object(map) => map.get("self_check").unwrap_or(&NULL),
-        _ => &NULL,
-    };
-    matches!(check, Value::Object(map) if !matches!(map.get("blocked"), None | Some(Value::Null)))
+    pyval::get(watcher, "self_check")
+        .ok()
+        .and_then(StoredNote::read)
+        .and_then(|note| note.field(Field::Blocked))
+        .is_some_and(|word| !matches!(word, Value::Null))
 }
 
-/// `is_waiting(row)`: `row.get("state") in machine.WAITING`, a frozenset.
 pub fn is_waiting(row: &Value) -> Py<bool> {
     let state = pyval::get(row, "state")?;
     pyval::in_set(state, WAITING)
@@ -132,16 +126,16 @@ pub fn urgency(row: &Value) -> Py<Vec<Value>> {
             at.clone()
         },
         py::or(pyval::get(row, "detected_at")?, &zero).clone(),
-        Value::from(str_of(py::or(
+        Value::from(display_value(py::or(
             pyval::get(row, "interruption_id")?,
             &Value::from(""),
         ))),
     ])
 }
 
-fn any_rows(rows: &[Value], test: &dyn Fn(&Value) -> Py<bool>) -> Py<bool> {
+fn any_rows(rows: &[impl Borrow<Value>], test: &dyn Fn(&Value) -> Py<bool>) -> Py<bool> {
     for row in rows {
-        if test(row)? {
+        if test(row.borrow())? {
             return Ok(true);
         }
     }
@@ -150,11 +144,15 @@ fn any_rows(rows: &[Value], test: &dyn Fn(&Value) -> Py<bool>) -> Py<bool> {
 
 /// `watcher_known_running(status, rows)`.
 pub fn watcher_known_running(status: &Value, rows: Option<&[Value]>) -> Py<bool> {
+    running(status, rows.unwrap_or_default())
+}
+
+fn running(status: &Value, rows: &[impl Borrow<Value>]) -> Py<bool> {
     if !matches!(get_or(status, "watcher_running")?, Value::Bool(true)) {
         return Ok(false);
     }
-    let unavailable = any_rows(rows.unwrap_or(&[]), &|row| {
-        py::contains(&overlays_of(row)?, "engine_unavailable")
+    let unavailable = any_rows(rows, &|row| {
+        py::contains(overlays_of(row)?, "engine_unavailable")
     })?;
     Ok(!unavailable)
 }
@@ -168,55 +166,53 @@ pub fn light_for(status: &Value, word: &str, rows: Option<&[Value]>) -> Py<Strin
     })
 }
 
-/// The watcher of a status (`status.get("watcher") or {}`).
-fn watcher_of(status: &Value) -> Py<Value> {
-    let found = get_or(status, "watcher")?;
-    Ok(if pyval::truthy(found) {
-        found.clone()
-    } else {
-        empty()
-    })
-}
-
 fn engine_trouble(watcher: &Value) -> Py<bool> {
-    let state = pyval::get(watcher, "engine_state")?;
+    let state = get_or(watcher, "engine_state")?;
     Ok(pyval::is(state, "incompatible") || pyval::is(state, "failed_here"))
 }
 
 /// `activity(status, rows, now)`: the one word the header says.
 pub fn activity(status: &Value, rows: Option<&[Value]>, now: &Value) -> Py<&'static str> {
-    let status = if pyval::truthy(status) {
-        status.clone()
-    } else {
-        empty()
-    };
-    let known: &[Value] = rows.unwrap_or(&[]);
-    let watcher = watcher_of(&status)?;
-    if !watcher_known_running(&status, Some(known))? {
-        return Ok("attention");
+    Ok(activity_for(status, rows.unwrap_or_default(), now)?
+        .words()
+        .0)
+}
+
+pub fn due_messages(status: &Value) -> i64 {
+    match status {
+        Value::Object(map) => crate::wire::StatusSnapshot::due_messages(map),
+        _ => 0,
     }
-    let unwell = matches!(pyval::get(&status, "upgrade_pending")?, Value::Bool(true))
-        || matches!(pyval::get(&watcher, "ticking")?, Value::Bool(false))
-        || engine_trouble(&watcher)?
-        || blocked(&watcher)
+}
+
+fn activity_for(status: &Value, known: &[impl Borrow<Value>], now: &Value) -> Py<Activity> {
+    let watcher = get_or(status, "watcher")?;
+    if !running(status, known)? {
+        return Ok(Activity::Attention);
+    }
+    let unwell = matches!(get_or(status, "upgrade_pending")?, Value::Bool(true))
+        || matches!(get_or(watcher, "ticking")?, Value::Bool(false))
+        || engine_trouble(watcher)?
+        || blocked(watcher)
         || any_rows(known, &|row| {
-            py::meets(&overlays_of(row)?, &ATTENTION_OVERLAYS)
+            py::meets(overlays_of(row)?, &ATTENTION_OVERLAYS)
         })?;
     if unwell {
-        return Ok("attention");
+        return Ok(Activity::Attention);
     }
-    if any_rows(known, &|row| py::contains(&overlays_of(row)?, HELD_OVERLAY))? {
-        return Ok("attention");
+    if any_rows(known, &|row| py::contains(overlays_of(row)?, HELD_OVERLAY))? {
+        return Ok(Activity::Attention);
     }
-    if !matches!(pyval::get(&status, "enabled")?, Value::Bool(true)) {
-        return Ok("paused");
+    if !matches!(get_or(status, "enabled")?, Value::Bool(true)) {
+        return Ok(Activity::Paused);
     }
-    let codes = py::or(pyval::get(&status, "codes")?, &empty()).clone();
+    let codes = get_or(status, "codes")?;
+    let zero = Value::from(0);
     let moving = any_rows(known, &|row| Ok(!is_waiting(row)?))? || {
         let mut found = false;
         for code in MOVING_CODES {
-            let count = py::or(pyval::get(&codes, code)?, &Value::from(0)).clone();
-            if pyval::greater(&count, &Value::from(0))? {
+            let count = py::or(get_or(codes, code)?, &zero);
+            if pyval::greater(count, &zero)? {
                 found = true;
                 break;
             }
@@ -224,64 +220,51 @@ pub fn activity(status: &Value, rows: Option<&[Value]>, now: &Value) -> Py<&'sta
         found
     };
     if moving {
-        return Ok("recovering");
+        return Ok(Activity::Recovering);
     }
     let due = any_rows(known, &|row| {
         let at = pyval::get(row, "eligible_at")?;
         Ok(!matches!(at, Value::Null) && pyval::less_or_equal(at, now)?)
     })?;
     if due {
-        return Ok("checking");
+        return Ok(Activity::Checking);
     }
-    if !known.is_empty() {
-        return Ok("waiting");
+    if !known.is_empty() || due_messages(status) > 0 {
+        return Ok(Activity::Waiting);
     }
-    let pending = py::or(pyval::get(&status, "pending")?, &Value::from(0)).clone();
-    Ok(if pyval::greater(&pending, &Value::from(0))? {
-        "waiting"
+    let pending = py::or(get_or(status, "pending")?, &zero);
+    Ok(if pyval::greater(pending, &zero)? {
+        Activity::Waiting
     } else {
-        "monitoring"
+        Activity::Monitoring
     })
 }
 
 /// `icon_attention(status, rows)`: whether the open popup tells the icon that a person must act.
 pub fn icon_attention(status: &Value, rows: Option<&[Value]>) -> Py<bool> {
-    let status = if pyval::truthy(status) {
-        status.clone()
-    } else {
-        empty()
-    };
-    let watcher = watcher_of(&status)?;
+    let watcher = get_or(status, "watcher")?;
     Ok(
-        matches!(pyval::get(&status, "watcher_running")?, Value::Bool(false))
-            || matches!(pyval::get(&watcher, "ticking")?, Value::Bool(false))
-            || engine_trouble(&watcher)?
-            || blocked(&watcher)
+        matches!(get_or(status, "watcher_running")?, Value::Bool(false))
+            || matches!(get_or(watcher, "ticking")?, Value::Bool(false))
+            || engine_trouble(watcher)?
+            || blocked(watcher)
             || any_rows(rows.unwrap_or(&[]), &|row| {
-                py::meets(&overlays_of(row)?, &ATTENTION_OVERLAYS)
+                py::meets(overlays_of(row)?, &ATTENTION_OVERLAYS)
             })?,
     )
 }
 
 /// `snapshot_activity(snapshot, now, attention)`: the same word from the icon's own tick snapshot.
 pub fn snapshot_activity(snapshot: &Value, now: &Value, attention: bool) -> Py<&'static str> {
-    let snapshot = if pyval::truthy(snapshot) {
-        snapshot.clone()
-    } else {
-        empty()
-    };
     if attention {
         return Ok("attention");
     }
-    let get = |key: &str| pyval::get(&snapshot, key);
+    let get = |key: &str| get_or(snapshot, key);
     if pyval::truthy(get("held")?) || pyval::truthy(get("unconfirmed")?) {
         return Ok("attention");
     }
-    let enabled = match &snapshot {
-        Value::Object(map) => map.get("enabled").cloned().unwrap_or(Value::Bool(true)),
-        _ => Value::Bool(true),
-    };
-    if pyval::truthy(&snapshot) && !pyval::truthy(&enabled) {
+    if matches!(snapshot,Value::Object(map) if map.get("enabled").is_some_and(|v|!pyval::truthy(v)))
+    {
         return Ok("paused");
     }
     if pyval::truthy(get("unmatched")?) || pyval::truthy(get("blocked")?) {
@@ -315,16 +298,17 @@ pub fn task_item(
     keep: &dyn Fn(&str) -> String,
 ) -> Py<Map> {
     let unknown = Value::from("unknown");
-    let category = py::or(pyval::get(row, "category")?, &unknown).clone();
-    let usage = reasons::has_reset_time(&category)?;
-    let at = pyval::get(row, "eligible_at")?.clone();
+    let category = py::or(pyval::get(row, "category")?, &unknown);
+    let usage = reasons::has_reset_time(category)?;
+    let at = pyval::get(row, "eligible_at")?;
     let mut seconds: Option<f64> = None;
-    let mut status = if !is_waiting(row)? {
+    let waiting = is_waiting(row)?;
+    let mut status = if !waiting {
         say(strings, "activity.recovering", &[])
     } else if matches!(at, Value::Null) {
         say(strings, "activity.waiting", &[])
     } else {
-        let left = pyval::minus(&at, now)?;
+        let left = pyval::minus(at, now)?;
         let left = if left > 0.0 { left } else { 0.0 };
         seconds = Some(left);
         let mut key = if usage && pyval::truthy(pyval::get(row, "reset_at")?) {
@@ -335,21 +319,20 @@ pub fn task_item(
         if pyval::is(pyval::get(row, "reason")?, "offline") {
             key = "popup.offline";
         }
-        say(
-            strings,
-            key,
-            &[("time", keep(&countdown(&Value::Float(left))?))],
-        )
+        let time = countdown(&Value::Float(left)).map_err(FaultKind::class)?;
+        say(strings, key, &[("time", keep(&time))])
     };
-    let overlays = py::text_set(&overlays_of(row)?)?;
+    let overlays = py::text_set(overlays_of(row)?)?;
     let has = |name: &str| overlays.iter().any(|each| pyval::is(each, name));
-    let enabled = match row {
-        Value::Object(map) => {
-            pyval::truthy(map.get("thread_enabled").unwrap_or(&Value::Bool(true)))
-        }
+    let (enabled, words) = match row {
+        Value::Object(map) => (
+            pyval::truthy(map.get("thread_enabled").unwrap_or(&Value::Bool(true))),
+            // A row that does not speak of them has none.
+            map.get("once_words")
+                .map_or(OnceWords::None, OnceWords::read),
+        ),
         _ => return Err("AttributeError"),
     };
-    let waiting = is_waiting(row)?;
     if has("held") && waiting {
         status = say(strings, "popup.held", &[]);
         seconds = None;
@@ -361,7 +344,7 @@ pub fn task_item(
         seconds = None;
     }
     let attention = ATTENTION_OVERLAYS.iter().any(|name| has(name));
-    let tone = if attention || !reasons::is_recoverable(&category)? {
+    let tone = if attention || !reasons::is_recoverable(category)? {
         "warning"
     } else if !enabled || has("paused") || has("thread_disabled") || has("held") {
         "paused"
@@ -370,7 +353,9 @@ pub fn task_item(
     };
     let name = pyval::get(row, "name")?;
     let shown_name = match name {
-        Value::Str(text) if !car_machine::pytext::strip(&py::text_of(text)).is_empty() => {
+        Value::Str(text)
+            if !car_machine::chars::strip(&crate::popup::words::display_text(text)).is_empty() =>
+        {
             one_line(name, 120)
         }
         _ => say(strings, "msg.toast_unnamed", &[]),
@@ -379,7 +364,8 @@ pub fn task_item(
     let held = !matches!(pyval::get(row, "hold")?, Value::Null)
         && !pyval::truthy(pyval::get(row, "terminal")?)
         && !cancel_requested;
-    let postponed = py::or(pyval::get(row, "postponed_until")?, &Value::from(0)).clone();
+    let zero = Value::from(0);
+    let postponed = py::or(pyval::get(row, "postponed_until")?, &zero);
     let mut item = Map::new();
     put(
         &mut item,
@@ -395,7 +381,7 @@ pub fn task_item(
     put(
         &mut item,
         "reason",
-        Value::from(say(strings, &reasons::label_key(&category)?, &[])),
+        Value::from(say(strings, &reasons::label_key(category)?, &[])),
     );
     put(&mut item, "tone", Value::from(tone));
     put(&mut item, "status", Value::from(status));
@@ -421,12 +407,12 @@ pub fn task_item(
     put(
         &mut item,
         "postponed",
-        Value::Bool(pyval::greater(&postponed, now)?),
+        Value::Bool(pyval::greater(postponed, now)?),
     );
     put(
         &mut item,
         "once_words",
-        Value::Bool(matches!(pyval::get(row, "once_words")?, Value::Bool(true))),
+        words.told().map_or(Value::Null, Value::Bool),
     );
     Ok(item)
 }
@@ -455,9 +441,15 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
     let waiting = pyval::truthy(pyval::get(task, "waiting")?);
     let mut postpone: Vec<Value> = POSTPONE_PRESETS
         .iter()
-        .map(|preset| {
+        .zip([
+            "postpone.30_minutes",
+            "postpone.1_hour",
+            "postpone.3_hours",
+            "postpone.tomorrow_morning",
+        ])
+        .map(|(preset, label)| {
             entry(
-                say(strings, &format!("postpone.{preset}"), &[]),
+                say(strings, label, &[]),
                 tuple(vec![
                     Value::from("postpone"),
                     key.clone(),
@@ -484,7 +476,7 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
         .find(|tier| pyval::is(default_tier, tier))
         .unwrap_or(IMPORTANCE_TIERS[0]);
     let own = pyval::get(task, "tier")?.clone();
-    let worded = matches!(pyval::get(task, "once_words")?, Value::Bool(true));
+    let words = OnceWords::read(pyval::get(task, "once_words")?);
     let mut writing = vec![
         Value::Null,
         entry(
@@ -500,27 +492,19 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
             Value::Null,
         ),
         entry(
-            say(
-                strings,
-                if worded {
-                    "menu.once_words_change"
-                } else {
-                    "menu.once_words_add"
-                },
-                &[],
-            ),
+            words.entry(|key| say(strings, key, &[])),
             tuple(vec![
                 Value::from("dashboard_row"),
                 Value::from("once_words"),
                 key.clone(),
                 thread.clone(),
             ]),
-            waiting,
+            waiting && words != OnceWords::Unread,
             false,
             Value::Null,
         ),
     ];
-    if worded {
+    if words == OnceWords::There {
         writing.push(entry(
             say(strings, "menu.once_words_remove", &[]),
             tuple(vec![Value::from("unsay"), key.clone(), thread.clone()]),
@@ -533,7 +517,7 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
         say(
             strings,
             "choice.tier_default",
-            &[("tier", say(strings, &format!("choice.{default}"), &[]))],
+            &[("tier", say(strings, super::words::tier_label(default), &[]))],
         ),
         tuple(vec![
             Value::from("tier"),
@@ -547,7 +531,7 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
     )];
     for tier in IMPORTANCE_TIERS {
         tiers.push(entry(
-            say(strings, &format!("choice.{tier}"), &[]),
+            say(strings, super::words::tier_label(tier), &[]),
             tuple(vec![
                 Value::from("tier"),
                 key.clone(),
@@ -613,15 +597,10 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
 
 /// `newest_reading(status)`: the usage reading the popup shows (the v0.6.26 final's `domain/usage.newest`).
 pub fn newest_reading(status: &Value) -> Py<Value> {
-    let status = if pyval::truthy(status) {
-        status.clone()
-    } else {
-        empty()
-    };
-    let watcher = watcher_of(&status)?;
-    let reading = pyval::get(&watcher, "usage")?.clone();
-    let added = pyval::get(&status, EXTRA)?.clone();
-    usage::newest(&reading, &added)
+    let watcher = get_or(status, "watcher")?;
+    let reading = get_or(watcher, "usage")?;
+    let added = get_or(status, EXTRA)?;
+    usage::newest(reading, added)
 }
 
 /// `view_model(rows, status, strings, now, notice=..., error=...)`: everything the window says, as plain values.
@@ -636,32 +615,32 @@ pub fn view_model(
     error: Value,
 ) -> Py<Map> {
     let known = rows.is_some();
+    let messages = due_messages(status);
     // `sorted(rows or [], key=urgency)`: every key first, then the comparisons.
     let mut keyed = Vec::new();
     for row in rows.unwrap_or(&[]) {
-        keyed.push((urgency(row)?, row.clone()));
+        keyed.push((urgency(row)?, row));
     }
-    let ordered: Vec<Value> = py::sorted_by(&keyed, &|a: &(Vec<Value>, Value), b| {
+    let ordered: Vec<&Value> = py::sorted_by(&keyed, &|a: &(Vec<Value>, &Value), b| {
         py::tuple_less(&a.0, &b.0)
     })?
     .into_iter()
     .map(|(_, row)| row)
     .collect();
-    let mut waiting = Vec::new();
-    for row in &ordered {
-        if is_waiting(row)? {
-            waiting.push(row);
-        }
-    }
+    let mut waiting = 0;
     let mut due = Vec::new();
-    for row in &waiting {
+    for row in &ordered {
+        if !is_waiting(row)? {
+            continue;
+        }
+        waiting += 1;
         let at = pyval::get(row, "eligible_at")?;
         if !matches!(at, Value::Null) {
             due.push(at);
         }
     }
     let dash = "\u{2014}";
-    let state = activity(status, known.then_some(ordered.as_slice()), now)?;
+    let (state, label) = activity_for(status, &ordered, now)?.words();
     let keep = kept(strings, ctx.current);
     let mut tasks = Vec::new();
     for row in ordered.iter().take(MAX_TASKS) {
@@ -676,13 +655,13 @@ pub fn view_model(
         dash.to_owned()
     } else {
         let left = pyval::minus(py::min_of(&due)?, now)?;
-        countdown(&Value::Float(if left > 0.0 { left } else { 0.0 }))?
+        countdown(&Value::Float(if left > 0.0 { left } else { 0.0 })).map_err(FaultKind::class)?
     };
     let counts = Value::Array(vec![
         Value::Array(vec![
             Value::from(say(strings, "popup.count_waiting", &[])),
             Value::from(if known {
-                waiting.len().to_string()
+                (waiting as i64).saturating_add(messages).to_string()
             } else {
                 dash.to_owned()
             }),
@@ -690,7 +669,7 @@ pub fn view_model(
         Value::Array(vec![
             Value::from(say(strings, "popup.count_recovering", &[])),
             Value::from(if known {
-                (ordered.len() - waiting.len()).to_string()
+                (ordered.len() - waiting).to_string()
             } else {
                 dash.to_owned()
             }),
@@ -700,43 +679,30 @@ pub fn view_model(
             Value::from(next),
         ]),
     ]);
-    let zero = tasks
-        .iter()
-        .any(|task| matches!(task.get("at_zero"), Some(Value::Bool(true))));
+    let zero = tasks.iter().any(|task| flag(task, "at_zero") == Some(true));
     let observe = !matches!(status, Value::Null)
         && matches!(pyval::get(status, "observe_only")?, Value::Bool(true))
         && !pyval::truthy(&paused);
-    let reading = newest_reading(status)?;
+    let reading = super::words::current_resets(newest_reading(status)?, now);
     let say_line = |key: &str, fields: &[(&str, String)]| say(strings, key, fields);
-    let clock = ctx.clock;
     let local = |at: f64| {
-        clock
+        ctx.clock
             .localtime(at)
             .map(|tm| (tm.year, tm.mon, tm.mday, tm.hour, tm.min))
             .unwrap_or((1970, 1, 1, 0, 0))
     };
-    let usage_note = usage_line(&reading, &say_line, now, &local, &keep)?;
-    let mut vm = Map::new();
-    put(
-        &mut vm,
-        "title",
-        Value::from(say(strings, "tray.title", &[])),
-    );
+    let usage_note =
+        usage_line(&reading, &say_line, now, &local, &keep).map_err(FaultKind::class)?;
+    let mut vm = Default::default();
+    put(&mut vm, "title", say(strings, "tray.title", &[]).into());
     put(&mut vm, "state", Value::from(state));
-    put(
-        &mut vm,
-        "light",
-        Value::from(light_for(
-            status,
-            state,
-            known.then_some(ordered.as_slice()),
-        )?),
-    );
-    put(
-        &mut vm,
-        "state_text",
-        Value::from(say(strings, &format!("activity.{state}"), &[])),
-    );
+    let light = if running(status, &ordered)? {
+        state
+    } else {
+        "idle"
+    };
+    put(&mut vm, "light", light.into());
+    put(&mut vm, "state_text", Value::from(say(strings, label, &[])));
     put(&mut vm, "counts", counts);
     put(
         &mut vm,
@@ -755,7 +721,7 @@ pub fn view_model(
     put(
         &mut vm,
         "empty",
-        if known && ordered.is_empty() {
+        if known && ordered.is_empty() && messages == 0 {
             Value::from(say(strings, "popup.nothing", &[]))
         } else {
             Value::Null
@@ -829,7 +795,7 @@ pub fn busy_key(action: &[Value]) -> Py<Option<Vec<Value>>> {
 
 /// The Dashboard opener `perform` is given: no row (`dashboard()`), or one row and its dialog
 /// (`dashboard(row=(dialog, interruption_id, thread_id))`).
-pub type Dashboard<'a> = &'a dyn Fn(Option<(Value, Value, Value)>) -> Result<Value, Raised>;
+pub type Dashboard<'a> = &'a dyn Fn(Option<(Value, Value, Value)>) -> Result<Value, SurfaceError>;
 
 /// `perform(action, control, source=..., dashboard=...)`: run one action against the control layer, called on a
 /// worker thread. ("ok", payload), ("refused", code) for a coded refusal, or ("failed", name).
@@ -839,30 +805,35 @@ pub fn perform(
     source: Option<&Value>,
     dashboard: Option<Dashboard>,
 ) -> (String, Value) {
-    let raised = |class: &'static str| Raised::new(class);
-    let run = || -> Result<Option<Value>, Raised> {
-        let kind = action.first().cloned().unwrap_or(Value::Null);
-        let unpack = |count: usize| -> Result<&[Value], Raised> {
+    use car_machine::lax::FaultKind;
+    let run = || -> Result<Option<Value>, SurfaceError> {
+        let kind = action.first().unwrap_or(&NULL);
+        let unpack = |count: usize| -> Result<&[Value], SurfaceError> {
             if action.len() == count {
                 Ok(action)
             } else {
-                Err(raised("ValueError"))
+                Err(FaultKind::InvalidValue.into())
             }
         };
-        let dict = |value: Value| -> Result<Value, Raised> {
+        let object_reply = |value: Value| -> Result<Value, SurfaceError> {
             match value {
                 Value::Object(_) => Ok(value),
-                _ => py::dict(&value).map(Value::Object).map_err(raised),
+                _ => py::dict(&value)
+                    .map(Value::Object)
+                    .map_err(SurfaceError::new),
             }
         };
-        let is = |name: &str| pyval::is(&kind, name);
+        let is = |name: &str| pyval::is(kind, name);
         if is("read") {
             let rows = match control.list_pending(source)?.into_array() {
                 Ok(rows) => rows,
-                Err(other) => py::items(&other).map_err(raised)?,
+                Err(other) => py::items(&other).map_err(SurfaceError::new)?,
             };
-            let listed = rows.into_iter().map(dict).collect::<Result<Vec<_>, _>>()?;
-            let status = dict(control.get_status()?)?;
+            let listed = rows
+                .into_iter()
+                .map(object_reply)
+                .collect::<Result<Vec<_>, _>>()?;
+            let status = object_reply(control.get_status()?)?;
             return Ok(Some(object([
                 ("rows", Value::Array(listed)),
                 ("status", status),
@@ -875,37 +846,41 @@ pub fn perform(
                 &parts[2],
                 pyval::truthy(&parts[3]),
             )?;
-            return dict(answer).map(Some);
+            return object_reply(answer).map(Some);
         }
         if is("enabled") {
-            let enabled = action.get(1).ok_or_else(|| raised("IndexError"))?;
-            return dict(control.set_enabled(pyval::truthy(enabled))?).map(Some);
+            let enabled = action
+                .get(1)
+                .ok_or_else(|| SurfaceError::from(FaultKind::OutOfBounds))?;
+            return object_reply(control.set_enabled(pyval::truthy(enabled))?).map(Some);
         }
         if is("postpone") {
             let parts = unpack(4)?;
-            return dict(control.postpone(&parts[1], &parts[2], &parts[3])?).map(Some);
+            return object_reply(control.postpone(&parts[1], &parts[2], &parts[3])?).map(Some);
         }
         if is("unpostpone") {
             let parts = unpack(3)?;
-            return dict(control.unpostpone(&parts[1], &parts[2])?).map(Some);
+            return object_reply(control.unpostpone(&parts[1], &parts[2])?).map(Some);
         }
         if is("release") {
             let parts = unpack(3)?;
-            return dict(control.release_hold(&parts[1], &parts[2])?).map(Some);
+            return object_reply(control.release_hold(&parts[1], &parts[2])?).map(Some);
         }
         if is("tier") {
             let parts = unpack(4)?;
-            return dict(control.set_thread_tier(&parts[2], &parts[3], &parts[1])?).map(Some);
+            return object_reply(control.set_thread_tier(&parts[2], &parts[3], &parts[1])?)
+                .map(Some);
         }
         if is("project") {
             let parts = unpack(4)?;
             let answer =
                 control.set_project_rule(&parts[1], &parts[2], pyval::truthy(&parts[3]), source)?;
-            return dict(answer).map(Some);
+            return object_reply(answer).map(Some);
         }
         if is("unsay") {
             let parts = unpack(3)?;
-            return dict(control.set_once_words(&parts[1], &parts[2], &Value::Null)?).map(Some);
+            return object_reply(control.set_once_words(&parts[1], &parts[2], &Value::Null)?)
+                .map(Some);
         }
         if is("dashboard") {
             let opened = match dashboard {
@@ -1061,38 +1036,28 @@ impl PopupModel {
             notice,
             error,
         )?;
-        let mut tasks = match vm.get("tasks") {
-            Some(Value::Array(tasks)) => tasks.clone(),
-            _ => Vec::new(),
+        let paused = flag(&vm, "paused");
+        let Some(Value::Array(tasks)) = vm.get_mut("tasks") else {
+            unreachable!()
         };
-        for task in &mut tasks {
+        let (mut drawn, mut drawn_tasks) = (Keyed::default(), Keyed::default());
+        for task in tasks.iter_mut() {
             if let Value::Object(map) = task {
                 let id = map.get("interruption_id").cloned().unwrap_or(Value::Null);
                 // `("recovery", id) in self.busy`: the tuple is hashed, so an unhashable id raises.
                 pyval::hashable(&id)?;
-                let key = vec![Value::from("recovery"), id];
-                map.insert(Str::from("busy"), Value::Bool(self.is_busy(&key)));
-            }
-        }
-        let paused = vm.get("paused").cloned().unwrap_or(Value::Null);
-        let toggle_busy = self.is_busy(&[Value::from("enabled")]) || matches!(paused, Value::Null);
-        vm.insert(Str::from("tasks"), Value::Array(tasks.clone()));
-        vm.insert(Str::from("toggle_busy"), Value::Bool(toggle_busy));
-        self.drawn = Keyed::default();
-        self.drawn_tasks = Keyed::default();
-        for task in &tasks {
-            if let Value::Object(map) = task {
-                let id = map.get("interruption_id").cloned().unwrap_or(Value::Null);
+                let busy = self.is_busy(&["recovery".into(), id.clone()]);
+                map.insert(Str::from("busy"), busy.into());
                 let thread = map.get("thread_id").cloned().unwrap_or(Value::Null);
-                let checked = matches!(map.get("checked"), Some(Value::Bool(true)));
-                self.drawn.insert(id.clone(), (thread, checked));
-                self.drawn_tasks.insert(id, map.clone());
+                let checked = flag(map, "checked") == Some(true);
+                drawn.insert(id.clone(), (thread, checked));
+                drawn_tasks.insert(id, map.clone());
             }
         }
-        self.drawn_paused = match paused {
-            Value::Bool(on) => Some(on),
-            _ => None,
-        };
+        let toggle_busy = self.is_busy(&[Value::from("enabled")]) || paused.is_none();
+        (self.drawn, self.drawn_tasks) = (drawn, drawn_tasks);
+        vm.insert(Str::from("toggle_busy"), Value::Bool(toggle_busy));
+        self.drawn_paused = paused;
         Ok(vm)
     }
 
@@ -1129,10 +1094,9 @@ impl PopupModel {
         let Some(task) = self.drawn_tasks.get(interruption_id) else {
             return Ok(Value::Array(Vec::new()));
         };
-        let status = self.status.clone().unwrap_or(Value::Null);
-        let settings = py::or(get_or(&status, "settings")?, &empty()).clone();
-        let default_tier = pyval::get(&settings, "default_tier")?.clone();
-        row_menu(&Value::Object(task.clone()), &self.strings, &default_tier)
+        let settings = get_or(self.status.as_ref().unwrap_or(&NULL), "settings")?;
+        let default_tier = get_or(settings, "default_tier")?;
+        row_menu(&Value::Object(task.clone()), &self.strings, default_tier)
     }
 
     /// `begin(action)`: mark an action as under way; false if the same one already is.

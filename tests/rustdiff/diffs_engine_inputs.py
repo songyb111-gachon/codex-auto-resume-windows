@@ -1,4 +1,4 @@
-"""Standard-edition inputs the engine corpus never fed (review 6, S4; outputs/plans/v0627-rust/REVIEW-engine.md), run as
+"""Standard-edition inputs the engine corpus never fed, run as
 diffs_engine's traces are: the reference's Engine and car-engine through car-harness on the same worlds, every step
 compared (the answer, the log, the notifications, every backend call and the whole state store).
 
@@ -10,7 +10,7 @@ compared (the answer, the log, the notifications, every backend call and the who
   `engine_version`, `protocol_results` (a usage probe that broke), `session_holder` and `holder`.
 * What the watcher reads of an engine: `activity` (the power action's) and `last_usage` (the heartbeat's), in `facts`.
 * A clock set back: a cached usage reading and a cached loaded state are not reused across it.
-* Fractional options (review 6, note 1): a budget, a ladder step, the day's cap and the withdraw attempts given as floats.
+* Fractional options: a budget, a ladder step, the day's cap and the withdraw attempts given as floats.
 """
 from __future__ import annotations
 
@@ -148,7 +148,7 @@ def fractions() -> list:
 
 
 class EngineInputsDiff(unittest.TestCase):
-    """Traces of the standard edition's inputs the corpus never fed (review 6, S4)."""
+    """Traces of the standard edition's inputs the corpus never fed."""
 
     maxDiff = None
 

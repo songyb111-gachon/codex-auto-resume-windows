@@ -1,58 +1,56 @@
 //! `Runtime.eligibility` (P19) and `Runtime.sessions` (P18) (`runtime.py`).
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
-use car_policy::plug::Point;
-use car_policy::plug::hands::{kinds_of, widening_of};
+use car_policy::plug::{Answer, Point, SessionKind, Widening};
 
-use super::{Py, Runtime};
-use crate::capabilities::Said;
+use super::{HookResult, Runtime};
+use crate::capabilities::{Code, Reply};
 use crate::vocabulary::{ArmingState, JournalCode};
 
 impl Runtime {
     /// `eligibility()`: the Widening words every capability on at ELIGIBILITY names, together - or None (DEFER).
-    pub fn eligibility(&self) -> Py<Option<Vec<String>>> {
-        self.words_at(Point::Eligibility, widening_of)
+    pub(crate) fn widenings(&self) -> HookResult<Option<Vec<Widening>>> {
+        self.words_at(
+            Point::Eligibility,
+            |code| code.eligibility(),
+            |word| word.as_str(),
+        )
     }
 
     /// `sessions()`: the SessionKind words every capability on at SESSIONS names, together - or None (DEFER).
-    pub fn sessions(&self) -> Py<Option<Vec<String>>> {
-        self.words_at(Point::Sessions, kinds_of)
+    pub(crate) fn session_kinds(&self) -> HookResult<Option<Vec<SessionKind>>> {
+        self.words_at(
+            Point::Sessions,
+            |code| code.sessions(),
+            |word| word.as_str(),
+        )
     }
 
-    fn words_at(
+    fn words_at<T>(
         &self,
         point: Point,
-        words_of: fn(Option<&[car_machine::json::Value]>) -> Vec<String>,
-    ) -> Py<Option<Vec<String>>> {
+        ask: fn(&mut dyn Code) -> Reply<Vec<T>>,
+        spelling: fn(&T) -> &'static str,
+    ) -> HookResult<Option<Vec<T>>> {
         let definitions = self.registry.at(point);
         if definitions.is_empty() {
             return Ok(None);
         }
-        let states = self.states(false, &[]);
-        let mut found: BTreeSet<String> = BTreeSet::new();
+        let states = self.states(false, &[])?;
+        let mut found = BTreeMap::new();
         for definition in definitions {
             let state = states.state_of(&definition.id);
             if state == ArmingState::Off {
                 continue;
             }
-            let said = match self.call(definition, |code| {
-                if point == Point::Sessions {
-                    code.sessions()
-                } else {
-                    code.eligibility()
-                }
-            }) {
-                Ok(said) => said,
+            let answer = match self.call(definition, ask) {
+                Ok(Answer::Is(answer)) => answer,
+                Ok(Answer::Defer) => continue,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
-            };
-            // `kinds_of` / `widening_of`: the words in a set, a frozenset or a tuple, and nothing for anything else.
-            let answer = match &said {
-                Said::Tuple(items) | Said::Set(items) => words_of(Some(items)),
-                _ => Vec::new(),
             };
             if answer.is_empty() {
                 continue;
@@ -68,12 +66,12 @@ impl Runtime {
                 continue;
             }
             self.once(JournalCode::Acted, definition, point, point.as_str(), None)?;
-            found.extend(answer);
+            found.extend(answer.into_iter().map(|word| (spelling(&word), word)));
         }
         Ok(if found.is_empty() {
             None
         } else {
-            Some(found.into_iter().collect())
+            Some(found.into_values().collect())
         })
     }
 }

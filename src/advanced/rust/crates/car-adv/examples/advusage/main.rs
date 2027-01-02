@@ -1,4 +1,4 @@
-//! advusage: the Rust side of seat S7.2d's differential tests (`tests/rustdiff/diffs_advusage_*.py`). Dev only, never
+//! advusage: the Rust side of the differential tests (`tests/rustdiff/diffs_advusage_*.py`). Dev only, never
 //! shipped.
 //!
 //! `advusage <request.json>` runs one request and writes one JSON line per op: `{"ok": value}` or `{"raised": class}` -
@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::{
     capacity, continued, credits, earlyreset, resetmessage, resetwatch, usage, usagestop, wrapwords,
@@ -155,13 +156,13 @@ fn pure(
         "wrapwords.window_words" => {
             let locale = car_store::value::text(&arg(1)).map(str::to_owned);
             wrapwords::window_words(&world.words(), &arg(0), locale.as_deref())
-                .map_err(Raised::new)?
+                .map_err(|fault| Raised::new(fault.class()))?
                 .map_or(Value::Null, Value::from)
         }
         "wrapwords.reset_words" => {
             let locale = car_store::value::text(&arg(2)).map(str::to_owned);
             wrapwords::reset_words(&world.words(), &arg(0), &arg(1), locale.as_deref())
-                .map_err(Raised::new)?
+                .map_err(|fault| Raised::new(fault.class()))?
                 .map_or(Value::Null, Value::from)
         }
         "wrapwords.render" => {
@@ -177,7 +178,7 @@ fn pure(
                 custom: &kw("custom"),
             };
             wrapwords::render(&world.words(), &ask)
-                .map_err(Raised::new)?
+                .map_err(|fault| Raised::new(fault.class()))?
                 .map_or(Value::Null, Value::from)
         }
         "resetwatch.blank" => Value::Object(resetwatch::blank(&arg(0), &arg(1))),
@@ -379,7 +380,7 @@ fn main() {
         Box::new(|| "en".to_owned()),
     ));
     let shared = Shared::new(get(request, "world").clone(), catalogs);
-    // seat proxy5c2: the saved accounts' files, sealed with the stand-in on both sides (never DPAPI)
+    // The saved accounts' files, sealed with the stand-in on both sides (never DPAPI)
     car_adv_codex::codex::live_profiles::install_seal(Box::new(|data: &[u8], sealing: bool| {
         if sealing {
             let mut sealed = b"SEALED:".to_vec();
@@ -436,7 +437,7 @@ fn main() {
             if matches!(get(op, "log"), Value::Bool(true)) {
                 return ok(shared.take_log());
             }
-            // seat proxy5c2: `usage._switched_at(paths)` as the codes read it (a whole second, or None)
+            // `usage._switched_at(paths)` as the codes read it (a whole second, or None)
             if matches!(get(op, "switched_at"), Value::Bool(true)) {
                 let found = (shared.world_of().switched)(&paths);
                 return ok(found.map_or(Value::Null, |at| Value::from(at as i64)));
@@ -509,7 +510,7 @@ fn main() {
                             world.keys.clone(),
                         );
                         code.bind_to(bound);
-                        // v0.6.27 beta.2 (seat nt-b): the narrowing where the op names one (the reference has none).
+                        // v0.6.27 beta.2: the narrowing where the op names one (the reference has none).
                         if let Value::Object(local) = get(op, "local") {
                             code.narrow_with(local_narrowing(&paths, local));
                         }
@@ -547,22 +548,25 @@ fn main() {
                 let arg = |at: usize| args.get(at).cloned().unwrap_or(Value::Null);
                 let mut errand = None;
                 let answer = match hook.as_str().unwrap_or_default() {
-                    "tick" => said(code.code().tick(&view), &mut errand),
-                    "records" => said(code.code().records(&view), &mut errand),
-                    "gate" => said(code.code().gate(&arg(0), &arg(1), &arg(2)), &mut errand),
-                    "schedule" => said(code.code().schedule(&arg(0), &arg(1)), &mut errand),
-                    "admission" => said(code.code().admission(&arg(0)), &mut errand),
-                    "holds" => match code.code().holds(&arg(0)) {
+                    "tick" => said(Asked(code.code()).tick(&view), &mut errand),
+                    "records" => said(Asked(code.code()).records(&view), &mut errand),
+                    "gate" => said(
+                        Asked(code.code()).gate(&arg(0), &arg(1), &arg(2)),
+                        &mut errand,
+                    ),
+                    "schedule" => said(Asked(code.code()).schedule(&arg(0), &arg(1)), &mut errand),
+                    "admission" => said(Asked(code.code()).admission(&arg(0)), &mut errand),
+                    "holds" => match Asked(code.code()).holds(&arg(0)) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(Ok(value)) => ok(value),
                         Some(Err(raised)) => raised_of(&raised),
                     },
-                    "not_taken" => match code.code().not_taken(&arg(0)) {
+                    "not_taken" => match Asked(code.code()).not_taken(&arg(0)) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(Ok(())) => ok(Value::Null),
                         Some(Err(raised)) => raised_of(&raised),
                     },
-                    "watched_due" => match code.code().watched_due(&view) {
+                    "watched_due" => match Asked(code.code()).watched_due(&view) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(found) => said(found, &mut errand),
                     },
@@ -700,7 +704,7 @@ fn kept(code: &mut Made, now: f64) -> Value {
     }
 }
 
-/// Seat nt-b: the v0.6.27 beta.2 narrowing a `make` op names with `local` - `engine` the Codex in force (null or left
+/// The v0.6.27 beta.2 narrowing a `make` op names with `local` - `engine` the Codex in force (null or left
 /// out: cannot be told), `measured` the table (`{"mr": ["fail", "0.160.0"]}`), and the home's own `localproof.json`.
 fn local_narrowing(paths: &car_config::Paths, local: &Map) -> car_adv::engine::narrowed::Narrowing {
     let engine = match local.get("engine") {

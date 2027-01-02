@@ -37,6 +37,9 @@ STANDARD = {
     "car-machine": set(),
     "car-words": {"car-machine"},                       # words -> machine
     "car-brand": set(),
+    "car-deploy": {"car-machine", "car-platform"},
+    # an archive put in its place by the process that has it unpacked: car-deploy, and the store's look at a database
+    "car-place": {"car-deploy", "car-machine", "car-platform", "car-store"},
     "car-config": {"car-machine"},                      # config -> machine (C2 cut config -> policy)
     "car-platform": {"car-machine"},                    # platform -> machine
     "car-policy": {"car-machine", "car-words"},         # C3/C4 cut policy -> codex, policy -> store
@@ -54,8 +57,8 @@ STANDARD = {
     "car-installer": {"car-brand", "car-machine", "car-platform", "car-ui", "car-words"},
     # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words. The setup
     # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
-    # car-installer's.
-    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # car-installer's; it puts a downloaded version in this installation's place with car-place.
+    "car-window": {"car-brand", "car-installer", "car-machine", "car-place", "car-platform", "car-surface", "car-ui", "car-words"},
     # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # C5 cut control -> watcher, C6 cut control -> tray; control -> notifications is control -> car-surface
@@ -68,7 +71,8 @@ STANDARD = {
     # S5.2: the command line reads the config, the store, the settings, the words and the vocabulary and asks
     # car-platform for the registrations (cli.py and commands/* import config, store, settings, l10n, machine and
     # startup/shortcut/addremove); Integration 8: `activate` reads the notices' URIs with car-surface's notice_uris
-    "car-bin": {"car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
+    "car-bin": {"car-config", "car-control", "car-deploy", "car-machine", "car-place", "car-platform", "car-policy", "car-store",
+                "car-surface",
                 "car-watcher", "car-words"},
     # P6 step 0: the host contracts write their replies with car-machine's JSON and take an edition's plug (car-policy Guarded)
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
@@ -84,13 +88,15 @@ STANDARD = {
     # S5.2: car-core-stub (the CODEX_AR_CORE=rust shim's program) runs car-bin's roles and command line.
     # S6.1: it runs car-watcher's loop over a scripted world and its pieces (src/watcher.rs: `watcher.loop`, `watcher.batch`).
     # Seat R0: `bench host` calls car-host's six exports in-process, as car-host's own tests do (src/bench/host.rs).
+    # The one-file Setup: car-installer's window and silent run over the installation car-bin binds.
+    "car-setup": {"car-bin", "car-installer", "car-machine", "car-platform"},
     "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
                     "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface", "car-watcher",
                     "car-words"},
 }
 # Exact direct edges. Only the composition crate takes the full set of standard libraries.
 # Only the edition window needs car-ui and Direct2D.
-LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
+LIBS = {name for name, deps in STANDARD.items()} - {"car-deploy", "car-place", "car-bin", "car-host", "car-legacy", "car-setup", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,

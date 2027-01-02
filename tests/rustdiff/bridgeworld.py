@@ -1,4 +1,4 @@
-"""The bridge's diffs' world (seat S5.1a, car-control): a scratch installation, the answers both sides share for what
+"""The bridge's diffs' world (car-control): a scratch installation, the answers both sides share for what
 the machine would say, and the two askers - the reference tag's `controlcli` and car-control through car-harness.
 
 What a quiet bridge command reads is the state, the settings, the store, Codex's files and the vocabulary; what it
@@ -21,6 +21,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from unittest.mock import patch
 
 import released
 from rustdiff import core, nopy, reference
@@ -156,6 +157,17 @@ def ask_rust(harness: core.Harness, home: Path, world: dict, *, mode="serve", st
     return value["code"], value["output"].encode("utf-8")
 
 
+_OWN_VERSION = []
+
+
+def own_version() -> str:
+    """This tree's manifest gives the version the golden installation's heartbeat is written with
+    (make_screenshots.pinned_installation), which a status reply carries as `code_version`."""
+    if not _OWN_VERSION:
+        _OWN_VERSION.append(json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))["version"])
+    return _OWN_VERSION[0]
+
+
 def installation(workspace: Path, kind: str = "golden") -> Path:
     """A scratch installation in `workspace`, by `kind`; its home (`workspace/"home"`). The Codex home beside it is
     `workspace/"codex"`.
@@ -178,8 +190,9 @@ def installation(workspace: Path, kind: str = "golden") -> Path:
             sys.path.insert(0, str(entry))
     import make_screenshots as generator
 
-    with generator.pinned_installation(workspace, watching=False, engine=False):
-        pass
+    with patch.object(generator.config, "version", own_version):
+        with generator.pinned_installation(workspace, watching=False, engine=False):
+            pass
     return home
 
 

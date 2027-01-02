@@ -1,4 +1,4 @@
-"""Diagnostics' check and Rescan's judge through the real host (seat S6.2b4): `detection-check` and `rescan` answered
+"""Diagnostics' check and Rescan's judge through the real host: `detection-check` and `rescan` answered
 by the watcher's own rules - car-watcher `checkup::run`, `rescan::judge_for`, behind `checkhost::WatcherHost` as
 car-bin's bridge and the host's `car_bridge` wrap their host - against the tag's `checkup.run` and
 `rescan.judge_for`, both over the same scratch installation and the same world (bridgeworld's and actworld's: the

@@ -1,7 +1,7 @@
-//! advserve's calls of seat proxy5c (proxy completion part 5, the accounts and the auto-switch): the saved accounts
-//! (`profiles.Profiles`), Codex's sign-in file (`codex/authfile.py`), the switch (`codex/swap.py`) and the account's
-//! pure readings (`codex/account.py`) as car-adv's, every hand of the test's asked back (advproxy
-//! `proxy5c_accounts.py` forwards them). Call `p5c` with `method` the function's dotted name.
+//! advserve's calls (the accounts and the auto-switch): the saved accounts (`profiles.Profiles`), Codex's sign-in file
+//! (`codex/authfile.py`), the switch (`codex/swap.py`) and the account's pure readings (`codex/account.py`) as
+//! car-adv's, every hand of the test's asked back (advproxy `proxy5c_accounts.py` forwards them). Call `p5c` with
+//! `method` the function's dotted name.
 //!
 //! What crosses: a `Profiles` the test made is a session of the test's (its number is `store`); car-adv's
 //! [`Profiles`] over it has a [`Host`] whose seal, opening, lock, private access list, sweep and put-back are asked of
@@ -57,7 +57,7 @@ fn ask_serving(
     ask_serving_as("p5c", all, serve)
 }
 
-/// [`ask_serving`] for an ask of any kind (`{"ask": kind, ...fields}`): proxy5c2's MALR restart asks as `p4b2`.
+/// [`ask_serving`] for an ask of any kind (`{"ask": kind, ...fields}`): the MALR restart asks as `p4b2`.
 pub fn ask_serving_as(
     kind: &str,
     fields: Vec<(&str, Value)>,
@@ -1224,7 +1224,10 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
         }
         "tend" => {
             let found = switch.code.borrow_mut().tend(&view);
-            spoke(found.unwrap_or(Ok(car_adv::capabilities::Said::Defer)))
+            spoke(found.map_or(
+                Ok(car_adv::capabilities::Said::Defer),
+                car_adv::capabilities::anycode::spoken,
+            ))
         }
         "notice" => Ok(switch.code.borrow().notice_view()),
         "put_in" => {
@@ -1239,7 +1242,7 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
                 .map(|found| found.unwrap_or(Value::Null))
                 .map_err(fault)
         }
-        // seat proxy5c2: the reference's methods a test calls or patches by name
+        // The reference's methods a test calls or patches by name
         "not_finished" => {
             switch.code.borrow().not_finished_now(&arg(args, 0));
             Ok(Value::Null)
@@ -1391,7 +1394,7 @@ fn card_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
                 .collect::<Result<Vec<Map>, Fault>>()?;
             Ok(car_adv_control::control::autoswitch::in_use(&rows))
         }
-        // seat proxy5c2: `_READING.get(home)` / `_READING.pop(home, None)`, car-adv's memory (test seams)
+        // `_READING.get(home)` / `_READING.pop(home, None)`, car-adv's memory (test seams)
         "reading" | "forget_reading" => {
             let home = PathBuf::from(word(&arg(args, 0)).unwrap_or_default());
             let found = if method == "reading" {
@@ -1417,7 +1420,7 @@ fn card_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
 
 // ------------------------------------------------------------------ engine/account.py: account_switch's asked world
 
-/// One seam of a shipped code's world, asked of the runtime `session` (advproxy worlds.py `SEAMS`, this seat's own).
+/// One seam of a shipped code's world, asked of the runtime `session` (advproxy worlds.py `SEAMS`, this file's own).
 fn ask_world(
     session: i64,
     capability: &str,
@@ -1500,7 +1503,7 @@ pub fn account_world(
         }
         live_hold(keys, now)
     });
-    // `code._ours` the test set, else the reference's own `_switched_by_us` over its saved accounts (proxy5c's
+    // `code._ours` the test set, else the reference's own `_switched_by_us` over its saved accounts (the test's
     // Profiles, sealed with the harness's stand-in): False for anything that cannot be read, as there
     seams.ours = Box::new(move |identity: &Value, after: &Value| {
         ask_world(
@@ -1730,7 +1733,7 @@ pub fn switched_at(paths: &car_config::Paths) -> Option<f64> {
     car_adv::engine::usage::switched_at(paths)
 }
 
-/// Read usage's `read_all` as the test has it (seat proxy5c2, car-adv's test seam `install_read_all`): the request's
+/// Read usage's `read_all` as the test has it (car-adv's test seam `install_read_all`): the request's
 /// runtime asked (worlds seam `p5c_read_all`); unpatched, no request, or not asked: None - car-adv's own.
 fn read_all_of(paths: &car_config::Paths) -> Option<Option<String>> {
     let session = crate::ops_proxy4b::current()?;
@@ -1759,7 +1762,7 @@ pub fn install() {
     car_adv_control::control::autoswitch::install_read_all(Box::new(read_all_of));
     car_adv::engine::autoswitch::install_replaced(Box::new(replaced));
     // the account card's hands asked of the test while its call stands, the bare world's otherwise; the ONE surfaces
-    // world advserve installs (car-adv keeps the first), with proxy5d2's bridge `measuring` (Integration 15)
+    // world advserve installs (car-adv keeps the first), with ops_proxy5d2.rs's `measuring`
     car_adv_control::surfaces::install_world(crate::ops_proxy5d2::with_measuring(card_world()));
     // car-adv's own saved accounts (the cards', the usage rules' `switch.last`) seal with the harness's stand-in under
     // the product's label - what a test's Profiles with no seal of its own seals with here - never with DPAPI

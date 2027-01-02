@@ -1,4 +1,4 @@
-//! REVIEW-adv F3: the gh runner and `communicate` (the anchor's request, the weekly check) under one time limit over
+//! The gh runner and `communicate` (the anchor's request, the weekly check) under one time limit over
 //! the output and the exit. A case's argv is the diff's own (cmd.exe, PING.EXE to 127.0.0.1); the time an answer took
 //! is given as its class: how many of the case's `parts` (seconds) it reached.
 
@@ -79,9 +79,9 @@ pub fn gh(case: &Value) -> Value {
             ("err", err.as_str().into()),
             ("came", came),
         ]),
-        Err(RunError::Refused(code)) => object([
+        Err(RunError::Stopped(why)) => object([
             ("raised", "ReportRefused".into()),
-            ("refusal", code.as_str().into()),
+            ("refusal", why.code().unwrap_or_default().as_str().into()),
             ("came", came),
         ]),
         Err(RunError::Timeout) => object([("raised", "GhTimeout".into()), ("came", came)]),
@@ -124,7 +124,7 @@ pub fn finish(case: &Value) -> Value {
 }
 
 /// [argv, count, timeout, parts] -> {"ends", "came"}: `count` hooks of one runtime, each on a thread of its own inside
-/// the runtime's Gil, each waiting for its own request with `finish_request` (seat advgil, AUDIT-LEFT W2).
+/// the runtime's turn, each waiting for its own request with `finish_request`.
 pub fn beside(case: &Value) -> Value {
     use car_platform::spawn::{Spawn, Stream, SystemStarter};
     let Value::Array(parts) = case else {
@@ -132,13 +132,13 @@ pub fn beside(case: &Value) -> Value {
     };
     let get = |index: usize| parts.get(index).cloned().unwrap_or(Value::Null);
     let (argv, count, timeout) = (texts(&get(0)), number(&get(1)) as usize, number(&get(2)));
-    let gil = Arc::new(car_adv_machine::Gil::default());
+    let turn = Arc::new(car_adv_machine::RuntimeTurn::default());
     let started = Instant::now();
     let threads: Vec<_> = (0..count)
         .map(|_| {
-            let (gil, argv) = (gil.clone(), argv.clone());
+            let (turn, argv) = (turn.clone(), argv.clone());
             std::thread::spawn(move || {
-                gil.enter(|| {
+                turn.enter(|| {
                     let spawn =
                         Spawn::new(argv).with_streams(Stream::Null, Stream::Piped, Stream::Piped);
                     let Ok(child) = SystemStarter.start_listed(&spawn) else {

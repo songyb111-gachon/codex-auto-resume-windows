@@ -120,13 +120,17 @@ class PopupTextSizeOnHostTests(unittest.TestCase):
     def test_the_fit_is_worked_out_once_an_opening_and_not_at_every_tick(self):
         source = (TRAY / "popup/window.rs").read_text(encoding="utf-8")
         self.assertIn('fit: None', source)
-        self.assertIn('&mut s.fit', source)
+        self.assertIn("self.layout(clock, icon)?", source)
+        schedule = (TRAY / "popup/window/schedule.rs").read_text(encoding="utf-8")
+        self.assertIn('&mut s.fit', schedule)
         self.assertIn('self.display = Display::default()', source)
 
     def test_opening_asks_windows_for_its_text_size(self):
         source = (TRAY / "popup/window.rs").read_text(encoding="utf-8")
-        self.assertIn('s.canvas.text_scale()', source)
-        self.assertIn('[monitor.work.w - 2 * gap, monitor.work.h - 2 * gap]', source)
+        self.assertIn("self.layout(clock, icon)?", source)
+        schedule = (TRAY / "popup/window/schedule.rs").read_text(encoding="utf-8")
+        self.assertIn('s.canvas.text_scale()', schedule)
+        self.assertIn('[monitor.work.w - 2 * gap, monitor.work.h - 2 * gap]', schedule)
 
 
 if __name__ == "__main__":

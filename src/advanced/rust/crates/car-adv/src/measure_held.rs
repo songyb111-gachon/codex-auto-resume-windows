@@ -1,4 +1,4 @@
-//! Seat S7.4b: `measure.py`'s probes that look at who holds a conversation and follow a queue or a turn - M4, MQO,
+//! `measure.py`'s probes that look at who holds a conversation and follow a queue or a turn - M4, MQO,
 //! MQP (its adds on threads of their own), MQG, MC1, MOPEN, MSTEER, MSTEER2 - and their helpers (`_lock_users`,
 //! `_look`, `_holds`, `_held`, `_queued_ids`, `_recorded_in`, `_client_recorded`, `_fresh_client_ids`, `_seconds`,
 //! `_loaded_bucket`, `_plugin_stop_hooks`, `_stop_runs`, `_letters`), a child of [`crate::measure`].
@@ -18,8 +18,8 @@ use car_machine::pyval::{self, Num};
 use super::history::{latest_kinds, turns_after};
 use super::stage4::app_running;
 use super::{
-    Context, Found, M2B_PROMPT, MeasureSession, Raised, Res, as_text, await_taken_on, await_turn,
-    blocked, get, goal_status, is_dict, is_str_eq, key, object, observed, text,
+    Context, Found, M2B_PROMPT, MeasureSession, ProbeFault, Res, as_text, await_taken_on,
+    await_turn, blocked, get, goal_status, is_dict, is_str_eq, key, object, observed, text,
 };
 use crate::codex::turns::{SharedOs, Turn, Turns};
 use crate::vocabulary::{Measurement, ObservedWord, Verdict};
@@ -68,43 +68,16 @@ impl Context<'_> {
         Turns::new(home, self.os())
     }
 
-    /// `turns.Turns(home).latest(thread)` - or, where a test replaced `Turns.latest` (seat proxy5f: the advanced proxy
-    /// asks it, `measure::World::patched` with the helper `Turns.latest`; the product's world answers None), what the
-    /// replacement answers: None, or a turn of the fields it has (the rest their defaults), its raise by class.
     pub(super) fn latest_of(
         &self,
         home: &str,
         thread: &Value,
     ) -> crate::codex::turns::Read<Option<Turn>> {
-        use crate::codex::turns::Failure;
-        let Some(found) = replaced(self, "Turns.latest", vec![text(home), thread.clone()]) else {
-            return self.turns_of(home).latest(thread);
-        };
-        const NONE: Value = Value::Null;
-        let field_of = |value: &'_ Value, name: &str| get(value, name).cloned().unwrap_or(NONE);
-        match found {
-            Ok(Value::Null) => Ok(None),
-            Ok(value) => Ok(Some(Turn {
-                turn_id: car_machine::pytext::py_str(&field_of(&value, "turn_id")),
-                status: car_machine::pytext::py_str(&field_of(&value, "status")),
-                errored: pyval::truthy(&field_of(&value, "errored")),
-                completed_at: match &field_of(&value, "completed_at") {
-                    Value::Int(at) => at.as_i64(),
-                    _ => None,
-                },
-                final_agent: pyval::truthy(&field_of(&value, "final_agent")),
-                ordinal: match &field_of(&value, "ordinal") {
-                    Value::Int(at) => at.as_i64().map_or(0, i128::from),
-                    _ => 0,
-                },
-                kinds: Vec::new(),
-                started_at: None,
-            })),
-            Err(Raised::Other(class)) if class == "TurnsUnavailable" => {
-                Err(Failure::Unavailable("replaced".into()))
-            }
-            Err(raised) => Err(Failure::Raised(Box::leak(raised.class().into_boxed_str()))),
+        #[cfg(feature = "proxy-test")]
+        if let Some(found) = replaced(self, "Turns.latest", vec![text(home), thread.clone()]) {
+            return super::proxy::latest(found);
         }
+        self.turns_of(home).latest(thread)
     }
 
     /// `windows.resource_users(path)`.
@@ -115,7 +88,7 @@ impl Context<'_> {
         use car_codex::system::System;
         car_codex::system::Platform::new()
             .resource_users(&[path.to_string_lossy().into_owned()])
-            .map_err(|error| Raised::Other(error.class().into()))
+            .map_err(|error| ProbeFault::Other(error.class().into()))
     }
 
     /// `pairing.session_kind(pairing.inventory(), user, ctx.backend.codex_exe)`.
@@ -130,16 +103,16 @@ impl Context<'_> {
         }
         let platform = car_codex::system::Platform::new();
         let rows = car_codex::pairing::inventory(&platform)
-            .map_err(|error| Raised::Other(error.class().into()))?;
+            .map_err(|error| ProbeFault::Other(error.class().into()))?;
         let Some(exe) = exe else {
-            return Err(Raised::Other("AttributeError".into()));
+            return Err(ProbeFault::of(super::FaultKind::MissingAttribute));
         };
         let exe = match &exe {
             Value::Str(found) => found.as_str().unwrap_or_default().to_owned(),
             other => car_machine::pytext::py_str(other),
         };
         car_codex::pairing::session_kind(&platform, Some(&rows), user, &exe)
-            .map_err(|error| Raised::Other(error.class().into()))
+            .map_err(|error| ProbeFault::Other(error.class().into()))
     }
 
     /// The conversation's writer lock in the Codex home.
@@ -157,6 +130,7 @@ impl Context<'_> {
 
 /// `_lock_users(ctx, thread)`: how many processes hold the conversation's writer lock, None where it could not be read.
 pub(super) fn lock_users(ctx: &mut Context<'_>, thread: &str) -> Option<usize> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_lock_users", vec![Value::Null, text(thread)]) {
         return found.ok().as_ref().and_then(count_of);
     }
@@ -168,6 +142,7 @@ pub(super) fn lock_users(ctx: &mut Context<'_>, thread: &str) -> Option<usize> {
 
 /// `_look(ctx, thread)`: (core's loaded check finds the app holding it, the lock's holder count or None).
 pub(super) fn look(ctx: &mut Context<'_>, thread: &str) -> (bool, Option<usize>) {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_look", vec![Value::Null, text(thread)]) {
         return match &found {
             Ok(Value::Array(pair)) if pair.len() == 2 => {
@@ -249,6 +224,7 @@ fn holds_id(found: &[Value], wanted: &str) -> bool {
 
 /// `_recorded_in(ctx, thread, client_id)`: core's own read of the history.
 pub(super) fn recorded_in(ctx: &Context<'_>, thread: &str, client_id: &str) -> bool {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(
         ctx,
         "_recorded_in",
@@ -272,6 +248,7 @@ fn history_keeps(ctx: &Context<'_>, thread: &str, client_id: &str) -> bool {
 
 /// `_client_recorded(ctx, client_id)`.
 pub(super) fn client_recorded(ctx: &Context<'_>, client_id: &str) -> bool {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_client_recorded", vec![Value::Null, text(client_id)]) {
         return found.is_ok_and(|found| pyval::truthy(&found));
     }
@@ -283,6 +260,7 @@ pub(super) fn client_recorded(ctx: &Context<'_>, client_id: &str) -> bool {
 // ------------------------------------------------------------------------------------------------ a replaced helper
 /// What the test's replacement of the reference's private `helper` answered ([`super::World::patched`]), None where
 /// car-adv's own runs (always, in the product). A raise of the replacement reads as the helper's "could not read".
+#[cfg(feature = "proxy-test")]
 pub(super) fn replaced(
     ctx: &Context<'_>,
     helper: &str,
@@ -292,6 +270,7 @@ pub(super) fn replaced(
 }
 
 /// A count a replaced helper answered (`len(...)`, or None): a non-negative int, else None.
+#[cfg(feature = "proxy-test")]
 pub(super) fn count_of(value: &Value) -> Option<usize> {
     match value {
         Value::Int(count) => count.as_i64().and_then(|count| usize::try_from(count).ok()),
@@ -332,7 +311,7 @@ fn loaded_bucket(seconds: Option<f64>) -> Value {
 /// `str.isalnum()` of one character, as Python's Unicode database says.
 fn is_alnum(c: char) -> bool {
     let mut buffer = [0u8; 4];
-    crate::codex::turns::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
+    car_machine::chars::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
 }
 
 /// `_letters(word)`: its letters and digits, lower case; "" for anything but a text.
@@ -561,6 +540,7 @@ pub(super) fn mqp(ctx: &mut Context<'_>) -> Res<Found> {
             observed(vec![("conversations", Value::from(threads.len() as i64))]),
         );
     }
+    #[cfg(feature = "proxy-test")]
     let ids: Vec<String> = match replaced(
         ctx,
         "_fresh_client_ids",
@@ -568,10 +548,12 @@ pub(super) fn mqp(ctx: &mut Context<'_>) -> Res<Found> {
     ) {
         Some(found) => match &found? {
             Value::Array(given) => given.iter().map(car_machine::pytext::py_str).collect(),
-            _ => return Err(Raised::Other("TypeError".into())),
+            _ => return Err(ProbeFault::of(super::FaultKind::WrongKind)),
         },
         None => threads.iter().map(|_| ctx.world.uuid4()).collect(),
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let ids: Vec<String> = threads.iter().map(|_| ctx.world.uuid4()).collect();
     let (held_now, read) = held(ctx, &threads);
     if !read {
         return blocked(
@@ -938,7 +920,7 @@ fn note_keys(note: &Value) -> Res<Vec<String>> {
             .map(|name| car_machine::pytext::py_str(&Value::Str(name.clone())))
             .collect(),
         Value::Str(_) => py_str(&keys).chars().map(String::from).collect(),
-        _ => return Err(Raised::Other("TypeError".into())),
+        _ => return Err(ProbeFault::of(super::FaultKind::WrongKind)),
     })
 }
 
@@ -1209,10 +1191,6 @@ fn after_steer(ctx: &mut Context<'_>, client_id: &str, running: &Turn, seen_map:
     );
 }
 
-fn holders_value(found: Option<usize>) -> Value {
-    count_or_null(found)
-}
-
 pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
     if !ctx.thread_given {
         return blocked(
@@ -1231,7 +1209,7 @@ pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
         ("turn_in_progress", Value::Bool(true)),
         ("steer_calls", Value::from(0i64)),
         ("held_by_app", Value::Bool(seen.0)),
-        ("holders", holders_value(seen.1)),
+        ("holders", count_or_null(seen.1)),
     ]);
     let answered = ctx.with_session(|_ctx, session| {
         Ok(session.call(
@@ -1249,7 +1227,7 @@ pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
     seen_map.insert(key("steer_calls"), Value::from(1i64));
     let answered = match answered {
         Ok(found) => found,
-        Err(Raised::Adapter {
+        Err(ProbeFault::Adapter {
             method: Some(_),
             code,
             ..
@@ -1265,7 +1243,7 @@ pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
                 ),
             ));
         }
-        Err(Raised::Adapter { .. }) => {
+        Err(ProbeFault::Adapter { .. }) => {
             seen_map.insert(key("steer_accepted"), Value::Bool(false));
             seen_map.insert(key("answer_uncertain"), Value::Bool(true));
             return blocked(
@@ -1322,7 +1300,7 @@ pub(super) fn msteer2(ctx: &mut Context<'_>) -> Res<Found> {
         ("turn_in_progress", Value::Bool(true)),
         ("steer_calls", Value::from(0i64)),
         ("held_by_app", Value::Bool(seen.0)),
-        ("holders", holders_value(seen.1)),
+        ("holders", count_or_null(seen.1)),
     ]);
     let (called, word) = steer_over_ipc(ctx, &thread);
     if !called {

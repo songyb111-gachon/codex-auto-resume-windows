@@ -85,6 +85,8 @@ fn one_panic_at_each_boundary() {
         next_retry_at: None,
     };
 
+    store::check_scalars(&options);
+    store::check_guards(&claim);
     macro_rules! exceptions {
         ($port:ident: $($method:ident($($arg:expr),*);)*) => {$(
             assert!(matches!($port.$method($($arg),*), Err("Exception")), stringify!($method));
@@ -266,7 +268,24 @@ impl Drop for Items<'_> {
         assert!(!matches!(fault, Break::Drop | Break::Item), "drop");
     }
 }
+#[path = "r6_seam_panics/scheduler.rs"]
+mod scheduler;
+#[path = "r6_seam_panics/sending.rs"]
+mod sending;
+#[path = "r6_seam_panics/source.rs"]
+mod source;
+#[path = "r6_seam_panics/store.rs"]
+mod store;
+
 impl car_scheduler::Store for Batch {
+    scheduler::faults! {
+        fn session_settings() -> car_scheduler::SessionSettings;
+        fn try_thread_enabled(&str) -> bool;
+        fn try_correlate(&str, &str, f64, &Correlate) -> bool;
+        fn try_release_withdrawn(&str, f64, &Withdrawn) -> bool;
+        fn update_record(&InterruptionId, &car_scheduler::RecordChanges, Option<f64>, Option<&str>, i64) -> ();
+        fn select_records(&[RecordState], Option<&HomeKey>, &mut dyn FnMut(car_machine::domain::record::RecordRef<'_>) -> bool) -> Vec<Record>;
+    }
     unused! {
         fn update(&self, interruption_id: &str, changes: &Row, at: Option<f64>, event: Option<&str>, flags: i64) -> Py<()>;
         fn correlate(&self, interruption_id: &str, recovery_turn_id: &str, now: f64, options: &Correlate) -> Py<bool>;
@@ -297,6 +316,24 @@ impl car_scheduler::Store for Batch {
 }
 
 impl Store for Batch {
+    fn try_submission_consent(
+        &self,
+        id: &str,
+        body: &mut dyn FnMut(car_engine::Consent) -> Value,
+    ) -> Result<Value, Fault> {
+        self.1.borrow_mut().push(id.into());
+        Ok(body(car_engine::Consent::Busy))
+    }
+
+    fn try_thread_tier(&self, thread: &str) -> Result<Value, Fault> {
+        self.1.borrow_mut().push(thread.into());
+        assert!(self.0 != Break::Store);
+        Err(Fault::database(
+            car_machine::lax::DatabaseCause::BusyOrLocked,
+            std::io::Error::other("busy"),
+        ))
+    }
+
     unused! {
         fn record_gates(&self, interruption_id: &str, gates: &Vector, now: f64) -> Py<()>;
         fn record_would_send(&self, interruption_id: &str, gates: &Vector, now: f64, next_retry_at: f64) -> Py<bool>;
@@ -361,6 +398,13 @@ impl Store for Batch {
 }
 
 impl car_scheduler::Source for Batch {
+    scheduler::faults! {
+        fn try_marker_rows(&str, &str) -> Vec<car_scheduler::MarkerRow>;
+        fn try_queued_rows(&str, &str) -> Vec<car_scheduler::QueueRow>;
+        fn try_queue_row(&str, &str, &str) -> car_scheduler::QueueRow;
+        fn try_later_turns(&str, &Value, Option<&str>, &str) -> Vec<car_scheduler::TurnRow>;
+        fn try_foreign_queued(&str, &str) -> i64;
+    }
     unused! {
         fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
         fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
@@ -450,6 +494,18 @@ fn failed_batches_resume_at_the_current_id_and_never_replay() {
         };
         assert_eq!(answers, expected);
         assert_eq!(calls.borrow().join(" "), order);
+        calls.take();
+        assert!(source.try_projections(&[]).next().is_none());
+        let mut typed = source.try_projections(&ids);
+        assert!(calls.borrow().is_empty());
+        let observed: Vec<_> = typed
+            .by_ref()
+            .map(|answer| answer.err().map(|e| e.class()))
+            .collect();
+        assert!(typed.next().is_none());
+        drop(typed);
+        assert_eq!(observed, expected);
+        assert_eq!(calls.borrow().join(" "), order);
     }
 }
 
@@ -525,7 +581,7 @@ fn admission_retries_a_failed_snapshot_in_scalar_order_and_keeps_the_scalar_erro
         let calls = Rc::new(RefCell::new(Vec::new()));
         let store: Caught<dyn Store> = Caught(Box::new(Batch(fault, calls.clone())));
         engine.store = Box::new(store);
-        assert_eq!(engine.collect(), expected);
+        assert_eq!(engine.collect(), expected.map_err(Into::into));
         assert_eq!(calls.borrow().join(" "), order);
     }
 }

@@ -1,6 +1,6 @@
-//! The host contracts (P6 step 0, seat S6.2; `outputs/plans/v0627-rust/P6-DESIGN.md` 1.2, 1.3, 1.5).
+//! The host contracts.
 //!
-//! `car_core.dll` is the core the C# watcher host `CodexAutoResume.exe` loads (D1 = U2, one process). Between the two
+//! `car_core.dll` is the core the C# watcher host `CodexAutoResume.exe` loads (one process). Between the two
 //! there are exactly the six exports of [`EXPORTS`], made by [`export_core!`](crate::export_core), and nothing else:
 //!
 //! ```c
@@ -14,7 +14,7 @@
 //! ```
 //!
 //! * **The wire.** Every request and every reply is UTF-8 JSON over a pointer and a length, the window's wire format;
-//!   replies are written by car-machine's writer ([`Options::wire`], D5/D12). `car_start`'s reply always carries
+//!   replies are written by car-machine's writer ([`Options::wire`]). `car_start`'s reply always carries
 //!   `"abi": 1` ([`ABI`]); a host given any other number (or none) exits `EXIT_ERROR` (1) with one launcher-log line.
 //! * **One allocator.** Rust allocates each reply as a `Box<[u8]>` and leaks it; `car_free` takes it back with the
 //!   same length. The core keeps the address and length of every reply it handed out, so a second `car_free` of the
@@ -25,23 +25,23 @@
 //!   [`car_next_event`](next_event), which the host's pump pulls.
 //! * **No export sends.** `car_post_action` takes only the closed [`ActionKind`] table (a `popup` call only one of
 //!   [`POPUP_CALLS`]); any other name is answered `{"ok":false,"error":"unknown_action"}`.
-//! * **Panics (D15).** Every export body runs inside `catch_unwind` (car-machine's `caught::catch`, the one catcher). A caught panic is answered
+//! * **Panics.** Every export body runs inside `catch_unwind` (car-machine's `caught::catch`, the one catcher). A caught panic is answered
 //!   `{"ok":false,"error":"panic"}` (`car_start`'s with `"abi": 1` first; `car_stop` returns -1; `car_free` frees nothing more) and counted ([`panics`]).
-//!   The exports stay `extern "C"`, not `"C-unwind"`: a panic that still crosses the boundary is never an exception in C#; it aborts the process, which
-//!   ends with no log line. That residual (`calls::answer`'s lines outside the guard, a `Drop` panicking while unwinding) is accepted for v0.6.27; v0.6.28 reviews abort (D15).
+//!   The exports stay `extern "C"`, not `"C-unwind"`: a panic that still crosses the boundary is never an exception in
+//!   C#; it aborts the process, which ends with no log line. Accepted.
 //! * **A null `out_len`.** The call does nothing and answers NULL: a reply the host cannot measure is a reply it
 //!   cannot free.
 //!
-//! **The core (S6.2b).** The six drive car-watcher's [`Watcher`]: `car_start` starts it (the launcher on a thread of
+//! **The core.** The six drive car-watcher's [`Watcher`]: `car_start` starts it (the launcher on a thread of
 //! its own, the watch loop over App in this process; `{"abi": 1, "ok": true}`); a second `car_start` in one process
 //! is `bad_request`, since one process hosts one watcher. Before a start `car_stop` has nothing to stop and answers 0,
 //! `car_bridge` and every known action answer `{"ok":false,"error":"not_started"}`, and `car_next_event` gives only
 //! what [`queue`] put there; after it, each export is the watcher's own call (`stop`, `bridge` on a deep stack,
 //! `next_event`, `post_action`). A panic caught at an export is also recorded as `App._record_failure` records an
 //! exception once the watcher has a home (the class alone in the log, the detail in `errors.log`). The six
-//! signatures, the tables and the rules above change only by the main session's word (P6-DESIGN 4.1).
+//! signatures, the tables and the rules above must stay in sync.
 //!
-//! **One generic entry (Q3, P7-DESIGN 2.4).** One `CodexAutoResume.exe` serves both editions; what differs is in each
+//! **One generic entry.** One `CodexAutoResume.exe` serves both editions; what differs is in each
 //! edition's `car_core.dll`, and only in the [`Factory`] it hands [`export_core!`](crate::export_core): car-host's own
 //! build is `export_core!(car_watcher::api::null)` (feature `exports`, on by default), and the other edition's host crate
 //! depends on car-host with `default-features = false` and is the same call with its own plug.
@@ -60,7 +60,7 @@ pub use calls::*;
 /// The contract's version, in every `car_start` reply. A host and a core of different versions never run together.
 pub const ABI: i64 = 1;
 
-/// The whole export table of `car_core.dll`, in the order of P6-DESIGN 1.2. The DLL exports these names and no other
+/// The whole export table of `car_core.dll`, in export order. The DLL exports these names and no other
 /// (the export-table test reads the built DLL's PE export directory), and `src/gui/HostCore.cs` imports exactly these.
 pub const EXPORTS: [&str; 6] = [
     "car_start",
@@ -76,17 +76,17 @@ pub const EXPORTS: [&str; 6] = [
 /// with `factory(paths)` the first time a part asks (`edition.plug(paths)`).
 pub type Factory = car_watcher::api::Factory;
 
-/// The closed table of events, Rust to C# (P6-DESIGN 1.5). Every event is `{"kind": <name>, <fields>...}`, its fields
+/// The closed table of events, Rust to C#. Every event is `{"kind": <name>, <fields>...}`, its fields
 /// in [`EventKind::fields`]' order; `ended` is always the last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EventKind {
     /// The surfaces to build: `App._start_tray` building `tray.Tray(...)` (runtime/app.py:612-652), with the catalog's
-    /// locale and the fonts' lacks rule, so the first frame is drawn in that language (DECISIONS.md's addendum). The core
+    /// locale and the fonts' lacks rule, so the first frame is drawn in that language. The core
     /// then waits up to 5 s for `tray_started` (`Tray.start`, ui/tray/icon.py:169-174).
     Surfaces,
     /// `tray.snapshot_from` with `EXTRA` and `blocked` in it, once per tick (`_update_tray`, runtime/app.py:654-669), and
     /// the popup's ready view beside it (car-surface `PopupModel.view`: rows, status, header, row menus), so the host
-    /// computes no row or status (DECISIONS.md, "The popup's model at the host boundary").
+    /// computes no row or status.
     Snapshot,
     /// A new catalog after a language change (`refresh_settings`, runtime/app.py:443-447), with the catalog's locale and
     /// the fonts' lacks rule (`letters`), which the host has no catalog to derive.
@@ -248,7 +248,7 @@ impl Event {
     }
 }
 
-/// The closed table of actions, C# to Rust (P6-DESIGN 1.5, Q2: the actors stay as today). A request is
+/// The closed table of actions, C# to Rust (the actors stay as today). A request is
 /// `{"action": <name>, <fields>...}`; a field left out reads as null.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ActionKind {
@@ -421,7 +421,7 @@ pub enum Refusal {
     UnknownAction,
     /// Nothing is started, so there is nothing to ask.
     NotStarted,
-    /// A panic was caught at the export's boundary (D15).
+    /// A panic was caught at the export's boundary.
     Panic,
 }
 
@@ -476,7 +476,7 @@ pub fn is_live(buffer: *const u8) -> bool {
     state().live.contains_key(&(buffer as usize))
 }
 
-/// Queues one event for `car_next_event`. The empty core queues none; S6.1's watcher is the caller.
+/// Queues one event for `car_next_event`. The empty core queues none; watcher is the caller.
 pub fn queue(event: Event) {
     state().events.push_back(event);
     QUEUED.notify_all();
@@ -504,7 +504,7 @@ fn tripwire(_name: &str) {
     car_watcher::trip::wire(_name);
 }
 
-/// The six exports of [`EXPORTS`] over one edition's [`Factory`]: the generic entry (Q3). car-host's own build is
+/// The six exports of [`EXPORTS`] over one edition's [`Factory`]: the generic entry. car-host's own build is
 /// `export_core!(car_watcher::api::null)`; the other edition's host crate makes the same call with its own plug.
 #[macro_export]
 macro_rules! export_core {
@@ -569,7 +569,7 @@ macro_rules! export_core {
     };
 }
 
-/// The engine join (S6.2b2): the watcher's engine, its backend and the Compatibility Registry, over car-engine and
+/// The engine join: the watcher's engine, its backend and the Compatibility Registry, over car-engine and
 /// car-codex on this machine.
 fn joined() -> Box<dyn FnOnce() -> Box<dyn car_watcher::app::EngineMaker> + Send> {
     Box::new(|| {
@@ -849,7 +849,7 @@ mod tests {
         assert!(!project_root(&named).is_empty(), "the running program's");
     }
 
-    /// The 8.3 spelling of the existing `path` as cmd's `%~sI` gives it (as car-bin's ci83 test asks), or None where the
+    /// The 8.3 spelling of the existing `path` as cmd's `%~sI` gives it, or None where the
     /// volume keeps none, through car-platform's starter in the file's folder; a name with a space or quote is not asked.
     fn short_path(path: &std::path::Path) -> Option<std::path::PathBuf> {
         use car_platform::spawn::{Spawn, Stream::Null, Stream::Piped, SystemStarter};
@@ -865,7 +865,7 @@ mod tests {
     }
 
     /// v0.6.26's `config.PROJECT_ROOT` is found from `Path(__file__).resolve()`: long names for 8.3 ones and the real
-    /// letter case, whatever spelling the program was started by (the class seat ci83 fixed in car-bin's
+    /// letter case, whatever spelling the program was started by (as in car-bin's
     /// `project_root_of`). The host hands its own path as it was started (HostMain.cs's `image`).
     #[test]
     fn the_project_root_is_spelled_as_the_resolved_image_spells_it() {

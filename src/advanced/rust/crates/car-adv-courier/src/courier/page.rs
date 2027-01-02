@@ -1,4 +1,4 @@
-//! `courier/page.py` (seat S7.3b): the loopback API's web view, one small page served at `/` by `api`.
+//! `courier/page.py`: the loopback API's web view, one small page served at `/` by `api`.
 //!
 //! It carries no data and needs no token itself: its script reads the token from the address's fragment and asks
 //! `status.json` and `pending` on this same origin, then writes what they answered as text. Its Content-Security-Policy
@@ -65,7 +65,7 @@ pub fn render(catalog: &Map, locale: &Value) -> Result<Vec<u8>, ()> {
         };
         words.insert(Str::from(name), value);
     }
-    let title = car_machine::pytext::py_str(words.get("title").unwrap_or(&Value::Null));
+    let title = car_machine::scalar::scalar_text(words.get("title").unwrap_or(&Value::Null));
     let script = to_string(&Value::Object(words), &Options::new())
         .map_err(|_| ())?
         .replace('<', "\\u003c")

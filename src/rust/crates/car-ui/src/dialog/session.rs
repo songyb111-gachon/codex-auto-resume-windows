@@ -26,6 +26,8 @@ pub(super) struct State {
     pub visible: bool,
     pub ended: bool,
     pub child: bool,
+    pub dirty: bool,
+    pub close_requested: bool,
     pub bare: bool,
     pub deferred: bool,
 }
@@ -46,6 +48,7 @@ impl State {
             Child => self.child = true,
             Return => self.child = false,
             Close | Accept if self.child => return None,
+            Close if self.dirty => self.close_requested = true,
             _ => {
                 self.ended = true;
                 self.visible = false;
@@ -464,6 +467,19 @@ impl Session {
     pub fn take_call(&self) -> bool {
         self.called.take() && !self.state.get().ended
     }
+    /// A guarded close stays in the same dialog until its page confirms it.
+    pub fn guard_close(&self, dirty: bool) -> bool {
+        let mut state = self.state.take();
+        state.dirty = dirty;
+        let asked = std::mem::take(&mut state.close_requested);
+        self.state.set(state);
+        asked
+    }
+    pub fn discard(&self) {
+        self.guard_close(false);
+        self.send(Action::Return);
+        self.send(Action::Close);
+    }
     pub fn requested(&self) -> bool {
         Review::request(&self.review)
     }
@@ -504,4 +520,16 @@ impl Session {
             _ => false,
         }
     }
+}
+
+#[test]
+fn dashboard_regression_dirty_close_waits_for_confirmation() {
+    let mut state = State {
+        dirty: true,
+        ..Default::default()
+    };
+    assert_eq!(state.apply(Action::Close), None);
+    assert!(state.close_requested && !state.ended);
+    state.dirty = false;
+    assert_eq!(state.apply(Action::Close), Some(Outcome::Cancel));
 }

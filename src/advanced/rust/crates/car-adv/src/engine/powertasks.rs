@@ -1,11 +1,11 @@
 //! The power action after tasks a person picked (`power_after_tasks`, v0.6.20, Discussion #57): its list, and its
-//! answer at P21 (seat S7.2e2, `engine/powertasks.py`).
+//! answer at P21 (`engine/powertasks.py`).
 //!
 //! A person picks conversations whose turn runs now and arms core's own power action for them, once
 //! (control/powertasks.py). Core keeps the arming, the countdown and every condition but one: whether those tasks have
 //! ended as the person chose to count them - one PowerTasks word. The list is `config/advanced/power-tasks.json`: the
 //! core arming's nonce, whether a failed and an interrupted ending count beside a completed one, and each task as its
-//! conversation and the turn that ran when it was armed - ids and booleans (D2). Written whole under its own named
+//! conversation and the turn that ran when it was armed - ids and booleans. Written whole under its own named
 //! lock; a list for another nonce answers nothing core may act on. A task's end is followed as follow.py follows a
 //! delivered message, ids and statuses only; anything that cannot be read is UNKNOWN, on which core waits.
 
@@ -14,12 +14,14 @@ use std::path::Path;
 
 use car_config::Paths;
 use car_machine::domain::ids;
-use car_machine::json::{Map, Value};
+use car_machine::domain::newtypes::ThreadId;
+use car_machine::json::Value;
 use car_machine::vocab_gen::domain_power_vocabulary::PowerTasks;
 use car_machine::vocab_gen::domain_states::{TERMINAL, WAITING};
+use car_policy::plug::{Answer, PowerAnswer, PowerFacts, answers};
 
 use super::supervise::{field, word};
-use crate::capabilities::{Code, Raised, Said, Spoke};
+use crate::capabilities::{Code, Raised, Reply};
 use crate::control::powertasks::list::read;
 use crate::state::sql;
 
@@ -298,7 +300,7 @@ fn end_walk(
         }
         let status = status_of(&thread, &turn).map_err(|_| Unreadable)?;
         // Core gave the task up, so any ending Codex knows is a failure or an interruption. A turn Codex does not know,
-        // or a status it has no word for, says nothing about how the task ended (bug hunt ADVE-1).
+        // or a status it has no word for, says nothing about how the task ended.
         return Ok(match status_end(&status)? {
             UNKNOWN => UNKNOWN,
             INTERRUPTED => INTERRUPTED,
@@ -426,42 +428,41 @@ impl PowerAfterTasks {
     }
 
     /// P21: `{"tasks": PowerTasks word, "threads": the list's conversations}`.
-    pub fn answer(&mut self, facts: &Value) -> Spoke {
+    fn answer(&mut self, facts: &Value) -> Result<PowerAnswer, Raised> {
         let nonce = field(facts, "nonce");
-        let unknown = || {
-            let mut said = Map::new();
-            said.insert("tasks".into(), word(PowerTasks::Unknown.as_str()));
-            said.insert("threads".into(), Value::Array(Vec::new()));
-            Ok(Said::Value(Value::Object(said)))
+        let unknown = PowerAnswer {
+            tasks: answers::PowerTasks::Unknown,
+            threads: Vec::new(),
         };
         let Some(document) = read(&self.paths) else {
-            return unknown();
+            return Ok(unknown);
         };
         if !ids::is_power_nonce(nonce) || *field(&document, "nonce") != *nonce {
-            return unknown();
+            return Ok(unknown);
         }
         let ends: Vec<Value> = self.stand(&document)?.into_iter().map(word).collect();
         let flag = |name: &str| matches!(field(&document, name), Value::Bool(true));
-        let mut said = Map::new();
-        said.insert(
-            "tasks".into(),
-            word(judge(&ends, flag("failed"), flag("interrupted"))),
-        );
+        let judged = judge(&ends, flag("failed"), flag("interrupted"));
         let threads = match field(&document, "tasks") {
             Value::Array(tasks) => tasks
                 .iter()
-                .map(|task| field(task, "thread_id").clone())
+                .filter_map(|task| match field(task, "thread_id") {
+                    Value::Str(id) => Some(ThreadId::new(id.clone())),
+                    _ => None, // a list that was read holds conversation ids alone
+                })
                 .collect(),
             _ => Vec::new(),
         };
-        said.insert("threads".into(), Value::Array(threads));
-        Ok(Said::Value(Value::Object(said)))
+        Ok(PowerAnswer {
+            tasks: answers::PowerTasks::parse(judged).unwrap_or(answers::PowerTasks::Unknown),
+            threads,
+        })
     }
 }
 
 impl Code for PowerAfterTasks {
-    fn power(&mut self, facts: &Value) -> Spoke {
-        self.answer(facts)
+    fn power(&mut self, q: PowerFacts<'_>) -> Reply<PowerAnswer> {
+        self.answer(q.fields).map(Answer::Is)
     }
 }
 

@@ -1,4 +1,4 @@
-//! Seat guardfix (REVIEW-gate2 FIX 3): where `CAR_NO_REAL_SECRETS` / `CAR_NO_REAL_NETWORK` name a file,
+//! Where `CAR_NO_REAL_SECRETS` / `CAR_NO_REAL_NETWORK` name a file,
 //! `credman::Windows` reads, writes and deletes nothing and `winhttp::send` reaches nothing beyond 127.0.0.1; each
 //! refusal is appended to the file. One test in a file of its own: the variables are this process's.
 //!

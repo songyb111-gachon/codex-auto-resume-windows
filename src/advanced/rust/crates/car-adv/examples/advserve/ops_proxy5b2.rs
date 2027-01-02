@@ -1,13 +1,13 @@
-//! advserve's calls of seat proxy5b, the courier's rounds (call `p5b`, the methods `channels.*`, `outbox.*`,
+//! advserve's calls, the courier's rounds (call `p5b`, the methods `channels.*`, `outbox.*`,
 //! `courier.main`): car-adv's `courier::channels` (lines, send, test, drain, pair), `courier::outbox` and
 //! `courier::main` over what the test handed, asked back:
 //!
 //! * its Secrets - the asked backend of ops_proxy5b.rs;
-//! * its opener - seat proxy4b4's asked opener (none handed: refused, nothing reaches the network);
+//! * its opener - the asked opener (none handed: refused, nothing reaches the network);
 //! * its smtplib stand-in (`smtp=`) - asked at the session's level (car-adv's `smtp::replaced`: connect, STARTTLS,
 //!   sign-in, the message, QUIT), the message car-adv flattened; none handed: a wire that connects nowhere;
 //! * `courier.main`'s seams - the runtime its factory makes (a runtime of this proxy's, by its session), the mutex,
-//!   `paused`, `clock`, `sleep`; for `--serve` (seat proxy5b3) the resident's mutex of the test's side, its
+//!   `paused`, `clock`, `sleep`; for `--serve` the resident's mutex of the test's side, its
 //!   `server=` asked (none: car-adv's own on loopback, ops_proxy4b3's `server_factory`) and its `rounds`.
 
 use std::rc::Rc;
@@ -143,9 +143,6 @@ impl smtp::Wire for NoWire {
         _: &str,
     ) -> Result<Box<dyn smtp::Stream>, smtp::Handshake> {
         Ok(stream)
-    }
-    fn local_hostname(&self) -> String {
-        "localhost".into()
     }
 }
 
@@ -381,7 +378,7 @@ struct AskedWorld {
     opener: Arc<dyn Opener>,
     catalogs: car_adv_policy::statement::Catalogs,
     local: car_platform::localclock::Crt,
-    /// `--serve`: whether the test handed `server=` (seat proxy5b3), and its `rounds`.
+    /// `--serve`: whether the test handed `server=`, and its `rounds`.
     server: bool,
     rounds: Option<usize>,
 }

@@ -1,4 +1,4 @@
-//! A scripted plug (review 6, S3): a test double of car-policy's [`Plug`] whose answers come from a script, so that every
+//! A scripted plug: a test double of car-policy's [`Plug`] whose answers come from a script, so that every
 //! path of car-engine a plug other than NULL opens can be traced against the reference (`tests/rustdiff/plugscript.py`).
 //!
 //! The script is one object on the test's side (`enginerun.Script`), and the reference's own Engine is handed a
@@ -9,16 +9,15 @@
 //!
 //! An answer is a JSON value: `null` is DEFER; a word is an [`Alternative`] (one outside the point's set is DEFER, as
 //! `Guarded` holds it); a list is a set of kinds; `raise` is a hook that failed, `panic` a hook that panicked
-//! (D15: `Guarded` catches both, and counts them in `failures`). What this plug does not script: P2 (records), P5's
-//! channel, P8 and P22's errands, P9-P13, P16's route, P21 - they need the advanced plug (S7.2) and answer DEFER; P5,
+//! (`Guarded` catches both, and counts them in `failures`). What this plug does not script: P2 (records), P5's
+//! channel, P8 and P22's errands, P9-P13, P16's route, P21 - they need the advanced plug and answer DEFER; P5,
 //! P2 and P8 are asked and DEFER, which is what NULL does and what the traces then hold equal. P23 (`verify`, v0.6.27
 //! beta) is scripted as the decision points are, and asked only of a script that wants it.
 
+use crate::byvalue::{Values, queued};
 use car_machine::json::{Str, Value};
 use car_machine::pyval::Py;
-use car_policy::plug::{
-    Alternative, Answer, Channel, Edition, Hook, HookFailed, Plug, Point, Unloaded,
-};
+use car_policy::plug::{Alternative, Answer, Channel, Edition, Hook, HookFailed, Point, Unloaded};
 
 /// How a hook asks the script: the hook's name and arguments, the script's answer (or the class that raised).
 pub type Asker = Box<dyn Fn(&str, Vec<Value>) -> Py<Value> + Send + Sync>;
@@ -67,7 +66,7 @@ impl Scripted {
     }
 }
 
-impl Plug for Scripted {
+impl Values for Scripted {
     fn edition(&self) -> Edition {
         Edition::Standard
     }
@@ -87,7 +86,7 @@ impl Plug for Scripted {
     }
 
     fn sender(&self, record: &Value) -> Hook<Box<dyn Channel>> {
-        // A channel needs the advanced plug (S7.2); the question is asked, and written down, and answered DEFER.
+        // A channel needs the advanced plug; the question is asked, and written down, and answered DEFER.
         self.call("sender", vec![record.clone()])?;
         Ok(Answer::Defer)
     }
@@ -111,7 +110,7 @@ impl Plug for Scripted {
 
     fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
         Ok(match self.word("unloaded", vec![record.clone()])? {
-            Answer::Is(word) => Answer::Is(Unloaded::Queued(word)),
+            Answer::Is(word) => queued(word),
             Answer::Defer => Answer::Defer,
         })
     }
@@ -129,7 +128,7 @@ impl Plug for Scripted {
     }
 
     fn records(&self, _view: &dyn car_policy::plug::View) -> Hook<Vec<Value>> {
-        // P2 (seat S7.2a2): the records the script hands over, each carried out by core.
+        // P2: the records the script hands over, each carried out by core.
         Ok(self
             .call("records", Vec::new())?
             .into_array()
@@ -143,7 +142,7 @@ impl Plug for Scripted {
         now: f64,
         carried: &[Point],
     ) -> Hook<Alternative> {
-        // P11 (seat S7.2a2): HOLD, a raise or DEFER, the points carried as sorted words.
+        // P11: HOLD, a raise or DEFER, the points carried as sorted words.
         let mut words: Vec<&str> = carried.iter().map(|point| point.as_str()).collect();
         words.sort_unstable();
         self.word(

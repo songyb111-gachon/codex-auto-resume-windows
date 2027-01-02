@@ -108,9 +108,9 @@ def window(where: tuple, test: str, action: str, file: str, there: str, then: st
 WINDOWS = {
     # Every answer of the core's, kept: what a list of what was read would do that never forgets.
     "dash-block": window(DASHBOARD, "repeat_dashboard", "changed", "car-window/src/data.rs",
-                         "                    self.apply(map, now);\n",
+                         "                    self.apply(map, now, tail);\n",
                          "                    if !(%s) {\n                        std::mem::forget(map.clone());\n                    }\n"
-                         "                    self.apply(map, now);\n", r"KEPT blocks grew by"),
+                         "                    self.apply(map, now, tail);\n", r"KEPT blocks grew by"),
     # A dialog's window and all that is drawn in it.
     "dash-dialog": window(DASHBOARD, "repeat_dashboard", "dialogs", "car-window/src/app/dialogs.rs",
                           "        drop(kind);\n", "        if %s {\n            drop(kind);\n        } else {\n            std::mem::forget(kind);\n        }\n",

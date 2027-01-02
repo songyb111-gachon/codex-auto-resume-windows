@@ -1,4 +1,4 @@
-"""The baseline's tools (RUSTIFY-DESIGN 3.3 and 5, seat R0): the Python side of `car-harness bench`, the stage-4 scripts and
+"""The baseline's tools: the Python side of `car-harness bench`, the scripts and
 the rules they stand on, held by tests that need no baseline and no quiet PC.
 
 * the statistics - one nearest-rank rule in Python (`bench_reference`, `baseline_common`) and in Rust (`car-harness bench
@@ -334,10 +334,9 @@ class CommandLineTests(Scratch):
         original = reference.command
         reference.command = lambda script, *arguments, paths, which=None: asked.append((script, arguments)) or ["py", script]
         self.addCleanup(setattr, reference, "command", original)
-        import released
-        package = released.package
-        released.package = lambda tag: Path("C:/tag-src")
-        self.addCleanup(setattr, released, "package", package)
+        package = reference.raw
+        reference.raw = lambda tag: Path("C:/tag-src")
+        self.addCleanup(setattr, reference, "raw", package)
         commands, source = baseline_cli.python_commands(self.base, "v0.6.26")
         self.assertEqual(set(commands), {"bridge", "mcp", "boot"})
         self.assertEqual(len(asked), 3, "each of the three starts is built by reference.command (refguard's boot)")
@@ -387,7 +386,7 @@ class SafetyTests(Scratch):
         self.assertEqual(environment["X"], "1")
 
     def test_no_program_of_ours_can_reach_this_pcs_registry_toast_or_desktop_pipe(self):
-        # Seat corefix: a stub core wrote the real HKCU protocol handler once; every program these tools start carries the
+        # A stub core wrote the real HKCU protocol handler once; every program these tools start carries the
         # guards, over folders of the scratch tree.
         guards = baseline_common.guards(self.base)
         self.assertEqual(set(guards), {"CAR_NO_REAL_REGISTRY", "CAR_NO_REAL_TOAST", "CAR_NO_REAL_IPC", "CAR_NO_REAL_ENGINE",

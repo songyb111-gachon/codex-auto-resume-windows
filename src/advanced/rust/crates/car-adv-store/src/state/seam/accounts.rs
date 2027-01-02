@@ -1,13 +1,13 @@
 //! What the saved accounts (`profiles.py`) read of `codex/authfile.py`, `codex/account.py` and `codex/swap.py` and of
-//! Windows (S7.1a's seam, filled by seat S7.2b).
+//! Windows.
 //!
 //! The pure halves are written here as the tag has them - `authfile.check`, `authfile.confined`, the plain part of
 //! `authfile.own_folder` and `authfile.write_atomic`, `account.mask` - and `codex::authfile` builds on them. What
 //! needs Windows or the switch is the [`Host`] a caller hands in: the seal and its opening (DPAPI for the current
 //! user), the saved accounts' lock, the folder's private access list, `authfile.sweep` and `swap.unwind`. `Windows`
-//! is the product's own (S7.2b): `win::dpapi`, car-platform's named mutex `account-switch:<folder>`, the private
+//! is the product's own: `win::dpapi`, car-platform's named mutex `account-switch:<folder>`, the private
 //! access list, `codex::authfile::sweep` and `codex::swap::unwind` over the live world; `live_profiles` the saved
-//! accounts of one product home with it. The diffs hand a stand-in seal instead (S7.1a's, never a real blob).
+//! accounts of one product home with it. The diffs hand a stand-in seal instead (never a real blob).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ pub const HIDDEN: &str = "\u{2022}\u{2022}\u{2022}";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure(pub String);
 
-/// What the saved accounts need of other seats and of Windows.
+/// What the saved accounts need of other modules and of Windows.
 pub trait Host: Send + Sync {
     /// DPAPI `protect` for the current user.
     fn seal(&self, data: &[u8]) -> Result<Vec<u8>, Failure>;
@@ -66,7 +66,7 @@ pub const RECURSION: &str = "maximum recursion depth exceeded";
 /// `directory.resolve()` and `directory.parent.resolve()` are `os.path.realpath`, non-strict (car-platform's, the one
 /// car-config resolves with): what exists comes back as Windows spells it - an 8.3 name long, as a GitHub runner's
 /// TEMP (RUNNER~1) is - and a tail that does not exist is kept as written; an OSError of either is the reference's
-/// False. Seat ci83: std's canonicalize, with `absolute` where it failed, left a missing folder under an 8.3 parent in
+/// False. Std's canonicalize, with `absolute` where it failed, left a missing folder under an 8.3 parent in
 /// its short spelling against a parent resolved long, and said False where the tag says True.
 pub fn confined(directory: &Path) -> bool {
     let text = directory.to_string_lossy();
@@ -147,7 +147,7 @@ pub fn mask(email: &Value) -> Option<Str> {
     Str::from_code_points(render(&local, &domain, Reveal::MASK))
 }
 
-/// Seat acctmask (#74): the whole address, white space around it gone, where [`mask`] would show one - what Show full
+/// #74: the whole address, white space around it gone, where [`mask`] would show one - what Show full
 /// email addresses puts in the Dashboard; None where `mask` gives None.
 pub fn address(email: &Value) -> Option<Str> {
     let (mut local, domain) = parts(email)?;
@@ -167,7 +167,7 @@ fn parts(email: &Value) -> Option<(Vec<u32>, Vec<u32>)> {
     if points.iter().filter(|point| **point == at).count() != 1 {
         return None;
     }
-    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::pytext::is_space);
+    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::chars::is_space);
     let start = points
         .iter()
         .position(|point| !space(point))
@@ -250,7 +250,7 @@ fn first_label(domain: &[u32]) -> usize {
         .map_or(0, <[u32]>::len)
 }
 
-/// Seat acctmask (issue #74, the maintainer's rule of 2026-12-08): every address's mask among the others shown beside it -
+/// #74: every address's mask among the others shown beside it -
 /// the saved accounts, and the account in use - so that two different addresses never read the same. Entry by entry
 /// the answer is [`mask`]'s wherever no other address reads like it: a list with no collision shows exactly v0.6.26's.
 ///

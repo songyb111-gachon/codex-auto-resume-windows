@@ -180,6 +180,7 @@ impl Own {
     /// What stood over it is answered: the keyboard is where it was before.
     pub fn regain(&self, clock: &Clock) {
         if self.session.with_window(|w| w.enabled() && w.foreground()) == Some(true) {
+            self.session.with_window(|w| w.focus());
             self.session.with_dialog(|d| {
                 if let Some(id) = d.focus {
                     d.focus(clock, id, By::Keyboard)

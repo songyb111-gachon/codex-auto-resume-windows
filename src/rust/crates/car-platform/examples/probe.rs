@@ -554,13 +554,13 @@ fn handle(request: &Json) -> Result<Json, String> {
             Path::new(text(request, "home")),
             request["silent"].as_bool().unwrap_or(false)
         )),
-        // Seat covinst: the kept uninstaller's removal, and PowerShell's path by this process's SystemRoot / windir.
+        // The kept uninstaller's removal, and PowerShell's path by this process's SystemRoot / windir.
         "remove_kept" => json!(addremove::remove_kept(Path::new(text(request, "home")))),
         "kept_present" => json!(addremove::kept_uninstaller_present(Path::new(text(
             request, "home"
         )))),
         "powershell_path" => json!(addremove::powershell().to_string_lossy()),
-        // Seat covinst: one window asked to come forward (`ask`), and the whole hand-over (`hand_over`), which the
+        // One window asked to come forward (`ask`), and the whole hand-over (`hand_over`), which the
         // launch guard refuses where CAR_NO_REAL_LAUNCH is set.
         "handover_ask" => json!(handover::ask(
             request["window"].as_i64().unwrap_or(0) as isize,
@@ -572,7 +572,7 @@ fn handle(request: &Json) -> Result<Json, String> {
             optional(request, "page"),
             optional(request, "row")
         )),
-        // Seat covinst: (name, domain, kind) Windows gives for an identifier, or null.
+        // (name, domain, kind) Windows gives for an identifier, or null.
         "acl_account" => json!(acl::account(text(request, "sid"))),
         "display_name" => json!(display_name_line(request)?),
         "registry" => registry_scenario(request),
@@ -774,7 +774,7 @@ fn handle(request: &Json) -> Result<Json, String> {
                 "flags": car_platform::spawn::last_started_flags(),
             })
         }
-        // Seat spawnfix2: one listed start as a request names it, with this process's own working folder and
+        // One listed start as a request names it, with this process's own working folder and
         // environment set for it first (and put back after) - what Windows finds, and what the child said or Windows'
         // refusal.
         "listed" => listed_start(request)?,
@@ -819,7 +819,7 @@ fn handle(request: &Json) -> Result<Json, String> {
             images
         })),
         "kept_mutex_squatted" => {
-            // Seat R2 (tests/rustdiff/diffs_r2.py): a mutex this probe makes first with a Low label (what a squatter
+            // For tests/rustdiff/diffs_r2.py: a mutex this probe makes first with a Low label (what a squatter
             // leaves), then taken through `sync::KeptMutex`. The squatter stays open.
             let name = text(request, "name");
             let sddl: Vec<u16> = "S:(ML;;NW;;;LW)".encode_utf16().chain([0]).collect();
@@ -1023,7 +1023,7 @@ fn hold(request: &Json) -> Result<Json, String> {
 /// `json.dumps(addremove.display_name(path))`.
 fn display_name_line(request: &Json) -> Result<String, String> {
     let name = addremove::display_name(Path::new(text(request, "path")))
-        .map_err(|class| class.to_string())?;
+        .map_err(|why| why.class().to_owned())?;
     car_machine::json::to_string(
         &car_machine::json::Value::Str(name),
         &car_machine::json::Options::new(),

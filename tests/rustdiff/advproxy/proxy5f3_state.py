@@ -1,4 +1,4 @@
-"""Seat proxy5f3: the state methods a test replaces on the class with a function of its own (`patch.object(type(
+"""The state methods a test replaces on the class with a function of its own (`patch.object(type(
 runtime.state), "claim_steer", lambda state, steer_id: False)`), named in each request (pipe.py `with_replaced`) so
 car-adv asks the test's function where it calls that method while the request runs (advserve ops_proxy5f3.rs
 `Replaced`; answered by proxy5f3_steer.py's `patched` seam). Nothing of the proxy is imported at load: pipe.py loads
@@ -10,7 +10,7 @@ import sys
 
 # The state methods car-adv asks a test's class-level replacement of (car-adv engine/steer.rs), each a class attribute
 # `_proxy5f3_<name>` of runtime.StateProxy (runtime.py).
-# Integration 15 part 2: `record_moved` too (proxy5f3's note: test_advanced_reset_message's last test replaces it with a
+# `record_moved` too (test_advanced_reset_message's last test replaces it with a
 # plain function that raises StateError, which car-adv's runtime/moved.rs asks in its own write's place).
 REPLACEABLE = ("claim_steer", "record_moved")
 # The same methods replaced on the runtime's state itself (`patch.object(runtime.state, "record_moved", function)`),

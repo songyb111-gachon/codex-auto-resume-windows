@@ -113,6 +113,7 @@ impl Controls {
                 None,
             )
             .unwrap();
+        let clock = title == "queue.hour";
         let title = c.w(title);
         d.tree.add(
             r,
@@ -124,7 +125,8 @@ impl Controls {
             1 => 220.,
             _ => 120.,
         };
-        self.combos.push(dropdown::add(
+        self.combos.push(dropdown::add_field(
+            clock,
             &mut d.tree,
             r,
             m,
@@ -244,10 +246,8 @@ impl Controls {
             m,
             c,
             "queue.hour",
-            (0..24)
-                .map(|h| (h.to_string(), format!("{h:02}:00")))
-                .collect(),
-            &b.hour.to_string(),
+            crate::editor::time::choices(b.minute_of_day()),
+            &b.minute_of_day().to_string(),
         );
         self.combo(
             d,
@@ -353,7 +353,10 @@ impl Controls {
             match i {
                 0 if b.id.is_none() => value.clone_into(&mut b.thread),
                 1 => value.clone_into(&mut b.trigger),
-                2 => b.hour = value.parse().unwrap_or(9),
+                2 => {
+                    let n = value.parse::<i32>().unwrap_or(9 * 60);
+                    (b.hour, b.minute) = (n / 60, n % 60);
+                }
                 3 => b.times = value.parse().unwrap_or(1),
                 4 => b.depends = value == "yes",
                 _ => {}

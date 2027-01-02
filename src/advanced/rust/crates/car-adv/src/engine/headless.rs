@@ -1,20 +1,21 @@
-//! `headless_run`'s code (seat S7.2e1; `engine/headless.py`): a conversation nothing holds is run here while Codex is
+//! `headless_run`'s code (`engine/headless.py`): a conversation nothing holds is run here while Codex is
 //! closed (P16), and the bookkeeping every run kind shares at P8 (`follow_up`: headless_run, compact_continue,
 //! model_fallback).
 //!
-//! The route is S7.2c's `codex::headless::HeadlessRun`, handed to core as a [`SharedRoute`]. The seams are the
+//! The route is `codex::headless::HeadlessRun`, handed to core as a [`SharedRoute`]. The seams are the
 //! tests' (the reference's keywords): [`RunWorld`] opens the sessions, follows the one run ([`Follows`]), looks at the
 //! app and reads the latest turns ([`TurnsReader`]). `make(paths)` gives the world a code made from `paths` alone has
-//! (no session of Codex's until the entry points hand one: S7.3d); `make_with` takes a test's or an entry point's own.
+//! (no session of Codex's until the entry points hand one); `make_with` takes a test's or an entry point's own.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Str, Value};
-use car_policy::plug::{HookFailed, Route, View};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{Answer, Errand, HookFailed, Route, UnloadedQuestion, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::headless::{AppLook, Ended, Follower, HeadlessRun, Opener, Shown};
 use crate::codex::turns::Turn;
 use crate::state::scoped::Scoped;
@@ -181,7 +182,7 @@ impl SharedRoute {
 }
 
 impl Route for SharedRoute {
-    /// Core has entered its launch guard before it calls this (S7.2a2's `routes.rs`), so the route is handed none.
+    /// Core has entered its launch guard before it calls this (`routes.rs`), so the route is handed none.
     fn resume(
         &self,
         thread_id: &str,
@@ -238,7 +239,7 @@ impl HeadlessRunCode {
         }
     }
 
-    fn follow(&mut self) -> Spoke {
+    fn follow(&mut self) -> Reply<Box<dyn Errand>> {
         let routes: Vec<SharedRoute> = self.routes.values().cloned().collect();
         follow_up(
             self.binding.as_ref(),
@@ -247,7 +248,7 @@ impl HeadlessRunCode {
             &routes,
             None,
         );
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 
@@ -258,18 +259,19 @@ impl Code for HeadlessRunCode {
     }
 
     /// P16: the route, for a record asked with no app and no holder, of a kind this runs, while no run is live.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let (key, valid) = interruption_key(record);
         if !unheld(record) || !valid {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if is_text(field(record, "category"), TERMINAL_INVALID)
             || self.world.follows.live().is_some()
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let hours = binding
             .with(|scoped| {
@@ -290,16 +292,16 @@ impl Code for HeadlessRunCode {
         self.world.made(&route);
         let shared = SharedRoute::new(route);
         self.routes = BTreeMap::from([(key_text(&key), shared.clone())]);
-        Ok(Said::Route(Box::new(shared)))
+        Ok(Answer::Is(Unloaded::Route(Box::new(shared))))
     }
 
     /// P8: the bookkeeping every run kind shares (`follow_up`).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.follow()
     }
 
     /// Turned off or watched, the same bookkeeping (`tend = tick`).
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.follow())
     }
 }

@@ -6,8 +6,14 @@
 
 use std::fmt::Write as _;
 
-/// `repr(x)`: the shortest digits that read back as `x`, as Python writes them.
-pub fn repr(x: f64) -> String {
+use crate::BrandError;
+
+pub use shortest_decimal as repr;
+pub use six_significant_digits as g;
+pub use truncated_decimal as d;
+
+/// The shortest decimal that reads back as `x`, with ties to even and the established exponent spelling.
+pub fn shortest_decimal(x: f64) -> String {
     if x.is_nan() {
         return "nan".to_owned();
     }
@@ -81,8 +87,8 @@ fn split_scientific(text: &str) -> (bool, String, i32) {
     )
 }
 
-/// `"%g" % x`: six significant digits, trailing zeros dropped, an exponent below 1e-4 and from 1e6.
-pub fn g(x: f64) -> String {
+/// Six significant digits, trailing zeros dropped, an exponent below 1e-4 and from 1e6.
+pub fn six_significant_digits(x: f64) -> String {
     if x.is_nan() {
         return "nan".to_owned();
     }
@@ -137,13 +143,59 @@ pub fn round_int(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
-/// `"%d" % x`: the int `int(x)` writes.
-pub fn d(x: f64) -> String {
+/// Fixed decimal text with the fractional part dropped and either zero written as `0`.
+pub fn truncated_decimal(x: f64) -> String {
     let whole = x.trunc();
     if whole == 0.0 {
         "0".to_owned()
     } else {
         format!("{whole:.0}")
+    }
+}
+
+/// Convert a finite number toward zero, saturating at the integer bounds.
+pub fn truncate_integer(value: f64) -> Result<i64, BrandError> {
+    finite_for_integer(value).map(|value| value.trunc() as i64)
+}
+
+/// Convert a finite number toward negative infinity, saturating at the integer bounds.
+pub fn floor_integer(value: f64) -> Result<i64, BrandError> {
+    finite_for_integer(value).map(floor)
+}
+
+fn finite_for_integer(value: f64) -> Result<f64, BrandError> {
+    if value.is_finite() {
+        Ok(value)
+    } else if value.is_nan() {
+        Err(BrandError::NotANumber)
+    } else {
+        Err(BrandError::InfiniteInteger)
+    }
+}
+
+/// A divisor that excludes both signed zeros and retains the bits of every other input.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NonzeroDivisor(f64);
+
+impl NonzeroDivisor {
+    pub fn new(value: f64) -> Result<Self, BrandError> {
+        if value == 0.0 {
+            Err(BrandError::ZeroDivisor)
+        } else {
+            Ok(Self(value))
+        }
+    }
+
+    pub fn get(self) -> f64 {
+        self.0
+    }
+
+    pub fn remainder_of(self, dividend: f64) -> f64 {
+        rem(dividend, self.0)
+    }
+
+    pub fn floor_quotient_of(self, dividend: f64) -> f64 {
+        floordiv(dividend, self.0)
     }
 }
 
@@ -292,9 +344,9 @@ fn dl_fast_sum(a: f64, b: f64) -> (f64, f64) {
 // math.erfc: Rust's std has none, and CPython calls the C library's, so this one calls the same function: one extern
 // declaration, held to the tag by the diff over elevation_colour and shadow_alpha.
 //
-// Seat erfc: the import is named, not left to the linker. CPython's python314.dll imports erfc from the C runtime's
+// The import is named, not left to the linker. CPython's python314.dll imports erfc from the C runtime's
 // API set api-ms-win-crt-math-l1-1-0.dll, which Windows resolves to ucrtbase.dll. The shipped programs link the C
-// runtime statically (+crt-static, seat crtfix), and the static libucrt's erfc is another build of the function: it
+// runtime statically (+crt-static), and the static libucrt's erfc is another build of the function: it
 // differs by one ulp on about one input in nine (shadow_alpha's (4, 4, 14, shadow_dark, 0.55) at 2 px from the left
 // edge came out 0.10762563303457683 against the tag's ...681). `raw-dylib` makes the program import erfc from the same
 // API set as CPython whatever the CRT linkage, so the bits are ucrtbase's by construction; the API set is one of the
@@ -351,7 +403,7 @@ mod tests {
         assert_eq!(hypot(3.0, 4.0), 5.0);
     }
 
-    /// Seat erfc: math.erfc's exact bits from the reference (v0.6.26's bundled CPython 3.14.10, math.erfc through
+    /// math.erfc's exact bits from the reference (v0.6.26's bundled CPython 3.14.10, math.erfc through
     /// ucrtbase.dll). Every input but the first three (the case, 0 and 27, a subnormal answer) is one where the static libucrt's erfc, which a +crt-static
     /// build links when the import is not named, answers one ulp away; the first is shadow_alpha's
     /// (4, 4, 14, shadow_dark, 0.55) at 2 px from the left edge. The test build is linked +crt-static as the shipped

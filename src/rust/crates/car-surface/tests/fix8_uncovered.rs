@@ -1,4 +1,4 @@
-//! fix8 (REVIEW-surface.md N4): the four functions no S6.0 diff fed - the launch error's class, the presence
+//! Four functions missing from the original diffs - the launch error's class, the presence
 //! snapshot's pass-through, the card's slide and `notify::shown` - each against what the reference's line says.
 
 use car_machine::json::{Map, Value};

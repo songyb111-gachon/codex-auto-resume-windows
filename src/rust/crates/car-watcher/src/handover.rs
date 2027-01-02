@@ -33,6 +33,10 @@ pub fn prepare(
     reader: Reader,
 ) -> bool {
     let state = std::path::PathBuf::from(&paths.state_dir);
+    // What cannot be settled now is still seen as in flight by the check below: it alone refuses.
+    if reader != Reader::Stops {
+        let _ = plug.held().before_handover();
+    }
     let inspect = || match reader {
         Reader::Stops => Ok(Outgoing::Idle),
         _ => outgoing(&state, &crate::app::Probe, reader == Reader::Older),

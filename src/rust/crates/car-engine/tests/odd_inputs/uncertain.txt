@@ -1,0 +1,3856 @@
+
+== within the delivery window
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "submitting", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0},Some(1790000000.0),None)
+    LOG Some("thread") submitting "awaiting_delivery_receipt"
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "submitting", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0},Some(1790000000.0),None)
+    LOG Some("thread") submitting "awaiting_delivery_receipt"
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty | #5 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #6 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #7 false | #8 list listed map
+row.marker: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #10 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge surrogate listed | #12 word
+row.submitted_at: = missing null false 0 -0.0 empty list map | #13 true 7 -2 1.5 later nan inf huge | #14 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #15 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #14 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+get(<KEY> 
+@10 1
+UPDATE(<KEY> 
+@14 1
+get(<KEY> 
+@20 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> odd
+@10 1
+UPDATE(<KEY> odd
+@14 1
+get(<KEY> odd
+@20 1
+UPDATE(<KEY> odd
+
+#3
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@11 1
+LOG <Some("thread")> None
+@16 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@21 1
+LOG <Some("thread")> None
+
+#4
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@11 1
+LOG Some(<"thread"> <it>
+@16 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@21 1
+LOG Some(<"thread"> <it>
+
+#5
+@6 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@11 1
+LOG Some(<"thread"> <it>
+@16 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@21 1
+LOG Some(<"thread"> <it>
+
+#6
+@0 1
+Ok(<true> false
+@6 7
+@15 7
+
+#7
+@0 1
+Ok(<true> <it>
+@6 7
+@15 7
+
+#8
+@0 1
+<Ok(true> Err("TypeError"
+@6 7
+@15 7
+
+#9
+@6 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@16 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#10
+@6 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@16 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#11
+@7 5
+LOG Some("thread") reconciliation_unavailable null
+@17 5
+LOG Some("thread") reconciliation_unavailable null
+
+#12
+@7 0
+queue_row(thread,odd,[marker])
+@17 0
+queue_row(thread,odd,[marker])
+
+#13
+@10 2
+entered_before(KEY,submission_unknown)
+@13 0
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "no_receipt_do_not_resend"})
+clock
+@20 2
+entered_before(KEY,submission_unknown)
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#14
+@8 4
+LOG Some("thread") reconciliation_unavailable null
+@18 4
+LOG Some("thread") reconciliation_unavailable null
+
+#15
+@7 5
+thread_enabled(thread)
+settings()
+LOG Some("thread") reconciliation_unavailable null
+@17 5
+thread_enabled(thread)
+settings()
+
+== past the delivery window
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "no_receipt_do_not_resend"})
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+row.interruption_id: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.thread_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #8 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #9 false | #10 list listed map
+row.marker: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null false 0 -0.0 empty list map | #13 true 7 -2 1.5 later nan inf huge surrogate listed | #14 word
+row.submitted_at: #15 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge | #16 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #17 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #16 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+get(<KEY> 
+@10 1
+entered_before(<KEY> 
+@12 1
+UPDATE(<KEY> 
+@14 1
+ad", "interruption_id": <"KEY"> null
+@17 1
+get(<KEY> 
+@23 1
+entered_before(<KEY> 
+@25 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> 
+@10 1
+entered_before(<KEY> 
+@12 1
+UPDATE(<KEY> 
+@14 1
+ad", "interruption_id": <"KEY"> <it>
+@17 1
+get(<KEY> 
+@23 1
+entered_before(<KEY> 
+@25 1
+UPDATE(<KEY>
+
+#3
+@4 1
+get(<KEY> odd
+@10 1
+entered_before(<KEY> odd
+@12 1
+UPDATE(<KEY> odd
+@14 1
+ad", "interruption_id": <"KEY"> <it>
+@17 1
+get(<KEY> odd
+@23 1
+entered_before(<KEY> odd
+@25 1
+UPDATE(<KEY> odd
+
+#4
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@13 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+@19 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@26 1
+LOG <Some("thread")> None
+
+#5
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@13 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+@19 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@26 1
+LOG <Some("thread")> None
+
+#6
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@13 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+@19 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@26 1
+LOG Some(<"thread"> <it>
+
+#7
+@6 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@13 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+@19 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@26 1
+LOG Some(<"thread"> <it>
+
+#8
+@0 1
+Ok(<true> false
+@6 10
+@18 9
+
+#9
+@0 1
+Ok(<true> <it>
+@6 10
+@18 9
+
+#10
+@0 1
+<Ok(true> Err("TypeError"
+@6 10
+@18 9
+
+#11
+@6 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@19 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#12
+@6 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@19 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#13
+@7 8
+LOG Some("thread") reconciliation_unavailable null
+@20 7
+LOG Some("thread") reconciliation_unavailable null
+
+#14
+@7 0
+queue_row(thread,odd,[marker])
+@20 0
+queue_row(thread,odd,[marker])
+
+#15
+@10 5
+UPDATE(KEY,{"state": "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0},Some(1790000000.0),None)
+LOG Some("thread") queued "awaiting_delivery_receipt"
+@23 4
+UPDATE(KEY,{"state": "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0},Some(1790000000.0),None)
+LOG Some("thread") queued "awaiting_delivery_receipt"
+
+#16
+@8 7
+LOG Some("thread") reconciliation_unavailable null
+@21 6
+LOG Some("thread") reconciliation_unavailable null
+
+#17
+@7 8
+thread_enabled(thread)
+settings()
+LOG Some("thread") reconciliation_unavailable null
+@20 7
+thread_enabled(thread)
+settings()
+
+== with an item no longer listed
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queue_row(thread,queue,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "no_receipt_do_not_resend"})
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queue_row(thread,queue,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+row.interruption_id: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.thread_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #8 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #9 false | #10 list listed map
+row.marker: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: #13 missing null false 0 -0.0 empty list map | #14 true 7 -2 1.5 later nan inf huge surrogate listed | #15 word
+row.submitted_at: #16 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge | #17 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #18 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #19 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #17 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+get(<KEY> 
+@11 1
+entered_before(<KEY> 
+@13 1
+UPDATE(<KEY> 
+@15 1
+ad", "interruption_id": <"KEY"> null
+@18 1
+get(<KEY> 
+@25 1
+entered_before(<KEY> 
+@27 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> 
+@11 1
+entered_before(<KEY> 
+@13 1
+UPDATE(<KEY> 
+@15 1
+ad", "interruption_id": <"KEY"> <it>
+@18 1
+get(<KEY> 
+@25 1
+entered_before(<KEY> 
+@27 1
+UPDATE(<KEY>
+
+#3
+@4 1
+get(<KEY> odd
+@11 1
+entered_before(<KEY> odd
+@13 1
+UPDATE(<KEY> odd
+@15 1
+ad", "interruption_id": <"KEY"> <it>
+@18 1
+get(<KEY> odd
+@25 1
+entered_before(<KEY> odd
+@27 1
+UPDATE(<KEY> odd
+
+#4
+@6 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@14 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+@20 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@28 1
+LOG <Some("thread")> None
+
+#5
+@6 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@14 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+@20 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@28 1
+LOG <Some("thread")> None
+
+#6
+@6 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@14 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+@20 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@28 1
+LOG Some(<"thread"> <it>
+
+#7
+@6 3
+marker_rows(<thread> odd
+queue_row(<thread> odd
+queued_rows(<thread> odd
+@14 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+@20 3
+marker_rows(<thread> odd
+queue_row(<thread> odd
+queued_rows(<thread> odd
+@28 1
+LOG Some(<"thread"> <it>
+
+#8
+@0 1
+Ok(<true> false
+@6 11
+@19 10
+
+#9
+@0 1
+Ok(<true> <it>
+@6 11
+@19 10
+
+#10
+@0 1
+<Ok(true> Err("TypeError"
+@6 11
+@19 10
+
+#11
+@6 3
+marker_rows(thread,<[marker]> 
+queue_row(thread,queue,<[marker]> 
+queued_rows(thread,<[marker]> 
+@20 3
+marker_rows(thread,<[marker]> 
+queue_row(thread,queue,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#12
+@6 3
+marker_rows(thread,<[marker]> odd
+queue_row(thread,queue,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@20 3
+marker_rows(thread,<[marker]> odd
+queue_row(thread,queue,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#13
+@7 1
+@21 1
+
+#14
+@7 9
+LOG Some("thread") reconciliation_unavailable null
+@21 8
+LOG Some("thread") reconciliation_unavailable null
+
+#15
+@7 1
+queue_row(thread,<queue> odd
+@21 1
+queue_row(thread,<queue> odd
+
+#16
+@11 5
+UPDATE(KEY,{"state": "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0},Some(1790000000.0),None)
+LOG Some("thread") queued "awaiting_delivery_receipt"
+@25 4
+UPDATE(KEY,{"state": "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0},Some(1790000000.0),None)
+LOG Some("thread") queued "awaiting_delivery_receipt"
+
+#17
+@9 7
+LOG Some("thread") reconciliation_unavailable null
+@23 6
+LOG Some("thread") reconciliation_unavailable null
+
+#18
+@8 8
+LOG Some("thread") reconciliation_unavailable null
+@22 7
+LOG Some("thread") reconciliation_unavailable null
+
+#19
+@7 9
+thread_enabled(thread)
+settings()
+LOG Some("thread") reconciliation_unavailable null
+@21 8
+thread_enabled(thread)
+settings()
+
+== whose item a person took over
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queue_row(thread,queue,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") handed_over "queued_item_edited"
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queue_row(thread,queue,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") handed_over "queued_item_edited"
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty | #5 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #6 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #7 false | #8 list listed map
+row.marker: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #10 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: #11 missing null false 0 -0.0 empty list map | #12 true 7 -2 1.5 later nan inf huge surrogate listed | #13 word
+row.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #14 missing | #15 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #15 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: = missing null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later nan inf huge word surrogate listed
+history: #16 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+get(<KEY> 
+@10 1
+UPDATE(<KEY> 
+@14 1
+get(<KEY> 
+@20 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> odd
+@10 1
+UPDATE(<KEY> odd
+@14 1
+get(<KEY> odd
+@20 1
+UPDATE(<KEY> odd
+
+#3
+@6 2
+marker_rows(<thread> 
+queue_row(<thread> 
+@11 1
+LOG <Some("thread")> None
+@16 2
+marker_rows(<thread> 
+queue_row(<thread> 
+@21 1
+LOG <Some("thread")> None
+
+#4
+@6 2
+marker_rows(<thread> 
+queue_row(<thread> 
+@11 1
+LOG Some(<"thread"> <it>
+@16 2
+marker_rows(<thread> 
+queue_row(<thread> 
+@21 1
+LOG Some(<"thread"> <it>
+
+#5
+@6 2
+marker_rows(<thread> odd
+queue_row(<thread> odd
+@11 1
+LOG Some(<"thread"> <it>
+@16 2
+marker_rows(<thread> odd
+queue_row(<thread> odd
+@21 1
+LOG Some(<"thread"> <it>
+
+#6
+@0 1
+Ok(<true> false
+@6 7
+@15 7
+
+#7
+@0 1
+Ok(<true> <it>
+@6 7
+@15 7
+
+#8
+@0 1
+<Ok(true> Err("TypeError"
+@6 7
+@15 7
+
+#9
+@6 2
+marker_rows(thread,<[marker]> 
+queue_row(thread,queue,<[marker]> 
+@16 2
+marker_rows(thread,<[marker]> 
+queue_row(thread,queue,<[marker]>
+
+#10
+@6 2
+marker_rows(thread,<[marker]> odd
+queue_row(thread,queue,<[marker]> odd
+@16 2
+marker_rows(thread,<[marker]> odd
+queue_row(thread,queue,<[marker]> odd
+
+#11
+@7 1
+<queue_row(thread,queue> queued_rows(thread
+@10 2
+UPDATE(KEY,{"state": <"handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0> "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0
+LOG Some("thread") <handed_over "queued_item_edited"> queued "awaiting_delivery_receipt"
+@17 1
+<queue_row(thread,queue> queued_rows(thread
+@20 2
+UPDATE(KEY,{"state": <"handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0> "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0
+LOG Some("thread") <handed_over "queued_item_edited"> queued "awaiting_delivery_receipt"
+
+#12
+@7 5
+LOG Some("thread") reconciliation_unavailable null
+@17 5
+LOG Some("thread") reconciliation_unavailable null
+
+#13
+@7 1
+queue_row(thread,<queue> odd
+@17 1
+queue_row(thread,<queue> odd
+
+#14
+@8 4
+LOG Some("thread") reconciliation_unavailable null
+@18 4
+LOG Some("thread") reconciliation_unavailable null
+
+#15
+@8 0
+queued_rows(thread,[marker])
+@10 2
+UPDATE(KEY,{"state": <"handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0> "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0
+LOG Some("thread") <handed_over "queued_item_edited"> queued "awaiting_delivery_receipt"
+@18 0
+queued_rows(thread,[marker])
+@20 2
+UPDATE(KEY,{"state": <"handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0> "queued", "last_error": "awaiting_delivery_receipt", "next_retry_at": 1790000001.0
+LOG Some("thread") <handed_over "queued_item_edited"> queued "awaiting_delivery_receipt"
+
+#16
+@7 5
+thread_enabled(thread)
+settings()
+LOG Some("thread") reconciliation_unavailable null
+@17 5
+thread_enabled(thread)
+settings()
+
+== looked for once more
+Ok(false)
+    records(4,Some(""))
+    clock
+    clock
+    thread_enabled(thread)
+    settings()
+    clock
+    records(4,Some(""))
+    clock
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+    clock
+    records(4,Some(""))
+    clock
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty | #5 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #7 list listed map
+row.marker: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null | #10 false 0 -0.0 empty list map | #11 true | #12 7 -2 1.5 later nan inf huge surrogate listed | #13 word
+row.submitted_at: #14 missing null false 0 -0.0 later inf huge empty list map | #15 true 7 -2 1.5 nan | #16 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #17 later inf huge
+row.last_error: = missing null false 0 -0.0 empty list map | #18 true 7 -2 1.5 later nan inf huge surrogate listed | #19 word
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #20 true | #21 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #22 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #23 true | #22 7 -2 1.5 later nan inf huge word surrogate listed
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #24 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #18 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #25 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #26 false
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@9 1
+get(<KEY> 
+@15 1
+UPDATE(<KEY> 
+@20 1
+get(<KEY> 
+@26 1
+UPDATE(<KEY>
+
+#2
+@9 1
+get(<KEY> odd
+@15 1
+UPDATE(<KEY> odd
+@20 1
+get(<KEY> odd
+@26 1
+UPDATE(<KEY> odd
+
+#3
+@4 1
+thread_enabled(<thread> 
+@11 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@16 1
+LOG <Some("thread")> None
+@22 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@27 1
+LOG <Some("thread")> None
+
+#4
+@4 1
+thread_enabled(<thread> 
+@11 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@16 1
+LOG Some(<"thread"> <it>
+@22 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@27 1
+LOG Some(<"thread"> <it>
+
+#5
+@4 1
+thread_enabled(<thread> odd
+@11 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@16 1
+LOG Some(<"thread"> <it>
+@22 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@27 1
+LOG Some(<"thread"> <it>
+
+#6
+@3 4
+@8 1
+@11 7
+@19 1
+@21 7
+
+#7
+@0 1
+<Ok(false> Err("TypeError"
+@3 4
+@8 1
+@11 7
+@19 1
+@21 7
+
+#8
+@11 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@22 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#9
+@11 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@22 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#10
+@0 1
+Ok(<false> true
+@3 4
+@8 1
+@19 1
+
+#11
+@0 1
+Ok(<false> <it>
+@3 4
+@8 1
+@12 5
+LOG Some("thread") reconciliation_unavailable null
+@19 1
+@23 5
+LOG Some("thread") reconciliation_unavailable null
+
+#12
+@0 1
+Ok(<false> true
+@3 4
+@8 1
+@12 5
+LOG Some("thread") reconciliation_unavailable null
+@19 1
+@23 5
+LOG Some("thread") reconciliation_unavailable null
+
+#13
+@0 1
+Ok(<false> true
+@3 4
+@8 1
+@12 0
+queue_row(thread,odd,[marker])
+@15 1
+receipt_do_not_resend", <"next_retry_at":> "queue_id": null, "next_retry_at":
+@19 1
+@23 0
+queue_row(thread,odd,[marker])
+@26 1
+receipt_do_not_resend", <"next_retry_at":> "queue_id": null, "next_retry_at":
+
+#14
+@4 2
+
+#15
+@4 3
+@9 1
+@11 7
+@20 8
+
+#16
+@0 7
+raised TypeError
+@9 1
+@11 2
+@14 4
+@20 8
+
+#17
+@9 8
+thread_enabled(thread)
+settings()
+@20 8
+thread_enabled(thread)
+settings()
+
+#18
+@13 4
+LOG Some("thread") reconciliation_unavailable null
+@24 4
+LOG Some("thread") reconciliation_unavailable null
+
+#19
+@15 2
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "odd", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+@26 2
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "odd", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+
+#20
+@0 1
+Ok(<false> <it>
+@4 2
+
+#21
+@0 1
+Ok(<false> true
+@4 2
+
+#22
+@0 1
+Ok(<false> true
+
+#23
+@0 1
+Ok(<false> <it>
+
+#24
+@12 5
+thread_enabled(thread)
+settings()
+LOG Some("thread") reconciliation_unavailable null
+@23 5
+thread_enabled(thread)
+settings()
+
+#25
+@0 1
+<Ok(false> Err("SourceError"
+@5 1
+
+#26
+@0 1
+Ok(<false> true
+@5 1
+
+== looked for with its item
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queue_row(thread,queue,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "withdraw_unconfirmed", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queue_row(thread,queue,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "withdraw_unconfirmed", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #5 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #6 false | #7 list listed map
+row.marker: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: #10 missing null | #11 false 0 -0.0 empty list map | #12 true 7 -2 1.5 later nan inf huge surrogate listed | #13 word
+row.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: #14 missing null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later nan inf huge surrogate listed | #16 word
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #17 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #18 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #15 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+get(<KEY> 
+@11 1
+UPDATE(<KEY> 
+@14 1
+get(<KEY> 
+@21 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> odd
+@11 1
+UPDATE(<KEY> odd
+@14 1
+get(<KEY> odd
+@21 1
+UPDATE(<KEY> odd
+
+#3
+@6 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread> 
+@16 3
+marker_rows(<thread> 
+queue_row(<thread> 
+queued_rows(<thread>
+
+#4
+@6 3
+marker_rows(<thread> odd
+queue_row(<thread> odd
+queued_rows(<thread> odd
+@16 3
+marker_rows(<thread> odd
+queue_row(<thread> odd
+queued_rows(<thread> odd
+
+#5
+@0 1
+Ok(<true> false
+@6 7
+@15 7
+
+#6
+@0 1
+Ok(<true> <it>
+@6 7
+@15 7
+
+#7
+@0 1
+<Ok(true> Err("TypeError"
+@6 7
+@15 7
+
+#8
+@6 3
+marker_rows(thread,<[marker]> 
+queue_row(thread,queue,<[marker]> 
+queued_rows(thread,<[marker]> 
+@16 3
+marker_rows(thread,<[marker]> 
+queue_row(thread,queue,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#9
+@6 3
+marker_rows(thread,<[marker]> odd
+queue_row(thread,queue,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@16 3
+marker_rows(thread,<[marker]> odd
+queue_row(thread,queue,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#10
+@0 1
+Ok(<true> false
+@3 0
+clock
+thread_enabled(thread)
+settings()
+clock
+@4 0
+clock
+@7 1
+@11 1
+"withdraw_unconfirmed", <"queue_id": null, "next_retry_at":> "next_retry_at":
+@14 0
+clock
+@17 1
+@21 1
+"withdraw_unconfirmed", <"queue_id": null, "next_retry_at":> "next_retry_at":
+
+#11
+@7 1
+@11 1
+"withdraw_unconfirmed", <"queue_id": null, "next_retry_at":> "next_retry_at":
+@17 1
+@21 1
+"withdraw_unconfirmed", <"queue_id": null, "next_retry_at":> "next_retry_at":
+
+#12
+@7 5
+LOG Some("thread") reconciliation_unavailable null
+@17 5
+LOG Some("thread") reconciliation_unavailable null
+
+#13
+@7 1
+queue_row(thread,<queue> odd
+@17 1
+queue_row(thread,<queue> odd
+
+#14
+@11 1
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+@21 1
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#15
+@9 3
+LOG Some("thread") reconciliation_unavailable null
+@19 3
+LOG Some("thread") reconciliation_unavailable null
+
+#16
+@11 1
+unknown", "last_error": <"withdraw_unconfirmed"> <it>
+@21 1
+unknown", "last_error": <"withdraw_unconfirmed"> <it>
+
+#17
+@8 4
+LOG Some("thread") reconciliation_unavailable null
+@18 4
+LOG Some("thread") reconciliation_unavailable null
+
+#18
+@7 1
+@10 2
+<clock> UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
+<UPDATE(KEY,{"state": "submission_unknown", "last_error": "withdraw_unconfirmed", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)> LOG Some("thread") reconciliation_unavailable null
+@17 1
+@20 2
+UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
+
+== not due, after a stop
+Ok(true)
+    records(4,Some(""))
+    clock
+    clock
+    thread_enabled(thread)
+    settings()
+    clock
+    records(4,Some(""))
+    clock
+    thread_enabled(thread)
+    settings()
+    get(KEY)
+    queued_rows(thread,[marker])
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
+    clock
+    thread_enabled(thread)
+    settings()
+    get(KEY)
+    DELETE_QUEUE(thread,queue)
+    get(KEY)
+    clock
+    UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+    LOG Some("thread") withdrawn_unconfirmed "paused_unknown"
+    clock
+    records(4,Some(""))
+    clock
+    thread_enabled(thread)
+    settings()
+    get(KEY)
+    queued_rows(thread,[marker])
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
+    clock
+    thread_enabled(thread)
+    settings()
+    get(KEY)
+    DELETE_QUEUE(thread,queue)
+    get(KEY)
+    clock
+    UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+    LOG Some("thread") withdrawn_unconfirmed "paused_unknown"
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later inf huge surrogate list listed map | #4 nan | #5 empty | #6 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #7 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #8 false | #9 list listed map
+row.marker: #10 missing null false true 0 -0.0 7 -2 1.5 later inf huge empty surrogate list listed map | #11 nan | #12 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null | #13 false 0 -0.0 empty list map | #14 true 7 -2 1.5 later nan inf huge surrogate listed | #15 word
+row.submitted_at: #16 missing null 0 -0.0 later inf huge empty list map | #17 false | #18 true 7 -2 1.5 nan | #19 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: #20 missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | = later inf huge
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #21 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: #22 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #23 false
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #24 nan
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #24 nan
+row.withdraw_failures: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #26 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #27 missing | #28 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #29 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #30 false
+item.id: #31 missing null | #32 false | #33 true | #34 0 | #35 -0.0 | #36 7 | #37 -2 | #38 1.5 | #39 later | #40 nan | #41 inf | #42 huge | #43 empty | #44 word | #45 surrogate | #46 list | #47 listed | #48 map
+
+#1
+@11 1
+get(<KEY> 
+@17 1
+UPDATE(<KEY> 
+@21 1
+get(<KEY> 
+@23 1
+get(<KEY> 
+@25 1
+UPDATE(<KEY> 
+@32 1
+get(<KEY> 
+@38 1
+UPDATE(<KEY> 
+@42 1
+get(<KEY> 
+@44 1
+get(<KEY> 
+@46 1
+UPDATE(<KEY>
+
+#2
+@11 1
+get(<KEY> odd
+@17 1
+UPDATE(<KEY> odd
+@21 1
+get(<KEY> odd
+@23 1
+get(<KEY> odd
+@25 1
+UPDATE(<KEY> odd
+@32 1
+get(<KEY> odd
+@38 1
+UPDATE(<KEY> odd
+@42 1
+get(<KEY> odd
+@44 1
+get(<KEY> odd
+@46 1
+UPDATE(<KEY> odd
+
+#3
+@4 1
+thread_enabled(<thread> 
+@9 1
+thread_enabled(<thread> 
+@12 1
+queued_rows(<thread> 
+@14 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@19 1
+thread_enabled(<thread> 
+@22 1
+DELETE_QUEUE(<thread> 
+@26 1
+LOG Some(<"thread"> ""
+@30 1
+thread_enabled(<thread> 
+@33 1
+queued_rows(<thread> 
+@35 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@40 1
+thread_enabled(<thread> 
+@43 1
+DELETE_QUEUE(<thread> 
+@47 1
+LOG Some(<"thread"> ""
+
+#4
+@4 1
+thread_enabled(<thread> 
+@9 1
+thread_enabled(<thread> 
+@12 1
+queued_rows(<thread> 
+@14 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@19 1
+thread_enabled(<thread> 
+@22 1
+DELETE_QUEUE(<thread> 
+@25 3
+@30 1
+thread_enabled(<thread> 
+@33 1
+queued_rows(<thread> 
+@35 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@40 1
+thread_enabled(<thread> 
+@43 1
+DELETE_QUEUE(<thread> 
+@45 3
+
+#5
+@4 1
+thread_enabled(<thread> 
+@9 1
+thread_enabled(<thread> 
+@12 1
+queued_rows(<thread> 
+@14 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@19 1
+thread_enabled(<thread> 
+@22 1
+DELETE_QUEUE(<thread> 
+@26 1
+LOG Some(<"thread"> <it>
+@30 1
+thread_enabled(<thread> 
+@33 1
+queued_rows(<thread> 
+@35 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@40 1
+thread_enabled(<thread> 
+@43 1
+DELETE_QUEUE(<thread> 
+@47 1
+LOG Some(<"thread"> <it>
+
+#6
+@4 1
+thread_enabled(<thread> odd
+@9 1
+thread_enabled(<thread> odd
+@12 1
+queued_rows(<thread> odd
+@14 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@19 1
+thread_enabled(<thread> odd
+@22 1
+DELETE_QUEUE(<thread> odd
+@26 1
+LOG Some(<"thread"> <it>
+@30 1
+thread_enabled(<thread> odd
+@33 1
+queued_rows(<thread> odd
+@35 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@40 1
+thread_enabled(<thread> odd
+@43 1
+DELETE_QUEUE(<thread> odd
+@47 1
+LOG Some(<"thread"> <it>
+
+#7
+@0 1
+Ok(<true> false
+@3 4
+@8 3
+@12 1
+@14 14
+@29 3
+@33 15
+
+#8
+@0 1
+Ok(<true> <it>
+@3 4
+@8 3
+@12 1
+@14 14
+@29 3
+@33 15
+
+#9
+@0 1
+<Ok(true> Err("TypeError"
+@3 4
+@8 3
+@12 1
+@14 14
+@29 3
+@33 15
+
+#10
+@12 1
+queued_rows(thread,<[marker]> 
+@14 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@33 1
+queued_rows(thread,<[marker]> 
+@35 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#11
+@12 1
+queued_rows(thread,<[marker]> 
+@14 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@25 3
+@33 1
+queued_rows(thread,<[marker]> 
+@35 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@45 3
+
+#12
+@12 1
+queued_rows(thread,<[marker]> odd
+@14 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@33 1
+queued_rows(thread,<[marker]> odd
+@35 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#13
+@3 4
+@8 3
+@12 1
+@29 3
+@33 1
+
+#14
+@3 4
+@8 3
+@12 1
+@15 12
+LOG Some("thread") reconciliation_unavailable null
+@29 3
+@33 1
+@36 12
+LOG Some("thread") reconciliation_unavailable null
+
+#15
+@3 4
+@8 3
+@12 1
+@15 0
+queue_row(thread,odd,[marker])
+@29 3
+@33 1
+@36 0
+queue_row(thread,odd,[marker])
+
+#16
+@0 1
+Ok(<true> false
+@4 2
+
+#17
+@0 1
+Ok(<true> <it>
+@4 2
+
+#18
+@0 1
+Ok(<true> false
+@4 3
+@9 4
+@14 14
+@30 18
+
+#19
+@0 7
+raised TypeError
+@9 4
+@14 2
+@17 11
+@30 18
+
+#20
+@9 2
+@12 1
+@30 2
+@33 1
+
+#21
+@4 2
+@9 2
+@19 2
+@25 2
+ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown"> "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel"
+) withdrawn_unconfirmed <"paused_unknown"> "cancel"
+@30 2
+@40 2
+@46 2
+ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown"> "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel"
+) withdrawn_unconfirmed <"paused_unknown"> "cancel"
+
+#22
+@0 1
+Ok(<true> false
+@11 2
+@14 14
+@32 16
+
+#23
+@0 1
+Ok(<true> <it>
+@11 2
+@14 14
+@32 16
+
+#24
+@25 3
+@45 3
+
+#25
+@21 0
+clock
+@42 0
+clock
+
+#26
+@15 0
+thread_enabled(thread)
+settings()
+@18 3
+@36 0
+thread_enabled(thread)
+settings()
+@39 3
+
+#27
+@13 14
+LOG Some("thread") reconciliation_unavailable null
+@34 14
+LOG Some("thread") reconciliation_unavailable null
+
+#28
+@14 14
+@34 14
+
+#29
+@0 7
+raised SourceError
+@9 4
+@14 5
+@20 4
+@25 3
+@31 17
+
+#30
+@5 1
+@10 1
+@20 1
+@25 2
+ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown"> "thread_disabled", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "thread_disabled"
+) withdrawn_unconfirmed <"paused_unknown"> "thread_disabled"
+@31 1
+@41 1
+@46 2
+ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown"> "thread_disabled", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "thread_disabled"
+) withdrawn_unconfirmed <"paused_unknown"> "thread_disabled"
+
+#31
+@17 2
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@38 2
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#32
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#33
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#34
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#35
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#36
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#37
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#38
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#39
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#40
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#41
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#42
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#43
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+DELETE_QUEUE(thread,<queue> 
+@25 1
+ted": true, "queue_id": <"queue"> <it>
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+DELETE_QUEUE(thread,<queue> 
+@46 1
+ted": true, "queue_id": <"queue"> <it>
+
+#44
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+DELETE_QUEUE(thread,<queue> odd
+@25 1
+ted": true, "queue_id": <"queue"> <it>
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+DELETE_QUEUE(thread,<queue> odd
+@46 1
+ted": true, "queue_id": <"queue"> <it>
+
+#45
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#46
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#47
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#48
+@17 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@22 1
+@24 0
+queued_rows(thread,[marker])
+@25 2
+UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
+@28 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@38 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@43 1
+@45 0
+queued_rows(thread,[marker])
+@46 2
+UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+== not due, of a paused engine
+Ok(true)
+    records(4,Some(""))
+    clock
+    clock
+    thread_enabled(thread)
+    settings()
+    clock
+    records(4,Some(""))
+    clock
+    thread_enabled(thread)
+    settings()
+    get(KEY)
+    thread_enabled(thread)
+    settings()
+    queued_rows(thread,[marker])
+    clock
+    records(4,Some(""))
+    clock
+    thread_enabled(thread)
+    settings()
+    get(KEY)
+    thread_enabled(thread)
+    settings()
+    queued_rows(thread,[marker])
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #5 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #6 false | #7 list listed map
+row.marker: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null | #10 false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge surrogate listed | #12 word
+row.submitted_at: #13 missing null 0 -0.0 later inf huge empty list map | #14 false | #15 true 7 -2 1.5 nan | #16 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: #17 missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | = later inf huge
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #18 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false 0 -0.0 empty list map | #19 true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: #19 missing null 0 -0.0 empty list map | #20 false | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #21 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #22 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #23 false
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@11 1
+get(<KEY> 
+@20 1
+get(<KEY>
+
+#2
+@11 1
+get(<KEY> odd
+@20 1
+get(<KEY> odd
+
+#3
+@4 1
+thread_enabled(<thread> 
+@9 1
+thread_enabled(<thread> 
+@12 1
+thread_enabled(<thread> 
+@14 1
+queued_rows(<thread> 
+@18 1
+thread_enabled(<thread> 
+@21 1
+thread_enabled(<thread> 
+@23 1
+queued_rows(<thread>
+
+#4
+@4 1
+thread_enabled(<thread> odd
+@9 1
+thread_enabled(<thread> odd
+@12 1
+thread_enabled(<thread> odd
+@14 1
+queued_rows(<thread> odd
+@18 1
+thread_enabled(<thread> odd
+@21 1
+thread_enabled(<thread> odd
+@23 1
+queued_rows(<thread> odd
+
+#5
+@0 1
+Ok(<true> false
+@3 4
+@8 3
+@12 3
+@17 3
+@21 3
+
+#6
+@0 1
+Ok(<true> <it>
+@3 4
+@8 3
+@12 3
+@17 3
+@21 3
+
+#7
+@0 1
+<Ok(true> Err("TypeError"
+@3 4
+@8 3
+@12 3
+@17 3
+@21 3
+
+#8
+@14 1
+queued_rows(thread,<[marker]> 
+@23 1
+queued_rows(thread,<[marker]>
+
+#9
+@14 1
+queued_rows(thread,<[marker]> odd
+@23 1
+queued_rows(thread,<[marker]> odd
+
+#10
+@3 4
+@8 3
+@12 2
+<thread_enabled(thread)> clock
+<settings(> marker_rows(thread,[marker]
+@16 1
+@18 2
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+clock
+records(4,Some(""))
+@21 2
+<thread_enabled(thread)> clock
+<settings(> marker_rows(thread,[marker]
+@24 0
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#11
+@3 4
+@8 3
+@12 3
+@16 1
+marker_rows(thread,[marker])
+LOG Some("thread") reconciliation_unavailable null
+@18 2
+records(4,Some(""))
+@21 3
+<thread_enabled(thread)> clock
+<settings(> marker_rows(thread,[marker]
+<queued_rows(thread,[marker])> LOG Some("thread") reconciliation_unavailable null
+
+#12
+@3 4
+@8 3
+@12 2
+clock
+marker_rows(thread,[marker])
+queue_row(thread,odd,[marker])
+@16 1
+@18 2
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+clock
+records(4,Some(""))
+@21 2
+clock
+marker_rows(thread,[marker])
+queue_row(thread,odd,[marker])
+@24 0
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#13
+@0 1
+Ok(<true> false
+@4 2
+
+#14
+@0 1
+Ok(<true> <it>
+@4 2
+
+#15
+@0 1
+Ok(<true> false
+@4 3
+@9 6
+@18 6
+
+#16
+@0 1
+<Ok(true)> raised TypeError
+@4 2
+@9 15
+
+#17
+@9 2
+@12 2
+<thread_enabled(thread)> clock
+<settings(> marker_rows(thread,[marker]
+@16 0
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+clock
+@18 2
+@21 2
+<thread_enabled(thread)> clock
+<settings(> marker_rows(thread,[marker]
+@24 0
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#18
+@4 2
+@9 2
+@12 2
+@18 2
+@21 2
+
+#19
+@0 1
+Ok(<true> false
+@11 4
+@20 4
+
+#20
+@0 1
+Ok(<true> <it>
+@11 4
+@20 4
+
+#21
+@15 0
+LOG Some("thread") reconciliation_unavailable null
+@24 0
+LOG Some("thread") reconciliation_unavailable null
+
+#22
+@0 1
+<Ok(true)> raised SourceError
+@5 1
+@10 14
+
+#23
+@5 1
+@10 1
+@13 1
+@19 1
+@22 1
+
+== too old to follow
+Ok(false)
+    records(4,Some(""))
+    clock
+    clock
+    records(4,Some(""))
+    clock
+    clock
+    records(4,Some(""))
+    clock
+
+row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+row.marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null | #3 false 0 -0.0 empty list map | #4 true | #5 7 -2 1.5 later nan inf huge surrogate listed | #6 word
+row.submitted_at: #7 missing null false 0 -0.0 later inf huge empty list map | = true 7 -2 1.5 nan | #8 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@3 1
+@5 1
+<clock> get(KEY)
+@8 1
+<clock> get(KEY)
+
+#2
+@0 1
+<Ok(false> Err("TypeError"
+@3 1
+@5 1
+<clock> get(KEY)
+@8 1
+<clock> get(KEY)
+
+#3
+@0 1
+Ok(<false> true
+@3 1
+@5 0
+get(KEY)
+@6 0
+marker_rows(thread,[marker])
+queued_rows(thread,[marker])
+@7 0
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+clock
+@8 0
+get(KEY)
+@9 0
+marker_rows(thread,[marker])
+queued_rows(thread,[marker])
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#4
+@0 1
+Ok(<false> <it>
+@3 1
+@5 0
+get(KEY)
+@6 0
+marker_rows(thread,[marker])
+LOG Some("thread") reconciliation_unavailable null
+@8 0
+get(KEY)
+@9 0
+marker_rows(thread,[marker])
+LOG Some("thread") reconciliation_unavailable null
+
+#5
+@0 1
+Ok(<false> true
+@3 1
+@5 0
+get(KEY)
+@6 0
+marker_rows(thread,[marker])
+LOG Some("thread") reconciliation_unavailable null
+@8 0
+get(KEY)
+@9 0
+marker_rows(thread,[marker])
+LOG Some("thread") reconciliation_unavailable null
+
+#6
+@0 1
+Ok(<false> true
+@3 1
+@5 0
+get(KEY)
+@6 0
+marker_rows(thread,[marker])
+queue_row(thread,odd,[marker])
+queued_rows(thread,[marker])
+@7 0
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+clock
+@8 0
+get(KEY)
+@9 0
+marker_rows(thread,[marker])
+queue_row(thread,odd,[marker])
+queued_rows(thread,[marker])
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "queue_id": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#7
+@4 0
+clock
+@6 0
+get(KEY)
+@7 0
+marker_rows(thread,[marker])
+queued_rows(thread,[marker])
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+clock
+@9 0
+get(KEY)
+clock
+marker_rows(thread,[marker])
+queued_rows(thread,[marker])
+clock
+clock
+UPDATE(KEY,{"state": "submission_unknown", "last_error": "no_receipt_do_not_resend", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") submission_unknown "no_receipt_do_not_resend"
+
+#8
+@0 1
+<Ok(false)> raised TypeError
+@4 1
+@6 1
+
+== with no history
+Ok(false)
+    records(4,Some(""))
+    clock
+    clock
+    thread_enabled(thread)
+    settings()
+    clock
+    records(4,Some(""))
+    clock
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    thread_enabled(thread)
+    settings()
+    LOG Some("thread") reconciliation_unavailable null
+    clock
+    records(4,Some(""))
+    clock
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    thread_enabled(thread)
+    settings()
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty | #5 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #7 list listed map
+row.marker: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null | #10 false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #11 true
+row.submitted_at: #12 missing null false 0 -0.0 later inf huge empty list map | #13 true 7 -2 1.5 nan | #14 word surrogate listed
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #15 later inf huge
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #16 true | #17 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #18 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #19 true | #18 7 -2 1.5 later nan inf huge word surrogate listed
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #20 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #21 false
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@9 1
+get(<KEY> 
+@18 1
+get(<KEY>
+
+#2
+@9 1
+get(<KEY> odd
+@18 1
+get(<KEY> odd
+
+#3
+@4 1
+thread_enabled(<thread> 
+@11 2
+marker_rows(<thread> 
+thread_enabled(<thread> 
+@14 1
+LOG Some(<"thread"> ""
+@20 2
+marker_rows(<thread> 
+thread_enabled(<thread>
+
+#4
+@4 1
+thread_enabled(<thread> 
+@11 2
+marker_rows(<thread> 
+thread_enabled(<thread> 
+@14 1
+LOG Some(<"thread"> <it>
+@20 2
+marker_rows(<thread> 
+thread_enabled(<thread>
+
+#5
+@4 1
+thread_enabled(<thread> odd
+@11 2
+marker_rows(<thread> odd
+thread_enabled(<thread> odd
+@14 1
+LOG Some(<"thread"> <it>
+@20 2
+marker_rows(<thread> odd
+thread_enabled(<thread> odd
+
+#6
+@3 4
+@8 1
+@11 5
+@17 1
+@19 4
+
+#7
+@0 1
+<Ok(false> Err("TypeError"
+@3 4
+@8 1
+@11 5
+@17 1
+@19 4
+
+#8
+@11 1
+marker_rows(thread,<[marker]> 
+@20 1
+marker_rows(thread,<[marker]>
+
+#9
+@11 1
+marker_rows(thread,<[marker]> odd
+@20 1
+marker_rows(thread,<[marker]> odd
+
+#10
+@0 1
+Ok(<false> true
+@3 4
+@8 1
+@17 1
+
+#11
+@0 1
+Ok(<false> <it>
+@3 4
+@8 1
+@17 1
+
+#12
+@4 2
+
+#13
+@4 3
+@9 1
+@11 5
+@18 5
+
+#14
+@0 7
+raised TypeError
+@9 1
+@11 4
+@18 5
+
+#15
+@9 3
+@14 1
+@18 3
+
+#16
+@0 1
+Ok(<false> <it>
+@4 2
+@12 2
+queued_rows(thread,[marker])
+@21 2
+queued_rows(thread,[marker])
+
+#17
+@0 1
+Ok(<false> true
+@4 2
+@12 2
+queued_rows(thread,[marker])
+@21 2
+queued_rows(thread,[marker])
+
+#18
+@0 1
+Ok(<false> true
+@14 0
+queued_rows(thread,[marker])
+@23 0
+queued_rows(thread,[marker])
+
+#19
+@0 1
+Ok(<false> <it>
+@14 0
+queued_rows(thread,[marker])
+@23 0
+queued_rows(thread,[marker])
+
+#20
+@0 1
+<Ok(false> Err("SourceError"
+@5 1
+@13 1
+@22 1
+<settings()> LOG Some("thread") reconciliation_unavailable null
+
+#21
+@0 1
+Ok(<false> true
+@5 1
+@13 1
+<settings(> queued_rows(thread,[marker]
+@22 1
+<settings(> queued_rows(thread,[marker]
+
+== with no history, back in the queue
+Ok(true)
+    records(4,Some(""))
+    clock
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "withdraw_unconfirmed", "queue_id": "queue", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "withdraw_unconfirmed"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "withdraw_unconfirmed"})
+    get(KEY)
+    DELETE_QUEUE(thread,queue)
+    get(KEY)
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "withdraw_unconfirmed", "queue_id": "queue", "next_retry_at": 1790000900.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "withdraw_unconfirmed"
+    get(KEY)
+    DELETE_QUEUE(thread,queue)
+    get(KEY)
+
+row.interruption_id: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.thread_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #8 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #9 false | #10 list listed map
+row.marker: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #13 later inf huge
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #14 missing | #15 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #16 missing | #17 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #18 empty | #19 word
+
+#1
+@5 1
+get(<KEY> 
+@12 1
+entered_before(<KEY> 
+@14 1
+UPDATE(<KEY> 
+@16 2
+ad", "interruption_id": <"KEY"> null
+get(<KEY> 
+@19 1
+get(<KEY> 
+@22 1
+get(<KEY> 
+@29 1
+entered_before(<KEY> 
+@31 1
+UPDATE(<KEY> 
+@33 1
+get(<KEY> 
+@35 1
+get(<KEY>
+
+#2
+@5 1
+get(<KEY> 
+@12 1
+entered_before(<KEY> 
+@14 1
+UPDATE(<KEY> 
+@16 2
+ad", "interruption_id": <"KEY"> <it>
+get(<KEY> 
+@19 1
+get(<KEY> 
+@22 1
+get(<KEY> 
+@29 1
+entered_before(<KEY> 
+@31 1
+UPDATE(<KEY> 
+@33 1
+get(<KEY> 
+@35 1
+get(<KEY>
+
+#3
+@5 1
+get(<KEY> odd
+@12 1
+entered_before(<KEY> odd
+@14 1
+UPDATE(<KEY> odd
+@16 2
+ad", "interruption_id": <"KEY"> <it>
+get(<KEY> odd
+@19 1
+get(<KEY> odd
+@22 1
+get(<KEY> odd
+@29 1
+entered_before(<KEY> odd
+@31 1
+UPDATE(<KEY> odd
+@33 1
+get(<KEY> odd
+@35 1
+get(<KEY> odd
+
+#4
+@7 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@15 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+@18 1
+DELETE_QUEUE(<thread> 
+@24 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@32 1
+LOG <Some("thread")> None
+@34 1
+DELETE_QUEUE(<thread>
+
+#5
+@7 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@15 2
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+@18 1
+DELETE_QUEUE(<thread> 
+@24 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@32 1
+LOG <Some("thread")> None
+@34 1
+DELETE_QUEUE(<thread>
+
+#6
+@7 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@15 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+@18 1
+DELETE_QUEUE(<thread> 
+@24 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@32 1
+LOG Some(<"thread"> <it>
+@34 1
+DELETE_QUEUE(<thread>
+
+#7
+@7 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@15 2
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+@18 1
+DELETE_QUEUE(<thread> odd
+@24 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@32 1
+LOG Some(<"thread"> <it>
+@34 1
+DELETE_QUEUE(<thread> odd
+
+#8
+@0 1
+Ok(<true> false
+@3 1
+@7 14
+@23 13
+
+#9
+@0 1
+Ok(<true> <it>
+@3 1
+@7 14
+@23 13
+
+#10
+@0 1
+<Ok(true> Err("TypeError"
+@3 1
+@7 14
+@23 13
+
+#11
+@7 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@24 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#12
+@7 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@24 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#13
+@0 1
+Ok(<true> false
+
+#14
+@9 11
+LOG Some("thread") reconciliation_unavailable null
+@26 10
+LOG Some("thread") reconciliation_unavailable null
+
+#15
+@9 11
+LOG Some("thread") reconciliation_unavailable null
+@26 10
+
+#16
+@14 1
+confirmed", "queue_id": <"queue"> null
+@18 1
+@21 0
+UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@31 1
+confirmed", "queue_id": <"queue"> null
+@34 1
+@36 0
+clock
+UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#17
+@14 1
+confirmed", "queue_id": <"queue"> <it>
+@18 1
+@21 0
+UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@31 1
+confirmed", "queue_id": <"queue"> <it>
+@34 1
+@36 0
+clock
+UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#18
+@14 1
+confirmed", "queue_id": <"queue"> <it>
+@18 1
+DELETE_QUEUE(thread,<queue> 
+@31 1
+confirmed", "queue_id": <"queue"> <it>
+@34 1
+DELETE_QUEUE(thread,<queue>
+
+#19
+@14 1
+confirmed", "queue_id": <"queue"> <it>
+@18 1
+DELETE_QUEUE(thread,<queue> odd
+@31 1
+confirmed", "queue_id": <"queue"> <it>
+@34 1
+DELETE_QUEUE(thread,<queue> odd
+
+== with no history, stopped and unlisted
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
+    LOG Some("thread") reconciliation_unavailable null
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty | #5 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #6 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #7 false | #8 list listed map
+row.marker: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #10 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: #11 missing null | = false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: #12 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #13 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+get(<KEY> 
+@9 1
+UPDATE(<KEY> 
+@13 1
+get(<KEY> 
+@18 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> odd
+@9 1
+UPDATE(<KEY> odd
+@13 1
+get(<KEY> odd
+@18 1
+UPDATE(<KEY> odd
+
+#3
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@10 1
+LOG Some(<"thread"> ""
+@15 2
+marker_rows(<thread> 
+queued_rows(<thread>
+
+#4
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@10 1
+LOG Some(<"thread"> <it>
+@15 2
+marker_rows(<thread> 
+queued_rows(<thread>
+
+#5
+@6 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@10 1
+LOG Some(<"thread"> <it>
+@15 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+
+#6
+@0 1
+Ok(<true> false
+@6 6
+@14 5
+
+#7
+@0 1
+Ok(<true> <it>
+@6 6
+@14 5
+
+#8
+@0 1
+<Ok(true> Err("TypeError"
+@6 6
+@14 5
+
+#9
+@6 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@15 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#10
+@6 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@15 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#11
+@0 1
+Ok(<true> false
+@3 0
+clock
+thread_enabled(thread)
+settings()
+clock
+@4 0
+clock
+@8 2
+@13 0
+clock
+@17 2
+
+#12
+@7 3
+thread_enabled(thread)
+settings()
+@16 3
+thread_enabled(thread)
+settings()
+
+#13
+@8 2
+@17 2
+LOG Some("thread") reconciliation_unavailable null
+
+== with no history, stopped
+Ok(true)
+    records(4,Some(""))
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
+    get(KEY)
+    DELETE_QUEUE(thread,queue)
+    get(KEY)
+    clock
+    UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+    LOG Some("thread") withdrawn_unconfirmed "cancel"
+    clock
+    records(4,Some(""))
+    get(KEY)
+    clock
+    marker_rows(thread,[marker])
+    queued_rows(thread,[marker])
+    clock
+    UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
+    get(KEY)
+    DELETE_QUEUE(thread,queue)
+    get(KEY)
+    clock
+    UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+    LOG Some("thread") withdrawn_unconfirmed "cancel"
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later inf huge surrogate list listed map | #4 nan | #5 empty | #6 word
+row.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #7 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #8 false | #9 list listed map
+row.marker: #10 missing null false true 0 -0.0 7 -2 1.5 later inf huge empty surrogate list listed map | #11 nan | #12 word
+row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #13 nan
+row.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #13 nan
+row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: #14 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #13 nan
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #13 nan
+row.withdraw_failures: = missing null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later nan inf huge word surrogate listed
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #16 missing | #17 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #18 missing null | #19 false | #20 true | #21 0 | #22 -0.0 | #23 7 | #24 -2 | #25 1.5 | #26 later | #27 nan | #28 inf | #29 huge | #30 empty | #31 word | #32 surrogate | #33 list | #34 listed | #35 map
+
+#1
+@4 1
+get(<KEY> 
+@9 2
+UPDATE(<KEY> 
+get(<KEY> 
+@12 1
+get(<KEY> 
+@14 1
+UPDATE(<KEY> 
+@18 1
+get(<KEY> 
+@23 2
+UPDATE(<KEY> 
+get(<KEY> 
+@26 1
+get(<KEY> 
+@28 1
+UPDATE(<KEY>
+
+#2
+@4 1
+get(<KEY> odd
+@9 2
+UPDATE(<KEY> odd
+get(<KEY> odd
+@12 1
+get(<KEY> odd
+@14 1
+UPDATE(<KEY> odd
+@18 1
+get(<KEY> odd
+@23 2
+UPDATE(<KEY> odd
+get(<KEY> odd
+@26 1
+get(<KEY> odd
+@28 1
+UPDATE(<KEY> odd
+
+#3
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@11 1
+DELETE_QUEUE(<thread> 
+@15 1
+LOG Some(<"thread"> ""
+@20 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@25 1
+DELETE_QUEUE(<thread> 
+@29 1
+LOG Some(<"thread"> ""
+
+#4
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@11 1
+DELETE_QUEUE(<thread> 
+@14 3
+@20 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@25 1
+DELETE_QUEUE(<thread> 
+@27 3
+
+#5
+@6 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@11 1
+DELETE_QUEUE(<thread> 
+@15 1
+LOG Some(<"thread"> <it>
+@20 2
+marker_rows(<thread> 
+queued_rows(<thread> 
+@25 1
+DELETE_QUEUE(<thread> 
+@29 1
+LOG Some(<"thread"> <it>
+
+#6
+@6 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@11 1
+DELETE_QUEUE(<thread> odd
+@15 1
+LOG Some(<"thread"> <it>
+@20 2
+marker_rows(<thread> odd
+queued_rows(<thread> odd
+@25 1
+DELETE_QUEUE(<thread> odd
+@29 1
+LOG Some(<"thread"> <it>
+
+#7
+@0 1
+Ok(<true> false
+@6 11
+@19 11
+
+#8
+@0 1
+Ok(<true> <it>
+@6 11
+@19 11
+
+#9
+@0 1
+<Ok(true> Err("TypeError"
+@6 11
+@19 11
+
+#10
+@6 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@20 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]>
+
+#11
+@6 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@14 3
+@20 2
+marker_rows(thread,<[marker]> 
+queued_rows(thread,<[marker]> 
+@27 3
+
+#12
+@6 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+@20 2
+marker_rows(thread,<[marker]> odd
+queued_rows(thread,<[marker]> odd
+
+#13
+@14 3
+@27 3
+
+#14
+@7 9
+thread_enabled(thread)
+settings()
+LOG Some("thread") reconciliation_unavailable null
+@21 9
+thread_enabled(thread)
+settings()
+
+#15
+@10 0
+clock
+@24 0
+clock
+
+#16
+@8 8
+LOG Some("thread") reconciliation_unavailable null
+@22 8
+LOG Some("thread") reconciliation_unavailable null
+
+#17
+@8 8
+LOG Some("thread") reconciliation_unavailable null
+@22 8
+
+#18
+@8 2
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@22 2
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#19
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#20
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#21
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#22
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#23
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#24
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#25
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#26
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#27
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#28
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#29
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#30
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+DELETE_QUEUE(thread,<queue> 
+@14 1
+ted": true, "queue_id": <"queue"> <it>
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+DELETE_QUEUE(thread,<queue> 
+@28 1
+ted": true, "queue_id": <"queue"> <it>
+
+#31
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+DELETE_QUEUE(thread,<queue> odd
+@14 1
+ted": true, "queue_id": <"queue"> <it>
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+DELETE_QUEUE(thread,<queue> odd
+@28 1
+ted": true, "queue_id": <"queue"> <it>
+
+#32
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#33
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#34
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#35
+@9 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@11 1
+@13 0
+queued_rows(thread,[marker])
+@14 2
+UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
+@17 0
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@23 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@25 1
+@27 0
+queued_rows(thread,[marker])
+@28 2
+UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)

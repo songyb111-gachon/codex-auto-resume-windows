@@ -1,4 +1,4 @@
-//! `control/steer.py` (seat S7.3a): the Dashboard's steer (v0.6.20, issue #50 item 2 - steer_send) - one line asked to
+//! `control/steer.py`: the Dashboard's steer (v0.6.20, issue #50 item 2 - steer_send) - one line asked to
 //! be added to the turn running in a conversation, and the steers shown in History. `request` sends nothing: it
 //! writes one row `requested` and wakes the watcher, whose errand alone writes it (`engine/steer.rs`).
 
@@ -9,8 +9,8 @@ use car_machine::json::{Map, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, get, int, length, list, shown, text, with};
-use super::resets::{Result, arg, call, codex_home, on, refused_here, stale, switched_off, wake};
+use super::kit::{among, get, int, length, shown, text, with};
+use super::resets::{Result, arg, codex_home, on, refused_here, stale, state, switched_off, wake};
 use crate::vocabulary::{Refusal, SteerState};
 
 pub const CAPABILITY: &str = "steer_send";
@@ -37,10 +37,11 @@ pub const WAITING: &[&str] = &[SteerState::Requested.as_str(), SteerState::Sendi
 /// `rows(runtime)`: every steer of the last 30 days, newest first; empty where none is or none can be read.
 pub fn rows(runtime: &dyn Context) -> Vec<Value> {
     let since = (runtime.now() - KEPT).max(0.0);
-    let Ok(found) = call(runtime, "steers", &[Value::Float(since)], &[]) else {
+    let Ok(found) = state(runtime, "steers").and_then(|store| store.steers(&Value::Float(since)))
+    else {
         return Vec::new();
     };
-    let mut shown_rows: Vec<Map> = list(&found).iter().map(|row| shown(row, SHOWN)).collect();
+    let mut shown_rows: Vec<Map> = found.iter().map(|row| shown(row, SHOWN)).collect();
     shown_rows.sort_by(|a, b| {
         let key = |row: &Map| (get(row, "created_at"), get(row, "steer_id"));
         let (a, b) = (key(a), key(b));
@@ -60,8 +61,8 @@ pub fn rows(runtime: &dyn Context) -> Vec<Value> {
 
 /// `waiting(runtime)`: how many steers wait for the watcher.
 pub fn waiting(runtime: &dyn Context) -> i64 {
-    match call(runtime, "waiting_steers", &[], &[]) {
-        Ok(found) => list(&found)
+    match state(runtime, "waiting_steers").and_then(|store| store.waiting_steers()) {
+        Ok(found) => found
             .iter()
             .filter(|row| among(&get(row, "state"), WAITING))
             .count() as i64,
@@ -87,27 +88,23 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !ids::is_uuid(&thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     if switched_off(runtime, &thread) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
     if car_policy::classify::continuation::validate_prompt(&words).is_err()
-        || length(&words) > super::prompts::words_limit(runtime)
+        || length(&words) > super::prompts::words_limit(runtime)?
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
     let now = runtime.now();
-    let Ok(recent) = call(
-        runtime,
-        "steers",
-        &[Value::Float((now - DAY).max(0.0))],
-        &[],
-    ) else {
+    let Ok(recent) = state(runtime, "steers")
+        .and_then(|store| store.steers(&Value::Float((now - DAY).max(0.0))))
+    else {
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
-    let recent = list(&recent);
     let mine = |row: &&Map| pyval::eq(&get(row, "thread_id"), &thread);
     if recent
         .iter()
@@ -121,18 +118,22 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     {
         return Ok(refused_here(Refusal::QueueFull, runtime));
     }
-    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
-    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised. A test's
-    // asker below is still asked first with None (seat proxy5f3), as before the merge (seat beta1).
+    // A Codex home that cannot be named refuses with state_unavailable, as the card's own unreadable turns do; the
+    // reference asked `inuse.home` outside its try and the bridge's hook raised. A test's asker below is still asked
+    // first with None, as before the merge.
     let home = codex_home(runtime);
     // A test's patch of the reference's `steer.latest_status` answers first (crate::asked; never in the product).
     // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
-    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
-    // car-adv reads no home then. Without an asker, no home is F20's state_unavailable (the reference raised).
-    let target = match crate::asked::ask(
+    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise;
+    // car-adv reads no home then. Without an asker, no home is state_unavailable (the reference raised).
+    #[cfg(feature = "proxy-test")]
+    let patched = crate::asked::ask(
         "control.steer.latest_status",
         &[home.as_deref().map_or(Value::Null, text), thread.clone()],
-    ) {
+    );
+    #[cfg(not(feature = "proxy-test"))]
+    let patched: Option<std::result::Result<Value, String>> = None;
+    let target = match patched {
         Some(Ok(found)) => pyval::eq(&found, &text(RUNNING)).then(car_platform::ipc_pipe::uuid4),
         Some(Err(class)) => {
             return Err(crate::state::Error::python(
@@ -184,7 +185,7 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     };
     wake(runtime);
     Ok(with(
-        super::prompts::view(runtime),
+        super::prompts::view(runtime)?,
         vec![("done", Value::Bool(true)), ("steer", steer)],
     ))
 }

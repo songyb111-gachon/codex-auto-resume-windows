@@ -14,7 +14,9 @@ version = "0.0.0"
 dependencies = [
  "car-config",
  "car-control",
+ "car-deploy",
  "car-machine",
+ "car-place",
  "car-platform",
  "car-policy",
  "car-store",
@@ -61,6 +63,15 @@ dependencies = [
  "car-surface",
  "car-words",
  "rusqlite",
+]
+
+[[package]]
+name = "car-deploy"
+version = "0.0.0"
+dependencies = [
+ "car-machine",
+ "car-platform",
+ "car-store",
 ]
 
 [[package]]
@@ -117,7 +128,6 @@ dependencies = [
  "car-platform",
  "car-ui",
  "car-words",
- "serde_json",
 ]
 
 [[package]]
@@ -135,6 +145,16 @@ dependencies = [
  "indexmap",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "car-place"
+version = "0.0.0"
+dependencies = [
+ "car-deploy",
+ "car-machine",
+ "car-platform",
+ "car-store",
 ]
 
 [[package]]
@@ -164,6 +184,17 @@ version = "0.0.0"
 dependencies = [
  "car-machine",
  "car-policy",
+]
+
+[[package]]
+name = "car-setup"
+version = "0.0.0"
+dependencies = [
+ "car-bin",
+ "car-installer",
+ "car-machine",
+ "car-platform",
+ "serde_json",
 ]
 
 [[package]]
@@ -234,6 +265,7 @@ dependencies = [
  "car-brand",
  "car-installer",
  "car-machine",
+ "car-place",
  "car-platform",
  "car-surface",
  "car-ui",

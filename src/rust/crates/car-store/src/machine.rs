@@ -1,7 +1,9 @@
 //! Convert store rows and values to domain inputs and translate failures into store errors.
 
 use car_machine::domain::{ids as domain_ids, public, states, usage as domain_usage};
+use car_machine::domain::{record::Field, states::RecordState};
 use car_machine::json::Value;
+use car_machine::lax::FaultKind;
 
 use crate::errors::{Error, Result};
 use crate::value::{Row, number, string};
@@ -44,6 +46,12 @@ pub mod vocab {
     }
 }
 
+/// Equal words may stay in place even when this release cannot name their state.
+pub(crate) fn allows_move(from: Field<'_, RecordState>, to: Field<'_, RecordState>) -> bool {
+    from == to
+        || matches!((from, to), (Field::Present(a), Field::Present(b)) if states::plain_move(a, b))
+}
+
 /// Policy rules shared with the store.
 pub mod policy {
     pub use car_policy::classify::failures::{USAGE_LIMIT, is_recoverable};
@@ -57,16 +65,19 @@ pub fn has(words: &[&str], word: &str) -> bool {
     words.contains(&word)
 }
 
-/// The Python exception a car-machine function names, as the store raises it.
+/// The diagnostic for a class supplied by the domain.
 pub fn raised(class: &'static str) -> Error {
-    let message = match class {
-        "OverflowError" => "int too large to convert to float",
-        "TypeError" => "unsupported operand type(s)",
-        "AttributeError" => "object has no attribute 'get'",
-        "ValueError" => "invalid value",
+    let Some(kind) = FaultKind::from_class(class) else {
+        return Error::reported(class, "error");
+    };
+    let message = match kind {
+        FaultKind::NumberOverflow => "int too large to convert to float",
+        FaultKind::WrongKind => "unsupported operand type(s)",
+        FaultKind::MissingAttribute => "object has no attribute 'get'",
+        FaultKind::InvalidValue => "invalid value",
         _ => "error",
     };
-    Error::Python(class, message.into())
+    Error::typed(kind, message)
 }
 
 fn py<T>(answer: car_machine::pyval::Py<T>) -> Result<T> {
@@ -159,27 +170,15 @@ pub mod ids {
         })
     }
 
-    /// `ids.is_digest(value)`.
-    pub fn is_digest(value: &Value) -> bool {
-        domain_ids::is_digest(value)
-    }
-
     /// `ids.is_digest` of a text.
     pub fn is_digest_text(candidate: &str) -> bool {
         domain_ids::is_digest(&string(candidate))
     }
 
-    /// `ids.is_interruption_id(value, as_stored=...)`.
-    pub fn is_interruption_id(value: &Value, as_stored: bool) -> bool {
-        domain_ids::is_interruption_id(value, as_stored)
-    }
-
-    /// `ids.is_client_id(value)`.
-    pub fn is_client_id(value: &Value) -> bool {
-        domain_ids::is_client_id(value)
-    }
-
-    pub use domain_ids::{continuation_client_id, marker, record_markers, short_marker};
+    pub use domain_ids::{
+        continuation_client_id, is_client_id, is_digest, is_interruption_id, marker,
+        record_markers, short_marker,
+    };
 }
 
 /// The last usage reading, as the watcher's heartbeat keeps it.
@@ -194,5 +193,27 @@ pub mod usage {
     /// `usage.decode(text)`.
     pub fn decode(stored: &Value) -> Result<Option<Vec<Value>>> {
         py(domain_usage::decode(stored))
+    }
+}
+
+#[cfg(test)]
+mod moves {
+    use super::*;
+
+    #[test]
+    fn only_identical_unknown_states_can_stay_in_place() {
+        let a = Value::from("future");
+        let b = Value::from("future");
+        let c = Value::from("different");
+        assert!(allows_move(Field::Odd(&a), Field::Odd(&b)));
+        assert!(!allows_move(Field::Odd(&a), Field::Odd(&c)));
+        assert!(!allows_move(
+            Field::Odd(&a),
+            Field::Present(RecordState::WaitingRetry)
+        ));
+        assert!(!allows_move(
+            Field::Present(RecordState::WaitingRetry),
+            Field::Odd(&a)
+        ));
     }
 }

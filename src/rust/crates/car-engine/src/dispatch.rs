@@ -5,21 +5,26 @@
 use std::collections::BTreeSet;
 
 use car_machine::domain::public::eligible_at;
+use car_machine::domain::record::Timestamp;
 use car_machine::json::{Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::{USAGE_LIMIT, reset_carried};
 use car_policy::classify::gates::{
-    BLOCK, PASS, POSTPONED, QUIET_HOURS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets,
-    gate_consent, gate_submission_safe, paced,
+    BLOCK, PASS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets, gate_consent,
+    gate_submission_safe, paced,
 };
-use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
+use car_policy::plug::{
+    Alternative, Answer, GateQuestion, Point, QUEUED, ScheduleQuestion, Sender,
+};
 
-use crate::launches::SubmissionGuard;
+use crate::lags::available;
+use crate::launches::{Held, SubmissionGuard};
 use crate::options::{LimitsMap, limits_of};
-use crate::py::{self, field, get, s, text_of, truthy};
+use crate::py::{self, field, get, truthy};
+use crate::rec::columns;
 use crate::seam::Claim;
-use crate::{Engine, Rec, RecordState, Row};
+use crate::{Engine, Rec, RecordState, Res, Row};
 
 /// What the app said of a conversation it does not hold, and the reason a record waits with (else UNKNOWN).
 const WAITS: &[(&str, &str)] = &[
@@ -55,21 +60,6 @@ pub enum Known {
     Go(Option<&'static str>),
 }
 
-/// The vector as a `dict` value of (result, reason) pairs, as a plug is handed `dict(vector)`.
-pub fn vector_value(vector: &Vector) -> Value {
-    let mut map = car_machine::json::Map::new();
-    for (name, (result, reason)) in &vector.0 {
-        map.insert(
-            Str::from(name.as_str()),
-            Value::Array(vec![
-                Value::from(result.as_str()),
-                Value::from(reason.as_str()),
-            ]),
-        );
-    }
-    Value::Object(map)
-}
-
 fn is_pass(vector: &Vector, name: &str) -> bool {
     vector.get(name).is_some_and(|gate| gate.0 == PASS)
 }
@@ -83,11 +73,11 @@ fn reason_of(vector: &Vector, name: &str) -> String {
 
 impl Engine {
     /// `attempt(row)`: look at one record - every gate, and the send if all pass.
-    pub fn attempt(&mut self, row: &Row) -> Py<()> {
+    pub fn attempt(&mut self, row: &Row) -> Res<()> {
         self.look(&Rec::from_row(row.clone()))
     }
 
-    pub(crate) fn look(&mut self, rec: &Rec) -> Py<()> {
+    pub(crate) fn look(&mut self, rec: &Rec) -> Res<()> {
         self.early_look = None;
         self.schedule_said = None;
         let result = self.attempt_once(rec);
@@ -97,7 +87,7 @@ impl Engine {
         result
     }
 
-    fn attempt_once(&mut self, rec: &Rec) -> Py<()> {
+    fn attempt_once(&mut self, rec: &Rec) -> Res<()> {
         let row = rec.row();
         let now = self.now();
         let poll = self.options.state_poll_seconds;
@@ -107,7 +97,7 @@ impl Engine {
         let consent = gate_consent(
             settings.enabled,
             self.store.thread_enabled(thread)?,
-            truthy(get(row, "cancel_requested")),
+            rec.as_ref().cancel_requested().coerced(),
             self.observing_of(&settings),
             get(row, "hold"),
         );
@@ -118,7 +108,7 @@ impl Engine {
             // No transition - the overlays already say why it waits - but a due record still records the refusing
             // gate, once, so every interface can show it.
             let recorded = decode_gates(get(row, "gate_eval"));
-            if py::or_zero(get(row, "next_retry_at")) <= now
+            if rec.as_ref().timestamp(Timestamp::NextRetry).or_zero() <= now
                 && recorded.get("consent") != Some(&consent)
             {
                 vector.set("consent", consent);
@@ -139,25 +129,16 @@ impl Engine {
         let mut forced =
             !is_pass(&vector, "schedule") && self.send_now(rec, &mut vector, now, quiet_until);
         if !is_pass(&vector, "schedule") {
-            let due = py::or_zero(get(row, "next_retry_at")) <= now;
-            let said = vector.get("schedule").map_or("", |gate| gate.1.as_str());
-            const RESET: &str = "waiting_reset";
-            if said == RESET && due {
-                // A usage reset still ahead is a wait with a reason, never a record that is due every poll.
-                let wait = py::num(get(row, "reset_at"))? + self.options.reset_grace_seconds - now;
-                self.wait(row, RESET, Some(RESET), wait, &mut vector)?;
-            } else if said == POSTPONED && due {
-                self.postponed(rec, &mut vector, now)?;
-            } else if said == QUIET_HOURS {
-                let wait = quiet_until.ok_or("TypeError")? - now;
-                self.quiet(row, &mut vector, wait)?;
-            }
-            return Ok(());
+            return self.scheduled(rec, &mut vector, now, quiet_until);
         }
         // P7: due by core's schedule, and the plug may say not yet; SEND_NOW here passes the spacing and the attempt
         // budget.
         if !(early || forced) && permitted {
-            let said = self.plug.schedule(rec.whole(), &eligible_at(rec.whole())?);
+            let due = eligible_at(rec.whole())?;
+            let said = self
+                .plug
+                .schedule_question(ScheduleQuestion::from_due(rec.as_ref(), &due))
+                .map(Alternative::from);
             forced = said == Answer::Is(Alternative::SendNow);
             if self.held("schedule", row, &mut vector, &said)? {
                 return Ok(());
@@ -241,7 +222,7 @@ impl Engine {
         } else {
             self.limits()
         };
-        let usage_category = text_of(row, "category") == Some(USAGE_LIMIT);
+        let usage_category = rec.as_ref().category_text().as_str() == Some(USAGE_LIMIT);
         for (name, found) in gate_budgets(row, &limits_of(&limits), usage_category) {
             vector.set(name, found);
         }
@@ -295,7 +276,8 @@ impl Engine {
                 self.log(Some(thread), "loaded", Value::Null);
             }
         }
-        if self.source.foreign_queued(thread, &s(row, "marker"))? != 0 {
+        let marker = rec.as_ref().marker().or_empty();
+        if self.source.foreign_queued(thread, marker)? != 0 {
             // Somebody already queued something for this conversation. It goes first.
             vector.set("no_newer_user_work", gate(WAIT, "user_input_queued"));
             return self.wait(
@@ -332,20 +314,13 @@ impl Engine {
             return Ok(());
         }
         let usage = self.usage()?;
-        let available = field(&usage, "available")?.clone();
-        if !matches!(available, Value::Bool(true)) {
-            let unavailable = matches!(available, Value::Bool(false));
-            vector.set(
-                "usage",
-                gate(
-                    if unavailable { WAIT } else { UNKNOWN },
-                    if unavailable {
-                        "usage_unavailable"
-                    } else {
-                        "usage_unknown"
-                    },
-                ),
-            );
+        let available = available(field(&usage, "available")?);
+        if available != Some(true) {
+            let found = match available {
+                Some(_) => gate(WAIT, "usage_unavailable"),
+                None => gate(UNKNOWN, "usage_unknown"),
+            };
+            vector.set("usage", found);
             self.store.record_gates(key, &vector, now)?;
             if !early {
                 // a look early that finds none changes nothing
@@ -380,11 +355,14 @@ impl Engine {
     }
 
     /// `_plugged(name, row, vector)`: P3 - gate `name`, which core has just passed, put to the plug. True if it held.
-    pub(crate) fn plugged(&mut self, name: &str, rec: &Rec, vector: &mut Vector) -> Py<bool> {
+    pub(crate) fn plugged(&mut self, name: &str, rec: &Rec, vector: &mut Vector) -> Res<bool> {
         if self.plug.is_null() || !is_pass(vector, "consent") {
             return Ok(false);
         }
-        let said = self.plug.gate(name, rec.whole(), &vector_value(vector));
+        let said = self
+            .plug
+            .gate_question(GateQuestion::new(name, rec.as_ref(), vector))
+            .map(Alternative::from);
         self.held(name, rec.row(), vector, &said)
     }
 
@@ -400,11 +378,11 @@ impl Engine {
         relaxed: Option<&'static str>,
         resend: bool,
         forced: bool,
-    ) -> Py<()> {
+    ) -> Res<()> {
         self.take_slot(resend, route.is_none_or(Route::queued));
         let lock = self.dispatch_lock.clone();
         let mut held = lock.as_ref().map(|lock| lock.lock());
-        let key = s(row, "interruption_id");
+        let key = columns(row).id().or_empty().to_owned();
         let Some(current) = self.store.get(&key)? else {
             return Ok(());
         };
@@ -428,14 +406,14 @@ impl Engine {
             }
             return Ok(());
         }
-        let thread = s(current, "thread_id");
+        let thread = rec.thread();
         // P7 cannot turn an uncertain handoff to another window into a Desktop send.
         if resend && Self::to_session(current) {
             return Ok(());
         }
         // A fresh process identity prevents a prior app's status authorizing a new app; a route only while the
         // conversation is still not held (engine/routes.rs).
-        if !self.still_where(&thread, app, route)? {
+        if !self.still_where(thread, app, route)? {
             if !resend && !self.parked(current, vector)? {
                 self.transition(
                     current,
@@ -455,7 +433,7 @@ impl Engine {
                 return Ok(());
             }
         }
-        if !matches!(field(&usage, "available")?, Value::Bool(true)) {
+        if available(field(&usage, "available")?) != Some(true) {
             if !resend && !self.parked(current, vector)? {
                 let later = self.later_reset(current, &usage)?;
                 self.transition(
@@ -489,7 +467,7 @@ impl Engine {
         let message = match self.continuation_for(&rec, &self.policy(), limits) {
             Ok(message) => message,
             Err(_) => {
-                self.log(Some(&thread), "continuation_text_fallback", Value::Null);
+                self.log(Some(thread), "continuation_text_fallback", Value::Null);
                 continuation::build(
                     get(current, "category"),
                     car_words::l10n::DEFAULT,
@@ -509,7 +487,7 @@ impl Engine {
             return resume(self, vector, Some((message, worded, once, plain)), held);
         }
         // P5, decided before the claim like the words: core's own backend, unless the plug names a channel.
-        let sender = self.plug.sender(rec.whole());
+        let sender = self.plug.sender_question(rec.as_ref().into());
         let channel = matches!(sender, Sender::Channel { .. });
         if !channel && !self.backend.queue_ready() {
             if resend {
@@ -611,15 +589,16 @@ impl Engine {
         let Some(words) = self.queue_words(current, &claim, msg, client.is_some(), resend)? else {
             return Ok(());
         };
-        self.log(Some(&thread), "queue_submission_started", Value::Null);
-        let claimed_thread = s(&claim, "thread_id");
+        self.log(Some(thread), "queue_submission_started", Value::Null);
+        let claimed_thread = columns(&claim).thread_id().or_empty().to_owned();
+        let words = Str::from(words.as_str());
         if self.pooling && !self.documented_reads() {
             let slot = self.held_slot.take();
             self.pooling = false;
-            let call: crate::launches::Call = match sender {
+            let call: crate::launches::TryCall = match sender {
                 Sender::Backend => {
                     let send = self.backend.worker_send().ok_or("AttributeError")?;
-                    Box::new(move |guard| send(&claimed_thread, &Str::from(words.as_str()), guard))
+                    Box::new(move |guard| Ok(send(&claimed_thread, &words, guard)?))
                 }
                 Sender::Channel { channel, .. } => {
                     let client = client.clone();
@@ -627,7 +606,7 @@ impl Engine {
                         crate::plugrecords::guarded_send(
                             channel.as_ref(),
                             &claimed_thread,
-                            &Str::from(words.as_str()),
+                            &words,
                             client.as_deref(),
                             guard,
                         )
@@ -635,17 +614,16 @@ impl Engine {
                 }
             };
             if let (Some(slot), Some(pool)) = (slot, self.pool.as_mut()) {
-                pool.launch(slot, call, Some(key), (rec, claim));
+                pool.try_launch(slot, call, Some(key), (rec, claim));
             }
             return Ok(());
         }
         drop(held);
         let response = {
-            let app = route.is_none().then_some(app);
-            let guard = SubmissionGuard::new(self, key, &claim, app);
-            let words = Str::from(words.as_str());
-            let sent = car_scheduler::caught(|| match &sender {
-                Sender::Backend => self.backend.send(&claimed_thread, &words, &guard),
+            let held = route.map_or(Held::Loaded(app), |_| Held::Routed);
+            let guard = SubmissionGuard::new(self, key, &claim, held, forced);
+            let sent = crate::caught::guarded(|| match &sender {
+                Sender::Backend => Ok(self.backend.send(&claimed_thread, &words, &guard)?),
                 // `plughands.Channel.send`: the launch guard entered first, the channel called only where it held.
                 Sender::Channel { channel, .. } => crate::plugrecords::guarded_send(
                     channel.as_ref(),
@@ -669,7 +647,7 @@ impl Engine {
         rec: &Rec,
         values: &Value,
         limits: &LimitsMap,
-    ) -> Py<String> {
+    ) -> Res<String> {
         let environ = continuation::Environ {
             variable: &|name: &str| (self.environ)(name),
             windows: &|| (self.windows_languages)(),
@@ -681,7 +659,7 @@ impl Engine {
             environ: &environ,
             clock: self.local.as_ref(),
         };
-        continuation::for_settings(get(rec.row(), "category"), &at)
+        Ok(continuation::for_settings(get(rec.row(), "category"), &at)?)
     }
 }
 
@@ -699,7 +677,7 @@ fn static_word(word: &str) -> &'static str {
 }
 
 /// `max(values)` of the stored times, or `min(values)`: the first of the equal ones, as Python's.
-fn extreme(values: &[Value], greatest: bool) -> Py<f64> {
+fn extreme(values: &[Value], greatest: bool) -> Res<f64> {
     let refs: Vec<&Value> = values.iter().collect();
     let mut best = *refs.first().ok_or("ValueError")?;
     if greatest {

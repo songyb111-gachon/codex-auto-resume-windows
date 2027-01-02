@@ -1,9 +1,9 @@
 //! The shadow model: the recipes as data, and what a shadow does to a pixel (brand/elevation.py).
 
-use crate::Py;
-use crate::colour::{mix, rgb};
+use crate::colour::{mix_checked, rgb_checked};
 use crate::data::{D, Num};
 use crate::design::design_depth;
+use crate::error::{BrandError, Checked, boundary};
 use crate::pyfmt;
 use crate::tokens::{palette, theme_name};
 
@@ -35,11 +35,11 @@ impl Shadow {
 }
 
 /// A theme's recipes as the tag lists them, without the design's say: `SHADOWS[theme][recipe]`.
-pub fn listed(theme: &str, recipe: &str) -> Py<Vec<Shadow>> {
+pub(crate) fn listed_checked(theme: &str, recipe: &str) -> Checked<Vec<Shadow>> {
     let recipes = SHADOWS.at(theme);
     Ok(recipes
         .find(recipe)
-        .ok_or("KeyError")?
+        .ok_or(BrandError::MissingKey)?
         .list()
         .iter()
         .map(Shadow::of)
@@ -52,9 +52,13 @@ pub fn recipes(theme: &str) -> Vec<&'static str> {
 }
 
 /// `shadows(recipe, theme, design)`: a theme's elevation recipe front to back; none in a design without depth.
-pub fn shadows(recipe: &str, theme: Option<&str>, design: Option<&str>) -> Py<Vec<Shadow>> {
-    let found = listed(theme_name(theme)?, recipe)?;
-    Ok(if design_depth(design)? {
+pub(crate) fn shadows_checked(
+    recipe: &str,
+    theme: Option<&str>,
+    design: Option<&str>,
+) -> Checked<Vec<Shadow>> {
+    let found = listed_checked(theme_name(theme).map_err(BrandError::from_word)?, recipe)?;
+    Ok(if design_depth(design).map_err(BrandError::from_word)? {
         found
     } else {
         Vec::new()
@@ -75,14 +79,16 @@ pub fn css_card_ground(theme: &str) -> String {
 }
 
 /// `card_ground(theme, design)`: a card's own fill in a theme.
-pub fn card_ground(theme: Option<&str>, design: Option<&str>) -> Py<String> {
-    let tokens = palette(theme, design)?;
-    let lift = if design_depth(design)? {
-        CARD_LIFT.at(theme_name(theme)?).f()
+pub(crate) fn card_ground_checked(theme: Option<&str>, design: Option<&str>) -> Checked<String> {
+    let tokens = palette(theme, design).map_err(BrandError::from_word)?;
+    let lift = if design_depth(design).map_err(BrandError::from_word)? {
+        CARD_LIFT
+            .at(theme_name(theme).map_err(BrandError::from_word)?)
+            .f()
     } else {
         0.0
     };
-    mix(tokens.at("surface").s(), tokens.at("raised").s(), lift)
+    mix_checked(tokens.at("surface").s(), tokens.at("raised").s(), lift)
 }
 
 const SIDES: [&str; 4] = ["left", "top", "right", "bottom"];
@@ -95,23 +101,28 @@ fn negate(value: Num) -> Num {
 }
 
 /// `shadow_offset(shadow, side)`: how far a shadow is moved toward one side of its box, in CSS px.
-pub fn shadow_offset(shadow: &Shadow, side: &str) -> Py<Num> {
+pub(crate) fn shadow_offset_checked(shadow: &Shadow, side: &str) -> Checked<Num> {
     let toward = match side {
         "left" => negate(shadow.dx),
         "top" => negate(shadow.dy),
         "right" => shadow.dx,
         "bottom" => shadow.dy,
-        _ => return Err("ValueError"),
+        _ => return Err(BrandError::InvalidValue),
     };
     Ok(if shadow.inset { negate(toward) } else { toward })
 }
 
 /// `shadow_alpha(shadow, d, side, scale)`: one shadow's alpha `d` device px from a straight edge of its box.
-pub fn shadow_alpha(shadow: &Shadow, d: Num, side: &str, scale: Num) -> Py<f64> {
+pub(crate) fn shadow_alpha_checked(
+    shadow: &Shadow,
+    d: Num,
+    side: &str,
+    scale: Num,
+) -> Checked<f64> {
     Ok(shadow_alpha_at(
         shadow,
         d,
-        shadow_offset(shadow, side)?.times(scale),
+        shadow_offset_checked(shadow, side)?.times(scale),
         scale,
     ))
 }
@@ -134,7 +145,7 @@ fn shadow_alpha_at(shadow: &Shadow, d: Num, offset: Num, scale: Num) -> f64 {
 /// `elevation_colour(recipe, side, d, ground, theme, scale, inside, design)`: the colour `d` device px from one edge
 /// of a box with `recipe`, as unrounded (r, g, b).
 #[allow(clippy::too_many_arguments)]
-pub fn elevation_colour(
+pub(crate) fn elevation_colour_checked(
     recipe: &str,
     side: &str,
     d: Num,
@@ -143,9 +154,9 @@ pub fn elevation_colour(
     scale: Num,
     inside: Option<bool>,
     design: Option<&str>,
-) -> Py<[f64; 3]> {
-    let tokens = palette(theme, design)?;
-    let recipe_shadows = shadows(recipe, theme, design)?;
+) -> Checked<[f64; 3]> {
+    let tokens = palette(theme, design).map_err(BrandError::from_word)?;
+    let recipe_shadows = shadows_checked(recipe, theme, design)?;
     let inside = inside.unwrap_or_else(|| {
         !recipe_shadows.is_empty() && recipe_shadows.iter().all(|shadow| shadow.inset)
     });
@@ -153,14 +164,14 @@ pub fn elevation_colour(
         Some(token) => token.s(),
         None => ground,
     };
-    let start = rgb(ground)?;
+    let start = rgb_checked(ground)?;
     let mut colour = [start[0] as f64, start[1] as f64, start[2] as f64];
     for shadow in recipe_shadows.iter().rev() {
         if shadow.inset != inside {
             continue;
         }
-        let alpha = shadow_alpha(shadow, d, side, scale)?;
-        let tone = rgb(tokens.at(shadow.token).s())?;
+        let alpha = shadow_alpha_checked(shadow, d, side, scale)?;
+        let tone = rgb_checked(tokens.at(shadow.token).s())?;
         for index in 0..3 {
             colour[index] += (tone[index] as f64 - colour[index]) * alpha;
         }
@@ -169,16 +180,16 @@ pub fn elevation_colour(
 }
 
 /// `reach(recipe, theme, scale)`: how far a recipe's outer shadows reach past its box, (left, top, right, bottom).
-pub fn reach(recipe: &str, theme: Option<&str>, scale: f64) -> Py<[i64; 4]> {
-    let theme = theme_name(theme)?;
+pub(crate) fn reach_checked(recipe: &str, theme: Option<&str>, scale: f64) -> Checked<[i64; 4]> {
+    let theme = theme_name(theme).map_err(BrandError::from_word)?;
     let mut sides = [0i64; 4];
     for (index, side) in SIDES.iter().enumerate() {
         let mut far = 0.0f64;
-        for shadow in listed(theme, recipe)? {
+        for shadow in listed_checked(theme, recipe)? {
             if !shadow.inset {
                 far = pyfmt::max(
                     far,
-                    shadow_offset(&shadow, side)?.f() + 1.5 * shadow.blur.f(),
+                    shadow_offset_checked(&shadow, side)?.f() + 1.5 * shadow.blur.f(),
                 );
             }
         }
@@ -186,3 +197,11 @@ pub fn reach(recipe: &str, theme: Option<&str>, scale: f64) -> Py<[i64; 4]> {
     }
     Ok(sides)
 }
+
+boundary!(listed(theme: &str, recipe: &str) -> Vec<Shadow> = listed_checked);
+boundary!(shadows(recipe: &str, theme: Option<&str>, design: Option<&str>) -> Vec<Shadow> = shadows_checked);
+boundary!(card_ground(theme: Option<&str>, design: Option<&str>) -> String = card_ground_checked);
+boundary!(shadow_offset(shadow: &Shadow, side: &str) -> Num = shadow_offset_checked);
+boundary!(shadow_alpha(shadow: &Shadow, d: Num, side: &str, scale: Num) -> f64 = shadow_alpha_checked);
+boundary!(#[allow(clippy::too_many_arguments)] elevation_colour(recipe: &str, side: &str, d: Num, ground: &str, theme: Option<&str>, scale: Num, inside: Option<bool>, design: Option<&str>,) -> [f64; 3] = elevation_colour_checked);
+boundary!(reach(recipe: &str, theme: Option<&str>, scale: f64) -> [i64; 4] = reach_checked);

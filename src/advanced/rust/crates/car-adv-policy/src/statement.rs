@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use car_machine::chars::strip;
 use car_machine::json::Value;
-use car_machine::pytext::strip;
 use car_words::l10n::{self, Catalog, CatalogError};
 
 use crate::jsonx::{int, object, text, texts};
@@ -30,7 +30,7 @@ pub const NOT_LOADED_KEY: &str = "edition.not_loaded";
 pub const SUMMARY_KEY: &str = "edition.summary";
 pub const WARNING_TITLE_KEY: &str = "warning.title";
 pub const WARNING_NOTE_KEY: &str = "warning.note";
-/// O1's words (v0.6.27 betas): the "measurement failed" warning's text where only expired compatibility data that no newer
+/// v0.6.27 betas: the "measurement failed" warning's text where only expired compatibility data that no newer
 /// data has replaced says the measurement failed (`arming::say_expired_fails`).
 pub const EXPIRED_FAIL_KEY: &str = "warning.measurement_failed.expired";
 pub const PAGE_PREFIX: &str = "page.";
@@ -46,6 +46,16 @@ pub fn fields() -> &'static [Field] {
 
 /// `key(capability, field)`: the catalog key of one field of one capability's statement.
 pub fn key(capability: &str, field: Field) -> String {
+    if capability == crate::cloud::ID {
+        return match field {
+            Field::Does => "statement.cloud_continue.does",
+            Field::Instead => "statement.cloud_continue.instead",
+            Field::Departs => "statement.cloud_continue.departs",
+            Field::Risks => "statement.cloud_continue.risks",
+            Field::Stop => "statement.cloud_continue.stop",
+        }
+        .into();
+    }
     format!("statement.{capability}.{}", field.as_str())
 }
 
@@ -61,10 +71,13 @@ pub fn warning_key(warning: ArmingWarning) -> String {
 
 /// `name_key(capability)`: the catalog key of a capability's name, as the page lists it.
 pub fn name_key(capability: &str) -> String {
+    if capability == crate::cloud::ID {
+        return "name.cloud_continue".into();
+    }
     format!("{NAME_PREFIX}{capability}")
 }
 
-/// Python's `UnicodeDecodeError`, which the tag lets out of every call that reads a catalog (kept: AUDIT-v0628.md).
+/// Python's `UnicodeDecodeError`, which the tag lets out of every call that reads a catalog (kept as v0.6.26 has it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Undecodable;
 
@@ -98,14 +111,14 @@ impl Catalogs {
     }
 
     /// `own(locale)`: one language's own entries, exactly as its file has them, or `CatalogError` - a file that is not
-    /// UTF-8 among them (the audit's F7; the tag let `UnicodeDecodeError` out). The outer error is no longer reached.
+    /// UTF-8 among them (the tag let `UnicodeDecodeError` out). The outer error is no longer reached.
     pub fn own(&self, locale: &str) -> Result<Result<Catalog, CatalogError>, Undecodable> {
         let name = format!("{locale}.json");
         let raw = match std::fs::read(self.directory.join(&name)) {
             Ok(raw) => raw,
             Err(error) => return Ok(Err(CatalogError(format!("{name} is unreadable ({error})")))),
         };
-        // The audit's F7 (seat fixb): a file that is not UTF-8 is a catalog that cannot be read (CatalogError: English
+        // A file that is not UTF-8 is a catalog that cannot be read (CatalogError: English
         // stands in), as an unreadable one is; the tag let UnicodeDecodeError out of every caller (arming, the statement,
         // the wrap-up words, the courier's lines).
         if std::str::from_utf8(&raw).is_err() {

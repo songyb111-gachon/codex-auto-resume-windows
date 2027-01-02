@@ -344,6 +344,44 @@ fn an_existing_file_is_not_a_copy_of_the_state_being_upgraded() {
     assert_eq!(version, 4);
 }
 
+/// An upgrade that keeps failing is tried again for as long as the watcher runs.
+#[test]
+fn an_upgrade_that_keeps_failing_keeps_one_copy_of_one_state() {
+    let home = scratch("failing");
+    let store = Store::open_with(&home, pinned(true)).unwrap();
+    store
+        .register(&record(0, "usage_limit"), NOW, &Register::default())
+        .unwrap();
+    drop(store);
+    car_store::downgrade::downgrade_state(&home, 4, &StdLinks).unwrap();
+    let edit = |sql: &str| {
+        let old = rusqlite::Connection::open(home.join("state.sqlite")).unwrap();
+        old.execute_batch(sql).unwrap();
+    };
+    let copies = || {
+        std::fs::read_dir(&home)
+            .unwrap()
+            .filter(|entry| {
+                let name = entry.as_ref().unwrap().file_name();
+                name.to_string_lossy().starts_with("state.v4-backup-")
+            })
+            .count()
+    };
+    edit("UPDATE interruptions SET state='nonsense'");
+    for _ in 0..3 {
+        assert!(Store::open_with(&home, pinned(true)).is_err());
+        assert_eq!(copies(), 1);
+    }
+    // Another state is another copy, and what was kept of the first stays.
+    edit("UPDATE interruptions SET state='nothing!'");
+    assert!(Store::open_with(&home, pinned(true)).is_err());
+    assert_eq!(copies(), 2);
+    edit("UPDATE interruptions SET state='waiting_poll'");
+    drop(Store::open_with(&home, pinned(true)).unwrap());
+    assert_eq!(copies(), 3);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
 #[test]
 fn state_text_refuses_every_control_character() {
     for c in (0_u8..=31).chain(127..=159) {
@@ -382,7 +420,7 @@ fn interrupted_first_creation_leaves_a_state_that_can_still_open() {
     let home = scratch("interrupt");
     std::fs::create_dir_all(&home).unwrap();
     // Simulate a journal the first creator cannot write.
-    let obstacle = car_machine::pyfile::sole(&home.join("state.sqlite-journal")).unwrap();
+    let obstacle = car_machine::files::sole(&home.join("state.sqlite-journal")).unwrap();
     drop(Store::open_with(&home, pinned(false)));
     drop(obstacle);
     let again = Store::open_with(&home, pinned(false)).expect("opens after the interruption");
@@ -457,7 +495,7 @@ impl Links for JunctionEverywhere {
     }
 }
 
-/// F1 (AUDIT-v0628): a state folder that is a junction is refused as a symbolic link is - v0.6.26 opened it and wrote
+/// A state folder that is a junction is refused as a symbolic link is - v0.6.26 opened it and wrote
 /// the state through it - and nothing is made there.
 #[test]
 fn a_state_folder_that_is_a_junction_is_refused() {
@@ -741,3 +779,44 @@ fn a_resume_preserves_the_take_back_of_the_previous_period() {
 
 #[path = "store/stop_memory.rs"]
 mod stop_memory;
+
+#[path = "store/story.rs"]
+mod story;
+
+/// One ends while the question is open.
+#[test]
+fn only_what_the_question_was_about_is_hidden() {
+    use car_store::actions::Question;
+    let home = scratch("clear-question");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    for (n, at) in [(0, NOW), (1, NOW + 1.), (2, NOW + 5.)] {
+        store
+            .register(&record(n, "server_5xx"), NOW, &Register::default())
+            .unwrap();
+        let ended = Map::from([
+            ("state".into(), Value::from("retry_budget_exhausted")),
+            ("outcome_at".into(), Value::Float(at)),
+        ]);
+        store.update(&key(n), &ended, &Default::default()).unwrap();
+    }
+    let hidden = |question: Question| {
+        let said = store.hide_asked(NOW + 9., "gui", &question).unwrap();
+        (said["hidden"].clone(), said["kept"].clone())
+    };
+    let these = Question {
+        recoveries: Some(vec![key(0), "f".repeat(64)]),
+        through: None,
+    };
+    assert_eq!(hidden(these), (1.into(), 2.into()));
+    let before = Question {
+        recoveries: None,
+        through: Some(NOW + 1.),
+    };
+    assert_eq!(hidden(before), (1.into(), 1.into()));
+    let left = store.history(false, 10).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["interruption_id"], Value::from(key(2)));
+    assert_eq!(hidden(Question::default()), (1.into(), 0.into()));
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}

@@ -1,4 +1,4 @@
-//! The drawing layer the Rust windows stand on (v0.6.29, WINDOW-DESIGN.md 3.4 and 3.5; seat winbase, step W0b).
+//! The drawing layer the Rust windows stand on (v0.6.29).
 //!
 //! Direct2D draws, DirectWrite sets the words, and one painter does it for every surface: the Dashboard's swap chain,
 //! and a bitmap in memory for pictures, tests and the layered windows of the notification area. Built from the working
@@ -13,7 +13,7 @@
 //! | [`png`] | picture files, for the render jobs and what compares them |
 //! | [`thumb`] | a small picture of somebody else's picture file |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
-//! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in (W0a): start at [`window`] |
+//! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in: start at [`window`] |
 //! | [`taskbar`] | the icons a window gives the taskbar, and who owns which |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns
@@ -52,8 +52,8 @@ pub mod thumb;
 pub mod tray;
 pub mod window;
 
+use crate::win::Apartment;
 use std::fmt;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 use windows::Win32::Foundation::D2DERR_RECREATE_TARGET;
@@ -76,10 +76,7 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_ERROR_DRIVER_INTERNAL_ERROR,
 };
 use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
-    CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows_numerics::Vector2;
 
 /// What went wrong in a drawing call: which step, and Windows' number for it.
@@ -310,25 +307,9 @@ pub struct Outline {
 #[derive(Clone)]
 pub struct Geometry(ID2D1PathGeometry);
 
-/// This thread's COM apartment, given back when the last thing that needs it is dropped. Not `Send`: the thread that
-/// entered leaves.
-struct Apartment(PhantomData<*const ()>);
-
 impl Apartment {
     fn enter() -> Drawn<Apartment> {
-        // SAFETY: no pointer is passed. A thread already in this kind of apartment is entered once more (S_FALSE), and
-        // each success is paired with the one CoUninitialize of `Drop`.
-        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
-            .ok()
-            .step("CoInitializeEx")?;
-        Ok(Apartment(PhantomData))
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        // SAFETY: pairs the successful CoInitializeEx of `enter`, on the same thread (the type is not Send).
-        unsafe { CoUninitialize() };
+        Self::sta().step("CoInitializeEx")
     }
 }
 

@@ -1,19 +1,22 @@
-//! `codex_chat`'s code (seat S7.2e1b; `engine/chat.py`): a message a person writes on the Dashboard's Chat page, handed
+//! `codex_chat`'s code (`engine/chat.py`): a message a person writes on the Dashboard's Chat page, handed
 //! core at P2 as a person's MESSAGE record and sent with no marker through this capability's own channel (P5, P15).
 //!
 //! P2: each conversation's oldest waiting message, and those in flight (core watches them); one waiting in a conversation
 //! switched off is cancelled. P5: the channel (`thread/queue/add` under the client id core derives) for a record of the
-//! edition's own alone; P15: CLIENT_ID for it. [`handed`], [`watched`] and [`paused_by_stop`] are the runtime's too
-//! (moved here from `seam_p7` by S7.2e1b; the runtime calls them here since Integration 10).
+//! edition's own alone; P15: CLIENT_ID for it. [`handed`], [`watched`] and [`paused_by_stop`] are the runtime's too.
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
+use car_policy::plug::{
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, RecordCandidates,
+    SenderQuestion, Still, View,
+};
 
 use super::emptyreply::{enabled, word};
 use super::markerfree::{Open, no_session, send, text_input};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
-use crate::state::sql;
+use crate::capabilities::{Binding, Code, Raised, Reply};
+use crate::state::scoped::Scoped;
+use crate::state::sql::{self, Row};
 use crate::vocabulary::{ArmingWarning, ChatState, ContinuationKind};
 
 pub const CAPABILITY: &str = crate::control::chat::CAPABILITY;
@@ -41,7 +44,7 @@ fn with(own: &[(&str, Value)], more: Vec<(&str, Value)>) -> Value {
 }
 
 /// `row[name]` of a dict: KeyError where it is not there, TypeError for a row that is no dict (the reference subscripts
-/// the row; matched since seat proxy4a2 - it read a missing key as None).
+/// the row).
 fn item<'a>(row: &'a Value, name: &str) -> Result<&'a Value, &'static str> {
     match row {
         Value::Object(map) => map.get(name).ok_or("KeyError"),
@@ -148,6 +151,18 @@ pub fn watched(row: &Value, now: f64, stops: &[Value]) -> Result<Option<Value>, 
     Ok(Some(found))
 }
 
+/// The messages of `rows` written for the Codex home that is driven now; none where no home can be named.
+pub(super) fn of_home(
+    scoped: &Scoped<'_>,
+    capability: &str,
+    rows: Vec<Row>,
+) -> crate::state::Result<Vec<Row>> {
+    match crate::codex::home::codex_home(&scoped.state.paths) {
+        Ok(home) => scoped.state.of_home(capability, &home, rows),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
 /// `_ours(record)`: a record of this edition's own - a record id and no interruption id.
 fn ours(record: &Value) -> bool {
     matches!(record, Value::Object(map) if map.contains_key("record_id") && !map.contains_key("interruption_id"))
@@ -197,13 +212,14 @@ impl Code for CodexChat {
     }
 
     /// P2: each conversation's oldest waiting message, and those in flight.
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| -> Result<Option<Vec<Value>>, Raised> {
             let handle = scoped.handle();
-            let Ok(rows) = handle.chat_pending() else {
+            let pending = handle.chat_pending();
+            let Ok(rows) = pending.and_then(|rows| of_home(scoped, CAPABILITY, rows)) else {
                 return Ok(None);
             };
             let mut found = Vec::new();
@@ -234,27 +250,31 @@ impl Code for CodexChat {
         });
         Ok(match found {
             Some(Err(raised)) => return Err(raised),
-            Some(Ok(Some(records))) if !records.is_empty() => Said::Value(Value::Array(records)),
-            _ => Said::Defer,
+            Some(Ok(Some(records))) if !records.is_empty() => {
+                Answer::Is(RecordCandidates::new(records))
+            }
+            _ => Answer::Defer,
         })
     }
 
     /// P5: the channel, for a message of its own alone.
-    fn sender(&mut self, record: &Value) -> Spoke {
+    fn sender(&mut self, q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        let record = q.record.as_value();
         if !ours(record) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Channel(Box::new(ChatChannel {
+        Ok(Answer::Is(Box::new(ChatChannel {
             open: self.open.clone(),
         })))
     }
 
     /// P15: no marker for a message of its own.
-    fn delivery(&mut self, record: &Value) -> Spoke {
+    fn delivery(&mut self, q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        let record = q.record.as_value();
         Ok(if ours(record) {
-            Said::Word(Alternative::ClientId)
+            Answer::Is(DeliveryDecision::ClientId)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 }

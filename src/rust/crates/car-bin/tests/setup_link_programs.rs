@@ -1,11 +1,11 @@
 //! The setup program (`codex-auto-resume-setup.exe`, car_bin::setup_main) and the link handler's windowless program
-//! (`codex-auto-resume-link.exe`, car_bin::link_main), run as built (seat covinst, COVERAGE-unreached.md T3: neither had
-//! a run). v0.6.26 has no entry point to diff them against - its setup was the C# window and Install.cmd, its link
-//! handler the Python launcher - so these are Rust tests, by BRIDGE.md section 4 and the programs' own documents.
+//! (`codex-auto-resume-link.exe`, car_bin::link_main), run as built.
+//! v0.6.26 has no entry point to diff them against - its setup was the C# window and Install.cmd, its link
+//! handler the Python launcher - so these are Rust tests, by the programs' own documents.
 //!
-//! Each program is copied into a scratch archive of its own. The installer the setup program runs is a stand-in
-//! install.ps1 of this test (Windows PowerShell 5.1 runs it, as it runs the real one): it writes the switches it was
-//! given and the folder it ran in, prints a line to each stream and ends with the code its folder names. Every start of
+//! Each program is copied into a scratch archive of its own. The setup program here is its proof build
+//! (src/bin/setup_proof.rs): the installation itself, which the real one does in its own process, is a stand-in
+//! install.ps1 of this test, run by Windows PowerShell 5.1: it writes the switches it was given and the folder it ran in, prints a line to each stream and ends with the code its folder names. Every start of
 //! a program of ours (the Dashboard after setup, the link program's core) is refused by the launch guard
 //! (CAR_NO_REAL_LAUNCH, a file here) and recorded, and every run has the other CAR_NO_REAL_* guards and the engine's
 //! path at a missing file. Nothing reads or writes this PC's installation, registry or Start menu.
@@ -32,8 +32,11 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-v0627-covinst-{name}-{}-{}",
+            "car-v0627-covinst-{name}-{}-{own}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -99,7 +102,9 @@ fn run(
         .env("CAR_NO_REAL_POWER", scratch.join("power.txt"))
         .env("CAR_NO_REAL_TOAST", scratch.join("toasts.txt"))
         .env("CAR_NO_REAL_REGISTRY", scratch.join("hives"))
-        .env("CAR_NO_POWER_ACTION", "1");
+        .env("CAR_NO_POWER_ACTION", "1")
+        // An app the test itself runs in is no part of it.
+        .env("CODEX_AUTO_RESUME_OUTSIDE", "1");
     for name in ["ENGINE", "PROCESSES", "SECRETS", "NETWORK", "IPC"] {
         command.env(format!("CAR_NO_REAL_{name}"), "1");
     }
@@ -115,7 +120,8 @@ fn run(
     (status.code().unwrap_or(-1), launches)
 }
 
-const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
+/// The setup program with this test's own install.ps1 in the installation's place (src/bin/setup_proof.rs).
+const SETUP: &str = env!("CARGO_BIN_EXE_car-setup-proof");
 const LINK: &str = env!("CARGO_BIN_EXE_codex-auto-resume-link");
 
 #[test]
@@ -169,7 +175,7 @@ fn the_setup_program_runs_the_archives_installer_keeps_its_lines_and_ends_with_i
     let given = std::fs::read_to_string(scratch.0.join("given.txt")).expect("the installer ran");
     let given = given.trim_start_matches('\u{feff}').trim_end();
     // The archive's folder in either spelling: as this test made it under TEMP, or its long name - a runner's TEMP is the
-    // 8.3 C:\Users\RUNNER~1\..., and PowerShell's Get-Location there said the long one (seat ci83, run 47729023097).
+    // 8.3 C:\Users\RUNNER~1\..., and PowerShell's Get-Location there said the long one (run 47729023097).
     let long = std::fs::canonicalize(&scratch.0).expect("the scratch folder");
     let long = long.to_string_lossy();
     let long = long.strip_prefix(r"\\?\").unwrap_or(&long).to_owned();
@@ -215,7 +221,7 @@ fn the_setup_program_opens_the_new_dashboard_only_after_an_install_that_succeede
         &[("CODEX_AUTO_RESUME_UPDATING_DASHBOARD", Some("4242"))],
     );
     assert_eq!(code, 0);
-    // v0.6.27 final (beta.6's live acceptance, result 2, R5): an open window is asked to come forward first, where it
+    // v0.6.27 final (beta.6): an open window is asked to come forward first, where it
     // is, and none running is found (tests/setup_opens_one_dashboard.rs); then the Dashboard is started.
     assert_eq!(
         launches,
@@ -246,25 +252,6 @@ fn the_setup_program_fails_with_one_where_nothing_can_be_run() {
     let program = archive(&scratch.0, SETUP, "codex-auto-resume-setup.exe", false, 0);
     let (code, launches) = run(&scratch.0, &program, &["-Handover", "install"], &[]);
     assert_eq!((code, launches.as_str()), (car_bin::FAILED, ""));
-    // No Windows PowerShell by the system folder: SystemRoot and windir both gone, or empty.
-    let other = Scratch::new("setup-no-system");
-    let program = archive(&other.0, SETUP, "codex-auto-resume-setup.exe", true, 0);
-    for change in [
-        [("SystemRoot", None), ("windir", None)],
-        [("SystemRoot", Some("")), ("windir", Some(""))],
-        [
-            ("SystemRoot", Some(r"Z:\no windows here")),
-            ("windir", None),
-        ],
-    ] {
-        let (code, launches) = run(&other.0, &program, &["-Handover", "install"], &change);
-        assert_eq!(
-            (code, launches.as_str()),
-            (car_bin::FAILED, ""),
-            "{change:?}"
-        );
-        assert!(!other.0.join("given.txt").exists(), "{change:?}");
-    }
 }
 
 #[test]
@@ -306,14 +293,14 @@ fn the_link_program_starts_the_core_beside_it_with_its_words_or_ends_with_one() 
     );
 }
 
-// Seat covhost wrote a file of this name on its own (2fa74a7fd) beside seat covinst's (1bab2bf27); Integration b2 keeps
-// both whole, covhost's runs in a module of their own so each seat's helpers keep their names.
+// Keep these tests in a separate module to avoid helper name collisions
+// (2fa74a7fd and 1bab2bf27).
 mod covhost {
-    //! Seat covhost: the three small programs of car-bin's library that no test ran - `codex-auto-resume-setup.exe`
+    //! The three small programs of car-bin's library that no test ran - `codex-auto-resume-setup.exe`
     //! (`setup_main`: `run_logged`, `keep`, `powershell`, `install_home`, `open_dashboard`), `codex-auto-resume-link.exe`
     //! (`link_main`) and the proof core `car-core-proof.exe` (`core_main`, `test_double`). None has a v0.6.26 entry point to
-    //! diff against: the setup program and the link program are new in the Rust line (BRIDGE.md section 4, review install2
-    //! note 3) and the proof core stands in for the tag's test double, so each is held to its own documented rule here.
+    //! diff against: the setup program and the link program are new in the Rust line
+    //! and the proof core stands in for the tag's test double, so each is held to its own documented rule here.
     //!
     //! Every program is a copy of the built one in a scratch folder laid out as the archive or the installation lays it
     //! out; every run names a scratch TEMP, profile and installation home, so nothing reaches this PC's install. The
@@ -333,8 +320,11 @@ mod covhost {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_nanos());
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-covhost-{label}-{}-{nanos}",
+            "car-covhost-{label}-{}-{own}-{nanos}",
             std::process::id()
         ));
         std::fs::create_dir_all(&folder).expect("a scratch folder");
@@ -355,7 +345,7 @@ mod covhost {
     /// (`script`, or none). The setup program's path.
     fn archive(root: &Path, script: Option<&str>) -> PathBuf {
         let program = root.join(r"payload\app\bin\codex-auto-resume-setup.exe");
-        copy_program(env!("CARGO_BIN_EXE_codex-auto-resume-setup"), &program);
+        copy_program(env!("CARGO_BIN_EXE_car-setup-proof"), &program);
         if let Some(script) = script {
             let install = root.join("install");
             std::fs::create_dir_all(&install).expect("install");
@@ -378,6 +368,7 @@ mod covhost {
             .env("TMP", &temp)
             .env("USERPROFILE", &profile)
             .env("CODEX_AUTO_RESUME_PLUGIN_HOME", &home)
+            .env("CODEX_AUTO_RESUME_OUTSIDE", "1")
             .env(LAUNCH, root.join("launch.txt"))
             .env_remove("CODEX_AUTO_RESUME_TEST_CORE")
             .env_remove("CODEX_AUTO_RESUME_TEST_CORE_SCRIPT");
@@ -462,7 +453,7 @@ mod covhost {
                 .env("CODEX_AUTO_RESUME_UPDATING_DASHBOARD", "4242"),
         );
         assert_eq!(code, 0);
-        // v0.6.27 final (beta.6's live acceptance, result 2, R5): an open window is asked to come forward first, where
+        // v0.6.27 final (beta.6): an open window is asked to come forward first, where
         // it is, and none running is found (tests/setup_opens_one_dashboard.rs); then the Dashboard is started.
         assert_eq!(
             text(&root.join("launch.txt")),
@@ -479,7 +470,7 @@ mod covhost {
 
     #[test]
     fn setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on() {
-        // v0.6.27-beta.4 (beta.3's live acceptance, W5 note 12): the Dashboard that starts an update names its page in
+        // v0.6.27-beta.4: the Dashboard that starts an update names its page in
         // CODEX_AUTO_RESUME_UPDATING_PAGE; the new one opens on it. Anything that is not a page of the window: no page.
         let root = scratch("setup-page");
         let program = archive(&root, Some(SUCCEEDS));
@@ -564,53 +555,10 @@ mod covhost {
             !root.join(r"temp\CodexAutoResume-Setup.log").exists(),
             "nothing ran"
         );
-        // Windows PowerShell is found by the system folder alone: SystemRoot where it is set (an empty one is none, and
-        // windir is not asked then), else windir, else nothing (1, and no installer run: no log).
-        let log = root.join(r"temp\CodexAutoResume-Setup.log");
-        let code = code_of(
-            sealed(&program, &root)
-                .args(["-Handover", "install", "-Silent"])
-                .env("SystemRoot", "")
-                .env(
-                    "windir",
-                    std::env::var_os("SystemRoot").expect("SystemRoot"),
-                ),
-        );
-        assert_eq!(code, 1, "an empty SystemRoot is no system folder");
-        assert!(!log.exists());
-        sealed(&program, &root)
-            .args(["-Handover", "install", "-Silent"])
-            .env_remove("SystemRoot")
-            .env(
-                "windir",
-                std::env::var_os("SystemRoot").expect("SystemRoot"),
-            )
-            .status()
-            .expect("ran");
-        assert!(
-            text(&log).contains("The installer ended with code"),
-            "windir in SystemRoot's place: the installer ran"
-        );
-        std::fs::remove_file(&log).expect("the log");
-        let code = code_of(
-            sealed(&program, &root)
-                .args(["-Handover", "install", "-Silent"])
-                .env_remove("SystemRoot")
-                .env("windir", ""),
-        );
-        assert_eq!(code, 1, "no system folder: no PowerShell");
-        let code = code_of(
-            sealed(&program, &root)
-                .args(["-Handover", "install", "-Silent"])
-                .env("SystemRoot", root.join("nowhere"))
-                .env_remove("windir"),
-        );
-        assert_eq!(code, 1, "a system folder with no PowerShell");
-        assert!(!log.exists());
         // Out of the archive's layout (no install\install.ps1 four folders up): 1, nothing run.
         let flat = scratch("setup-flat");
         let lone = flat.join("codex-auto-resume-setup.exe");
-        copy_program(env!("CARGO_BIN_EXE_codex-auto-resume-setup"), &lone);
+        copy_program(env!("CARGO_BIN_EXE_car-setup-proof"), &lone);
         assert_eq!(
             code_of(sealed(&lone, &flat).args(["-Handover", "install"])),
             1

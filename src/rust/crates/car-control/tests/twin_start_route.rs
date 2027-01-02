@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, StartRoute};
+use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, StartRequest, StartRoute};
 
 #[derive(Clone)]
 enum Names {
@@ -51,11 +51,11 @@ struct Asked {
 }
 
 impl Plug for Asked {
-    fn start_route(&self, request: &Value) -> Hook<Box<dyn StartRoute>> {
+    fn start_request(&self, q: StartRequest<'_>) -> Hook<Box<dyn StartRoute>> {
         self.asked
             .lock()
             .unwrap()
-            .push(format!("start_route {}", words(request)));
+            .push(format!("start_route {}", words(q.fields)));
         if let Some(control) = self.pause.lock().unwrap().take() {
             control.set_enabled(false).unwrap();
         }
@@ -68,9 +68,9 @@ impl Plug for Asked {
             }))),
         }
     }
-    fn start_held(&self) -> Result<Value, HookFailed> {
+    fn read_start_held(&self) -> Result<Option<Str>, HookFailed> {
         self.asked.lock().unwrap().push("start_held".into());
-        Ok(Value::Null)
+        Ok(None)
     }
 }
 
@@ -189,7 +189,7 @@ fn a_named_route_is_carried_out_outside_the_job() {
     assert_eq!(started.len(), 1);
     let command = started[0].join(" ");
     // The scratch installation is a Rust one (its host is there), so the route is handed the host's line, the sign-in
-    // value's (seat cxstart, 5adfe604a: no pythonw.exe beside a Rust core); rust_watcher.rs holds a Python one's line.
+    // value's (5adfe604a: no pythonw.exe beside a Rust core); rust_watcher.rs holds a Python one's line.
     assert_eq!(
         command,
         car_platform::startup::host_command(&case.made.control.paths.home)
@@ -199,6 +199,41 @@ fn a_named_route_is_carried_out_outside_the_job() {
         command.ends_with(" \"run\"") || command.ends_with(" run"),
         "{command}"
     );
+}
+
+#[test]
+fn an_occupied_route_and_an_unanswered_start_have_different_log_lines() {
+    for (key, value, expected, outcome) in [
+        (
+            "code",
+            Value::from("WmiBusy"),
+            "not started: an earlier WMI request is still pending",
+            "unasked",
+        ),
+        (
+            "uncertain",
+            Value::from("timeout"),
+            "start uncertain: WMI did not answer (timeout)",
+            "uncertain",
+        ),
+        (
+            "code",
+            Value::from("PowerShellError"),
+            "not started: WMI refused (PowerShellError)",
+            "refused",
+        ),
+    ] {
+        let case = case(
+            "route-outcome",
+            Some(Names::Route(object(&[(key, value)]))),
+            true,
+            job(),
+        );
+        assert_eq!(case.decision(), expected);
+        assert_eq!(car_control::codexstart::outcome_word(expected), outcome);
+        assert_eq!(case.launched(), 0);
+        assert_eq!(case.started.lock().unwrap().len(), 1);
+    }
 }
 
 #[test]

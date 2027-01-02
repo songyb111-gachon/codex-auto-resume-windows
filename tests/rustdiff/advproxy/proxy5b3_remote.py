@@ -1,13 +1,13 @@
-"""The forwarders of seat proxy5b2: control/remote.py's cards (api_view, api_token_new, pair_state, pair_start), car-adv's
+"""The forwarders: control/remote.py's cards (api_view, api_token_new, pair_state, pair_start), car-adv's
 `control::remote` over its runtime through advserve's `p5b3` call (examples/advserve/ops_proxy5b3.rs `card_call`).
 
-The test's Secrets object is car-adv's backend (proxy5b's asked Secrets: each target asked back here as (capability,
+The test's Secrets object is car-adv's backend (each target asked back here as (capability,
 name)); a call handed none meets the test's patch of `keep.secrets_of`, else an empty one of this process's own - never
 this PC's Credential Manager. The cards' seams are asked here: `running` (the test's `running=`, else its patch of the
 module's `_running`, else car-adv's mutex probe of the test's home), `watcher` (its `watcher=`, else the reference's
 `_watcher`: core's control layer for the test's paths), `addresses` (its `addresses=`, else the resident's record, read by
 car-adv), the new token (`random.token_urlsafe(32)` of the module, as the test patched it), the pairing code and the
-courier's start (proxy5b's: the test's `start=`, else its patch of courier.launch.start, else nothing started).
+courier's start (the test's `start=`, else its patch of courier.launch.start, else nothing started).
 
     control.remote    api_view, api_token_new, pair_state, pair_start      (car_adv::control::remote)
 """

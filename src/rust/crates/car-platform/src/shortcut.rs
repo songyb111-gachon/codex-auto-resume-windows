@@ -3,9 +3,9 @@
 //! Windows will not show a toast from an unpackaged application until a Start Menu shortcut carries the same
 //! AppUserModelID the notification is sent under. The shortcut is written and read through the shell's own COM
 //! interfaces (`IShellLinkW`, `IPropertyStore` for `System.AppUserModel.ID`, `IPersistFile`), here, in this process: the
-//! reference drove the same interfaces from PowerShell, whose `Add-Type` compiled C# in `%TEMP%` at every install (the
-//! maintainer, 2026-12-20). Its two scripts are a test's fixtures now (`tests/shortcut_scripts/`); `tests/shortcut.rs`
-//! makes and reads the same shortcuts with both and holds every property equal.
+//! reference drove the same interfaces from PowerShell, whose `Add-Type` compiled C# in `%TEMP%` at every install
+//! (2026-12-20). Its two scripts are a test's fixtures now (`tests/shortcut_scripts/`); `tests/shortcut.rs` makes and
+//! reads the same shortcuts with both and holds every property equal.
 //!
 //! The Desktop copy is the person's folder, not a singleton of ours: nothing here writes over or removes one unless
 //! its target is inside this installation.
@@ -22,8 +22,7 @@ use windows::Win32::System::Com::StructuredStorage::{
     PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
 };
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
-    CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile, STGM_READ,
 };
 use windows::Win32::System::Variant::VT_LPWSTR;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
@@ -251,8 +250,8 @@ fn through_the_shell(ask: &Ask, abandoned: &AtomicBool) -> windows::core::Result
     // buffer is this frame's, its length passed with it; the property's value borrows `aumid`, which outlives both calls
     // that read it, and `ManuallyDrop` keeps PropVariantClear from freeing a vector COM never allocated.
     unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
-        let done = (|| {
+        let _apartment = crate::win::Apartment::sta()?;
+        (|| {
             let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
             let file: IPersistFile = link.cast()?;
             let contents = match ask {
@@ -296,9 +295,7 @@ fn through_the_shell(ask: &Ask, abandoned: &AtomicBool) -> windows::core::Result
                 return Err(windows::core::Error::from_hresult(E_ABORT));
             }
             file.Save(PCWSTR(wide(&contents.link).as_ptr()), true)
-        })();
-        CoUninitialize();
-        done?;
+        })()?;
     }
     let read = from_wide(&target);
     if let Ask::Read { link, .. } = ask

@@ -506,10 +506,11 @@ class CarrierSourceTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        crate = ROOT / "src" / "rust" / "crates" / "car-installer" / "src"
-        read = lambda *parts: crate.joinpath(*parts).read_text(encoding="utf-8").replace("\r\n", "\n")  # noqa: E731
-        cls.main, cls.carrier, cls.install = (read("bin", "car-setup-carrier.rs"), read("carrier.rs"),
-                                              read("install.rs").split("#[cfg(test)]\nmod ")[0])
+        crates = ROOT / "src" / "rust" / "crates"
+        read = lambda *parts: crates.joinpath(*parts).read_text(encoding="utf-8").replace("\r\n", "\n")  # noqa: E731
+        cls.main, cls.carrier, cls.install, cls.own = (
+            read("car-setup", "src", "bin", "car-setup-carrier.rs"), read("car-installer", "src", "carrier.rs"),
+            read("car-installer", "src", "install.rs").split("#[cfg(test)]\nmod ")[0], read("car-setup", "src", "lib.rs"))
 
     def test_dlls_come_from_system32_alone_before_anything_else_or_it_stops(self):
         body = self.main[self.main.index("fn main() {"):]
@@ -523,13 +524,31 @@ class CarrierSourceTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         entry = self.carrier[self.carrier.index("pub fn entry("):]
         self.assertLess(entry.index("match checked("), entry.index("archive.start("))
-        self.assertLess(entry.index("match checked("), entry.index("return show("))
+        self.assertLess(entry.index("match checked("), entry.index("show(archive, args, outside)"))
 
-    def test_it_starts_only_install_cmd_and_the_archives_own_setup_program_that_answers(self):
-        self.assertEqual(re.findall(r"Spawn::(\w+)\(", self.install), ["new", "install_cmd"])
-        self.assertIn('folder.join("payload/app/bin/codex-auto-resume-setup.exe")', self.install)
-        self.assertIn('Spawn::new([program.as_ref(), "-Answers"])', self.install)
-        for text in (self.main, self.carrier, self.install):
+    def test_it_installs_in_its_own_process_and_starts_install_cmd_only_for_what_that_cannot_do(self):
+        self.assertIn("car_setup::OWN", self.main)
+        body = self.own[self.own.index("fn install("):self.own.index("fn answers(")]
+        self.assertEqual(re.findall(r"return None|lock\(\)\?|contained_by\(", body),
+                         ["return None", "return None", "lock()?", "contained_by("])
+        self.assertIn('eq_ignore_ascii_case("-Uninstall")', body)
+        self.assertIn("inside_an_app(", body)
+        shipped = self.own.split('#[cfg(not(feature = "proof"))]')[1].split("#[cfg(")[0]
+        self.assertIn("Installer::default()", shipped)
+        self.assertIn("questions::answer", shipped)
+        start = self.install[self.install.index("pub(crate) fn install("):]
+        self.assertLess(start.index("(own.install)(&given)"), start.index("None => launch("))
+        self.assertNotIn("Spawn::", self.own)
+
+    def test_install_cmd_is_the_only_program_it_starts_and_no_second_setup_program_asks(self):
+        self.assertEqual(re.findall(r"Spawn::(\w+)\(", self.install), ["install_cmd"])
+        self.assertNotIn("codex-auto-resume-setup", self.install)
+        self.assertNotIn('"-Answers"', self.install)
+        self.assertIn("question.ask(&setup::closing)", self.install)
+        answers = (ROOT / "src/rust/crates/car-platform/src/setup/answers.rs").read_text(encoding="utf-8")
+        self.assertIn('const CORE: &str = "codex-auto-resume.exe";', answers)
+        self.assertEqual(re.findall(r"Spawn::(\w+)\(", answers.split("#[cfg(test)]")[0]), ["new"])
+        for text in (self.main, self.carrier, self.install, self.own):
             for other in ("Command::new", "ShellExecute", "runas"):
                 self.assertNotIn(other, text)
 
@@ -545,8 +564,8 @@ class CarrierSourceTests(unittest.TestCase):
 
     def test_ctrl_c_is_handled_before_starting_the_installer(self):
         # car-platform's setup tests also exercise a close during cleanup.
-        self.assertLess(self.install.index("setup::outlive_ctrl_c();"),
-                        self.install.index("install_with(folder, args, out, &home(), &mut launch)"))
+        body = self.install[self.install.index("pub(crate) fn install("):self.install.index("struct Claim")]
+        self.assertLess(body.index("setup::outlive_ctrl_c();"), body.index("install_with("))
 
 
 class ReleaseTests(unittest.TestCase):

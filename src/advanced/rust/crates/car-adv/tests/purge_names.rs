@@ -1,4 +1,4 @@
-//! INST-6, the advanced half of car-config's tests/bughunt_install.rs: a purge names the compatibility data this edition
+//! The advanced half of car-config's tests/bughunt_install.rs: a purge names the compatibility data this edition
 //! downloads and keeps in config.
 
 use std::path::Path;

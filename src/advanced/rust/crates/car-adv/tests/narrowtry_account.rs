@@ -1,9 +1,8 @@
-//! Seat nt-b (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.7 AS, DECISIONS.md "The seven narrowed capabilities"): account_switch's
-//! Sign out / Sign in / Restart button on a Codex MALR did not pass on. In a world that keeps local evidence (the
-//! product's) the button is offered where MALR neither passed nor failed on the Codex in force (a FAIL made on another
-//! Codex no longer narrows, Q-B), on a known engine, with the card's `unmeasured` mark; after Restart the account is
-//! read back, and one that is not the account the sign-in read ends `not_followed` (no second restart offered). A FAIL
-//! on the engine in force, an engine that cannot be told and v0.6.26's world keep the button hidden.
+//! account_switch's Sign out / Sign in / Restart button on a Codex MALR did not pass on. In a world that keeps local
+//! evidence (the product's) the button is offered where MALR neither passed nor failed on the Codex in force (a FAIL
+//! made on another Codex no longer narrows), on a known engine, with the card's `unmeasured` mark; after Restart the
+//! account is read back, and one that is not the account the sign-in read ends `not_followed` (no second restart
+//! offered). A FAIL on the engine in force, an engine that cannot be told and v0.6.26's world keep the button hidden.
 //!
 //! The runtime is car-adv's real one over a scratch home; the cards' world is the test's (no Codex is asked: the
 //! account reads, the switch and the restart are scripted), installed once for this process.
@@ -243,6 +242,7 @@ fn arm(shared: &Shared, engine: Option<&str>) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -459,7 +459,7 @@ fn af1_af4_the_restart_is_read_back() {
     assert_eq!(restarted, "restarted");
 }
 
-/// b2fix (beta.2 review): the restart is judged by the account's identity (its address, in any case), not by the card's
+/// The restart is judged by the account's identity (its address, in any case), not by the card's
 /// view of it. Codex refreshes its sign-in at start and the plan comes with it, so the same account may read back with
 /// another plan word: that is still the account the sign-in read. Two addresses the card masks alike are not.
 #[test]

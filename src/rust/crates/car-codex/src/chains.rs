@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use car_machine::compat::loads;
 use car_machine::domain::ids;
@@ -30,6 +30,9 @@ pub const FORMAT: i64 = 1;
 pub const MAX_CONVERSATIONS: usize = 2000;
 pub const MAX_IDS: usize = 64;
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
+/// How long a file that could not be read is left alone: the first wait, doubled up to the longest.
+const READ_AGAIN: Duration = Duration::from_secs(1);
+const READ_AGAIN_MOST: Duration = Duration::from_secs(60);
 
 // A legacy list supplies both orders. A newly discovered predecessor gets the
 // next unused slot, never the slot of a turn already written to the store.
@@ -49,6 +52,24 @@ pub struct ChainMemory {
     writable: bool,
     homes: Option<IndexMap<String, Table>>,
     stamp: Option<i128>,
+    /// The file is there and what it holds is not known yet.
+    unread: Option<Unread>,
+}
+
+#[derive(Debug)]
+struct Unread {
+    since: Instant,
+    wait: Duration,
+    /// Something was to be saved meanwhile.
+    unsaved: bool,
+}
+
+/// Why the file told nothing of its chains.
+enum Missed {
+    /// It is there and could not be read now.
+    Unread,
+    /// It has no such form.
+    Form(&'static str),
 }
 
 // Keep only Codex's sortable date/time, never a path or a free-form filename.
@@ -81,6 +102,37 @@ fn put(table: &mut Table, thread_id: &str, parts: Parts) {
     }
 }
 
+/// What the file holds with what was learned while it could not be read: an id in the file keeps its place and its
+/// slot, a new one goes after it.
+fn joined(
+    mut found: IndexMap<String, Table>,
+    learned: IndexMap<String, Table>,
+) -> IndexMap<String, Table> {
+    for (home, held) in learned {
+        let table = found.entry(home).or_default();
+        for (thread_id, more) in held {
+            let mut parts = table.shift_remove(&thread_id).unwrap_or_default();
+            for id in more.order {
+                if !parts.order.contains(&id) && parts.order.len() < MAX_IDS {
+                    parts.order.push(id);
+                }
+            }
+            for id in more.slots {
+                if parts.order.contains(&id) && !parts.slots.contains(&id) {
+                    parts.slots.push(id);
+                }
+            }
+            for (id, stamp) in more.stamps {
+                if parts.order.contains(&id) {
+                    parts.stamps.entry(id).or_insert(stamp);
+                }
+            }
+            put(table, &thread_id, parts);
+        }
+    }
+    found
+}
+
 impl ChainMemory {
     pub fn new(path: Option<&Path>, writable: bool) -> ChainMemory {
         ChainMemory {
@@ -88,6 +140,7 @@ impl ChainMemory {
             writable: writable && path.is_some(),
             homes: None,
             stamp: None,
+            unread: None,
         }
     }
 
@@ -101,22 +154,21 @@ impl ChainMemory {
         true
     }
 
-    fn read_file(&self) -> Result<Option<IndexMap<String, Table>>, &'static str> {
+    /// The chains in the file, or none where there is no file or it is no list of chains. A file that is there and
+    /// cannot be read is neither.
+    fn read_file(&self) -> Result<Option<IndexMap<String, Table>>, Missed> {
         let Some(path) = self.path.as_deref() else {
             return Ok(None);
         };
-        if !path.is_file() {
+        let found = match std::fs::metadata(path) {
+            Ok(found) => found,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(Missed::Unread),
+        };
+        if !found.is_file() || found.len() > MAX_BYTES {
             return Ok(None);
         }
-        let Ok(found) = std::fs::metadata(path) else {
-            return Ok(None);
-        };
-        if found.len() > MAX_BYTES {
-            return Ok(None);
-        }
-        let Ok(bytes) = car_machine::pyfile::read(path) else {
-            return Ok(None);
-        };
+        let bytes = car_machine::pyfile::read(path).map_err(|_| Missed::Unread)?;
         let Ok(text) = String::from_utf8(bytes) else {
             return Ok(None);
         };
@@ -137,7 +189,7 @@ impl ChainMemory {
             Some(Value::Object(map)) if map.is_empty() => None,
             Some(Value::Object(map)) => Some(map),
             Some(other) if !car_machine::pyval::truthy(other) => None,
-            Some(_) => return Err("AttributeError"),
+            Some(_) => return Err(Missed::Form("AttributeError")),
         };
         for (home, held) in held_homes.into_iter().flatten() {
             let (Some(home), Value::Object(held)) = (home.as_str(), held) else {
@@ -211,12 +263,38 @@ impl ChainMemory {
     }
 
     fn load(&mut self) -> Py<&mut IndexMap<String, Table>> {
-        if self.homes.is_none() || self.changed() {
-            self.homes = Some(IndexMap::new());
-            match self.read_file() {
-                Ok(Some(found)) => self.homes = Some(found),
-                Ok(None) => {}
-                Err(class) => return Err(class),
+        let changed = self.changed();
+        let due = match &self.unread {
+            Some(unread) => unread.since.elapsed() >= unread.wait,
+            None => self.homes.is_none() || changed,
+        };
+        if due {
+            let (found, wrong) = match self.read_file() {
+                Ok(found) => (found.unwrap_or_default(), None),
+                Err(Missed::Form(class)) => (IndexMap::new(), Some(class)),
+                Err(Missed::Unread) => {
+                    let before = self.unread.take();
+                    self.unread = Some(Unread {
+                        since: Instant::now(),
+                        wait: before
+                            .as_ref()
+                            .map_or(READ_AGAIN, |last| (last.wait * 2).min(READ_AGAIN_MOST)),
+                        unsaved: before.is_some_and(|last| last.unsaved),
+                    });
+                    return Ok(self.homes.get_or_insert_with(IndexMap::new));
+                }
+            };
+            // Only what was learned while the file could not be read: it says all the rest.
+            let learned = self
+                .homes
+                .take()
+                .filter(|_| self.writable && self.unread.is_some());
+            self.homes = Some(joined(found, learned.unwrap_or_default()));
+            if self.unread.take().is_some_and(|last| last.unsaved) {
+                self.save();
+            }
+            if let Some(class) = wrong {
+                return Err(class);
             }
         }
         Ok(self.homes.get_or_insert_with(IndexMap::new))
@@ -358,6 +436,11 @@ impl ChainMemory {
         if !self.writable {
             return;
         }
+        // Never over chains that are not known: saved with them once the file was read.
+        if let Some(unread) = &mut self.unread {
+            unread.unsaved = true;
+            return;
+        }
         let (Some(path), Some(homes)) = (self.path.clone(), self.homes.as_ref()) else {
             return;
         };
@@ -444,7 +527,7 @@ pub fn memory(path: Option<&Path>, writable: bool) -> Arc<Mutex<ChainMemory>> {
     )
 }
 
-/// The soak probe's look (seat soakmem, feature `soak-probe`): how many chain memories this process holds.
+/// The soak probe's look (feature `soak-probe`): how many chain memories this process holds.
 #[cfg(feature = "soak-probe")]
 pub fn probe_memories() -> usize {
     MEMORIES
@@ -456,3 +539,6 @@ pub fn probe_memories() -> usize {
 fn winpathed(path: &Path) -> String {
     car_config::winpath::path_str(&path.to_string_lossy())
 }
+
+#[cfg(test)]
+mod unread;

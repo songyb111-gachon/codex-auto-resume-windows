@@ -1,8 +1,7 @@
-//! usage_analytics' runtime check, beta.6 (seat ntc; NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total
-//! equal to its `tokens_used`"): when a read's conversation counts as idle ([`tokens::Check::idle`]), when a pass compares
-//! it ([`compares`]), what the comparison makes of the check ([`tokens::Check::compare_used`]) - MTOK's own
-//! `tokens_used_matches` - and that the reader's numbers never move with it. The pass's wiring (the source asked only
-//! for an idle file of an unsettled engine) is held by diffs_advtime_analytics_ntc's four NTC6 cases.
+//! usage_analytics' runtime check, beta.6: when a read's conversation counts as idle ([`tokens::Check::idle`]), when a
+//! pass compares it ([`compares`]), what the comparison makes of the check ([`tokens::Check::compare_used`]) - MTOK's
+//! own `tokens_used_matches` - and that the reader's numbers never move with it. The pass's wiring (the source asked
+//! only for an idle file of an unsettled engine) is held by diffs_advtime_analytics_ntc's cases.
 
 use super::*;
 

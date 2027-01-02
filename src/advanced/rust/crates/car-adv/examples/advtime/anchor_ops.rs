@@ -8,6 +8,7 @@ use car_platform::localclock::Crt;
 use std::sync::{Arc, Mutex};
 
 use car_adv::capabilities::Raised;
+use car_adv::capabilities::anycode::spoken;
 use car_adv::engine::anchor::{Communicate, RequestBackend, UsageSession, WindowAnchor};
 use car_policy::plug::{Errand, Guarded, HookFailed};
 
@@ -217,7 +218,7 @@ impl Communicate for Python {
 }
 
 /// A request a case scripts in place of the process (`asked`: its exit code, what it printed and its errors) - the Rust
-/// tests' own (seat fix72), so no child is started; the reference's diffs never set it.
+/// tests' own, so no child is started; the reference's diffs never set it.
 struct Asked(i64, Vec<u8>, Vec<u8>);
 
 impl Communicate for Asked {
@@ -229,7 +230,7 @@ impl Communicate for Asked {
     }
 }
 
-/// `core` (seat fix72, #72): core's own store in the case's home, recovery on - its errand guard is the case's guard,
+/// `core` (#72): core's own store in the case's home, recovery on - its errand guard is the case's guard,
 /// and a `claim` step is core's claim of a record of the plug's own, the plug's ledger asked on core's connection.
 fn core_store(made: &Case) -> car_store::Store {
     let store = car_store::Store::open(
@@ -354,7 +355,7 @@ fn capability(case: &Map) -> Value {
                 Some(store) => {
                     let ledger = plug.get_or_insert_with(|| {
                         let clock = made.clock.clone();
-                        Guarded::new(Box::new(crate::gil::plug_with(
+                        Guarded::new(Box::new(crate::attach::plug_with(
                             std::path::Path::new(&text(get(case, "home"))),
                             Arc::new(move || *lock(&clock)),
                         )))
@@ -381,7 +382,7 @@ fn capability(case: &Map) -> Value {
                     Err(_) => object(vec![("error", Value::Str("StoreError".into()))]),
                 },
             },
-            "tick" => shown_tick(anchor_code.ticked(), &mut errand),
+            "tick" => shown_tick(spoken(anchor_code.ticked()), &mut errand),
             "run" => match &errand {
                 None => Value::Str("none".into()),
                 Some(errand) => {

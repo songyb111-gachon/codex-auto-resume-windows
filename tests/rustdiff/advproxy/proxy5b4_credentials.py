@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5b4: where a capability's secret goes, car-adv's and car-platform's through advserve's
+"""The forwarders: where a capability's secret goes, car-adv's and car-platform's through advserve's
 `p5b4` call (examples/advserve/ops_proxy5b4.rs), each with the reference's signature.
 
     credentials   Secrets, WindowsCredentials      (car_adv::credentials, car_platform::credman)

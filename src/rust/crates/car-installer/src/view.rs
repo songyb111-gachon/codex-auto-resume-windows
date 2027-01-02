@@ -163,7 +163,7 @@ pub struct View {
     pub inner: Pixels,
 }
 impl View {
-    /// Group controls are bare Choices so W1 can update both when one
+    /// Group controls are bare Choices so car-ui can update both when one
     /// is chosen. Give them the same spoken roles as other controls.
     pub fn read<'a>(
         &'a self,

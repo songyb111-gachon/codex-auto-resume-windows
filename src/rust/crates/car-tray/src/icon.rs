@@ -1,5 +1,5 @@
 //! The shell callbacks and motion clock of TrayIcon.cs. Timers 1, 2 and 3
-//! keep the second, the current frame cadence and the hover probe separate.
+//! keep the next status change, the current frame cadence and the hover probe separate.
 #[cfg(test)]
 use crate::stage::{Image, Placement, Tray, desktop, presence};
 use crate::{
@@ -34,7 +34,15 @@ use std::{
 const SECOND: usize = 1;
 const FRAME: usize = 2;
 const PROBE: usize = 3;
+#[cfg(test)]
+pub(crate) mod time {
+    thread_local! { pub static WALL: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) }; }
+}
 pub fn now() -> f64 {
+    #[cfg(test)]
+    if let Some(at) = time::WALL.get() {
+        return at;
+    }
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
@@ -93,6 +101,11 @@ impl Hover {
         self.silent += 1;
         self.fallback = self.silent >= 2;
         self.fallback
+    }
+    fn reset_probe(&mut self) {
+        self.heard = false;
+        self.last = None;
+        self.silent = 0;
     }
     fn opened(&mut self) -> bool {
         self.last = None;
@@ -282,12 +295,14 @@ pub struct Icon {
     version4: bool,
     /// The shell took the last change. Whether the icon is there where it did not, only the next answer tells.
     registered: bool,
+    may_exist: bool,
     retry_delete: bool,
     hover: Hover,
     session: Session,
     ambient: std::cell::RefCell<car_ui::still::Ambient>,
     motion: Motion,
     placement: Placement,
+    alarm: Option<Instant>,
     epoch: Instant,
     last: String,
     failed: bool,
@@ -295,6 +310,29 @@ pub struct Icon {
     pub through: Option<f64>,
 }
 impl Icon {
+    fn arm(&mut self, delay: Duration) {
+        let now = Instant::now();
+        let due =
+            self.epoch + Duration::from_secs(now.duration_since(self.epoch).as_secs()) + delay;
+        if self.alarm.is_some_and(|old| {
+            old <= due && now.saturating_duration_since(old) < Duration::from_secs(1)
+        }) {
+            return;
+        }
+        let ms = due
+            .saturating_duration_since(now)
+            .as_nanos()
+            .div_ceil(1_000_000);
+        self.tray.timer(SECOND, Some(ms.max(1) as u32));
+        self.alarm = Some(due);
+    }
+    fn hidden(&mut self) -> bool {
+        #[cfg(test)]
+        {
+            hours::LOOKS.set(hours::LOOKS.get() + 1);
+        }
+        self.placement.hidden()
+    }
     pub fn create(e: &Value, actions: Actions) -> Option<Self> {
         let tray = Tray::new(Path::new(text(e, "icon"))).ok()?;
         tray.on_session_end(actions.session_end());
@@ -304,12 +342,14 @@ impl Icon {
             content: Content::new(e),
             version4: false,
             registered: false,
+            may_exist: false,
             retry_delete: false,
             hover: Hover::default(),
             session: Session::default(),
             ambient: Default::default(),
             motion: Motion::default(),
             placement: Placement::default(),
+            alarm: None,
             epoch: Instant::now(),
             last: String::new(),
             failed: false,
@@ -317,7 +357,7 @@ impl Icon {
             through: None,
         };
         this.add();
-        this.tray.timer(SECOND, Some(1000));
+        this.arm(this.delay(this.epoch, now()));
         if let Some(size) = this.tray.frame_size() {
             this.motion.build(
                 size,
@@ -358,18 +398,22 @@ impl Icon {
     }
     pub fn strings(&mut self, e: &Value) {
         self.content.strings(e);
+        self.arm(Duration::from_secs(1));
         self.last.clear()
     }
     pub fn enabled(&self) -> bool {
         get(&self.content.settings, "show_tray") != &Value::Bool(false)
     }
     pub fn set_settings(&mut self, settings: &Value) {
+        self.arm(Duration::from_secs(1));
         let was = self.enabled();
         self.content.settings = settings.clone();
         if self.enabled() != was {
             if was {
-                self.retry_delete = !self.tray.notify(Change::Delete, "", false) && self.registered;
+                self.retry_delete = !self.tray.notify(Change::Delete, "", false) && self.may_exist;
+                self.may_exist = self.retry_delete;
                 self.tray.timer(PROBE, None);
+                self.hover.reset_probe();
                 self.record(false, "");
             } else {
                 self.retry_delete = false;
@@ -403,9 +447,11 @@ impl Icon {
     /// What the shell said to the last change of the icon and its words. Refused, its picture rests until one is taken.
     fn record(&mut self, ok: bool, tip: &str) {
         self.registered = ok;
+        self.may_exist |= ok;
         if ok {
             tip.clone_into(&mut self.last)
         } else {
+            self.arm(Duration::from_secs(1));
             self.motion.key = None;
             self.motion.pace = None;
             self.tray.timer(FRAME, None);
@@ -447,10 +493,9 @@ impl Icon {
         {
             self.motion.build(size, look, &self.actions)
         }
+        let wall = now();
         if self.motion.frames.is_some() {
-            self.motion.state = ICON_FOR_LIGHT
-                .at(words::light(&shown, now(), attention))
-                .s();
+            self.motion.state = ICON_FOR_LIGHT.at(words::light(&shown, wall, attention)).s();
             self.motion.moving = icon_frame_ms(Some(self.motion.state), 0., false, 1)
                 .ok()
                 .flatten()
@@ -465,10 +510,11 @@ impl Icon {
                         false,
                         false,
                         true,
-                    ) && !self.placement.hidden()
+                    ) && !self.hidden()
                         && self.rect().is_some());
         }
         self.paint(true);
+        self.arm(self.delay(Instant::now(), wall));
     }
     fn paint(&mut self, refresh: bool) {
         // After a refusal each refresh changes the icon with its picture first, and adds it only where that is refused too:
@@ -568,14 +614,22 @@ impl Icon {
         self.session.held()
     }
     pub fn message(&mut self, message: Message, attention: bool) -> Option<Input> {
-        if !self.enabled() && !matches!(message, Message::Close | Message::Session(_)) {
-            match message {
-                Message::Timer(SECOND) if self.retry_delete => {
+        if message == Message::Timer(SECOND) {
+            self.alarm = None;
+            if !self.enabled() {
+                if self.retry_delete {
                     self.retry_delete = !self.tray.notify(Change::Delete, "", false);
+                    self.may_exist = self.retry_delete;
                 }
-                Message::Restart => self.retry_delete = false,
-                _ => {}
+                self.arm(self.delay(Instant::now(), now()));
+                return None;
             }
+        }
+        if message == Message::Restart {
+            self.may_exist = false;
+            self.retry_delete = false;
+        }
+        if !self.enabled() && !matches!(message, Message::Close | Message::Session(_)) {
             return None;
         }
         match message {
@@ -596,7 +650,13 @@ impl Icon {
                 }
                 other => return Some(other),
             },
-            Message::Restart => return Some(Input::Restart),
+            Message::Changed => self.arm(Duration::from_secs(1)),
+            Message::Restart => {
+                self.tray.timer(PROBE, None);
+                self.hover.reset_probe();
+                self.arm(Duration::from_secs(1));
+                return Some(Input::Restart);
+            }
             Message::Timer(PROBE) => {
                 self.tray.timer(PROBE, None);
                 let _dpi = PerMonitor::enter();
@@ -610,7 +670,10 @@ impl Icon {
                 }
             }
             Message::Timer(FRAME) => self.paint(false),
-            Message::Timer(_) => self.refresh(attention),
+            Message::Timer(_) => {
+                self.ask_again();
+                self.refresh(attention)
+            }
             Message::Frames => self.built(attention),
             Message::Session(n) => {
                 if self.session.update(n) {
@@ -628,3 +691,8 @@ impl Icon {
 }
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod hours;
+
+mod deadline;

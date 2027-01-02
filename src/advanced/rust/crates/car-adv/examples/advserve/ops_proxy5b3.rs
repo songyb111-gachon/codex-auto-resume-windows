@@ -1,13 +1,13 @@
-//! advserve's calls of seat proxy5b2 (proxy completion part 5, the REST, continued): call `p5b3`, `method` the
-//! function's dotted name, `session` the forwarder that asks back (advproxy `proxy5b3_resident.py`).
+//! advserve's calls (the REST, continued): call `p5b3`, `method` the function's dotted name, `session` the forwarder
+//! that asks back (advproxy `proxy5b3_resident.py`).
 //!
 //! **The Resident scoped-object seam.** engine/remote.py's `Resident` a test makes itself (`Resident(paths, API,
 //! running=, launch=)`, `bind(scoped)`, `tick(view)`) is car-adv's `engine::remote::Resident`, one per forwarder: its
-//! `Scoped` is the test's object, each read asked back by name (car-adv `state::standin`, as proxy4a binds its codes -
-//! `now`, `journal_times`, `count`); whether a resident answers its mutex and how one is started are asked of the
-//! forwarder (`running`, `launch`: what the test handed or set, else car-adv's own - its mutex probe of the test's home,
-//! and `launch::start`, which under the proxy asks the test's patch of `courier.launch.start` and else starts nothing).
-//! The errand a tick answers is kept here and run when the test runs it.
+//! `Scoped` is the test's object, each read asked back by name (car-adv `state::standin`, as ops_proxy4a.rs binds its
+//! codes - `now`, `journal_times`, `count`); whether a resident answers its mutex and how one is started are asked of
+//! the forwarder (`running`, `launch`: what the test handed or set, else car-adv's own - its mutex probe of the test's
+//! home, and `launch::start`, which under the proxy asks the test's patch of `courier.launch.start` and else starts
+//! nothing). The errand a tick answers is kept here and run when the test runs it.
 //!
 //! The runtime's own local_api and telegram_remote codes ([`resident`], worlds.rs `make`) ask the same two of the
 //! test's `code._running` / `code._launch` (advproxy seams `p5b3_running`, `p5b3_launch`).
@@ -18,6 +18,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::remote::{Launch, Resident, Running};
 use car_config::Paths;
@@ -267,9 +268,9 @@ fn resident_call(method: &str, line: &Value) -> Result<Value, Fault> {
             };
             with_code(session, |code| {
                 let found = if method == "resident.tick" {
-                    code.tick(&view)
+                    spoken(code.tick(&view))
                 } else {
-                    code.resident(&view)
+                    spoken(code.resident(&view))
                 };
                 found
                     .map(|found| said(session, found))
@@ -382,8 +383,8 @@ fn rules_call(method: &str, line: &Value) -> Result<Value, Fault> {
 
 // ------------------------------------------------------------------ control.remote's cards
 
-/// One question to the test's side of a card call (advproxy `proxy5b3_resident._CardAsker`, as proxy5b's asker is
-/// asked: kind `p5b`, by name).
+/// One question to the test's side of a card call (advproxy `proxy5b3_resident._CardAsker`, as ops_proxy5b.rs's asker
+/// is asked: kind `p5b`, by name).
 fn card_ask(asker: &Value, name: &str) -> Result<Value, String> {
     wire::ask(
         "p5b",
@@ -412,13 +413,17 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
     let backend = crate::ops_proxy5b::Asked::new(&asker);
     let watcher =
         || card_ask(&asker, "watcher").is_ok_and(|found| matches!(found, Value::Bool(true)));
-    let token = || match &card_ask(&asker, "token") {
-        Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+    let token = || {
+        Ok(match &card_ask(&asker, "token") {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        })
     };
-    let code = || match &card_ask(&asker, "code") {
-        Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+    let code = || {
+        Ok(match &card_ask(&asker, "code") {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        })
     };
     let start = |extra: &[&str]| {
         let extra = Value::Array(extra.iter().map(|each| text(each)).collect());
@@ -437,7 +442,7 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
         Ok(found) => texts(&found),
         Err(_) => Vec::new(),
     };
-    Ok(shared.enter(|runtime| {
+    shared.enter(|runtime| {
         let paths = runtime.paths.clone();
         let running = || match seam(card_ask(&asker, "running")) {
             Ok(Seam::Said(found)) => found,
@@ -456,7 +461,7 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
         };
         let secrets =
             car_adv_platform::credentials::Secrets::new(&runtime.registry, backend.clone());
-        match method {
+        Ok(match method {
             "card.api_view" => card::api_view(
                 runtime,
                 &arg(&args, 0),
@@ -465,11 +470,11 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
                 &secrets,
                 &seams,
             ),
-            "card.api_token_new" => card::api_token_new(runtime, &secrets, &seams),
+            "card.api_token_new" => card::api_token_new(runtime, &secrets, &seams)?,
             "card.pair_state" => card::pair_state(runtime, &secrets, &seams),
-            _ => card::pair_start(runtime, &secrets, &code, &start),
-        }
-    }))
+            _ => card::pair_start(runtime, &secrets, &code, &start)?,
+        })
+    })
 }
 
 // ------------------------------------------------------------------ control.remote's layer rules

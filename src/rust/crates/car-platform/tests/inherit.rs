@@ -1,4 +1,4 @@
-//! The Dashboard's start inherits no handle, as `subprocess.Popen(..., close_fds=True)` does (Integration 13, item d).
+//! The Dashboard's start inherits no handle, as `subprocess.Popen(..., close_fds=True)` does.
 //!
 //! A test binary of its own: the proof watches an inheritable pipe end, and any other test of the crate starting a process
 //! with std's `Command` on another thread at that moment would inherit it too (the lib's tests run in parallel).
@@ -60,7 +60,7 @@ fn the_dashboards_start_inherits_no_handle_as_popen_with_close_fds_does() {
             .id()
     }));
     // The listed start with no stream handed (all three left where std would leave this process's own, here NUL):
-    // nothing else inherited (seat spawnfix).
+    // nothing else inherited.
     assert!(!writer_left_with(|spawn| SystemStarter
         .start_listed(spawn)
         .unwrap()
@@ -80,7 +80,7 @@ fn what_windows_refuses_is_the_oserror_popen_raises() {
     };
     assert_eq!(missing.raw_os_error(), Some(2));
     assert_eq!(
-        car_machine::pyfile::os_error_class(&missing),
+        car_machine::files::FileFault::of(&missing).class(),
         "FileNotFoundError"
     );
     let nowhere = SystemStarter
@@ -94,7 +94,7 @@ fn what_windows_refuses_is_the_oserror_popen_raises() {
     };
     assert_eq!(nowhere.raw_os_error(), Some(267));
     assert_eq!(
-        car_machine::pyfile::os_error_class(&nowhere),
+        car_machine::files::FileFault::of(&nowhere).class(),
         "NotADirectoryError"
     );
     assert_eq!(last_started_flags() & CREATE_NO_WINDOW, CREATE_NO_WINDOW);

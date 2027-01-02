@@ -11,11 +11,12 @@
 //!
 //! What a report holds, its bytes and every status are kept in this process's memory and nowhere else; the journal gets
 //! one closed code a step (`rpt.<code>`) and is never read to decide anything. A fault of this code - anything but a
-//! refusal - turns the capability off (hook_exception); a panic is one (D15).
+//! refusal - turns the capability off (hook_exception); a panic is one.
 //!
-//! SEAT S7.3c. The runtime, the home's mutex, the Codex home and the watcher's report are the seams of `seam.rs`; the
+//! The runtime, the home's mutex, the Codex home and the watcher's report are the seams of `seam.rs`; the
 //! diffs hand them data (`tests/rustdiff/diffs_advreport_flow.py`).
 
+mod asking;
 mod kept;
 
 use std::panic::AssertUnwindSafe;
@@ -34,6 +35,7 @@ use super::github::{self, GhError, Inspected, Ready, Runner};
 use super::reading::{self, WatcherView};
 use super::records::{self, World};
 use super::seam::{CodexHome, HomeMutex, MakeMutex, Runtime};
+use crate::control::analytics::whole_or_none;
 use crate::registry::CapabilityDef;
 use crate::state::seam::Tokens;
 use crate::vocabulary::{
@@ -109,13 +111,11 @@ pub struct Config {
     pub tokens: Arc<dyn Tokens>,
     /// The folders gh is never taken from besides the installation's home (`Path(codex_auto_resume.__file__)`'s root).
     pub unsafe_extra: Vec<String>,
-    /// **Test seam** (seat proxy5e2): a test's replacement of a function of the reference module the flow calls, asked
-    /// with its name (`"publish"`) where the flow calls it - `Some(class)` is the exception the replacement raised
-    /// there (`mock.patch.object(github, "publish", side_effect=KeyError(...))`). The product hands `None`.
+    #[cfg(feature = "proxy-test")]
     pub patched: Option<Patched>,
 }
 
-/// [`Config::patched`]'s hand: the function's name in, the class its replacement raises out.
+#[cfg(feature = "proxy-test")]
 pub type Patched = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 #[derive(Default)]
@@ -270,46 +270,6 @@ impl Flow {
         }
     }
 
-    // ------------------------------------------------------------------ standing
-    /// `standing(runtime, definition, sending=)`: why nothing of the kind may be done now, or None: a policy, off, or - to
-    /// check or send - watched. A policy is looked at first, since under one a capability reads as off.
-    pub fn standing(
-        &self,
-        runtime: &Arc<dyn Runtime>,
-        definition: &CapabilityDef,
-        sending: bool,
-    ) -> Result<Option<String>, String> {
-        let policy = runtime.policy()?;
-        if policy.forbid {
-            return Ok(Some(Refusal::ForbiddenByPolicy.as_str().to_owned()));
-        }
-        if !policy.admits(&definition.id) {
-            return Ok(Some(Refusal::NotAllowedByPolicy.as_str().to_owned()));
-        }
-        let state = runtime
-            .state_of(&definition.id)?
-            .unwrap_or(ArmingState::Off);
-        if state == ArmingState::Off {
-            return Ok(Some(ReportRefusal::NotOn.as_str().to_owned()));
-        }
-        if sending && state != ArmingState::Armed {
-            let stored = runtime.stored_state(&definition.id).unwrap_or(None);
-            return Ok(Some(
-                if policy.force_shadow && stored == Some(ArmingState::Armed) {
-                    Refusal::ShadowForcedByPolicy.as_str()
-                } else {
-                    ReportRefusal::Watched.as_str()
-                }
-                .to_owned(),
-            ));
-        }
-        Ok(None)
-    }
-
-    pub fn pause(&self) -> Option<String> {
-        reading::pause_reason(reading::paused(&self.paths)).map(|reason| reason.as_str().to_owned())
-    }
-
     // ------------------------------------------------------------------ writing and saving
     fn build(
         self: &Arc<Self>,
@@ -350,20 +310,21 @@ impl Flow {
             .view
             .as_deref()
             .map(|view| view as &dyn WatcherView);
-        let found = match records::read(
+        let found = match records::collect(
             &self.paths,
             &world,
             &home,
             None,
             (self.config.clock)(),
             seen,
+            records::Bounds::LEDGER,
         ) {
             Ok(found) => found,
             Err(reading::Refused::Code(code)) => return Ok(self.refused(runtime, definition, code)),
             Err(reading::Refused::Raised(class)) => return Err(class.to_owned()),
         };
         let login_value = Value::from(login);
-        let made = document::assemble(
+        let made = document::prepare_report(
             &found.body,
             &login_value,
             self.config.product_version.as_deref(),
@@ -371,13 +332,11 @@ impl Flow {
             (self.config.clock)(),
             &*self.config.facts,
         );
-        let made = match made {
+        let document::Prepared {
+            document: made,
+            raw,
+        } = match made {
             Ok(made) => made,
-            Err(Fault::Refused(code)) => return Ok(self.refused(runtime, definition, code)),
-            Err(Fault::Error(class)) => return Err(class.to_owned()),
-        };
-        let raw = match document::check(&made) {
-            Ok(raw) => raw,
             Err(Fault::Refused(code)) => return Ok(self.refused(runtime, definition, code)),
             Err(Fault::Error(class)) => return Err(class.to_owned()),
         };
@@ -387,39 +346,24 @@ impl Flow {
             inner.builds.retain(|build| build.sha256 != sha);
             inner.builds.push(Build {
                 raw: raw.clone(),
-                document: made.clone(),
+                document: made,
                 login: login.to_owned(),
                 sha256: sha.clone(),
             });
             kept::newest(&mut inner);
         }
-        let version = match &made {
-            Value::Object(map) => map.get("codex_version").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
+        let version = found.body.version.as_str().into();
         let (target, branch) = github::destination(&version, &login_value).map_err(gh_class)?;
         self.note(runtime, definition, "built");
-        let part = |name: &str| match &made {
-            Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let left_out = match &found.value() {
-            Value::Object(map) => map.get("left_out").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let count = match &part("records") {
-            Value::Array(records) => records.len() as i64,
-            _ => 0,
-        };
         Ok(object(vec![
             ("status", Value::from(ReportStatus::Built.as_str())),
             ("sha256", Value::from(sha)),
             ("bytes", Value::from(raw.len() as i64)),
             ("text", Value::from(raw)),
             ("codex_version", version),
-            ("records", Value::from(count)),
-            ("verdict", part("verdict")),
-            ("left_out", left_out),
+            ("records", (found.body.report.record_count() as i64).into()),
+            ("verdict", found.body.report.verdict().into()),
+            ("left_out", found.left_out()),
             ("login", Value::from(login)),
             (
                 "file_name",
@@ -454,12 +398,9 @@ impl Flow {
         if text.contains('\0') {
             return Err("ValueError".to_owned());
         }
-        use std::io::Write;
-        let written = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(Path::new(text))
-            .and_then(|mut handle| handle.write_all(build.raw.as_bytes()));
+        let written = whole_or_none(Path::new(text), |handle| {
+            std::io::Write::write_all(handle, build.raw.as_bytes())
+        });
         match written {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -487,32 +428,6 @@ impl Flow {
     }
 
     // ------------------------------------------------------------------ checking and sending
-    fn gh(&self) -> Option<String> {
-        if let Some(find) = &self.config.find {
-            return find();
-        }
-        let mut places = vec![self.paths.home.clone()];
-        places.extend(self.config.unsafe_extra.iter().cloned());
-        let cwd = std::env::current_dir()
-            .map(|found| found.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        github::find_gh(&*self.config.os, None, &places, &cwd)
-    }
-
-    fn inspect(&self, build: &Build) -> Result<Inspected, GhError> {
-        let gh = self.gh();
-        reading::inspect_after_lock(reading::paused(&self.paths), || {
-            github::inspect(
-                build.raw.as_bytes(),
-                &build.document,
-                &build.login,
-                gh.as_deref(),
-                &self.paths.advanced_dir,
-                &reading::guard(&*self.config.runner, &|| reading::paused(&self.paths)),
-            )
-        })
-    }
-
     fn check(
         &self,
         runtime: &Arc<dyn Runtime>,
@@ -524,12 +439,9 @@ impl Flow {
         if abandoned {
             self.note(runtime, definition, "lost");
         }
-        let found = match self.inspect(build) {
+        let found = match self.inspect(runtime, definition, build) {
             Ok(found) => found,
-            Err(GhError::Refused(code)) => {
-                return Ok(self.refused(runtime, definition, code.as_str()));
-            }
-            Err(other) => return Err(gh_class(other)),
+            Err(ended) => return ended,
         };
         let ready = match found {
             Inspected::Web(web) => return self.web(build, &web),
@@ -587,12 +499,9 @@ impl Flow {
         shown: &[Value],
         context: &Arc<Mutex<Context>>,
     ) -> Done {
-        let found = match self.inspect(build) {
+        let found = match self.inspect(runtime, definition, build) {
             Ok(found) => found,
-            Err(GhError::Refused(code)) => {
-                return Ok(self.refused(runtime, definition, code.as_str()));
-            }
-            Err(other) => return Err(gh_class(other)),
+            Err(ended) => return ended,
         };
         let mut ready: Ready = match found {
             Inspected::Sent(sent) => {
@@ -611,18 +520,9 @@ impl Flow {
             _ => return Ok(self.refused(runtime, definition, ReportRefusal::Changed.as_str())),
         };
         locked(context).written = Some(Vec::new());
-        let mut before = || -> Result<(), GhError> {
-            let why = match self.standing(runtime, definition, true) {
-                Ok(Some(why)) => Some(why),
-                Ok(None) => self.pause(),
-                Err(class) => return Err(GhError::Raised(class)),
-            };
-            match why {
-                Some(why) => Err(GhError::Stopped(why)),
-                None => Ok(()),
-            }
-        };
+        let stop = || self.stopped(runtime, definition);
         let sleep = |seconds: f64| (self.config.sleep)(seconds);
+        #[cfg(feature = "proxy-test")]
         if let Some(class) = self
             .config
             .patched
@@ -637,8 +537,11 @@ impl Flow {
                 &mut ready,
                 build.raw.as_bytes(),
                 &build.document,
-                &mut before,
-                &reading::guard(&*self.config.runner, &|| reading::paused(&self.paths)),
+                &mut || stop(),
+                &reading::Guard {
+                    runner: &*self.config.runner,
+                    stop: &stop,
+                },
                 &sleep,
             )
         }));
@@ -840,3 +743,6 @@ impl Flow {
         let _ = runtime.note(definition, code, (self.config.clock)());
     }
 }
+
+#[cfg(test)]
+mod tests;

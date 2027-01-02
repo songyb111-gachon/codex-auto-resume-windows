@@ -1,4 +1,4 @@
-"""Seat proxy5j (proxy completion part 5, the P11-host files): car-adv's ledger and state on the test's OWN connection.
+"""car-adv's ledger and state on the test's OWN connection.
 
 P11 runs inside core's claim, on core's connection (`_LedgerConnection`: `execute` only, under its authorizer, inside
 its `BEGIN IMMEDIATE` and a savepoint); a test also hands its own (`with store._transaction() as connection:
@@ -28,7 +28,7 @@ from . import proxy5f_codes
 # (test_advanced_once_more OnlyOnceTests) and the Stop hook's gate (test_advanced_hook_claim ClaimTests).
 proxy5f_codes.HOOKS.update({"once_more_when_unsure": ("schedule",), "stop_hook_continuation": ("gate",)})
 
-BLOB = "\x00bytes"            # car-machine pybytes: a BLOB as a one-key object of its bytes in hex
+BLOB = "\x00bytes"            # car-machine blob: a BLOB as a one-key object of its bytes in hex
 SQLITE_ERRORS = ("Error", "Warning", "InterfaceError", "DatabaseError", "DataError", "OperationalError",
                  "IntegrityError", "InternalError", "ProgrammingError", "NotSupportedError")
 # A state method a test calls with a connection, car-adv's (advserve p5j `state.on`).

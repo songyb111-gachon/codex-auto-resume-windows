@@ -1,14 +1,14 @@
-//! Seat review10 (REVIEW-gate2 finding on seat coreport2's launch guard): `CAR_NO_REAL_LAUNCH` is said by the lane
-//! (tests/rustdiff/shim.py at coreharness: "no window or program of ours started where the core reaches them - the
+//! `CAR_NO_REAL_LAUNCH` is said by the lane
+//! (tests/rustdiff/shim.py: "no window or program of ours started where the core reaches them - the
 //! test's patches of ... subprocess are Python's") to keep every program of ours from starting, but car-platform's
 //! guard sat in `SystemStarter::start_inheriting_nothing` and `handover::hand_over` only. The core's other starters of a
 //! program of ours - `start_detached` (car-control SystemHost::launch: `start-watcher`, the Dashboard's Start, setup's
 //! watcher start; car-bin's Dashboard after setup) and the start car-surface SystemLaunch makes (a card's link through
 //! explorer.exe) - started their program with the guard set. This test FAILED while that was so.
 //!
-//! Seat guardfix: SystemLaunch now starts through `SystemStarter::launch` (guarded), and the third half below asks that
-//! starter where review10 asked `start`. The helpers' start (`start_listed` since seat spawnfix2; guardfix's `start`
-//! at Integration 16) stays unguarded on purpose: it is the start of the helpers a caller holds the streams of - the
+//! SystemLaunch now starts through `SystemStarter::launch` (guarded), and the third half below asks that
+//! starter where it once asked `start`. The helpers' start (`start_listed`)
+//! stays unguarded on purpose: it is the start of the helpers a caller holds the streams of - the
 //! MCP and hook launchers' relay of the core (which the tag test test_no_console_windows pins as
 //! `SystemStarter.start_listed(`, and test_hook_launcher runs on the Rust lane with the guard set), the setup's
 //! installer, car-legacy's start, the install test's double - and the last half holds that it still starts and records
@@ -52,7 +52,7 @@ fn every_start_of_the_core_is_refused_where_the_launch_guard_is_set() {
     }
     let mut ran = Vec::new();
 
-    // The guarded starter: refused and recorded (coreport2's own case, the control).
+    // The guarded starter: refused and recorded (the control).
     let guarded = folder.join("inheriting_nothing.txt");
     let _ = SystemStarter.start_inheriting_nothing(
         &Spawn::new(marker_command(&guarded)).with_flags(CREATE_NO_WINDOW),

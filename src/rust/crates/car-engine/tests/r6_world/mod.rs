@@ -12,9 +12,8 @@ use car_policy::classify::clock::{LocalClock, Tm};
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
 use car_policy::settings::os::Os;
-use std::{cell::RefCell, collections::BTreeSet, path::Path, rc::Rc, sync::Arc};
-
 pub use fixtures::for_thread;
+use std::{cell::RefCell, collections::BTreeSet, path::Path, rc::Rc, sync::Arc};
 pub fn record() -> Row {
     for_thread(Value::from("fixture-thread"))
 }
@@ -22,7 +21,6 @@ mod fixtures;
 use fixtures::{Clock, Paths};
 pub const NOW: f64 = 1_790_000_000.0;
 type After = (Value, Option<String>);
-
 #[derive(Clone, Default)]
 pub struct World {
     pub after: Rc<RefCell<Option<After>>>,
@@ -65,7 +63,6 @@ pub struct World {
     pub agent: bool,
     pub panic_in_listing: bool,
 }
-
 impl World {
     #[allow(dead_code)]
     pub fn engine(&self) -> Engine {
@@ -119,7 +116,6 @@ impl World {
         )
     }
 }
-
 impl car_scheduler::Store for World {
     fn get(&self, key: &str) -> Py<Option<Row>> {
         if key == "other" {
@@ -219,8 +215,14 @@ impl car_scheduler::Store for World {
             .collect())
     }
 }
-
 impl Store for World {
+    fn queue_digest(&self, key: &str, _: Option<&str>) -> Py<Option<String>> {
+        Ok(self
+            .stored_queue
+            .as_ref()
+            .filter(|_| !key.starts_with("deleted/"))
+            .map(|_| "a".repeat(64)))
+    }
     fn errand_guard(
         &self,
         _: &mut dyn FnMut() -> Py<bool>,
@@ -557,9 +559,9 @@ impl Source for World {
         self.note("newer_than_engine");
         Ok(Default::default())
     }
-    fn taken(&self, _: &str, _: &BTreeSet<String>, _: &BTreeSet<String>) -> Py<bool> {
+    fn taken(&self, thread: &str, _: &BTreeSet<String>, wide: &BTreeSet<String>) -> Py<bool> {
         self.note("taken");
-        Ok(Default::default())
+        Ok(thread == "withdrawn-agent" && wide.contains("agent_created_threads"))
     }
     fn set_kinds(&mut self, _: &BTreeSet<String>, _: &BTreeSet<String>) {
         self.note("set_kinds");
@@ -675,39 +677,5 @@ impl Backend for World {
     fn holder(&self, _: &str) -> Option<Py<Value>> {
         self.note("holder");
         None
-    }
-}
-
-impl OnceWords for World {
-    fn words(&self, _: &str) -> Py<Value> {
-        self.note("words");
-        Ok(self.once.borrow().clone().unwrap_or(Value::Null))
-    }
-    fn unchanged(&self, _: &str, seen: &Value) -> Py<Value> {
-        self.note("unchanged");
-        // The menu takes the words away just after the comparison.
-        let current = self.once.borrow_mut().take().unwrap_or(Value::Null);
-        Ok(Value::Bool(current == *seen))
-    }
-    fn remove(&self, _: &str, words: &Value) -> Py<Value> {
-        self.note("remove");
-        let mut held = self.once.borrow_mut();
-        if held.as_ref() != Some(words) {
-            return Ok(Value::Bool(false));
-        }
-        held.take();
-        Ok(Value::Bool(true))
-    }
-    fn forget(&self, _: &str) -> Py<()> {
-        self.note("forget");
-        Ok(())
-    }
-    fn restore(&self, _: &str, _: &Value) -> Py<()> {
-        self.note("restore");
-        Ok(())
-    }
-    fn prune(&self, _: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()> {
-        self.note("prune");
-        Ok(())
     }
 }

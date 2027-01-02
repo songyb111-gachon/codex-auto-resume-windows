@@ -1,9 +1,11 @@
 //! One engine per home. A replacement starts with empty caches, but
 //! must retry any proven non-launch against the original reservation.
 use super::{Map, Res, Value};
+use car_machine::lax::FaultKind;
 
 pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     fn exchange_refunds(&mut self, _held: &mut car_engine::announce::Refunds) {}
+    fn agent_permission_withdrawn(&mut self) {}
     fn tick(&mut self) -> Res<()>;
     /// The next full look and the queue interval for a home using documented reads.
     fn documented_wait(&self) -> Option<(Option<f64>, f64)> {
@@ -96,6 +98,7 @@ impl super::Loop {
         retry.running = None;
         if retry.due.is_some() {
             world.refresh_waiting(store);
+            retry.remember_withdrawal(world);
             let running = world
                 .settings_good()
                 .then(|| world.app_runs() == Some(true));
@@ -105,7 +108,13 @@ impl super::Loop {
                 // A source or lock failure may have left the earlier backend cached.
                 world.engine_moved();
             }
+            let now = world.monotonic();
+            let locks_changed = now >= retry.check_locks_at && {
+                retry.check_locks_at = now + LOCK_CHECK;
+                lock_stamp(world) != retry.locks
+            };
             if retry.wake
+                || locks_changed
                 || running == Some(true) && !retry.was_running
                 || retry.settings
                     != Some((
@@ -118,11 +127,27 @@ impl super::Loop {
                 retry.due = None;
             }
         }
-        let mut built = retry.build(world, |world| {
+        let withdrawn = retry.withdrawn;
+        let built = retry.build(world, |world| {
             let built = super::guarded(|| world.engine(store));
+            // The default home can fail before discovery. Prime the same cached backend
+            // that the other homes will use, before judging compatibility for this tick.
+            if built.as_ref().is_err_and(|error| !error.is_newer())
+                && world.settings_good()
+                && !super::Homes::configured(world).is_empty()
+            {
+                let _ = super::guarded(|| Ok(world.default_codex_exe()));
+            }
             world.compatibility_tick();
             built
-        })?;
+        });
+        if built.is_err() {
+            retry.remember_withdrawal(world);
+        }
+        let mut built = built?;
+        if withdrawn {
+            built.agent_permission_withdrawn();
+        }
         built.exchange_refunds(&mut self.refunds);
         *engine = Some(built);
         Ok(())
@@ -134,15 +159,17 @@ impl super::Loop {
         store: &std::rc::Rc<car_store::Store>,
         mut waking: Option<&mut super::Waking>,
     ) -> Res<()> {
+        // No configured home is guaranteed to start. Prime the listener
+        // before discovery, retaining the first baseline until a real engine runs.
+        if let Some(waking) = waking.as_deref_mut() {
+            waking.before(None, &world.values(), &|line| world.info(line))?;
+        }
         if self.homes.runs.is_empty() && super::Homes::configured(world).is_empty() {
-            // The wake listener must also work before the very first engine exists.
-            if let Some(waking) = waking {
-                waking.before(None, &world.values(), &|line| world.info(line))?;
-            }
             return Ok(());
         }
         if !self.build_retry.skipped {
             world.refresh_waiting(store);
+            self.build_retry.remember_withdrawal(world);
         }
         self.homes
             .apply_policy(&world.personal_settings(), &world.managed());
@@ -172,6 +199,7 @@ pub(super) fn before(
 
 #[derive(Default)]
 pub(super) struct Retry {
+    withdrawn: bool,
     due: Option<(f64, f64)>,
     pub(super) skipped: bool,
     pub(super) running: Option<bool>,
@@ -179,8 +207,32 @@ pub(super) struct Retry {
     pub(super) wake: bool,
     settings: Option<(Value, car_policy::settings::managed::Managed, bool)>,
     stamp: Option<(u64, u128)>,
+    locks: Option<std::time::SystemTime>,
+    check_locks_at: f64,
 }
+// A directory change can signal a new writer even if the app was already running.
+// Only probe during backoff. A missing or unreadable stamp never delays a retry.
+const LOCK_CHECK: f64 = 30.;
+fn lock_stamp(world: &dyn super::World) -> Option<std::time::SystemTime> {
+    let folder = std::path::Path::new(&world.codex_home()).join("thread-writer-locks");
+    let meta = std::fs::symlink_metadata(folder).ok()?;
+    meta.modified().ok().filter(|_| meta.is_dir())
+}
+
+fn withdrawn_in(world: &dyn super::World) -> bool {
+    let allowed = car_policy::settings::keys::allow_agent_created_threads();
+    world.settings_good()
+        && world
+            .personal_settings()
+            .into_object()
+            .is_ok_and(|settings| allowed.lookup(&settings) == Some(&false.into()))
+}
+
 impl Retry {
+    fn remember_withdrawal(&mut self, world: &dyn super::World) {
+        self.withdrawn = self.withdrawn || withdrawn_in(world);
+    }
+
     fn build<T>(
         &mut self,
         world: &mut dyn super::World,
@@ -194,6 +246,8 @@ impl Retry {
                 world.settings_good(),
             ));
             self.stamp = world.failed_stamp();
+            self.locks = lock_stamp(world);
+            self.check_locks_at = world.monotonic() + LOCK_CHECK;
         }
         result
     }
@@ -205,7 +259,7 @@ impl Retry {
     ) -> Res<T> {
         self.skipped = self.due.is_some_and(|(due, _)| clock(ctx) < due);
         if self.skipped {
-            return Err(super::Fault::named("Unreadable", ""));
+            return Err(super::Fault::new(FaultKind::Unreadable, ""));
         }
         let result = make(ctx);
         if result.is_err() {
@@ -216,9 +270,11 @@ impl Retry {
         result
     }
     fn failed(&mut self, now: f64) {
-        use crate::join::maker::{ELSEWHERE_FIRST_WAIT, ELSEWHERE_LONGEST_WAIT};
+        use crate::join::maker::ELSEWHERE_FIRST_WAIT;
+        // A missing engine may reappear without a change to the last known executable.
+        const MAX_BUILD_WAIT: f64 = 180.;
         let wait = self.due.map_or(ELSEWHERE_FIRST_WAIT, |(_, last)| {
-            (last * 2.).min(ELSEWHERE_LONGEST_WAIT)
+            (last * 2.).min(MAX_BUILD_WAIT)
         });
         self.due = Some((now + wait, wait));
     }
@@ -237,12 +293,17 @@ fn failed_construction_backs_off_until_a_success() {
                 if t == 1800 {
                     Ok(())
                 } else {
-                    Err(super::Fault::named("AdapterError", "missing"))
+                    Err(super::Fault::new(FaultKind::Adapter, "missing"))
                 }
             },
         );
     }
-    assert_eq!(calls, [0, 60, 180, 420, 900, 1800, 1805]);
+    assert_eq!(
+        calls,
+        [
+            0, 60, 180, 360, 540, 720, 900, 1080, 1260, 1440, 1620, 1800, 1805
+        ]
+    );
 }
 
 impl crate::waking::Sleeper for super::Homes {
@@ -277,4 +338,25 @@ pub(super) fn enabled(
         *last_enabled = Some(enabled);
     }
     Ok(())
+}
+
+impl super::Loop {
+    /// `_new_reading(engine)`: the engine's last usage reading, until a heartbeat with it was written.
+    pub(super) fn new_reading(
+        &self,
+        engine: Option<&mut Box<dyn TickEngine>>,
+    ) -> Option<(Value, Value)> {
+        let engine = engine?;
+        let reading = super::guarded(|| engine.last_usage()).ok().flatten()?;
+        (self.reading_kept.as_ref() != Some(&reading.0)).then_some(reading)
+    }
+
+    /// The reading of a heartbeat that was written is handed over. One the state never takes would cost every heartbeat.
+    pub(super) fn handed_over(&mut self, beat: &car_store::watcher::Beat, written: bool) {
+        if let Some((at, _)) = &beat.usage
+            && (written || !beat.usage_fits())
+        {
+            self.reading_kept = Some(at.clone());
+        }
+    }
 }

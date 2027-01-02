@@ -3,7 +3,7 @@
 //! Told twice by an installer that enters the advanced edition over advanced settings kept from before, and the same
 //! both times. First by `enter-edition`, which install.ps1 asks of the archive's own core before it moves a file: from
 //! the moment the advanced files are in place the sign-in value starts them, and features left armed would run in a PC
-//! restarted before setup (REV-INST-2, REV-INST-3, REV-INST-4). Then by `install --edition-from`, as in v0.6.26.
+//! restarted before setup. Then by `install --edition-from`, as in v0.6.26.
 
 use std::io::Read;
 

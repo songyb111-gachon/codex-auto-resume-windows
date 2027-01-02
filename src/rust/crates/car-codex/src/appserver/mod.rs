@@ -13,9 +13,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use car_machine::chars::{decimal_value, is_space};
 use car_machine::compat::{LoadsError, loads, raw_decode};
 use car_machine::json::{Int, Map, Options, Str, Value, to_string};
-use car_machine::pytext::{decimal_value, is_space};
 use car_machine::pyval;
 
 use crate::errors::{Error, Result};
@@ -43,7 +43,7 @@ pub const PROTOCOL_METHODS: [&str; 3] = [
     "account/rateLimits/read",
     "thread/queue/delete",
 ];
-/// NU11 (NU11-13-DESIGN 1.3): the one method of A2's second way. It is NOT a member of [`PROTOCOL_METHODS`] - the
+/// The one method of A2's second way. It is NOT a member of [`PROTOCOL_METHODS`] - the
 /// generic `call("thread/queue/add")` stays `protocol_method_not_allowed` - and is written only by
 /// [`Helper::queue_add`], the typed add core's send makes inside its launch guard.
 pub const ROUTE_METHODS: [&str; 1] = ["thread/queue/add"];
@@ -454,7 +454,7 @@ impl<'a> Protocol<'a> {
                 .max(Duration::from_millis(10));
             let response = match answers.recv_timeout(left) {
                 Ok(response) => response,
-                // F6 (AUDIT-v0628): a reader that has ended (the helper exited, or sent a line nested too deep) can
+                // A reader that has ended (the helper exited, or sent a line nested too deep) can
                 // answer nothing more, so the call says so at once - v0.6.26's `queue.get(timeout=...)` waited its
                 // whole 25 s, and so did every later call of that helper.
                 Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
@@ -530,7 +530,7 @@ fn wait(process: &mut Child, seconds: f64) -> bool {
 mod tests {
     use super::*;
 
-    /// D15: a reader whose stream panics ends as a reader at the stream's end does - its sender dropped, so a call
+    /// A reader whose stream panics ends as a reader at the stream's end does - its sender dropped, so a call
     /// meets the closed stream - and its thread joins clean.
     #[test]
     fn a_reader_whose_stream_panics_ends_as_a_closed_stream() {
@@ -551,7 +551,7 @@ mod tests {
         assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
-    /// F6 (AUDIT-v0628): a call whose reader has ended - the helper exited, or sent a line nested too deep - answers
+    /// A call whose reader has ended - the helper exited, or sent a line nested too deep - answers
     /// `protocol_unavailable` at once. v0.6.26 (and this port until now) waited the whole 25 s for an answer that could
     /// not come, and so did every later call. The helper here is a program that reads its input and says nothing; the
     /// reader's end is its sender dropped.
@@ -615,7 +615,7 @@ mod tests {
         );
     }
 
-    /// Seat saidcap: a server that keeps sending oversize notifications has each one's line written to the log, in
+    /// A server that keeps sending oversize notifications has each one's line written to the log, in
     /// v0.6.26's words (appserver.py `_oversize`), and `SAID` keeps only the latest `SAID_KEPT` of them - before, a
     /// shipped build kept every line and wrote none.
     #[test]

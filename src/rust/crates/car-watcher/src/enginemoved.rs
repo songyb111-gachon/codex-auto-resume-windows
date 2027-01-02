@@ -2,7 +2,7 @@
 //! backend (cliengine.rs): whether the engine is named (never second-guessed), which engines the app's main serves from
 //! instead that are official (OpenAI's signature, asked of a [`System`]) with their files' stamps, and whether the
 //! engine moved - its file gone or replaced, or the app serving from another official engine. Each input is a
-//! parameter, so a test hands in the app's served paths, Windows' signature answers and the stamps (seat heldfix).
+//! parameter, so a test hands in the app's served paths, Windows' signature answers and the stamps.
 
 use std::collections::{BTreeMap, BTreeSet};
 

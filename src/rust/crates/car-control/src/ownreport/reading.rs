@@ -3,7 +3,7 @@
 //! three-second busy timeout; a link, a reparse point or a path out of the home is refused. A refusal is one closed
 //! code and nothing else.
 //!
-//! One port for both readers (Integration 8 folded S7.3c's copy in). The functions the other edition's in-app report
+//! One port for both readers. The functions the other edition's in-app report
 //! (which re-exports this module) imports take the home's `Paths` and what a `Control` would give -
 //! the local clock, the watcher's report ([`WatcherView`], `compatio.reader_view`) and the reader of a file - as
 //! arguments; [`read_all`] and [`watcher_view`] (the Dashboard's every-version report) take the `Control` and hand
@@ -19,7 +19,7 @@ use car_machine::pyval;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 
-use super::evidence::{self, Row};
+use super::evidence::{self, ReportBody, Row, object};
 use crate::layer::Control;
 
 /// `STATE_SCHEMAS`: the state database's `user_version`s read: 3, 4 and 5.
@@ -57,6 +57,8 @@ pub const STATE_NEWER: &str = "state_newer";
 pub const STATE_OLDER: &str = "state_older";
 pub const STATE_UNREADABLE: &str = "state_unreadable";
 pub const STATE_BUSY: &str = "state_busy";
+/// A log that is there and cannot be read may name another version around any of the records.
+pub const LOG_UNREADABLE: &str = "log_unreadable";
 pub const LEDGER_NEWER: &str = "ledger_newer";
 pub const LEDGER_UNREADABLE: &str = "ledger_unreadable";
 pub const NO_ENGINE_VERSION: &str = "no_engine_version";
@@ -70,8 +72,8 @@ pub enum Refused {
     Raised(&'static str),
 }
 
-/// What the watcher's own report is, as a reader takes it (`compatio.reader_view`): the seam S3.3 fills. `None`: the
-/// reader could not be had (`watcher_view`'s `except Exception`), which `current_engine` reads as no view.
+/// What the watcher's own report is, as a reader takes it (`compatio.reader_view`): car-codex's `compat/*` fills it.
+/// `None`: the reader could not be had (`watcher_view`'s `except Exception`), which `current_engine` reads as no view.
 pub trait WatcherView {
     fn view(&self) -> Option<Value>;
 }
@@ -106,7 +108,7 @@ pub fn present(paths: &Paths, path: &Path, unreadable: &'static str) -> Result<b
 /// `readonly(path)`: a SQLite file opened so that nothing can be written to it.
 pub fn readonly(path: &Path) -> rusqlite::Result<Connection> {
     let connection = Connection::open_with_flags(
-        car_machine::pyfile::extended(path),
+        car_machine::files::extended(path),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     connection.busy_timeout(Duration::from_secs(TIMEOUT))?;
@@ -286,17 +288,16 @@ pub fn log_names(paths: &Paths) -> Vec<String> {
 }
 
 /// `log_lines(paths)`: (time, text) for every line of the logs, oldest first. A copy that is missing, a link, out of
-/// the home, unreadable or far larger than the product writes is passed over. Each copy is read with `std::fs::read`
-/// (the advanced reader's own); [`log_lines_with`] takes the reader (the Dashboard's report hands it its Host's).
+/// the home, unreadable or far larger than the product writes is passed over; [`whole_log`] tells of an unreadable one.
 pub fn log_lines(paths: &Paths, clock: &dyn LocalClock) -> Vec<(f64, String)> {
-    log_lines_with(paths, clock, &|path| std::fs::read(path))
+    log_lines_with(paths, clock, |path| std::fs::read(path))
 }
 
 /// `log_lines(paths)` with `read` the reader of one log file.
 pub fn log_lines_with(
     paths: &Paths,
     clock: &dyn LocalClock,
-    read: &dyn Fn(&Path) -> std::io::Result<Vec<u8>>,
+    mut read: impl FnMut(&Path) -> std::io::Result<Vec<u8>>,
 ) -> Vec<(f64, String)> {
     let mut texts = Vec::new();
     for name in log_names(paths) {
@@ -315,6 +316,21 @@ pub fn log_lines_with(
     evidence::log_lines(&texts, clock)
 }
 
+/// The log's lines as `read` has them, or None where a copy that is there cannot be read now.
+pub fn whole_log(
+    paths: &Paths,
+    clock: &dyn LocalClock,
+    read: &dyn Fn(&Path) -> std::io::Result<Vec<u8>>,
+) -> Option<Vec<(f64, String)>> {
+    let mut failed = false;
+    let lines = log_lines_with(paths, clock, |path| {
+        let read = read(path);
+        failed |= read.is_err();
+        read
+    });
+    (!failed).then_some(lines)
+}
+
 /// `watcher_view(paths)`: the watcher's own report as every reader takes it, or None.
 pub fn watcher_view(control: &Control) -> Option<Value> {
     let os = control.host.os();
@@ -322,46 +338,135 @@ pub fn watcher_view(control: &Control) -> Option<Value> {
     Some(control.host.compat_view(&control.state_dir(), &loaded))
 }
 
-/// `current_engine(view, lines)`: (version, source, capabilities): the Codex version in use now and where it was
-/// read, with the watcher's capabilities when its report says it. A report that is not usable - absent, damaged, stale
-/// or about a binary that changed - says nothing, and the last engine line of the log is the version (G7).
-pub fn current_engine(
-    view: Option<&Value>,
+#[derive(Clone, Copy)]
+enum Source {
+    Watcher,
+    Log,
+}
+
+impl Source {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Watcher => "watcher_report",
+            Self::Log => "log",
+        }
+    }
+}
+
+pub(super) struct Engine {
+    current: String,
+    source: Source,
+}
+
+impl Engine {
+    pub(super) fn value(&self) -> Value {
+        object([
+            ("current", self.current.as_str().into()),
+            ("from", self.source.word().into()),
+        ])
+    }
+}
+
+fn read_engine<'a>(
+    view: Option<&'a Value>,
     lines: &[(f64, String)],
-) -> Result<(String, &'static str, Option<Value>), Refused> {
+) -> Result<(Engine, Option<&'a Value>), Refused> {
     if let Some(Value::Object(view)) = view
         && view
             .get("status")
             .is_some_and(|status| pyval::is(status, "ok"))
+        && let Some(Value::Object(engine)) = view.get("engine")
+        && let Some(version) = engine.get("version").and_then(pyval::text)
+        && !car_machine::chars::strip(version).is_empty()
     {
-        let engine = match view.get("engine") {
-            Some(Value::Object(engine)) => engine.clone(),
-            _ => Map::new(),
-        };
-        if let Some(Value::Str(version)) = engine.get("version")
-            && let Some(version) = version.as_str()
-            && !car_machine::pytext::strip(version).is_empty()
-            && evidence::version_matches(&evidence::full(version))
-        {
-            let capabilities = match view.get("capabilities") {
-                Some(Value::Object(found)) => Value::Object(found.clone()),
-                _ => Value::Object(Map::new()),
-            };
+        let current = evidence::full(version);
+        if evidence::version_matches(&current) {
+            let capabilities = view
+                .get("capabilities")
+                .filter(|value| matches!(value, Value::Object(_)));
             return Ok((
-                evidence::full(version),
-                "watcher_report",
-                Some(capabilities),
+                Engine {
+                    current,
+                    source: Source::Watcher,
+                },
+                capabilities,
             ));
         }
     }
-    match evidence::latest_engine(lines) {
-        Some(version) => Ok((version, "log", None)),
-        None => Err(Refused::Code(NO_ENGINE_VERSION)),
+    let current = evidence::latest_engine(lines).ok_or(Refused::Code(NO_ENGINE_VERSION))?;
+    Ok((
+        Engine {
+            current,
+            source: Source::Log,
+        },
+        None,
+    ))
+}
+
+/// The current version, its source, and the borrowed watcher evidence.
+pub fn engine_evidence<'a>(
+    view: Option<&'a Value>,
+    lines: &[(f64, String)],
+) -> Result<(String, &'static str, Option<&'a Value>), Refused> {
+    let (engine, capabilities) = read_engine(view, lines)?;
+    Ok((engine.current, engine.source.word(), capabilities))
+}
+
+/// Current engine and watcher evidence, using the last engine log line as fallback.
+pub fn current_engine(
+    view: Option<&Value>,
+    lines: &[(f64, String)],
+) -> Result<(String, &'static str, Option<Value>), Refused> {
+    let (engine, capabilities) = read_engine(view, lines)?;
+    let capabilities = match engine.source {
+        Source::Watcher => Some(capabilities.cloned().unwrap_or_else(|| object([]))),
+        Source::Log => None,
+    };
+    Ok((engine.current, engine.source.word(), capabilities))
+}
+
+pub(super) struct Exclusions {
+    hidden: i64,
+    routed: i64,
+    unknown: i64,
+    unplaced: Vec<(&'static str, i64)>,
+}
+
+impl Exclusions {
+    pub(super) fn value(&self) -> Value {
+        let codes = object(evidence::UNPLACED.iter().map(|&code| {
+            let count = self
+                .unplaced
+                .iter()
+                .find(|(name, _)| *name == code)
+                .map_or(0, |entry| entry.1);
+            (code, count.into())
+        }));
+        object([
+            ("hidden", self.hidden.into()),
+            ("another_route", self.routed.into()),
+            ("beyond_reach", self.unknown.into()),
+            ("unplaced", codes),
+        ])
     }
 }
 
-/// `read_all(paths, view=None)`: what this PC's own records show for every Codex version its own log names.
-pub fn read_all(control: &Control, view: Option<Option<Value>>) -> Result<Value, Refused> {
+pub(super) struct VersionEvidence {
+    pub(super) version: String,
+    pub(super) body: Option<ReportBody<'static>>,
+}
+
+pub(super) struct FoundReport {
+    pub(super) engine: Engine,
+    pub(super) excluded: Exclusions,
+    pub(super) versions: Vec<VersionEvidence>,
+}
+
+/// A read-only collection of the evidence for each engine version.
+pub(super) fn collect_report(
+    control: &Control,
+    view: Option<Option<Value>>,
+) -> Result<FoundReport, Refused> {
     let (_schema, rows, hidden, _paused) = state(&control.paths)?;
     let reach = if control.paths.owned_advanced_files().is_empty() {
         None
@@ -371,14 +476,16 @@ pub fn read_all(control: &Control, view: Option<Option<Value>>) -> Result<Value,
     // The Dashboard's report reads no spend ledger: `by_route(rows, {}, reach)`.
     let (rows, routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
     let clock = control.host.local_clock();
-    let lines = log_lines_with(&control.paths, &*clock, &|path| {
+    let lines = whole_log(&control.paths, &*clock, &|path| {
         control.host.read_file(path)
-    });
+    })
+    .ok_or(Refused::Code(LOG_UNREADABLE))?;
     let view = match view {
         Some(given) => given,
         None => watcher_view(control),
     };
-    let (current, source, capabilities) = current_engine(view.as_ref(), &lines)?;
+    let (engine, capabilities) = read_engine(view.as_ref(), &lines)?;
+    let current = engine.current.as_str();
     let timeline = evidence::engine_timeline(&lines);
     let mut named: Vec<String> = Vec::new();
     let mut add = |found: Option<String>| {
@@ -391,52 +498,60 @@ pub fn read_all(control: &Control, view: Option<Option<Value>>) -> Result<Value,
     for (_, version) in &timeline {
         add(evidence::canonical_version(&Value::from(version.as_str())));
     }
-    add(evidence::canonical_version(&Value::from(current.as_str())));
+    add(evidence::canonical_version(&Value::from(current)));
     named.sort_by_key(|version| std::cmp::Reverse(evidence::order(version)));
     named.truncate(MAX_VERSIONS);
     let mut found = Vec::new();
     let mut unplaced: Vec<(&'static str, i64)> = Vec::new();
-    for version in &named {
-        let (placed, _elsewhere, missed) = evidence::place(&rows, &timeline, &current, version);
+    for version in named {
+        let (placed, _elsewhere, missed) = evidence::place(&rows, &timeline, current, &version);
         unplaced = missed;
-        let mut entry = Map::new();
-        entry.insert(Str::from("codex_version"), Value::from(version.as_str()));
-        if placed.len() > evidence::MAX_RECORDS {
-            entry.insert(Str::from("refusal"), Value::from(TOO_MANY_RECORDS));
-            found.push(Value::Object(entry));
-            continue;
-        }
-        let watcher = if *version == current {
-            capabilities.as_ref()
-        } else {
+        let body = if placed.len() > evidence::MAX_RECORDS {
             None
-        };
-        // `progress` None for every record: the Dashboard does not read Codex's history.
-        let progress = vec![None; placed.len()];
-        let body = evidence::body(version, &placed, &lines, watcher, &progress)
+        } else {
+            let watcher = (version == current).then_some(capabilities).flatten();
+            let body = evidence::report_body(
+                &version,
+                &placed,
+                &lines,
+                watcher,
+                std::iter::repeat_n(None, placed.len()),
+            )
             .map_err(Refused::Raised)?;
-        entry.insert(Str::from("body"), body);
-        found.push(Value::Object(entry));
+            Some(body)
+        };
+        found.push(VersionEvidence { version, body });
     }
-    let mut engine = Map::new();
-    engine.insert(Str::from("current"), Value::from(current.as_str()));
-    engine.insert(Str::from("from"), Value::from(source));
-    let mut codes = Map::new();
-    for code in evidence::UNPLACED {
-        let many = unplaced
-            .iter()
-            .find(|(each, _)| each == code)
-            .map_or(0, |each| each.1);
-        codes.insert(Str::from(*code), Value::from(many));
-    }
-    let mut left = Map::new();
-    left.insert(Str::from("hidden"), Value::from(hidden));
-    left.insert(Str::from("another_route"), Value::from(routed));
-    left.insert(Str::from("beyond_reach"), Value::from(unknown));
-    left.insert(Str::from("unplaced"), Value::Object(codes));
-    let mut out = Map::new();
-    out.insert(Str::from("engine"), Value::Object(engine));
-    out.insert(Str::from("left_out"), Value::Object(left));
-    out.insert(Str::from("versions"), Value::Array(found));
-    Ok(Value::Object(out))
+    Ok(FoundReport {
+        engine,
+        excluded: Exclusions {
+            hidden,
+            routed,
+            unknown,
+            unplaced,
+        },
+        versions: found,
+    })
+}
+
+/// The evidence before the Dashboard adds the report envelope.
+pub fn read_all(control: &Control, view: Option<Option<Value>>) -> Result<Value, Refused> {
+    let found = collect_report(control, view)?;
+    let versions = found
+        .versions
+        .iter()
+        .map(|entry| {
+            let version = entry.version.as_str();
+            let fields = match &entry.body {
+                Some(body) => ("body", body.to_value(version)),
+                None => ("refusal", TOO_MANY_RECORDS.into()),
+            };
+            object([("codex_version", version.into()), fields])
+        })
+        .collect();
+    Ok(object([
+        ("engine", found.engine.value()),
+        ("left_out", found.excluded.value()),
+        ("versions", Value::Array(versions)),
+    ]))
 }

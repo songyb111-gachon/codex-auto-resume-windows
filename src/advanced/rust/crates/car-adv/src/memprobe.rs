@@ -1,4 +1,4 @@
-//! The soak's memory probe over this edition (seat advmem), built only with the feature `soak-probe`; never in a shipped build
+//! The soak's memory probe over this edition, built only with the feature `soak-probe`; never in a shipped build
 //! (car-adv-host's tests/panic_feature.rs reads the release DLL for the probe's variable).
 //!
 //! car-watcher's probe writes one line after a tick, at most every 30 s; this hands it, beside core's own sizes, how many

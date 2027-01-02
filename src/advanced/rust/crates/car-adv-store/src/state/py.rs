@@ -30,11 +30,6 @@ pub fn is_number(value: &Value) -> bool {
     matches!(value, Value::Int(_) | Value::Float(_))
 }
 
-/// `type(value) in (int, float)`.
-pub fn is_int_or_float(value: &Value) -> bool {
-    is_number(value)
-}
-
 /// The text of a `str` without half a surrogate pair.
 pub fn text(value: &Value) -> Option<&str> {
     match value {
@@ -72,11 +67,6 @@ pub fn word(text: &str) -> Value {
 /// `int` of a number.
 pub fn int(number: i64) -> Value {
     Value::Int(Int::from(number))
-}
-
-/// `str(value)` of a value Python would turn into text the way the store does (a word, a number).
-pub fn py_str(value: &Value) -> String {
-    car_machine::pytext::py_str(value)
 }
 
 /// `_timestamp(value, name)`: a time of the store's window (`machine.epoch(value, *machine.EPOCH_STORE)`) as a
@@ -153,7 +143,7 @@ pub fn int_of(value: &Value) -> Result<Value> {
         Value::Str(text) => {
             let parsed = text
                 .as_str()
-                .and_then(|text| car_machine::pytext::parse_int(text, 10))
+                .and_then(|text| car_machine::scalar::parse_int(text, 10))
                 .and_then(|parsed| {
                     parsed
                         .magnitude
@@ -196,8 +186,8 @@ pub fn clamp(value: &Value, low: i64, high: i64) -> i64 {
 pub fn float_of(value: &Value) -> Result<f64> {
     match value {
         Value::Bool(on) => Ok(f64::from(u8::from(*on))),
-        Value::Int(_) | Value::Float(_) | Value::Str(_) => car_machine::pytext::to_float(value)
-            .map_err(|class| Error::python(class, "could not convert to float")),
+        Value::Int(_) | Value::Float(_) | Value::Str(_) => car_machine::scalar::number_of(value)
+            .map_err(|kind| Error::python(kind.class(), "could not convert to float")),
         _ => Err(Error::type_error(
             "float() argument must be a string or a real number",
         )),

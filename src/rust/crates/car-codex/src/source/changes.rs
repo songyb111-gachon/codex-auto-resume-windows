@@ -42,6 +42,12 @@ fn label_changed(value: &Value) -> Option<bool> {
     Some(!OWN_THREAD_SOURCES.contains(&Some(word)))
 }
 
+impl Passed {
+    fn ended(&self) -> Option<f64> {
+        timestamp(&self.completed.as_ref()?.encode())
+    }
+}
+
 impl LocalSource {
     pub(super) fn inspect_row(
         &self,
@@ -142,11 +148,11 @@ impl LocalSource {
         owners.accepted.insert(id.to_owned(), turn.to_owned());
     }
 
-    pub(super) fn mark_change(&self, entry: &mut Map, change: HistoryChange) {
+    pub(super) fn mark_change(&self, entry: &mut Passed, change: HistoryChange) {
         if change == HistoryChange::None {
             return;
         }
-        let (Some(id), Some(turn)) = (text(&entry["thread_id"]), text(&entry["turn_id"])) else {
+        let (Some(id), Some(turn)) = (text(&entry.thread), text(&entry.turn)) else {
             return;
         };
         let known = change == HistoryChange::DesktopMode
@@ -157,8 +163,10 @@ impl LocalSource {
                 .accepted
                 .get(id)
                 .is_some_and(|old| old != turn);
-        // False still needs proof from this home's recovery records.
-        entry.insert("changed_history".into(), Value::Bool(known));
+        entry.changed = Some(Changed {
+            known,
+            outdated: false,
+        });
     }
 
     /// The minute check alone needs private evidence beside the ordinary skip reason.
@@ -170,41 +178,28 @@ impl LocalSource {
     ) -> Result<Map> {
         let mut result =
             self.passed_over_with(since, before, false, known, None, None, Scan::Check)?;
-        if let Some(Value::Array(rows)) = result.get_mut("passed")
-            && rows
-                .iter()
-                .any(|row| matches!(row, Value::Object(m) if m.contains_key("changed_history")))
-        {
+        if result.passed.iter().any(|row| row.changed.is_some()) {
             // Cached ownership is only a candidate. A failed cross-check leaves
             // the skip in Diagnostics and supplies no evidence for a warning.
-            let current = self.current_changes(rows).unwrap_or_default();
-            for row in rows {
-                if let Value::Object(m) = row
-                    && m.contains_key("changed_history")
-                    && !m
-                        .get("thread_id")
-                        .and_then(text)
-                        .is_some_and(|id| current.contains(id))
-                {
-                    m.insert("history_outdated".into(), Value::Bool(true));
+            let current = self.current_changes(&result.passed).unwrap_or_default();
+            for row in &mut result.passed {
+                let still = text(&row.thread).is_some_and(|id| current.contains(id));
+                if let Some(changed) = &mut row.changed {
+                    changed.outdated = !still;
                 }
             }
         }
-        Ok(result)
+        Ok(result.to_map())
     }
 
     // Only on a suspected change. Include successful and still-running turns,
     // which the failed-turn scan cannot see. Limit both the state lookup and
     // session header reads, and never promote an id outside this window.
-    fn current_changes(&self, rows: &[Value]) -> Result<BTreeSet<String>> {
+    fn current_changes(&self, rows: &[Passed]) -> Result<BTreeSet<String>> {
         let Some(start) = rows
             .iter()
-            .filter_map(|row| match row {
-                Value::Object(m) if m.contains_key("changed_history") => {
-                    m.get("completed_at").and_then(timestamp)
-                }
-                _ => None,
-            })
+            .filter(|row| row.changed.is_some())
+            .filter_map(Passed::ended)
             .min_by(f64::total_cmp)
         else {
             return Ok(BTreeSet::new());
@@ -214,13 +209,8 @@ impl LocalSource {
         let label = rows
             .iter()
             .filter_map(|row| {
-                let Value::Object(m) = row else { return None };
-                let kind = crate::unknown::unknown_label(text(m.get("kind")?)?)?;
-                Some((
-                    timestamp(m.get("completed_at")?)?,
-                    kind,
-                    text(m.get("thread_id")?)?,
-                ))
+                let kind = crate::unknown::unknown_label(row.why.as_ref()?.kind.as_deref()?)?;
+                Some((row.ended()?, kind, text(&row.thread)?))
             })
             .max_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         let priority = label.as_ref().map_or("", |x| x.2);

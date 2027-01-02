@@ -1,14 +1,12 @@
-//! `json.loads(text)` where Python reads what serde_json refuses: `NaN`, `Infinity`, `-Infinity` and a lone
-//! surrogate escape. Moved here from car-store's seam (`seam/python.rs`, which re-exports it): the gates' stored
-//! vector is read with it, and the store's readers of a stored column (the usage reading, the homes) too.
+//! JSON an earlier version may have stored in a column of `state.sqlite`: its writer let `NaN`, `Infinity`,
+//! `-Infinity` and a lone surrogate escape through, which this program's reader refuses. Two columns are read with it:
+//! the gates' vector of a record and the homes a watcher is set to watch.
 
 use car_machine::json::{ReadError, Value, from_str};
 
-/// `json.loads(text)` for the store's three readers of a stored column (the gates, the usage reading, the
-/// homes). Python reads `NaN`, `Infinity`, `-Infinity` and a lone surrogate escape, which serde refuses. Each
-/// is read here as a value those readers treat exactly as Python's: the number literal as `[]` - never a
-/// gate's word, a window's number or a home, as NaN and infinity are none either - and the lone surrogate as
-/// U+FFFD, never one of the words they allow, as a surrogate is none either.
+/// One of those columns' text. Each of the four is read as a value its reader treats as it would the writer's own: the
+/// number literal as `[]`, never a gate's word or a home, as NaN and infinity are none either; and the lone surrogate
+/// as U+FFFD, never one of the words they allow, as a surrogate is none either.
 pub fn loads(text: &str) -> Result<Value, ReadError> {
     match from_str(text) {
         Ok(value) => Ok(value),
@@ -26,7 +24,7 @@ fn hex4(bytes: &[u8]) -> Option<u32> {
 
 /// The text with Python's three number literals outside strings, and lone surrogate escapes inside them,
 /// written as above.
-pub fn lenient(text: &str) -> String {
+fn lenient(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut index = 0;
@@ -83,4 +81,24 @@ pub fn lenient(text: &str) -> String {
         index += c.len_utf8();
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Beside `loads`' own answers: the text a stored column is read as.
+    #[test]
+    fn exceptional_stored_json_keeps_its_reading() {
+        let u = concat!('\\', "u");
+        let given = format!(
+            "{{\"a\":NaN,\"b\":\"{u}d800x\",\"c\":\"{u}d83d{u}de00\",\"d\":-Infinity,\"e\":\"NaN\"}}"
+        );
+        let wanted = format!(
+            "{{\"a\":[],\"b\":\"{u}fffdx\",\"c\":\"{u}d83d{u}de00\",\"d\":[],\"e\":\"NaN\"}}"
+        );
+        assert_eq!(lenient(&given), wanted);
+        assert_eq!(loads(&given).unwrap(), from_str(&wanted).unwrap());
+        assert!(loads(r#"{"consent":["WAIT","paused"],"x":NaN}"#).is_ok());
+    }
 }

@@ -121,6 +121,8 @@ pub fn appearance(settings: &Value) -> Appearance {
 }
 pub struct Canvas {
     pub drawing: Drawing,
+    // One software target per canvas. Finished pictures belong to their callers.
+    target: std::cell::Cell<Option<Bitmap>>,
     pub skin: Skin,
     setter: Typesetter,
     fonts: tray::fonts::Fonts,
@@ -156,6 +158,7 @@ impl Canvas {
             Reading::LeftToRight
         };
         Ok(Self {
+            target: std::cell::Cell::new(None),
             skin: Skin::new(&drawing, Theme::new(appearance, design, None)).with_surface_edges(),
             setter: Typesetter::for_surface(&drawing, locale, reading, &fonts),
             left: matches!(reading, Reading::RightToLeft)
@@ -223,13 +226,17 @@ impl Canvas {
     ) -> Drawn<Picture> {
         let [w, h] = plan.size;
         let mut out = Picture::new((w, h))?;
-        let mut b = Bitmap::new(
-            &self.drawing,
-            w as u32,
-            h as u32,
-            plan.scale as f32,
-            Ground::Clear,
-        )?;
+        let scale = plan.scale as f32;
+        let (width, height) = (w as u32, h as u32);
+        // Take it out until the whole frame succeeds, including text and readback.
+        let mut b = match self
+            .target
+            .take()
+            .filter(|b| b.matches(&self.drawing, (width, height), scale))
+        {
+            Some(b) => b,
+            None => Bitmap::new(&self.drawing, width, height, scale, Ground::Clear)?,
+        };
         b.opaque_labels();
         b.draw(|p| {
             p.clear(Colour::rgb(0, 0, 0).at(0.));
@@ -243,8 +250,14 @@ impl Canvas {
                 ground: self.skin.colour(Token::Card),
             })
         })?;
-        out.bytes().copy_from_slice(&b.pixels()?);
-        self.check(out)
+        let bytes = out.bytes();
+        b.copy_pixels_into(bytes, width.saturating_mul(4))?;
+        self.check(())?;
+        if bytes.len() <= 16 * 1024 * 1024 {
+            b.forget();
+            self.target.set(Some(b));
+        }
+        Ok(out)
     }
 }
 fn height(style: Style, s: f64) -> i32 {
@@ -305,3 +318,6 @@ fn dense_scripts_and_strong_roles() {
     assert_eq!(style("small", false).size, 11.);
     assert_eq!(style("name", false).weight, Weight::Strong);
 }
+
+#[cfg(test)]
+mod tests;

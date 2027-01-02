@@ -1,4 +1,4 @@
-//! The picture generators' jobs, answered by a Rust program (WINDOW-DESIGN.md 5, step W0c): their own readers take the
+//! The picture generators' jobs, answered by a Rust program: their own readers take the
 //! answer, two runs give the same bytes, the audit finds nothing on the pages as they are and the faults planted in them,
 //! and two pictures laid over each other show what was planted.
 

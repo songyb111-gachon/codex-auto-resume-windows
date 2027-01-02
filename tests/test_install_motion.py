@@ -2,7 +2,7 @@
 
 A plan says, on one clock, what a person does in the setup program's window and what the installer prints: these hold
 its shape and pacing to the README motion's rhythm, its pages to a first installation's in the window's order, its
-lines to the ones the Rust installer (src/setup/rust/install.ps1, from v0.6.27) prints, in the order it prints
+lines to the ones the installation (the setup program's, car-deploy) prints, in the order it prints
 them, each moving the window's bar as the window reads it - and the picture-build shim out of everything that is
 shipped. Pure Python: nothing is compiled or drawn here (tests/test_install_motion_window.py compiles and drives
 the window).
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -30,21 +31,25 @@ import motion_plan  # noqa: E402
 INSTALLER = ROOT / "src" / "rust" / "crates" / "car-installer"
 FLOW = (INSTALLER / "src/flow.rs").read_text(encoding="utf-8")
 PROGRESS_RS = (INSTALLER / "src/progress.rs").read_text(encoding="utf-8")
-# The installer a release ships from v0.6.27: the Rust one, whose setup and health check are the core's (car-bin).
-INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
+# What a first installation prints: the recorded run the setup program is compared with, whole, in
+# tests/test_native_install.py. Its setup and health check are the core's (car-bin).
+FIRST = json.loads((ROOT / "tests" / "data" / "installer_today.json").read_text(encoding="utf-8"))["routes"]["first"]["stdout"]
+DEPLOY = ROOT / "src" / "rust" / "crates" / "car-deploy" / "src"
+REPLACE_RS = (DEPLOY / "forward" / "replace.rs").read_text(encoding="utf-8")
+ACTIONS_RS = (DEPLOY / "plugin" / "actions.rs").read_text(encoding="utf-8")
 CARRIER = (INSTALLER / "src/carrier.rs").read_text(encoding="utf-8")
-# The carrier's own line before install.ps1 runs.
+# The carrier's own line before the installation begins.
 SETUP_LINE = "Codex Auto Resume setup: unpacking "
 # The setup window's progress lines, `progress: <step> <done>/<total>`: real counts the installer prints inside a step
 # when the window asks (car-installer/src/progress.rs). Each step's printer, the milestone line it follows,
-# the indent the window receives it with (install.ps1 prints its own with two spaces; Invoke-Setup indents what the
-# setup step and the health check print by four), and its fixed total where the source fixes one.
+# the indent the window receives it with (the installation prints its own with two spaces, and what the
+# setup step and the health check print with four), and its fixed total where the source fixes one.
 PROGRESS = re.compile(r"progress: (\w+) (\d+)/(\d+)\Z")
 SETUP_RS = (ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "setup.rs").read_text(encoding="utf-8")
 CLI_RS = (ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "cli.rs").read_text(encoding="utf-8")
 COUNTED = {
-    "files": (INSTALL_PS1, "Progress 'files' ", "Copying the program files into place", "  ", None),
-    "plugin": (INSTALL_PS1, "Progress 'plugin' ", "Registering the Codex plugin", "  ", 3),
+    "files": (REPLACE_RS, "Step::Files, copied, total)", "Copying the program files into place", "  ", None),
+    "plugin": (ACTIONS_RS, "progress.count(counts, Step::Plugin, n, 3)", "Registering the Codex plugin", "  ", 3),
     "setup": (SETUP_RS, 'progress(machine, io, "setup", ', "Setting up the watcher", "    ",
               int(re.search(r"^pub const SETUP_STEPS: i64 = (\d+);$", SETUP_RS, re.M).group(1))),
     "check": (CLI_RS, 'progress(machine, io, "check", ', "Checking the installation", "    ",
@@ -225,7 +230,7 @@ class PlanTests(unittest.TestCase):
                 for step, ms in shown:
                     self.assertGreaterEqual(ms, 900, step)
 
-    def test_the_lines_are_install_ps1s_own_in_the_order_it_prints_them(self):
+    def test_the_lines_are_the_installations_own_in_the_order_it_prints_them(self):
         for name, plan in plans().items():
             last = -1
             for event in plan["events"]:
@@ -237,12 +242,10 @@ class PlanTests(unittest.TestCase):
                 with self.subTest(name=name, line=line):
                     if line.startswith("edition: "):
                         self.assertEqual(line, "edition: " + plan["edition"])
-                        found = INSTALL_PS1.index("Write-Host ('edition: ' + $edition)")
-                    elif line.startswith("[ok] "):
-                        found = INSTALL_PS1.index("Ok '%s'" % line[len("[ok] "):])
+                        found = FIRST.index("edition: standard")
                     else:
-                        found = INSTALL_PS1.index("Step '%s'" % line)
-                    # install.ps1's Step and Ok indent by two spaces, as the window reads them.
+                        found = FIRST.index(event["line"])
+                    # The installation indents its lines by two spaces, as the window reads them.
                     self.assertTrue(event["line"].startswith("  ") or line.startswith("edition: "))
                     self.assertGreater(found, last, "printed before the line above it")
                     last = found
@@ -391,7 +394,7 @@ class ShippedTests(unittest.TestCase):
 
     def test_the_shim_is_in_no_compile_list_of_the_window_or_the_setup_programs(self):
         self.assertTrue((ROOT / motion.SHIM).is_file())
-        for crate in ("car-window", "car-installer"):
+        for crate in ("car-window", "car-installer", "car-setup"):
             for file in (INSTALLER.parent / crate / "src").rglob("*.rs"):
                 with self.subTest(file):
                     self.assertNotIn("installer_job.rs", file.read_text(encoding="utf-8"))
@@ -414,14 +417,14 @@ class ShippedTests(unittest.TestCase):
         with mock.patch.object(rust_release.subprocess, "run", side_effect=caught), \
                 tempfile.TemporaryDirectory() as out, self.assertRaises(SystemExit):
             make_setup.build(archive, Path(out), "standard", "0.0.0")
-        self.assertEqual(seen, [["cargo", "build", "--release", "--locked", "-p", "car-installer", "--bin", "car-setup-carrier"]])
+        self.assertEqual(seen, [["cargo", "build", "--release", "--locked", "-p", "car-setup", "--bin", "car-setup-carrier"]])
         crate = ROOT / "src" / "rust" / "crates" / "car-installer"
         manifest = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))
         self.assertNotIn("default", manifest["features"])
         self.assertEqual([each["required-features"] for each in manifest["example"]], [["render-job"]])
         gate = '#[cfg(any(test, feature = "render-job"))]\npub mod render_job;\n'
         self.assertIn(gate, (crate / "src" / "lib.rs").read_text(encoding="utf-8"))
-        for path in [crate / "build.rs", *sorted((crate / "src").rglob("*.rs"))]:
+        for path in [crate.parent / "car-setup" / "build.rs", *sorted((crate / "src").rglob("*.rs"))]:
             if path.stem != "render_job" and path.parent.name != "render_job":
                 with self.subTest(path.name):
                     self.assertNotIn("InstallerRender", path.read_text(encoding="utf-8"))

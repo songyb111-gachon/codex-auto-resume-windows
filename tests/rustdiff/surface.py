@@ -1,4 +1,4 @@
-"""What the S6.0 diffs (diffs_surface_*.py) share: car-surface's cases, run through the reference and through Rust.
+"""What the diffs (diffs_surface_*.py) share: car-surface's cases, run through the reference and through Rust.
 
 A family is a script that runs under the reference tag's own Python and prints the cases it made and what the tag
 answered (`leaves.PRELUDE`'s `finish`); the same cases go to `car-harness serve` as `surface.batch` calls, and every
@@ -7,7 +7,7 @@ use, written once here and once in src/rust/crates/car-harness/src/surface.rs, s
 
 * No toast, no window, no registration: `notify.show`'s PowerShell is a recorder of the argv, the argument
   variables, the creation flags, the streams and the timeout it would have been given (`pwsh.subprocess` replaced;
-  Rust: a recording `Starter` under car-platform's own `pwsh::run`); `open_in_codex`'s explorer.exe is a recorder
+  Rust: a recording `ToastSink` reconstructs the old command); `open_in_codex`'s explorer.exe is a recorder
   (`codex_link.subprocess` replaced; Rust: a recording `Launch`); the presence probes are the case's answers; the
   card host's wake is the case's script; nothing reaches `notice_presence.snapshot`.
 * The language is the case's (`l10n.set_preference(locale)`; Rust: `Speech { locale }`), and Windows' preferred
@@ -103,7 +103,7 @@ class Recorder:
 '''
 
 
-# S6.0 was ported from the v0.6.26 final (D17): ui/popup/model.py changed after beta.2 and the final added
+# Based on the v0.6.26 final: ui/popup/model.py changed after beta.2 and the final added
 # domain/usage.newest, so where the harness's reference is still the beta.2 stand-in these diffs read the final.
 FINAL = "v0.6.26"
 
@@ -117,7 +117,7 @@ class Surface(Leaves):
     """A diff of car-surface: `family(script)` runs the script in the reference and the same cases in Rust."""
 
     def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 2000, judge=None) -> dict:
-        """`judge(index, case, want, got)` (seat gate1fix), where given, is asked about a case whose two answers differ;
+        """`judge(index, case, want, got)`, where given, is asked about a case whose two answers differ;
         True means it judged the case through intended.held (the popup's word counts: nu13.settle_counts)."""
         profile = self.profile("reference-%s" % label)
         made = reference.run(PRELUDE + SURFACE + script, *arguments, profile=profile, tag=surface_tag())

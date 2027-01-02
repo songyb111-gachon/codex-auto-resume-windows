@@ -509,3 +509,69 @@ fn tray_popup_command_reuses_the_click_target_without_toggling_or_posting() {
     h.act(6);
     assert!(events.borrow().is_empty() && rx.try_recv().is_err());
 }
+
+#[test]
+fn review_retained_attention_tracks_visibility() {
+    let (mut h, _rx) = host();
+    h.views.popup = None;
+    h.snapshot(&decode(r#"{"enabled":true}"#), &decode(r#"{"read":true,"attention":true,"view":{"title":"Example","dashboard_text":"Open"},"menus":[]}"#));
+    h.icon.as_mut().unwrap().ready_frames();
+    h.icon.as_ref().unwrap().check_light("monitoring");
+    for (visible, light) in [(true, "attention"), (false, "monitoring")] {
+        h.icon
+            .as_ref()
+            .unwrap()
+            .tray
+            .messages
+            .borrow_mut()
+            .push_back(Message::Callback {
+                note: 0x400,
+                point: (0, 0),
+            });
+        h.tick();
+        assert_eq!(h.views.attention(), visible);
+        let icon = h.icon.as_mut().unwrap();
+        icon.next_second(h.views.attention());
+        icon.check_light(light);
+    }
+}
+
+#[test]
+fn creation_failure_retries_and_attaches_once() {
+    let (actions, rx) = crate::stage::actions();
+    let mut host = Host::new(actions);
+    host.factory = Some(Box::new(Live));
+    crate::stage::FAIL_TRAY.set(true);
+    host.start(&Value::Null);
+    assert!(host.icon.is_none() && host.cards.is_none());
+    assert!(!host.life.started, "no retry");
+    let next = || rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!([next(), next()].contains(&Action::Closed));
+    host.start(&Value::Null);
+    host.start(&Value::Null);
+    assert!(host.icon.is_some() && host.cards.is_some());
+    assert_eq!(next(), Action::CardsAttached);
+    assert_eq!(next(), Action::TrayStarted);
+    host.close();
+    assert_eq!(next(), Action::CardsDetached);
+    assert_eq!(next(), Action::Closed);
+}
+
+#[test]
+fn missed_card_refusal_uses_the_existing_popup_notice_once() {
+    let (mut h, _) = host();
+    let notes = Rc::new(RefCell::new(vec![]));
+    h.views.popup = Some(Box::new(StandIn(notes.clone(), false)));
+    h.icon.as_mut().unwrap().content.catalog = crate::stage::catalog("en");
+    h.actions
+        .missed_card
+        .store(true, std::sync::atomic::Ordering::Release);
+    h.menu_results();
+    h.menu_results();
+    let catalog = crate::stage::catalog("en");
+    let line = text(&catalog, "action.failed");
+    assert_eq!(
+        notes.borrow().iter().filter(|s| s.as_str() == line).count(),
+        1
+    );
+}

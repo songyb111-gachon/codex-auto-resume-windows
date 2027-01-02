@@ -16,7 +16,9 @@ impl std::io::Read for Panicking {
 #[test]
 fn a_reader_that_panics_answers_what_it_had_read() {
     assert_eq!(
-        super::drained(Panicking(false)).join().ok(),
+        super::drained(Panicking(false))
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .ok(),
         Some(b"ok".to_vec())
     );
 }
@@ -60,6 +62,21 @@ fn a_stand_in_for_gh() {
     let Ok(role) = std::env::var(STAND_IN) else {
         return;
     };
+    if role == "parent" {
+        let spawn =
+            stand_in("holding").with_streams(Stream::Inherit, Stream::Null, Stream::Inherit);
+        let _child = SystemStarter.start_listed(&spawn).unwrap();
+        return;
+    }
+    if role == "holding" {
+        std::io::copy(&mut std::io::stdin(), &mut std::io::sink()).unwrap();
+        return;
+    }
+    if role == "answer" {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        eprint!("  reply  ");
+        return;
+    }
     if role == "gh" {
         let spawn =
             stand_in("started by gh").with_streams(Stream::Null, Stream::Inherit, Stream::Inherit);
@@ -80,7 +97,9 @@ fn stand_in_words() -> Vec<String> {
 }
 
 fn stand_in_env(role: &str) -> Vec<(String, String)> {
-    let mut env: Vec<(String, String)> = std::env::vars().collect();
+    let mut env: Vec<(String, String)> = std::env::vars()
+        .filter(|(key, _)| key != STAND_IN)
+        .collect();
     env.push((STAND_IN.to_owned(), role.to_owned()));
     env
 }
@@ -113,4 +132,156 @@ fn what_gh_started_does_not_outlast_its_time_limit() {
     });
     assert_eq!(answer, Err(RunError::Timeout));
     assert!(started.elapsed() < std::time::Duration::from_secs(45));
+}
+
+thread_local! {
+    pub(super) static WAKES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn collect(role: &str, timeout: u64) -> Result<super::Answer, super::RunError> {
+    use car_platform::spawn::{Stream, SystemStarter};
+    let spawn = stand_in(role).with_streams(Stream::Null, Stream::Null, Stream::Piped);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
+    let call = super::Call {
+        argv: stand_in_words(),
+        env: stand_in_env(role),
+        cwd: std::env::temp_dir().to_str().unwrap().to_owned(),
+        stdin: None,
+        timeout,
+        flags: 0,
+    };
+    super::collect(&mut child, &call)
+}
+
+#[test]
+fn report_waits_for_output() {
+    assert_eq!(collect("answer", 6), Ok((0, "reply".into(), String::new())));
+    assert!(WAKES.get() <= 2, "{} wakes", WAKES.get());
+}
+
+#[test]
+fn report_timeout() {
+    let start = std::time::Instant::now();
+    assert_eq!(collect("held", 1), Err(super::RunError::Timeout));
+    assert!((1.0..5.0).contains(&start.elapsed().as_secs_f64()));
+    assert!(WAKES.get() <= 1, "{} wakes", WAKES.get());
+}
+
+#[test]
+fn a_grandchild_holding_stderr_does_not_extend_the_deadline() {
+    use car_platform::spawn::{Stream, SystemStarter};
+    let spawn = stand_in("parent").with_streams(Stream::Piped, Stream::Null, Stream::Piped);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
+    let release = child.stdin.take().unwrap();
+    assert!(
+        child
+            .wait_timeout(std::time::Duration::from_secs(6))
+            .unwrap()
+            .unwrap()
+            .success()
+    );
+    let call = super::Call {
+        argv: stand_in_words(),
+        env: stand_in_env("parent"),
+        cwd: std::env::temp_dir().to_str().unwrap().to_owned(),
+        stdin: None,
+        timeout: 1,
+        flags: 0,
+    };
+    let start = std::time::Instant::now();
+    let (send, done) = std::sync::mpsc::sync_channel(1);
+    let watchdog = std::thread::spawn(move || {
+        let _ = done.recv_timeout(std::time::Duration::from_secs(5));
+        drop(release);
+    });
+    let answer = super::collect(&mut child, &call);
+    let _ = send.send(());
+    watchdog.join().unwrap();
+    assert_eq!(answer, Err(super::RunError::Timeout));
+    assert!((1.0..4.0).contains(&start.elapsed().as_secs_f64()));
+}
+
+/// gh as a script: the login it is signed in as, what the fork it makes is called, and every call it was asked.
+struct SignedIn {
+    login: &'static str,
+    made: &'static str,
+    calls: std::sync::Mutex<Vec<String>>,
+}
+
+impl super::Runner for SignedIn {
+    fn run(&self, call: &super::Call) -> Result<super::Answer, super::RunError> {
+        let words = call.argv[1..].join(" ");
+        self.calls.lock().unwrap().push(words.clone());
+        Ok(if words.contains("/forks") {
+            (0, self.made.to_owned(), String::new())
+        } else if words.contains(" user ") {
+            (0, self.login.to_owned(), String::new())
+        } else {
+            (1, String::new(), "gh: (HTTP 502)".to_owned())
+        })
+    }
+}
+
+/// What a send comes to where gh is signed in as `login` by now and names the fork `made`: the end, what was written
+/// and whether a fork was asked for.
+fn sent_as(login: &'static str, made: &'static str) -> (super::GhError, Vec<super::Value>, bool) {
+    let gh = SignedIn {
+        login,
+        made,
+        calls: std::sync::Mutex::default(),
+    };
+    let mut ready = super::Ready {
+        exe: "gh.exe".into(),
+        who: "Checked".into(),
+        login: "Checked".into(),
+        fork: format!("Checked/{}", super::name()),
+        branch: "report".into(),
+        target: "report.json".into(),
+        base: "0".repeat(40),
+        has_fork: false,
+        has_branch: false,
+        cwd: ".".into(),
+        written: Vec::new(),
+    };
+    let mut before = || Ok(());
+    let ended = super::publish(
+        &mut ready,
+        b"{}",
+        &super::Value::Null,
+        &mut before,
+        &gh,
+        &|_| (),
+    );
+    let forked = gh
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|call| call.contains("/forks"));
+    (ended.unwrap_err(), ready.written, forked)
+}
+
+#[test]
+fn a_fork_is_made_only_under_the_login_that_was_checked() {
+    let (ended, written, forked) = sent_as("Another", "Another/codex-auto-resume-windows");
+    assert!(!forked, "a public repository in an account nobody chose");
+    assert_eq!(
+        ended,
+        super::GhError::Refused(super::ReportRefusal::Changed)
+    );
+    assert_eq!(written, []);
+}
+
+#[test]
+fn a_fork_made_under_another_name_is_told_with_its_name() {
+    let (ended, written, forked) = sent_as("Checked", "Checked/codex-auto-resume-windows-1");
+    assert!(forked);
+    assert_eq!(
+        ended,
+        super::GhError::Refused(super::ReportRefusal::ForkNamedOtherwise)
+    );
+    let told = car_machine::compat::loads(
+        r#"[{"kind":"fork_new","name":"Checked/codex-auto-resume-windows-1"}]"#,
+    );
+    assert_eq!(Ok(super::Value::Array(written)), told);
 }

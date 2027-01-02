@@ -182,11 +182,10 @@ class NoSlashTextTests(unittest.TestCase):
 
     @staticmethod
     def sources():
-        from source_tree import sources as source_files
+        from scripts.build import ref26
 
-        for folder in ("src", "src/advanced/src"):
-            root = ROOT / folder
-            for path in sorted(source_files(ROOT, folder, "*.py")):
+        for root in ref26.roots(True):
+            for path in sorted(root.rglob("*.py")):
                 yield path.relative_to(root).as_posix(), path
 
     def commands(self) -> set:

@@ -1,4 +1,4 @@
-//! `watcher.batch`: the watcher's smaller pieces, case by case, over stand-ins the case names (S6.1).
+//! `watcher.batch`: the watcher's smaller pieces, case by case, over stand-ins the case names.
 //!
 //! * `["sweep", home, installing, running]`: setaside's sweep of a fixture home, the installer's lock and the
 //!   running images the case's; (swept, left, the log lines).
@@ -62,7 +62,9 @@ fn sweep(args: &[Value]) -> Result<Value, String> {
         _ => None,
     };
     let running = match args.get(2) {
-        Some(Value::Array(items)) => Some(items.iter().map(car_machine::pytext::py_str).collect()),
+        Some(Value::Array(items)) => {
+            Some(items.iter().map(car_machine::scalar::scalar_text).collect())
+        }
         _ => None,
     };
     let paths = paths_of(home).map_err(str::to_owned)?;
@@ -275,12 +277,13 @@ fn afterwork(args: &[Value]) -> Result<Value, String> {
     let current: Step = Rc::default();
     let calls: Calls = Rc::default();
     let now = Rc::new(RefCell::new(0.0_f64));
-    let at = Rc::clone(&now);
+    let (at, elapsed) = (Rc::clone(&now), Rc::clone(&now));
     let mut work = AfterWork::new(
         Box::new(StepControl(Rc::clone(&current), Rc::clone(&calls))),
         Box::new(StepPort(Rc::clone(&current), Rc::clone(&calls))),
         Box::new(move || *at.borrow()),
-    );
+    )
+    .elapsed_by(Box::new(move || Some(*elapsed.borrow())));
     let clock = car_watcher::clock::LogClock::here();
     let mut answers = Vec::new();
     for each in steps {

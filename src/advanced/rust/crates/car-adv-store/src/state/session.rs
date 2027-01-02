@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use car_config::paths::{OWNER_MARKER, OWNER_TEXT, Paths, is_link};
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 use rusqlite::Connection;
 
 use super::ask::DefinitionAsked;
@@ -34,10 +35,7 @@ use crate::registry::Registry;
 /// The state's clock: seconds since 1970 (`time.time`), or what a test pins.
 pub type Clock = Box<dyn Fn() -> f64 + Send + Sync>;
 
-/// `time.time()`.
-pub fn wall_clock() -> f64 {
-    car_store::session::wall_clock()
-}
+pub use car_store::session::wall_clock;
 
 /// One installation's advanced state, for one process: opened when first needed (`AdvancedState`).
 pub struct AdvancedState {
@@ -54,8 +52,10 @@ pub struct AdvancedState {
     /// Set while `connection` holds an open, checked connection: written under the mutex, read without it
     /// (`_open`'s unlocked read of `self._connection`).
     open: AtomicBool,
-    /// A test's own `Scoped` answering every read a `Scoped` of this state makes (test seam, seat proxy4a,
-    /// [`super::standin`]): None in the product.
+    /// The claims this process made, as it saw them ([`super::attempts`]).
+    pub(super) attempts: super::attempts::Attempts,
+    /// A test's own `Scoped` answering this state's reads.
+    #[cfg(feature = "proxy-test")]
     pub standin: Option<Arc<dyn super::standin::StandIn>>,
 }
 
@@ -88,22 +88,25 @@ impl AdvancedState {
             tokens,
             connection: Mutex::new(None),
             open: AtomicBool::new(false),
+            attempts: Default::default(),
+            #[cfg(feature = "proxy-test")]
             standin: None,
         }
     }
 
-    /// The state's lock (`self._lock`). Held by another thread, it is waited for with the runtime's GIL let go, as a
-    /// `threading.RLock` acquire waits without the interpreter's: the holder may be a thread that let the GIL go
-    /// while SQLite made it wait, and needs it again to finish (REVIEW-adv F1).
+    /// The state's lock (`self._lock`). Held by another thread, it is waited for with the runtime's turn let go: the
+    /// holder may be a thread that let the turn go while SQLite made it wait, and needs it again to finish.
     fn lock(&self) -> Held<'_> {
         match self.connection.try_lock() {
             Ok(held) => held,
             Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-            Err(std::sync::TryLockError::WouldBlock) => car_adv_machine::outside_the_gil(|| {
-                self.connection
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-            }),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                car_adv_machine::without_runtime_turns(|| {
+                    self.connection
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                })
+            }
         }
     }
 
@@ -120,7 +123,7 @@ impl AdvancedState {
     }
 
     /// `_directory()`: config/advanced/, made and marked as ours, or a refusal. `Paths.ensure()`'s OSError is the
-    /// state's own refusal, as `_opened`'s `except (OSError, sqlite3.Error)` makes it (REVIEW-adv N1); its
+    /// state's own refusal, as `_opened`'s `except (OSError, sqlite3.Error)` makes it; its
     /// ConfigError (a RuntimeError) goes on as it is.
     fn make_directory(&self) -> Result<()> {
         self.paths.ensure().map_err(|raised| match raised {
@@ -149,7 +152,7 @@ impl AdvancedState {
     }
 
     /// `_checked()`: the refusals `_directory` makes, and nothing it writes.
-    fn checked(&self) -> Result<()> {
+    pub(super) fn checked(&self) -> Result<()> {
         let directory = self.directory_text();
         if is_link(&directory) || !self.paths.confined(&directory) {
             return Err(Error::state(
@@ -233,10 +236,10 @@ impl AdvancedState {
         )?;
         let mut found = Shape::new();
         for row in names {
-            let name = py::py_str(row.first().unwrap_or(&Value::Null));
+            let name = scalar_text(row.first().unwrap_or(&Value::Null));
             let columns = sql::tuples(connection, &format!("PRAGMA table_info({name})"), &[])?
                 .into_iter()
-                .map(|column| py::py_str(column.get(1).unwrap_or(&Value::Null)))
+                .map(|column| scalar_text(column.get(1).unwrap_or(&Value::Null)))
                 .collect();
             found.push((name, columns));
         }
@@ -374,7 +377,7 @@ impl AdvancedState {
         )?;
         let mut held: Vec<((String, String), Value)> = Vec::new();
         for row in rows {
-            let pair = (py::py_str(&row[0]), py::py_str(&row[1]));
+            let pair = (scalar_text(&row[0]), scalar_text(&row[1]));
             let value = row[2].clone();
             match held.iter_mut().find(|(each, _)| *each == pair) {
                 Some(entry) => entry.1 = value,
@@ -525,16 +528,15 @@ fn cannot_open() -> Error {
 }
 
 /// `sqlite3.connect(path, timeout=10)`'s wait: SQLite's own busy handler (`sqliteDefaultBusyCallback`, the same
-/// delays and the same 10 s bound as `sqlite3_busy_timeout(db, 10000)`), each sleep taken with the runtime's GIL let
-/// go, as CPython runs every statement without the GIL: another thread of the runtime goes on while this one waits,
-/// and may be the very claim it waits for (REVIEW-adv F1).
+/// delays and the same 10 s bound as `sqlite3_busy_timeout(db, 10000)`), each sleep taken with the runtime's turn
+/// let go: another thread of the runtime goes on while this one waits, and may be the very claim it waits for.
 fn busy(count: i32) -> bool {
     busy_within(count, car_store::session::BUSY_TIMEOUT)
 }
 
 /// SQLite's own busy handler (`sqliteDefaultBusyCallback`: its delays, bounded by `timeout` as `sqlite3_busy_timeout`
-/// bounds them), each sleep taken outside the runtime's Gil - for any connection a hook may wait on: the advanced
-/// state's ([`busy`]) and Codex's own databases' (`codex::turns::connect`, seat auditbugs: AUDIT-LEFT row 394's residual).
+/// bounds them), each sleep taken with the runtime's turn let go - for any connection a hook may wait on: the
+/// advanced state's ([`busy`]) and Codex's own databases' (`codex::turns::connect`).
 pub fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
     const DELAYS: [i64; 12] = [1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100];
     const TOTALS: [i64; 12] = [0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228];
@@ -555,13 +557,13 @@ pub fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
             return false;
         }
     }
-    car_adv_machine::outside_the_gil(|| {
+    car_adv_machine::without_runtime_turns(|| {
         std::thread::sleep(std::time::Duration::from_millis(delay as u64));
     });
     true
 }
 
-/// Rolls back the open transaction when a panic unwinds through `begin` (D15 catches panics at the host, and a state
+/// Rolls back the open transaction when a panic unwinds through `begin` (panics are caught at the host, and a state
 /// that outlives one must not keep its transaction and advanced.sqlite RESERVED, as Python, whose `except
 /// BaseException` always rolls back, never does). car-store's `begin` has the same guard.
 struct RollbackOnUnwind<'a>(&'a Connection);
@@ -625,8 +627,7 @@ mod tests {
         }
     }
 
-    /// The advanced state opens through `car_store::session::connect`, so it keeps core's cap on the page cache
-    /// (seat sqlcache; the maintainer wanted advanced.sqlite capped too).
+    /// The advanced state opens through `car_store::session::connect`, so it keeps core's cap on the page cache.
     #[test]
     fn the_advanced_state_connection_reports_the_capped_cache() {
         let home = std::env::temp_dir().join(format!("car-adv-sqlcache-{}", std::process::id()));

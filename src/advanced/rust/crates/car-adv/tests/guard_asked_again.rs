@@ -1,4 +1,4 @@
-//! FLOW-4 on the advanced edition's channels: each opens a session with Codex first, which takes seconds, so core's
+//! The advanced edition's channels: each opens a session with Codex first, which takes seconds, so core's
 //! launch guard is asked again once it is open and right before the first request - and where it refuses then, nothing
 //! was written: no request, the session closed, and core told `not_started` as at a guard that refuses at once. The
 //! session, the goals and the clock are fakes of this file; no Codex, registry or network is reached.
@@ -6,13 +6,15 @@
 use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 
-use car_adv::capabilities::{Code, Said};
+use car_adv::capabilities::Code;
 use car_adv::engine::goal::{self, GoalContinuation, GoalSeen, GoalWorld};
 use car_adv::engine::markerfree::{self, Open};
 use car_adv::engine::{chat, promptqueue};
 use car_adv_codex::codex::session::{Channel as Session, SessionError};
 use car_adv_machine::vocabulary::GoalStatus;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
+use car_policy::plug::Answer;
 
 const THREAD: &str = "11111111-1111-7111-8111-111111111111";
 const CLIENT: &str = "22222222-2222-4222-8222-222222222222";
@@ -82,7 +84,9 @@ type Send = Box<dyn Fn(Open, &dyn Fn() -> bool) -> Value>;
 fn sends() -> Vec<(&'static str, Send)> {
     let words = || Str::from("Carry on.");
     let through = |mut code: Box<dyn Code>, still: &dyn Fn() -> bool| {
-        let Ok(Said::Channel(channel)) = code.sender(&object(&[("record_id", "r")])) else {
+        let record = object(&[("record_id", "r")]);
+        let record = RecordRef::from_value(&record).unwrap();
+        let Ok(Answer::Is(channel)) = code.sender(record.into()) else {
             panic!("no channel");
         };
         channel.send(THREAD, &Str::from("Carry on."), Some(CLIENT), still)

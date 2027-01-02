@@ -9,26 +9,27 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::{Decode, FaultKind};
 use car_machine::localclock::LocalClock;
 use car_store::Store;
 use car_surface::notice_inbox::Inbox;
 use car_surface::notifier::Notice;
-use car_surface::seam::{PowerShell, Raised};
+use car_surface::seam::{Raised, ToastSink};
 
 use crate::app::Probe;
 use crate::events::Events;
 use crate::fail::{Fault, Res};
 use crate::toasts::Toasts;
 
-/// A test's stand-ins for this PC's presence probes and its toast's PowerShell (seat ui6: car-harness's `app.announce`
+/// A test's stand-ins for this PC's presence probes and its toast sink (car-harness's `app.announce`
 /// only). The product never installs one: with none, `presence` and every toast are this PC's own.
 #[doc(hidden)]
 #[derive(Clone)]
 pub struct StandIn {
     /// `notifier._presence()` as the test has it.
     pub presence: Arc<dyn Fn() -> Result<Value, Raised> + Send + Sync>,
-    /// `pwsh.executable()` and `pwsh.run` as the test has them.
-    pub powershell: Arc<dyn PowerShell + Send + Sync>,
+    /// The test's toast recorder.
+    pub sink: Arc<dyn ToastSink + Send + Sync>,
     /// `notify._local_time` as the test has it (it patches it), where it differs from this PC's clock.
     pub clock: Option<Arc<dyn LocalClock + Send + Sync>>,
 }
@@ -61,34 +62,37 @@ pub fn presence() -> Result<Value, Raised> {
         return (seam.presence)();
     }
     let found = car_platform::presence::snapshot(Some(car_surface::notify::aumid()));
-    let int = |answer: Option<i32>| answer.map_or(Value::Null, |n| Value::from(i64::from(n)));
-    let flag = |answer: Option<bool>| answer.map_or(Value::Null, Value::Bool);
-    let mut map = Map::new();
-    map.insert("notification_state".into(), int(found.notification_state));
-    map.insert("notification_mode".into(), int(found.notification_mode));
-    map.insert("app_notifications".into(), int(found.app_notifications));
-    map.insert("screen_reader".into(), flag(found.screen_reader));
-    map.insert("remote_session".into(), flag(found.remote_session));
-    map.insert("session_locked".into(), flag(found.session_locked));
-    Ok(Value::Object(map))
+    Ok(Value::Object(Map::from([
+        ("notification_state".into(), found.notification_state.into()),
+        ("notification_mode".into(), found.notification_mode.into()),
+        ("app_notifications".into(), found.app_notifications.into()),
+        ("screen_reader".into(), found.screen_reader.into()),
+        ("remote_session".into(), found.remote_session.into()),
+        ("session_locked".into(), found.session_locked.into()),
+    ])))
 }
 
-/// `notify.show_content(content, silent)` through this PC's PowerShell.
+/// `notify.show_content(content, silent)` through the native sink.
 fn show(content: &Map, silent: bool) -> car_machine::pyval::Py<bool> {
     if let Some(seam) = standing() {
-        return car_surface::notify::show_content(seam.powershell.as_ref(), content, silent);
+        return car_surface::notify::show_content(seam.sink.as_ref(), content, silent);
     }
-    let shell = car_surface::seam::SystemPowerShell::system();
-    car_surface::notify::show_content(&shell, content, silent)
+    car_surface::notify::show_content(&car_platform::toast::Native, content, silent)
 }
 
 /// `settings.get(CARD_SETTING, True) is True`.
 pub fn card_setting(values: &Value) -> Value {
-    let chosen = match values {
-        Value::Object(map) => map.get(car_surface::notifier::CARD_SETTING).cloned(),
-        _ => None,
-    };
-    Value::Bool(matches!(chosen, None | Some(Value::Bool(true))))
+    Value::Bool(cards_on(values))
+}
+
+/// On unless the setting says anything but true.
+fn cards_on(values: &Value) -> bool {
+    match values {
+        Value::Object(map) => car_policy::settings::keys::notification_card()
+            .lookup(map)
+            .is_none_or(|chosen| bool::decode(chosen) == Some(true)),
+        _ => true,
+    }
 }
 
 /// `notifier.deliver(notice, inbox=..., setting=...)` with this PC's presence and toast: whether it was shown.
@@ -98,12 +102,12 @@ pub fn deliver(notice: &Notice, inbox: Option<&Inbox<Notice>>, setting: &Value) 
     Ok(shown)
 }
 
-/// `notifier.complete(notice, shown)`: the silent history copy, or today's toast. Runs PowerShell.
+/// `notifier.complete(notice, shown)`: the silent history copy, or today's toast.
 pub fn complete(notice: &Notice, shown: &Value) -> bool {
     car_surface::notifier::complete(notice, shown, &show).unwrap_or(false)
 }
 
-/// v0.6.27 beta.2 (NU5): the switch a watcher notice is told under: its own, but for the notice of a label of Codex's this
+/// v0.6.27 beta.2: the switch a watcher notice is told under: its own, but for the notice of a label of Codex's this
 /// version does not know, which goes under the needs-you switch as a conversation that needs a person does - it is one
 /// nothing here will recover.
 pub fn governing(event: &str) -> &str {
@@ -142,11 +146,11 @@ impl Route {
                 Path::new(&state_dir),
                 car_store::Options::new(Arc::new(Probe)),
             )
-            .map_err(|_| Raised::new("StoreError"))?;
+            .map_err(|_| Raised::from(FaultKind::Store))?;
             store
                 .pending()
                 .map(|rows| Value::Array(rows.into_iter().map(Value::Object).collect()))
-                .map_err(|_| Raised::new("StoreError"))
+                .map_err(|_| Raised::from(FaultKind::Store))
         };
         self.plug.notice(&|| {
             car_surface::notifier::told(
@@ -169,7 +173,7 @@ impl Route {
         let power = car_surface::notifier::POWER_STATUS
             .iter()
             .any(|(name, _)| *name == event);
-        // v0.6.27 beta.2 (NU5): the notice of a label this version does not know is told under the needs-you switch,
+        // v0.6.27 beta.2: the notice of a label this version does not know is told under the needs-you switch,
         // as a conversation that needs a person is: it is one that nothing here will recover.
         if !power
             && !car_policy::settings::notification_enabled(&values, governing(event))
@@ -211,11 +215,13 @@ impl Route {
             let Ok(Value::Object(facts)) = &presence() else {
                 return Ok(false);
             };
-            if facts.get("notification_state") != Some(&Value::from(QUNS_ACCEPTS_NOTIFICATIONS))
-                || facts.get("notification_mode") != Some(&Value::from(MODE_UNRESTRICTED))
-                || facts.get("app_notifications") != Some(&Value::from(APP_ENABLED))
-                || facts.get("session_locked") != Some(&Value::Bool(false))
-            {
+            let is =
+                |name: &str, wanted: i64| facts.get(name).and_then(i64::decode) == Some(wanted);
+            let shows = is("notification_state", QUNS_ACCEPTS_NOTIFICATIONS)
+                && is("notification_mode", MODE_UNRESTRICTED)
+                && is("app_notifications", APP_ENABLED)
+                && facts.get("session_locked").and_then(bool::decode) == Some(false);
+            if !shows {
                 return Ok(false);
             }
         }
@@ -246,8 +252,8 @@ impl WatcherNotices {
         if last || event == crate::afterwork::GRACE {
             let accepted = self.route.watcher_notice(event, &detail, last)?;
             if !accepted && event == crate::afterwork::GRACE {
-                return Err(Fault::named(
-                    "OSError",
+                return Err(Fault::new(
+                    FaultKind::Io,
                     "power countdown notice unavailable",
                 ));
             }
@@ -271,10 +277,8 @@ impl WatcherNotices {
 /// `notice_card.view(notice)` and the letters `fonts._letters(view["locale"])`.
 pub fn card_event(id: i64, notice: &Notice) -> Value {
     let view = car_surface::notice_card::view(notice);
-    let locale = match view.get("locale") {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
-    };
+    let locale = view.get("locale").and_then(car_machine::pyval::text);
+    let letters = crate::surface::letters_of(locale.unwrap_or_default());
     let mut map = Map::new();
     map.insert("id".into(), Value::from(id));
     let key = if notice.kind == crate::afterwork::GRACE {
@@ -286,10 +290,7 @@ pub fn card_event(id: i64, notice: &Notice) -> Value {
     map.insert("title".into(), notice.title.clone());
     map.insert("stays".into(), Value::Bool(notice.stays));
     map.insert("view".into(), Value::Object(view));
-    map.insert(
-        "letters".into(),
-        Value::from(crate::surface::letters_of(&locale).as_str()),
-    );
+    map.insert("letters".into(), Value::from(letters));
     Value::Object(map)
 }
 
@@ -434,7 +435,7 @@ mod tests {
 }
 
 fn card_for(event: &str, last: bool, values: &Value) -> bool {
-    event != crate::afterwork::GRACE && !last && matches!(card_setting(values), Value::Bool(true))
+    event != crate::afterwork::GRACE && !last && cards_on(values)
 }
 #[test]
 fn grace_cannot_depend_on_an_unacknowledged_card() {
@@ -449,17 +450,9 @@ fn grace_cannot_depend_on_an_unacknowledged_card() {
 #[test]
 fn a_suppressed_warning_cannot_authorize_power() {
     struct Accepted;
-    impl PowerShell for Accepted {
-        fn available(&self) -> bool {
+    impl ToastSink for Accepted {
+        fn show(&self, _: &str, _: &str, _: bool, _: std::time::Duration) -> bool {
             true
-        }
-        fn run(
-            &self,
-            _: &str,
-            _: &[(&str, &str)],
-            _: std::time::Duration,
-        ) -> Result<i32, car_surface::seam::NotRun> {
-            Ok(0)
         }
     }
     let route = Route {
@@ -485,7 +478,7 @@ fn a_suppressed_warning_cannot_authorize_power() {
                     ("session_locked".into(), Value::Bool(false)),
                 ])))
             }),
-            powershell: Arc::new(Accepted),
+            sink: Arc::new(Accepted),
             clock: None,
         }));
         let accepted = route.watcher_notice(crate::afterwork::GRACE, &detail, false);

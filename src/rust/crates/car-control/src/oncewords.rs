@@ -188,6 +188,12 @@ impl<'a> OnceWords<'a> {
         }
     }
 
+    /// Every entry that may be believed now, or None while the file is there and cannot be read.
+    pub fn read(&self) -> Result<Option<Held>, &'static str> {
+        let (why, held) = read_file(self.host, &self.path)?;
+        Ok((why != READ_UNREADABLE).then_some(held))
+    }
+
     /// `held()`: every entry that may be believed now.
     pub fn held(&self) -> Result<Held, &'static str> {
         Ok(read_file(self.host, &self.path)?.1)
@@ -203,8 +209,9 @@ impl<'a> OnceWords<'a> {
     }
 
     /// `count()`.
+    /// A file that cannot be read now has no count.
     pub fn count(&self) -> Result<usize, &'static str> {
-        Ok(self.held()?.len())
+        self.read()?.map(|held| held.len()).ok_or(READ_UNREADABLE)
     }
 
     /// `_change(change)`: take the lock, reread, `change` the entries (which returns the answer), and write them
@@ -358,6 +365,26 @@ impl<'a> OnceWords<'a> {
             .then(|| self.path.with_file_name(format!("once-words-{key}.spent")))
     }
 
+    /// The interruptions a ticket stands for.
+    fn tickets(&self) -> Vec<String> {
+        let listed = self
+            .path
+            .parent()
+            .and_then(|folder| std::fs::read_dir(folder).ok());
+        let mut keys = Vec::new();
+        for entry in listed.into_iter().flatten().flatten() {
+            let name = entry.file_name();
+            let key = name
+                .to_str()
+                .and_then(|name| name.strip_prefix("once-words-"))
+                .and_then(|name| name.strip_suffix(".spent"));
+            if let Some(key) = key.filter(|key| self.ticket(key).is_some()) {
+                keys.push(key.to_owned());
+            }
+        }
+        keys
+    }
+
     /// Never create a ticket here. A concurrent Clear that removed it wins.
     fn defer(&self, ticket: &Path, key: &str, text: &str, now: f64) {
         use std::os::windows::fs::OpenOptionsExt;
@@ -393,27 +420,17 @@ impl<'a> OnceWords<'a> {
     pub fn sweep(&self, mut keep: impl FnMut(&str) -> Option<bool>) {
         let mut pending = Vec::new();
         const OVER: std::time::Duration = std::time::Duration::from_secs(86400);
-        let listed = self
-            .path
-            .parent()
-            .and_then(|folder| std::fs::read_dir(folder).ok());
-        for entry in listed.into_iter().flatten().flatten() {
-            let name = entry.file_name();
-            let Some(key) = name
-                .to_str()
-                .and_then(|n| n.strip_prefix("once-words-"))
-                .and_then(|n| n.strip_suffix(".spent"))
-            else {
-                continue;
-            };
+        for key in &self.tickets() {
             let Some(ticket) = self.ticket(key) else {
                 continue;
             };
-            let Ok(info) = entry.metadata() else { continue };
+            let Ok(info) = std::fs::symlink_metadata(&ticket) else {
+                continue;
+            };
             if info.len() > 0 {
                 match keep(key) {
                     Some(true) if pending.len() < MAX_ENTRIES => {
-                        pending.push((key.to_owned(), ticket))
+                        pending.push((key.clone(), ticket))
                     }
                     Some(false) => {
                         self.forget(key);

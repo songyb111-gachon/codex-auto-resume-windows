@@ -1,9 +1,9 @@
-//! `advtrace` (seat S7.2a): car-adv's runtime over a scripted capability, for `tests/rustdiff/diffs_advplug.py`.
+//! `advtrace`: car-adv's runtime over a scripted capability, for `tests/rustdiff/diffs_advplug.py`.
 //!
 //! One request on stdin - `{"scenario": ..., "home": <scratch folder>, "catalogs": <the folder the reference wrote>}` -
 //! one answer on stdout: `{"results": [{"ok": ...} | {"error": class}, ...], "asked": [[capability, hook], ...]}` (and
-//! `"said"`: the watcher's log lines, seat proxy5h2), the
-//! same shape `advplug.REFERENCE` prints. Every home is the caller's scratch folder; nothing else is read or written.
+//! `"said"`: the watcher's log lines), the same shape `advplug.REFERENCE` prints. Every home is the caller's scratch
+//! folder; nothing else is read or written.
 
 #[path = "../advprobe/defs.rs"]
 #[allow(dead_code)]
@@ -13,10 +13,11 @@ mod scripted;
 #[allow(dead_code)]
 mod util;
 
-use std::io::{Read, Write};
+use std::io::{Read as _, Write};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Code, Said};
+use car_adv::capabilities::Code;
+use car_adv::capabilities::anycode::Loose;
 use car_adv::runtime::{Options, Shared};
 use car_adv_machine::vocabulary::AutoResult;
 use car_adv_machine::vocabulary::{Measurement, OptionKey};
@@ -25,10 +26,11 @@ use car_adv_policy::measured::Table;
 use car_adv_policy::registry::{CapabilityDef, Registry};
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Point, ReadFailed, View};
+use car_policy::plug::{Point, Read, View};
 
-use scripted::{Asked, Scripted};
+use scripted::{Asked, Scripted, said};
 
 fn text(word: &str) -> Value {
     Value::Str(word.into())
@@ -137,44 +139,10 @@ impl View for TraceView {
     fn now(&self) -> f64 {
         self.now
     }
-    fn get(&self, interruption_id: &str) -> Result<Value, ReadFailed> {
-        Ok(get(&self.core, interruption_id).clone())
+    fn read_record(&self, interruption_id: &str) -> Read<Option<Record>> {
+        let row = get(&self.core, interruption_id).clone().into_object();
+        Ok(row.ok().map(Record::from_row))
     }
-}
-
-fn said(found: &Said) -> Value {
-    let mut map = Map::new();
-    match found {
-        Said::Defer => return text("DEFER"),
-        Said::Backend => return text("BACKEND"),
-        Said::Word(word) => {
-            map.insert("word".into(), text(word.as_str()));
-        }
-        Said::Value(value) => {
-            map.insert("value".into(), value.clone());
-        }
-        Said::Tuple(items) => {
-            map.insert("value".into(), Value::Array(items.clone()));
-        }
-        Said::Set(items) => {
-            let mut items = items.clone();
-            items.sort_by_key(|item| format!("{item:?}"));
-            map.insert("value".into(), Value::Array(items));
-        }
-        Said::Channel(_) => {
-            map.insert("object".into(), text("channel"));
-        }
-        Said::Route(_) => {
-            map.insert("object".into(), text("route"));
-        }
-        Said::Errand(_) => {
-            map.insert("object".into(), text("errand"));
-        }
-        Said::StartRoute(_) => {
-            map.insert("object".into(), text("start"));
-        }
-    }
-    Value::Object(map)
 }
 
 fn value(found: Value) -> Value {
@@ -240,7 +208,7 @@ fn main() {
         car_config::Os::here(false, Arc::new(NoLinks)),
     )
     .expect("paths");
-    // the watcher's log lines the runtime wrote (`_said_raised`), in order (seat proxy5h2)
+    // the watcher's log lines the runtime wrote (`_said_raised`), in order
     let logged: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let options = {
         let clock = clock.clone();
@@ -260,11 +228,11 @@ fn main() {
                     if unmakeable.contains(&definition.id) {
                         return None;
                     }
-                    Some(Box::new(Scripted::new(
+                    Some(Box::new(Loose(Scripted::new(
                         &definition.id,
                         get(&script, &definition.id).clone(),
                         maker_asked.clone(),
-                    )))
+                    ))))
                 },
             ),
             tokens: Arc::new(Counter(Mutex::new(0))),
@@ -345,6 +313,7 @@ fn main() {
                         keep_on: pick("keep_on", Value::Bool(false)),
                         actor: pick("actor", text("dashboard")),
                     })
+                    .map_err(|fault| fault.class.to_owned())?
                     .map_err(|_| "UnicodeDecodeError".to_owned())
             }
             "ask" => {
@@ -357,7 +326,7 @@ fn main() {
                 runtime
                     .ask(point, &refs)
                     .map(|found| said(&found))
-                    .map_err(|raise| raise.0.to_owned())
+                    .map_err(|raise| raise.class().to_owned())
             }
             "tick" | "resident" => {
                 let view = view();
@@ -375,7 +344,7 @@ fn main() {
                         last = None;
                         Ok(text("DEFER"))
                     }
-                    Err(raise) => Err(raise.0.to_owned()),
+                    Err(raise) => Err(raise.class().to_owned()),
                 }
             }
             "records" => runtime
@@ -387,45 +356,47 @@ fn main() {
                         value(Value::Array(found))
                     }
                 })
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "partition" => runtime
                 .partition(&arg(0))
                 .map(|found| found.map_or_else(|| text("DEFER"), value))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "moved" => runtime
                 .moved(&arg(0), arg(1).as_text().unwrap_or_default())
                 .map(|()| text("DEFER"))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "sessions" => runtime
                 .sessions()
                 .map(words)
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "eligibility" => runtime
                 .eligibility()
                 .map(words)
-                .map_err(|raise| raise.0.to_owned()),
-            "wants" => Ok(Value::Bool(
-                arg(0)
-                    .as_text()
-                    .and_then(Point::parse)
-                    .is_some_and(|point| runtime.wants(point)),
-            )),
+                .map_err(|raise| raise.class().to_owned()),
+            "wants" => arg(0)
+                .as_text()
+                .and_then(Point::parse)
+                .map_or(Ok(false), |point| runtime.wants(point))
+                .map(Value::Bool)
+                .map_err(|fault| fault.class.to_owned()),
             "start_route" => runtime
                 .start_route(&arg(0))
                 .map(|found| said(&found))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "start_held" => Ok(runtime.start_held()),
             "supervise" => runtime
                 .supervise(&arg(0))
                 .map(|found| said(&found))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "supervise_held" => Ok(runtime.supervise_held()),
             "conversation_off" => runtime
                 .conversation_off(&arg(0))
                 .map(|()| value(Value::Null))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "states" => {
-                let found = runtime.states(car_machine::pyval::truthy(&arg(0)), &[]);
+                let found = runtime
+                    .states(car_machine::pyval::truthy(&arg(0)), &[])
+                    .map_err(|fault| fault.class.to_owned())?;
                 let mut pairs: Vec<(String, car_adv_machine::vocabulary::ArmingState)> =
                     found.0.clone();
                 pairs.sort_by(|a, b| a.0.cmp(&b.0));

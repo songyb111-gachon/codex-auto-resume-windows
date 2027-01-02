@@ -1,4 +1,4 @@
-//! advserve's calls of seat proxy5a3 (the engine families, completion part 5, third sitting), forwarded by advproxy's
+//! advserve's calls (the engine families, the last of them), forwarded by advproxy's
 //! `proxy5a3_*.py`: the chat's and the prompt queue's channels.
 //!
 //! * A channel the chat's or the prompt queue's code names at P5 is car-adv's ([`labelled`]): every shipped code is
@@ -23,6 +23,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Said, Spoke};
 use car_adv::engine::usage::TurnSeen;
 use car_adv::engine::usagestop::UsageStop;
@@ -163,7 +164,7 @@ fn channel_send(line: &Value) -> Result<Value, Fault> {
     })
 }
 
-/// A hook of the runtime's code a test calls by name that this seat serves: prompt_queue's `sender(record, backend)`
+/// A hook of the runtime's code a test calls by name that is served here: prompt_queue's `sender(record, backend)`
 /// (the channel, or DEFER) and `watched_due(view)`. None for any other.
 pub fn code_call(
     code: &mut dyn Code,
@@ -186,10 +187,10 @@ pub fn code_call(
     let first = nth(0);
     let raised = |raised: car_adv::capabilities::Raised| Fault::class(&raised.class);
     match method {
-        // Integration 15 part 2: codex_chat's P5 sender too (test_advanced_chat RecoveryTests)
-        "sender" => Some(code.sender(&first).map_err(raised)),
+        // codex_chat's P5 sender too (test_advanced_chat RecoveryTests)
+        "sender" => Some(Asked(code).sender(&first).map_err(raised)),
         _ if chat => None,
-        "watched_due" => Some(match code.watched_due(view) {
+        "watched_due" => Some(match Asked(code).watched_due(view) {
             Some(found) => found.map_err(raised),
             None => Err(Fault::new("AttributeError", "watched_due")),
         }),

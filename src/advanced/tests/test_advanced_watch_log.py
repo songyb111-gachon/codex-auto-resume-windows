@@ -9,6 +9,7 @@ Run from the repository root:
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import hashlib
 import inspect
@@ -31,7 +32,7 @@ from codex_auto_resume_advanced import arming, statement, surfaces, watchlog  # 
 from codex_auto_resume_advanced.state import WATCH_LIMIT, AdvancedState  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import JournalCode, McpTool, Refusal  # noqa: E402
 
-PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 DAY = 86400
 RECORD_A = {"interruption_id": ac.KEY, "thread_id": ac.THREAD}
 RECORD_B = {"interruption_id": "b" * 64, "thread_id": ac.OTHER_THREAD}

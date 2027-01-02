@@ -1,4 +1,4 @@
-//! The graphics device (WINDOW-DESIGN.md 3.4: one for a process, however many windows it has). It is made for the first
+//! The graphics device (one for a process, however many windows it has). It is made for the first
 //! [`super::device::Canvas`] that draws, shared by those that draw while it lives, and gone with the last of them: a
 //! process whose windows are hidden holds none.
 

@@ -18,13 +18,14 @@ from test_workflow_privilege import job, text
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 # The script brings the advanced package in from src/advanced/src. Where a run cannot import it, it cannot after this either.
-_alone, _paths = importlib.util.find_spec("codex_auto_resume_advanced") is None, list(sys.path)
+_alone = importlib.util.find_spec("codex_auto_resume_advanced") is None
 import codex_early as early
 
 
 def leave():
+    """Takes back the advanced package's folder alone: a module imported since has put folders of its own there."""
     if _alone:
-        sys.path[:] = _paths
+        sys.path[:] = [path for path in sys.path if path != str(ROOT / "src/advanced/src")]
         for name in [name for name in sys.modules if name.partition(".")[0] == "codex_auto_resume_advanced"]:
             del sys.modules[name]
 
@@ -286,6 +287,22 @@ assert not sys.stdin.read()
             self.assertEqual(result, (0, "ok", ""))
             with self.assertRaises(subprocess.TimeoutExpired):
                 early.run(argv + ["import time; time.sleep(10)"], ["--version"], home, .2)
+
+    @unittest.skipUnless(os.name == "nt", "a file in use cannot be removed on Windows")
+    def test_a_program_still_held_after_the_look_ends_nothing(self):
+        # A scanner or the program's own end keeps the file open for a moment: the runner's folder goes with the runner.
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, RUNNER_TEMP=folder), \
+                patch.object(early, "measure", return_value={"version": "ok"}):
+            held = []
+
+            def get(_version, root):
+                held.append(open(root / "codex.exe", "wb"))
+                return ["fake"]
+            try:
+                self.assertEqual(early.look(VERSION, get), [{"version": VERSION, "runs": [{"version": "ok"}] * 2}])
+            finally:
+                for each in held:
+                    each.close()
 
     def test_package_alias(self):
         native = VERSION + "-win32-x64"

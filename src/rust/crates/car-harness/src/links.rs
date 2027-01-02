@@ -1,5 +1,5 @@
-//! The one link probe, wired into the two crates that take it as a trait (cut C3): car-store's and car-config's `Links`
-//! over car-platform's `links::is_symlink` (D3: the one place the core asks Windows for a reparse tag). The entry
+//! The one link probe, wired into the two crates that take it as a trait: car-store's and car-config's `Links`
+//! over car-platform's `links::is_symlink` (the one place the core asks Windows for a reparse tag). The entry
 //! points wire the same pair in; the harness is the first to.
 
 use std::path::Path;

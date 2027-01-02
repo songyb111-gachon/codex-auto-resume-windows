@@ -15,7 +15,7 @@ class CardClickOnHostTests(unittest.TestCase):
     def test_a_button_still_does_only_what_it_says(self):
         source = (TRAY / "card.rs").read_text(encoding="utf-8")
         self.assertIn('(!uri.is_empty()).then(|| Action::NoticeAction(uri.to_owned()))', source)
-        self.assertIn('pressed == Some(target.map_or(Value::Null, action))', source)
+        self.assertIn('pressed == Some(action(target))', source)
 
     def test_a_right_click_and_a_demo_s_face_open_nothing(self):
         source = (TRAY / "card.rs").read_text(encoding="utf-8")

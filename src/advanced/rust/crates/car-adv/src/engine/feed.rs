@@ -1,4 +1,4 @@
-//! `engine/feed.py` (seat S7.3b): show OpenAI's service status (status_feed).
+//! `engine/feed.py`: show OpenAI's service status (status_feed).
 //!
 //! At P8, while a recovery core holds waits in a usage limit or a connection failure, the courier is started with
 //! `--feed` once the last reading is FEED_MINUTES old (10, 30 or 60). A word to show, never a reason: nothing here
@@ -7,10 +7,12 @@
 use std::sync::Arc;
 
 use car_config::Paths;
+use car_machine::domain::record::Record;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use super::resetwatch::core_waiting;
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::courier::scoped::CourierScoped;
 
 pub const CAPABILITY: &str = "status_feed";
@@ -44,7 +46,7 @@ struct StartErrand {
 }
 
 impl Errand for StartErrand {
-    fn run(&self, _view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+    fn run(&self, _view: &dyn View, _guards: &mut Guards<'_>) -> Ran {
         (self.launch)(&self.paths, self.now);
         Ok(Value::Null)
     }
@@ -53,16 +55,12 @@ impl Errand for StartErrand {
 /// `_waiting(view)`: whether core holds a recovery waiting in a usage limit or a connection failure.
 fn waiting(view: &dyn View) -> bool {
     let wanted = categories();
-    match view.records_in(car_machine::vocab_gen::domain_states::WAITING) {
-        Ok(rows) => rows.iter().any(|row| match row {
-            Value::Object(map) => map
-                .get("category")
-                .and_then(crate::state::py::text)
-                .is_some_and(|category| wanted.contains(&category)),
-            _ => false,
-        }),
-        Err(_) => false,
-    }
+    let kind = |row: &Record| row.as_ref().category().present();
+    core_waiting(view).is_ok_and(|rows| {
+        rows.iter()
+            .filter_map(kind)
+            .any(|kind| wanted.contains(&kind.as_str()))
+    })
 }
 
 impl StatusFeed {
@@ -83,9 +81,9 @@ impl Code for StatusFeed {
 
     /// P8: the courier started with `--feed` where the last reading is old enough and a recovery waits for a reason the
     /// page could explain.
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let due = binding.with(|scoped| -> Result<Option<f64>, ()> {
             let now = scoped.now();
@@ -112,12 +110,12 @@ impl Code for StatusFeed {
             Ok(Some(now))
         });
         let Some(Ok(Some(now))) = due else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if !waiting(view) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(StartErrand {
+        Ok(Answer::Is(Box::new(StartErrand {
             paths: self.paths.clone(),
             now,
             launch: self.launch.clone(),

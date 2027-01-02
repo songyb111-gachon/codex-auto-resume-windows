@@ -1,5 +1,5 @@
 //! The claim's ledger (P11): the edition's plug asked inside a claim, and what it may do there (`store/ledger.py`
-//! `_ledger_holds`, `_ledger_authorizer`, `_attachable`, `_same_file`, `_LedgerConnection`; seat S7.2a2).
+//! `_ledger_holds`, `_ledger_authorizer`, `_attachable`, `_same_file`, `_LedgerConnection`).
 //!
 //! A claim asks the plug's ledger last, once every check of core's has granted it, on the claim's own connection and
 //! inside its transaction - so what the ledger counts is counted under the same lock as core's rows. It is asked under
@@ -11,9 +11,13 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::path::Path;
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
+use car_machine::lax::{Fault, FaultKind};
 use car_machine::winpath;
-use car_policy::plug::{Alternative, Answer, Guarded, Ledger, Point, ReadFailed};
+use car_policy::plug::{
+    Answer, ClaimDecision as LedgerDecision, ClaimQuestion, Guarded, Ledger, LedgerRows, Point,
+};
 use rusqlite::{Connection, ffi};
 
 use crate::errors::Result;
@@ -195,7 +199,7 @@ unsafe extern "C" fn authorizer(
     schema: *const c_char,
     _trigger: *const c_char,
 ) -> c_int {
-    // A panic must not cross into SQLite: one is a refusal (D15).
+    // A panic must not cross into SQLite: one is a refusal.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // SAFETY: `data` is the `Judge` `ledger_holds` keeps alive while the authorizer is set.
         let judge = unsafe { &mut *data.cast::<Judge<'_>>() };
@@ -250,7 +254,7 @@ fn normcase(path: &str) -> String {
 struct Handle<'a> {
     live: Option<&'a Connection>,
     /// The authorizer's list of attached files (`ledger_holds`' `judge.attached`), reached only between SQLite calls:
-    /// the files a probe's ATTACH let on are taken off again (seat nu-c, [`one_statement`]).
+    /// the files a probe's ATTACH let on are taken off again ([`one_statement`]).
     attached: *mut Vec<String>,
 }
 
@@ -286,7 +290,7 @@ fn lstrip_sql(rest: &[u8]) -> Option<usize> {
     None
 }
 
-/// Seat nu-c (COVERAGE T2 #1, found by diffs_store_ledger): the one statement `sqlite3.Connection.execute` runs, as
+/// The one statement `sqlite3.Connection.execute` runs, as
 /// CPython's `pysqlite_statement_create` judges it - a NUL in it is `ProgrammingError`; the text is prepared ONCE
 /// (under the authorizer), a failure being the class of SQLite's code; no statement at all (empty, a comment) is no rows;
 /// and anything but white space and comments after the first statement is `ProgrammingError` ("You can only execute one
@@ -297,12 +301,12 @@ fn one_statement<'s>(
     handle: &Handle<'_>,
     connection: &Connection,
     sql: &'s str,
-) -> std::result::Result<Option<&'s str>, ReadFailed> {
+) -> std::result::Result<Option<&'s str>, Fault> {
     if sql.contains('\0') {
-        return Err(ReadFailed("ProgrammingError"));
+        return Err(Fault::from_class("ProgrammingError"));
     }
     let Ok(size) = c_int::try_from(sql.len()) else {
-        return Err(ReadFailed("DataError"));
+        return Err(Fault::from_class("DataError"));
     };
     // SAFETY: the judge outlives the handle (`ledger_holds`), and no SQLite call is running on this thread.
     let mark = unsafe { (*handle.attached).len() };
@@ -326,7 +330,7 @@ fn one_statement<'s>(
         (*handle.attached).truncate(mark);
     }
     if code != ffi::SQLITE_OK {
-        return Err(ReadFailed(class_of(code)));
+        return Err(statement_fault(code));
     }
     if empty {
         return Ok(None);
@@ -339,16 +343,16 @@ fn one_statement<'s>(
             .min(sql.len())
     };
     if lstrip_sql(&sql.as_bytes()[offset..]).is_some() {
-        return Err(ReadFailed("ProgrammingError"));
+        return Err(Fault::from_class("ProgrammingError"));
     }
     Ok(Some(sql.get(..offset).unwrap_or(sql)))
 }
 
-/// The `sqlite3` exception class of SQLite's result code `code` (CPython's `get_exception_class`, its primary code).
-fn class_of(code: c_int) -> &'static str {
+/// The `sqlite3` fault of SQLite's result code `code` (CPython's `get_exception_class`, its primary code).
+fn statement_fault(code: c_int) -> Fault {
     match code & 0xff {
-        ffi::SQLITE_INTERNAL | ffi::SQLITE_NOTFOUND => "InternalError",
-        ffi::SQLITE_NOMEM => "MemoryError",
+        ffi::SQLITE_INTERNAL | ffi::SQLITE_NOTFOUND => Fault::from_class("InternalError"),
+        ffi::SQLITE_NOMEM => Fault::from_class("MemoryError"),
         ffi::SQLITE_ERROR
         | ffi::SQLITE_PERM
         | ffi::SQLITE_ABORT
@@ -361,12 +365,12 @@ fn class_of(code: c_int) -> &'static str {
         | ffi::SQLITE_CANTOPEN
         | ffi::SQLITE_PROTOCOL
         | ffi::SQLITE_EMPTY
-        | ffi::SQLITE_SCHEMA => "OperationalError",
-        ffi::SQLITE_TOOBIG => "DataError",
-        ffi::SQLITE_CONSTRAINT | ffi::SQLITE_MISMATCH => "IntegrityError",
-        ffi::SQLITE_MISUSE | ffi::SQLITE_RANGE => "InterfaceError",
+        | ffi::SQLITE_SCHEMA => Fault::new(FaultKind::DatabaseOperation, ""),
+        ffi::SQLITE_TOOBIG => Fault::from_class("DataError"),
+        ffi::SQLITE_CONSTRAINT | ffi::SQLITE_MISMATCH => Fault::from_class("IntegrityError"),
+        ffi::SQLITE_MISUSE | ffi::SQLITE_RANGE => Fault::from_class("InterfaceError"),
         // SQLITE_CORRUPT, SQLITE_AUTH (a statement the authorizer refused) and every other code.
-        _ => "DatabaseError",
+        _ => Fault::new(FaultKind::Database, ""),
     }
 }
 
@@ -375,14 +379,14 @@ impl Ledger for Handle<'_> {
         &mut self,
         statement: &str,
         parameters: &[Value],
-    ) -> std::result::Result<Vec<Vec<Value>>, ReadFailed> {
+    ) -> std::result::Result<LedgerRows, Fault> {
         let Some(connection) = self.live else {
-            return Err(ReadFailed("ProgrammingError"));
+            return Err(Fault::from_class("ProgrammingError"));
         };
         let Some(statement) = one_statement(self, connection, statement)? else {
             return Ok(Vec::new());
         };
-        tuples(connection, statement, parameters).map_err(|error| ReadFailed(sqlite_class(&error)))
+        tuples(connection, statement, parameters).map_err(sqlite_fault)
     }
 
     fn lend(&mut self, with: &mut dyn FnMut(&dyn std::any::Any)) -> bool {
@@ -395,20 +399,20 @@ impl Ledger for Handle<'_> {
 }
 
 /// The class of the `sqlite3` exception a failed statement raises: SQLite's own failures by their code as CPython maps
-/// them ([`class_of`]; seat nu-c: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
+/// them ([`statement_fault`]: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
 /// `OperationalError`), the wrong number of parameters `ProgrammingError`, and a value that cannot be read (text that
 /// is not UTF-8) `OperationalError`.
-fn sqlite_class(error: &rusqlite::Error) -> &'static str {
+fn sqlite_fault(error: rusqlite::Error) -> Fault {
     match error {
-        rusqlite::Error::SqliteFailure(failure, _) => class_of(failure.extended_code),
+        rusqlite::Error::SqliteFailure(failure, _) => statement_fault(failure.extended_code),
         rusqlite::Error::InvalidParameterCount(..) | rusqlite::Error::MultipleStatement => {
-            "ProgrammingError"
+            Fault::from_class("ProgrammingError")
         }
-        _ => "OperationalError",
+        _ => Fault::new(FaultKind::DatabaseOperation, ""),
     }
 }
 
-/// Seat advmem: every file a ledger attached to core's connection keeps core's own cap on its page cache
+/// Every file a ledger attached to core's connection keeps core's own cap on its page cache
 /// (`session::cap_page_cache`: the size and the spill point). Both are each file's, not the connection's, and an ATTACHed one starts at SQLite's
 /// 2 MiB - which the advanced edition's advanced.sqlite, attached at the first claim, kept for the rest of the process. Set
 /// by core once the ledger has answered, for the ledger's own statements may set no pragma; as on `main`, it changes no row and
@@ -438,7 +442,7 @@ pub(crate) fn ledger_holds(
     connection: &Connection,
     ledger: &Guarded,
     links: &dyn Links,
-    row: &Value,
+    row: RecordRef<'_>,
     now: f64,
     carried: &[Point],
 ) -> Result<bool> {
@@ -455,13 +459,13 @@ pub(crate) fn ledger_holds(
         let authorizer = Authorizer::install(connection, &mut judge);
         let mut handle = authorizer.handle();
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            ledger.claim_ledger_checked(&mut handle, row, now, carried)
+            ledger.claim_question_checked(ClaimQuestion::new(&mut handle, row, now, carried))
         }))
     }
     .unwrap_or((Answer::Defer, true));
     drop(judge);
     cap_attached(connection);
-    let held = matches!(answer, Answer::Is(Alternative::Hold)) || (broke && !carried.is_empty());
+    let held = matches!(answer, Answer::Is(LedgerDecision::Hold)) || (broke && !carried.is_empty());
     savepoint.finish(held || broke)?;
     Ok(held)
 }
@@ -472,11 +476,13 @@ mod savepoint_properties;
 
 #[cfg(test)]
 mod attached_cache {
-    //! Seat advmem: the file a plug's ledger attached to core's connection, and left attached, is held to core's cap too.
+    //! The file a plug's ledger attached to core's connection, and left attached, is held to core's cap too.
     use std::sync::Arc;
 
     use car_machine::json::{Map, Str, Value};
-    use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+    use car_policy::plug::{
+        Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, Ledger as _, Plug,
+    };
     use rusqlite::Connection;
 
     use crate::session::{CACHE_SIZE_KIB, Links, Store};
@@ -525,24 +531,19 @@ mod attached_cache {
     struct Attaches(String);
 
     impl Plug for Attaches {
-        fn claim_ledger(
-            &self,
-            connection: &mut dyn Ledger,
-            _record: &Value,
-            _now: f64,
-            _carried: &[Point],
-        ) -> Hook<Alternative> {
+        fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+            let connection = q.connection;
             let listed = connection
                 .execute("PRAGMA database_list", &[])
-                .unwrap_or_else(|failed| panic!("the list: {}", failed.0));
+                .unwrap_or_else(|failed| panic!("the list: {}", failed.class()));
             if !listed.iter().any(|row| row[1] == Value::from("plugged")) {
                 connection
                     .execute(&format!("ATTACH DATABASE '{}' AS plugged", self.0), &[])
-                    .unwrap_or_else(|failed| panic!("attached: {}", failed.0));
+                    .unwrap_or_else(|failed| panic!("attached: {}", failed.class()));
             }
             let read = connection
                 .execute("SELECT COUNT(*), SUM(LENGTH(body)) FROM plugged.big", &[])
-                .unwrap_or_else(|failed| panic!("read: {}", failed.0));
+                .unwrap_or_else(|failed| panic!("read: {}", failed.class()));
             assert_eq!(
                 read,
                 vec![vec![Value::from(1000), Value::from(3_000_000)]],

@@ -56,14 +56,14 @@ import re
 import sys
 import time
 
-_SRC = str(Path(__file__).resolve().parents[2] / "src")
-if _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ref26
 
-from codex_auto_resume import compat, machine  # noqa: E402
-from codex_auto_resume.compat import reported as product_reported  # noqa: E402
-from codex_auto_resume.ownreport import evidence as product_evidence  # noqa: E402
-from codex_auto_resume.domain import vocabulary as words  # noqa: E402
+with ref26.tool_imports():
+    from codex_auto_resume import compat, machine  # noqa: E402
+    from codex_auto_resume.compat import reported as product_reported  # noqa: E402
+    from codex_auto_resume.ownreport import evidence as product_evidence  # noqa: E402
+    from codex_auto_resume.domain import vocabulary as words  # noqa: E402
 
 FORMAT = "codex-auto-resume-compat-evidence/1"
 INDEX_FORMAT = "codex-auto-resume-compat-community/1"

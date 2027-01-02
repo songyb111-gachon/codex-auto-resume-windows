@@ -1,4 +1,4 @@
-//! Seat fix72 (issue #72): with "Start the 5-hour window early" on, the anchor started its window until the watcher's
+//! #72: with "Start the 5-hour window early" on, the anchor started its window until the watcher's
 //! first recovery claim; from then on every start was refused `(state)`, retried every 5 minutes and skipped with
 //! `anchor.skip_state` until the watcher restarted.
 //!
@@ -18,12 +18,12 @@
 #[path = "../examples/advtime/anchor_ops.rs"]
 #[allow(dead_code)]
 mod anchor_ops;
+#[path = "../examples/advportfix/attach.rs"]
+#[allow(dead_code)]
+mod attach;
 #[path = "../examples/advtime/common.rs"]
 #[allow(dead_code)]
 mod common;
-#[path = "../examples/advportfix/gil.rs"]
-#[allow(dead_code)]
-mod gil;
 #[path = "../examples/advtime/wake_ops.rs"]
 #[allow(dead_code)]
 mod wake_ops;
@@ -187,3 +187,30 @@ fn after_a_claim_a_pause_that_commits_first_still_refuses_the_start() {
 
 #[path = "fix72_anchor/permission.rs"]
 mod permission;
+
+#[test]
+fn a_proxy_can_refuse_one_stamp_then_leave_the_next_to_the_store() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let owner = std::thread::current().id();
+    let refused = Arc::new(AtomicBool::new(false));
+    let seen = refused.clone();
+    car_adv::capabilities::replaced::install(Box::new(move |capability, method, args, on| {
+        if std::thread::current().id() == owner
+            && capability == "window_anchor"
+            && method == "_stamp"
+            && args.first() == Some(&Value::from("anchor_started_at"))
+            && on == Some(true)
+            && !seen.swap(true, Ordering::SeqCst)
+        {
+            return Some(Ok(Value::Bool(false)));
+        }
+        None
+    }));
+    let (_, log, _) = run("refused-stamp", "");
+    assert!(refused.load(Ordering::SeqCst));
+    assert_eq!(began(&log), 0);
+    let (_, log, _) = run("real-stamp", "");
+    assert_eq!(began(&log), 1);
+}

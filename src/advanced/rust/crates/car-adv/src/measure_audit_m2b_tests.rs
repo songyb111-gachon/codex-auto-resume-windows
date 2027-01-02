@@ -1,5 +1,5 @@
-//! The audit's F21 and F22 (seat fixb, 2026-12-01): M2b confirms the goal it set - the same one, by the id Codex's
-//! goals database holds (never written) - and queues nothing where the set did not leave the goal active.
+//! M2b confirms the goal it set - the same one, by the id Codex's goals database holds (never written) - and queues
+//! nothing where the set did not leave the goal active.
 
 #![cfg(test)]
 
@@ -60,7 +60,7 @@ impl SessionFactory for Factory {
         _home: Option<&Path>,
         _config: Option<Vec<(String, String)>>,
     ) -> Res<Box<dyn MeasureSession>> {
-        self.0.take().ok_or(Raised::Unavailable("opened twice"))
+        self.0.take().ok_or(ProbeFault::Unavailable("opened twice"))
     }
     fn takes_home(&self) -> bool {
         false

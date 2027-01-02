@@ -3,7 +3,7 @@
 //! `ownreport/document.py` the advanced report imports (the body's self-check `check_parts`, the bytes a report is,
 //! the closed refusals, the shapes of a time, a version and a Windows build).
 //!
-//! The format is the maintainer's own (`codex-auto-resume-compat-evidence/1`), and the keys come in the order the
+//! The format is this product's own (`codex-auto-resume-compat-evidence/1`), and the keys come in the order the
 //! reporter writes them (its `build`), so the two programs write the same file of the same records but for who wrote
 //! it: `recorded_by` and `reporter` name this product, its version as the tool's. `check` is the self-check every
 //! document passes before it is shown, saved or sent: exactly the format's keys at every level, every string a time,
@@ -11,11 +11,10 @@
 //! most 1 MB as written. What a person can change - the login, or a report too big to send - is a refusal with a
 //! closed code; anything else would be a fault of this code, and is an error.
 //!
-//! SEAT S7.3c. The core half is car-control's `ownreport::document`, imported (Integration 8 folded the two copies):
-//! `check_parts`, the shapes, `encode`, `Fault`; what only the Dashboard's own report uses (`assemble` of every
-//! version, `written`) stays there, and what only the advanced one uses (the envelope) is here. The product's
-//! version and the Windows build this process runs on are the [`Facts`] seam (`config.version()`,
-//! `sys.getwindowsversion()`).
+//! The core half is car-control's `ownreport::document`, imported: `check_parts`, the shapes, `encode`, `Fault`; what
+//! only the Dashboard's own report uses (`assemble` of every version, `written`) stays there, and what only the
+//! advanced one uses (the envelope) is here. The product's version and the Windows build this process runs on are the
+//! [`Facts`] seam (`config.version()`, `sys.getwindowsversion()`).
 
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
@@ -98,6 +97,10 @@ pub fn login_shape(text: &str) -> bool {
 
 /// `check_login(login)`: `login` as a report may be filed under, or the refusal's code.
 pub fn check_login(login: &Value) -> Result<String, Fault> {
+    login_text(login).map(str::to_owned)
+}
+
+fn login_text(login: &Value) -> Checked<&str> {
     let Some(text) = pyval::text(login).filter(|text| login_shape(text)) else {
         return Err(Fault::Refused(LOGIN_INVALID));
     };
@@ -115,7 +118,7 @@ pub fn check_login(login: &Value) -> Result<String, Fault> {
     {
         return Err(Fault::Refused(LOGIN_OWNER));
     }
-    Ok(text.to_owned())
+    Ok(text)
 }
 
 /// `RECORDED_BY % version`.
@@ -141,7 +144,7 @@ pub fn assemble(
     assemble_within(body, login, product_version, windows, now, facts, MAX_BYTES)
 }
 
-/// `assemble` with the size limit handed in. TEST SEAM (seat proxy5e): the product uses [`MAX_BYTES`]; the advanced
+/// `assemble` with the size limit handed in. TEST SEAM: the product uses [`MAX_BYTES`]; the advanced
 /// proxy hands the value a test has patched on the reference's `document.MAX_BYTES` (read there at each check).
 pub fn assemble_within(
     body: &Value,
@@ -152,62 +155,116 @@ pub fn assemble_within(
     facts: &dyn Facts,
     max_bytes: usize,
 ) -> Checked<Value> {
-    let login = check_login(login)?;
-    let version = product_version.map_or_else(|| facts.product_version(), str::to_owned);
-    let windows: Option<String> = match windows {
-        Some(given) => Some(given.to_owned()),
-        None => facts.windows_version(),
+    prepare(
+        || {
+            [
+                at(body, "codex_version").clone(),
+                at(body, "verdict").clone(),
+                at(body, "local_checks").clone(),
+                at(body, "records").clone(),
+                at(body, "capabilities").clone(),
+            ]
+        },
+        login,
+        product_version,
+        windows,
+        now,
+        facts,
+        max_bytes,
+    )
+    .map(|made| made.document)
+}
+
+pub(super) struct Prepared {
+    pub(super) document: Value,
+    pub(super) raw: String,
+}
+
+pub(super) fn prepare_report(
+    found: &super::records::VersionEvidence,
+    login: &Value,
+    product_version: Option<&str>,
+    windows: Option<&str>,
+    now: f64,
+    facts: &dyn Facts,
+) -> Checked<Prepared> {
+    prepare(
+        || {
+            let [checks, records, capabilities] = found.report.sections();
+            [
+                found.version.as_str().into(),
+                found.report.verdict().into(),
+                checks,
+                records,
+                capabilities,
+            ]
+        },
+        login,
+        product_version,
+        windows,
+        now,
+        facts,
+        MAX_BYTES,
+    )
+}
+
+fn prepare(
+    sections: impl FnOnce() -> [Value; 5],
+    login: &Value,
+    product: Option<&str>,
+    windows: Option<&str>,
+    now: f64,
+    facts: &dyn Facts,
+    max_bytes: usize,
+) -> Checked<Prepared> {
+    let login = login_text(login)?;
+    let version;
+    let product = match product {
+        Some(product) => product,
+        None => {
+            version = facts.product_version();
+            &version
+        }
+    };
+    let build;
+    let windows = match windows {
+        Some(windows) => Some(windows),
+        None => {
+            build = facts.windows_version();
+            build.as_deref()
+        }
     };
     let recorded = evidence::iso(now).map_err(Fault::Error)?;
     let mut reporter = Map::new();
-    put(&mut reporter, "github_login", Value::from(login.as_str()));
-    put(&mut reporter, "tool", Value::from(TOOL));
-    put(&mut reporter, "tool_version", Value::from(version.as_str()));
-    put(
-        &mut reporter,
-        "product_version",
-        Value::from(version.as_str()),
-    );
+    put(&mut reporter, "github_login", login.into());
+    put(&mut reporter, "tool", TOOL.into());
+    put(&mut reporter, "tool_version", product.into());
+    put(&mut reporter, "product_version", product.into());
     put(
         &mut reporter,
         "windows",
-        windows.as_deref().map_or(Value::Null, Value::from),
+        windows.map_or(Value::Null, Into::into),
     );
     let mut attribution = Map::new();
-    put(&mut attribution, "rule", Value::from(RULE));
+    put(&mut attribution, "rule", RULE.into());
     put(&mut attribution, "window", Value::Null);
     put(&mut attribution, "basis", Value::Null);
+    let [version, verdict, checks, records, capabilities] = sections();
     let mut document = Map::new();
-    put(&mut document, "format", Value::from(FORMAT));
-    put(
-        &mut document,
-        "codex_version",
-        at(body, "codex_version").clone(),
-    );
-    put(&mut document, "verdict", at(body, "verdict").clone());
-    put(&mut document, "recorded_at", Value::from(recorded));
-    put(
-        &mut document,
-        "recorded_by",
-        Value::from(recorded_by(&version)),
-    );
+    put(&mut document, "format", FORMAT.into());
+    put(&mut document, "codex_version", version);
+    put(&mut document, "verdict", verdict);
+    put(&mut document, "recorded_at", recorded.into());
+    put(&mut document, "recorded_by", recorded_by(product).into());
     put(&mut document, "reporter", Value::Object(reporter));
     put(&mut document, "attribution", Value::Object(attribution));
-    put(
-        &mut document,
-        "local_checks",
-        at(body, "local_checks").clone(),
-    );
-    put(&mut document, "records", at(body, "records").clone());
-    put(
-        &mut document,
-        "capabilities",
-        at(body, "capabilities").clone(),
-    );
-    put(&mut document, "note", Value::from(NOTE));
+    put(&mut document, "local_checks", checks);
+    put(&mut document, "records", records);
+    put(&mut document, "capabilities", capabilities);
+    put(&mut document, "note", NOTE.into());
     let document = Value::Object(document);
-    check_within(&document, max_bytes)?;
-    Ok(document)
+    let raw = check_within(&document, max_bytes)?;
+    Ok(Prepared { document, raw })
 }
 
 /// `check(document)`: the document's bytes (ASCII text), once it is the format exactly and nothing in it can be
@@ -238,7 +295,7 @@ pub fn check_within(document: &Value, max_bytes: usize) -> Checked<String> {
     moment(at(document, "recorded_at"), true)?;
     let reporter = at(document, "reporter");
     keys(reporter, REPORTER_KEYS)?;
-    check_login(at(reporter, "github_login"))?;
+    login_text(at(reporter, "github_login"))?;
     let product = at(reporter, "product_version");
     match pyval::text(product).filter(|text| product_version(text)) {
         Some(text)
@@ -250,16 +307,15 @@ pub fn check_within(document: &Value, max_bytes: usize) -> Checked<String> {
     if !pyval::text(at(reporter, "windows")).is_some_and(windows_shape) {
         return error();
     }
-    let mut want = Map::new();
-    put(&mut want, "rule", Value::from(RULE));
-    put(&mut want, "window", Value::Null);
-    put(&mut want, "basis", Value::Null);
-    if !pyval::eq(at(document, "attribution"), &Value::Object(want))
+    let attribution = at(document, "attribution");
+    keys(attribution, ATTRIBUTION_KEYS)?;
+    if !pyval::is(at(attribution, "rule"), RULE)
+        || !matches!(at(attribution, "window"), Value::Null)
+        || !matches!(at(attribution, "basis"), Value::Null)
         || !pyval::is(at(document, "note"), NOTE)
     {
         return error();
     }
-    keys(at(document, "attribution"), ATTRIBUTION_KEYS)?;
     check_parts(document)?;
     let raw = encode(document)?;
     if raw.len() > max_bytes {

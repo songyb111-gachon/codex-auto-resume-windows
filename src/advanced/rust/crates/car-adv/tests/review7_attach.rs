@@ -1,4 +1,4 @@
-//! Review 7 (REVIEW-int5b.md, finding S1): `attach` waits for the state's own lock; the reference's does not.
+//! `attach` waits for the state's own lock; the reference's does not.
 //!
 //! `state/session.py` `_open` reads the open connection WITHOUT the lock ("the claim attaches the file from core's
 //! transaction, which must not wait for a transaction of this connection's on another thread"). car-adv's `attach`
@@ -10,14 +10,14 @@
 //!
 //! Run: `cargo test --locked -p car-adv --test review7_attach` (in src/advanced/rust).
 //!
-//! The first test calls the state alone, and so was hollow (REVIEW-adv F1): in the product every write of another
-//! thread runs inside a plug call, under the runtime's Gil, and so does the claim's `attach`. The second holds the same
+//! The first test calls the state alone, and so was hollow: in the product every write of another
+//! thread runs inside a plug call, in the runtime's turn, and so does the claim's `attach`. The second holds the same
 //! steps through the plug (`AdvancedPlug::surface`, the tray's ceiling move, and `AdvancedPlug::claim_ledger`): the
 //! claim answers at once and the other write lands as 2 - the scenario `diffs_portfixa.py` holds to the tag.
 
-#[path = "../examples/advportfix/gil.rs"]
+#[path = "../examples/advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -102,7 +102,7 @@ fn attach_does_not_wait_for_another_threads_transaction() {
                 .set_global_hourly(
                     &Value::from(4),
                     // The generation after the first move (meta 0, the first answers 1): the reference's steps
-                    // pass 1 and answer 2; with 2 both sides answer StaleGeneration (fix7, measured 2026-11-26).
+                    // pass 1 and answer 2; with 2 both sides answer StaleGeneration (measured 2026-11-26).
                     &Value::from(1),
                     &Value::from("dashboard"),
                     &Value::Null,
@@ -135,7 +135,7 @@ fn the_claim_goes_on_through_the_plug_while_another_plug_call_waits() {
     let home = std::env::temp_dir().join(format!("car-v0627-review7-plug-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("a scratch home");
-    let said = gil::run(&home);
+    let said = attach::run(&home);
     let _ = std::fs::remove_dir_all(&home);
     fn field(value: &Value, name: &str) -> Value {
         match value {

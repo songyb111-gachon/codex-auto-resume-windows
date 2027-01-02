@@ -1,11 +1,9 @@
-//! Seat GF-R (#70's reproducing review, GOAL-FALLBACK-DESIGN 7 row GF-R): F2, F3, F6, F7 (a)(b)(c) and F8 reproduced from
-//! the code, and the reviewer's own findings, each driving car-adv's real `AdvancedPlug` inside car-policy's real
+//! #70's Goal try where something goes wrong, each case driving car-adv's real `AdvancedPlug` inside car-policy's real
 //! `Guarded`, asked by car-scheduler's real watch (P23 through `channel_reason_of`, P14 from every move) over a fake
-//! Codex. The world (the fake Codex, the plug's seams, core's store and the engine's tick around P3/P5) is seat GF2's
-//! scenario world, copied unchanged so these cases stand on their own; every assertion below is the reviewer's, written
-//! from GOAL-FALLBACK-DESIGN 2.3/5.1, not from the seats' tests. A test whose name starts `finding_` fails today: it is
-//! the reproduction of a finding in outputs/plans/v0627-rust/REVIEW-gf.md and is `#[ignore]`d so the suite stays green;
-//! run it with `--ignored`.
+//! Codex. The world (the fake Codex, the plug's seams, core's store and the engine's tick around P3/P5) is the scenario
+//! world, copied unchanged so these cases stand on their own; every assertion below was written apart from the code's
+//! own tests. A test whose name starts `finding_` fails today and is `#[ignore]`d so the suite stays green; run it with
+//! `--ignored`.
 //!
 //! Nothing here reaches this PC: no Codex, no registry, no network; the home is a scratch folder and `goaltries.json` a
 //! memory the restarts share.
@@ -15,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use byvalue::ByValue;
 use car_adv::engine::goal;
 use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::goaltry::{self, GoalTries, MemoryFile, Tries, TriesFile};
@@ -36,10 +35,13 @@ use car_policy::plug::{Alternative, Answer, Guarded, Point, Sender};
 use car_scheduler::watch::{self, channel_reason_of};
 use car_scheduler::{Correlate, Host, Row, Source, Store, Withdrawn};
 
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
+
 const T0: f64 = 1_788_628_000.0;
 const ENGINE: &str = "codex-cli 0.168.0-alpha.2";
 const THREAD: &str = "11111111-1111-7111-8111-111111111111";
-/// Planted for F15: none of these may reach the file or the journal.
+/// Planted: none of these may reach the file or the journal.
 const GOAL_ID: &str = "goal-planted-4c1d9e";
 const QUEUE_PREFIX: &str = "00000000-0000-4000-8000-0000000000";
 const WORDS: &str = "planted continuation words";
@@ -467,6 +469,7 @@ fn arm(plug: &AdvancedPlug, capability: &str, state: &str) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get_of(&answer, "done"), &Value::Bool(true), "{answer:?}");
@@ -619,7 +622,7 @@ impl Source for Core {
         ]))
     }
     fn later_turns(&self, _: &str, _: &Value, _: Option<&str>, proof: &str) -> Py<Vec<Map>> {
-        // H9-17: include the marker's turn for placement but exclude other records' earlier turns.
+        // Include the marker's turn for placement but exclude other records' earlier turns.
         let mut turns: Vec<Map> = lock(&self.codex.history)
             .iter()
             .filter(|(each, _)| each == proof)
@@ -1031,7 +1034,7 @@ impl Drop for Case {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the reviewer's cases
+// ------------------------------------------------------------------------------------------------ the cases
 
 /// Every byte the case's scratch home and `goaltries.json` hold, as text (lossy, and as UTF-16), for the content checks.
 fn everything_written(case: &Case) -> String {
@@ -1060,9 +1063,9 @@ fn everything_written(case: &Case) -> String {
 /// The interruption id the content checks plant (distinctive, so a hit is never a coincidence).
 const PLANTED: &str = "planted-interruption-7f3a91";
 
-/// F2 (never taken) from the design alone: one add; nothing deleted inside 150 s; the delete at 150 s; core's settle for
-/// its 300 s delivery window; the release; P3 not holding (Q3) and P5 deferring, so core's own `codex queue` once; one
-/// did_not; nothing planted anywhere in the file, the journal or the state.
+/// Never taken: one add; nothing deleted inside 150 s; the delete at 150 s; core's settle for its 300 s delivery
+/// window; the release; P3 not holding and P5 deferring, so core's own `codex queue` once; one did_not; nothing planted
+/// anywhere in the file, the journal or the state.
 #[test]
 fn gfr_f2_never_taken_is_taken_back_released_and_sent_once_the_ordinary_way() {
     let mut case = Case::new("f2");
@@ -1101,7 +1104,7 @@ fn gfr_f2_never_taken_is_taken_back_released_and_sent_once_the_ordinary_way() {
     }
 }
 
-/// F3: taken, no turn ever starts - no delete; `submission_unknown` / `no_receipt_do_not_resend` at the delivery window;
+/// Taken, no turn ever starts - no delete; `submission_unknown` / `no_receipt_do_not_resend` at the delivery window;
 /// UNKNOWN; and for 25 hours the row never goes back to a state core sends from.
 #[test]
 fn gfr_f3_taken_with_no_turn_is_unknown_and_never_sendable_again() {
@@ -1134,7 +1137,7 @@ fn gfr_f3_taken_with_no_turn_is_unknown_and_never_sendable_again() {
     assert_eq!(case.deleted(), 0);
 }
 
-/// F6: every delete refused - five, 10 s apart, then `submission_unknown` / `queue_cleanup_unconfirmed`; UNKNOWN; never a
+/// Every delete refused - five, 10 s apart, then `submission_unknown` / `queue_cleanup_unconfirmed`; UNKNOWN; never a
 /// send, the item still in Codex's queue for a day.
 #[test]
 fn gfr_f6_five_refused_deletes_end_unknown_and_never_send() {
@@ -1163,7 +1166,7 @@ fn gfr_f6_five_refused_deletes_end_unknown_and_never_send() {
     assert_eq!(case.ordinary(), 0);
 }
 
-/// F7 (a): Codex says deleted but its history was not fresh through the window - `withdraw_unconfirmed`, UNKNOWN, nothing
+/// Codex says deleted but its history was not fresh through the window - `withdraw_unconfirmed`, UNKNOWN, nothing
 /// sent. (c): deleted, then the proof shows in history - `dispatched_despite_delete`, WORKED, nothing sent.
 #[test]
 fn gfr_f7a_and_f7c_unconfirmed_deletes_never_send() {
@@ -1206,11 +1209,11 @@ fn gfr_f7a_and_f7c_unconfirmed_deletes_never_send() {
     assert_eq!(ran.codex.adds(), 1);
 }
 
-/// F7 (b) as the design writes it: deleted, the item back in the queue, deleted again, then "as F2 or unknown; none sends
-/// twice". The settle window is counted from the FIRST delete (`withdrawn_at`, car-scheduler watch.rs `settle`, as
-/// v0.6.26's reconcile.py), so an item back late in the window is released - and core's ordinary continuation sent -
-/// seconds after its second delete, not a delivery window after it. A turn that second delete did not stop shows in
-/// history after the ordinary continuation was sent: two continuations ran.
+/// Deleted, the item back in the queue, deleted again: never sent twice. The settle window is
+/// counted from the FIRST delete (`withdrawn_at`, car-scheduler watch.rs `settle`, as v0.6.26's reconcile.py), so an
+/// item back late in the window is released - and core's ordinary continuation sent - seconds after its second delete,
+/// not a delivery window after it. A turn that second delete did not stop shows in history after the ordinary
+/// continuation was sent: two continuations ran.
 #[test]
 fn gfr1_f7b_an_item_back_late_is_never_released_after_its_second_delete() {
     let mut case = Case::new("f7b");
@@ -1242,7 +1245,7 @@ fn gfr1_f7b_an_item_back_late_is_never_released_after_its_second_delete() {
     );
 }
 
-/// F8: restarts after the add, after NOT_CONFIRMED, inside the settle window and after the release - one add, one
+/// Restarts after the add, after NOT_CONFIRMED, inside the settle window and after the release - one add, one
 /// ordinary send, one did_not, core's own send never taken back.
 #[test]
 fn gfr_f8_restarts_keep_one_add_and_one_ordinary_send() {
@@ -1279,7 +1282,7 @@ fn gfr_f8_restarts_keep_one_add_and_one_ordinary_send() {
     assert_eq!(case.counts(), (0, 1, 0));
 }
 
-/// GFR-2: the entry's FELL_BACK never reached the file (the write after the release failed - an antivirus lock, a full
+/// The entry's FELL_BACK never reached the file (the write after the release failed - an antivirus lock, a full
 /// disk - or the watcher stopped between the release and that write) and the watcher restarted. On disk the entry is
 /// still TAKING_BACK; P5 defers (rightly: core sends the ordinary continuation), but `decide` answers a TAKING_BACK entry
 /// NOT_CONFIRMED whatever is queued, so P23 has core take back its OWN ordinary continuation as `channel_not_taken`.
@@ -1314,12 +1317,12 @@ fn gfr2_a_lost_fell_back_write_never_takes_back_cores_own_continuation() {
     );
 }
 
-/// GFR-3: `pending[]` is capped at 16, the OLDEST dropped (goaltry.rs `Tries::cap`), whatever phase it is in. A usage
+/// `pending[]` is capped at 16, the OLDEST dropped (goaltry.rs `Tries::cap`), whatever phase it is in. A usage
 /// limit is account-wide: the conversations the app holds are interrupted together and reset together, so 17 tries can
 /// start in one tick, and the first try's entry is dropped while its item is still queued.
 #[test]
 fn gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept() {
-    // Fixed (seat GF2): P5 names no try while sixteen are in flight - the seventeenth goes v0.6.26's ordinary way - and
+    // Fixed: P5 names no try while sixteen are in flight - the seventeenth goes v0.6.26's ordinary way - and
     // the cap never drops a try in flight.
     let mut case = Case::new("cap");
     for index in 0..17 {
@@ -1349,9 +1352,9 @@ fn gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept() 
     );
 }
 
-/// GFR-3 (b): the same cap drops a FELL_BACK entry. With it goes the maintainer's Q3 (no 10-minute P3 hold after a
-/// take-back): the goal the try set active makes P3 hold the fallen-back interruption 600 s before core's ordinary
-/// continuation goes (2.3: "P5 and P3 DEFER for this interruption").
+/// The same cap drops a FELL_BACK entry. With it goes the rule of no 10-minute P3 hold after a take-back: the goal the
+/// try set active makes P3 hold the fallen-back interruption 600 s before core's ordinary continuation goes, where P5
+/// and P3 should defer for this interruption.
 #[test]
 fn gfr3b_a_fell_back_entry_outlives_sixteen_newer_tries_and_is_never_held() {
     let mut case = Case::new("capfb");
@@ -1382,7 +1385,7 @@ fn gfr3b_a_fell_back_entry_outlives_sixteen_newer_tries_and_is_never_held() {
     );
 }
 
-/// F11 with a Pause inside the verify window: core's own `paused` takes the try back, its release is E8's VOID (nothing
+/// A Pause inside the verify window: core's own `paused` takes the try back, its release is VOID (nothing
 /// counted, the entry dropped); after the Pause the interruption is v0.6.26's again - P3 holds it while the goal the try
 /// set active may carry it on (600 s), then core's ordinary continuation; no second try, nothing sent twice.
 #[test]

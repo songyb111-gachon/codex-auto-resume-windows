@@ -1,4 +1,4 @@
-"""P2's records of the plug's own and P11's ledger in car-engine's traces (seat S7.2a2): a scripted plug on both sides.
+"""P2's records of the plug's own and P11's ledger in car-engine's traces: a scripted plug on both sides.
 
 `diffs_engine_plug`'s scripted plug answered every hook but P2 and P11, which only the advanced plug reached. Here the
 script hands records over (`records`: waiting with a person's words, or in flight) and answers the claim's ledger
@@ -129,6 +129,21 @@ class EngineRecordsDiff(unittest.TestCase):
 
         def compare_files(name, expected, actual):
             intended.held(self, name + ": usage-answers.sqlite", receipts(expected), receipts(actual))
+
+            def confirmations(trace):
+                # Pin the extra ledger questions, including their positions. Compare all other calls as before.
+                found = []
+                for index, step in enumerate(trace):
+                    other = []
+                    for position, call in enumerate(step["calls"]):
+                        if call[:2] == ["plug", "claim_ledger"] and call[2].get("phase") == "confirm":
+                            found.append([index, position, call])
+                        else:
+                            other.append(call)
+                    step["calls"] = other
+                return found
+
+            intended.held(self, name + ": launch confirmations", confirmations(expected), confirmations(actual))
 
         self.check(scenarios(), "P2 records and P11's ledger", compare_files=compare_files)
 

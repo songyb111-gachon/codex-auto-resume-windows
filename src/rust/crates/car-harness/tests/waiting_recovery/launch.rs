@@ -1,6 +1,8 @@
 //! Real dispatch and store, scripted changes at transport and reader boundaries.
 use super::*;
-use car_policy::plug::{Alternative, Answer, Hook as PlugResult, Plug, Route, Unloaded};
+use car_policy::plug::{
+    Answer, Hook as PlugResult, Plug, QueuedRoute, Route, Unloaded, UnloadedQuestion,
+};
 use std::time::{Duration, SystemTime};
 
 /// The person wrote a minute ago: a file just written is not believed yet.
@@ -281,9 +283,9 @@ struct Opening {
     sent: Arc<AtomicUsize>,
 }
 impl Plug for Opening {
-    fn unloaded(&self, _: &Value) -> PlugResult<Unloaded> {
+    fn unloaded_question(&self, _: UnloadedQuestion<'_>) -> PlugResult<Unloaded> {
         Ok(Answer::Is(if self.queued {
-            Unloaded::Queued(Alternative::QueueForOpen)
+            Unloaded::Queued(QueuedRoute::QueueForOpen)
         } else {
             Unloaded::Route(Box::new(self.clone()))
         }))

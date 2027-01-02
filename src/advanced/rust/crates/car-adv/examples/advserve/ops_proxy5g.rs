@@ -1,5 +1,5 @@
-//! advserve's calls and worlds of seat proxy5g (completion part 5, the codes withheld before: wake_for_reset,
-//! idle_update_check, crash_restart, usage_analytics), forwarded by advproxy's `proxy5g_*.py`.
+//! advserve's calls and worlds (the codes withheld before: wake_for_reset, idle_update_check, crash_restart,
+//! usage_analytics), forwarded by advproxy's `proxy5g_*.py`.
 //!
 //! The four codes the runtime makes are ASKED now (refused.rs): every hand is asked of the test as the reference's own
 //! code reads it off itself - `code._timer`, `code._start`, `code._run`, `code._managed`, `code._installed`,
@@ -28,7 +28,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Code, Raised, Said};
+use car_adv::capabilities::{Code, Raised};
 use car_adv::engine::analytics::{self, ProjectSource, UsageAnalytics};
 use car_adv::engine::supervise::{Bound, CrashRestart, Flag};
 use car_adv::engine::updatecheck::{self, Answered, CheckHands, Checking, IdleUpdateCheck};
@@ -1033,7 +1033,7 @@ fn analytics_call(name: &str, line: &Value) -> Result<Value, Fault> {
             .map(|()| Value::Null)
             .map_err(fault),
         "tick" => match with_analytics(session)?.ticked().map_err(fault)? {
-            Said::Defer => Ok(one("defer", Value::Bool(true))),
+            car_policy::plug::Answer::Defer => Ok(one("defer", Value::Bool(true))),
             _ => Ok(one("errand", Value::Bool(true))),
         },
         _ => Err(Fault::new(

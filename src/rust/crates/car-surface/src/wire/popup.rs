@@ -75,7 +75,7 @@ impl PopupView {
     }
 }
 
-fn flag(map: &Map, key: &str) -> Option<bool> {
+pub(crate) fn flag(map: &Map, key: &str) -> Option<bool> {
     match map.get(key)? {
         Value::Bool(b) => Some(*b),
         _ => None,

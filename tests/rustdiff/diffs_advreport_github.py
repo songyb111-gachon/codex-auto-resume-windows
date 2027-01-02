@@ -18,8 +18,8 @@ answers (what each step found or was refused with, what was written, what it sle
 * PureDiff - `blob_sha`, `destination`, `spelling`, `title`, `body`, base64, the environment gh starts with, the pull
   request address matcher, and `find_gh` over folders on a PATH of every kind.
 
-The job object gh runs in (KILL_ON_JOB_CLOSE) is not here: it is S7.3b's car-platform `job.rs`, and the tag's tests of it
-start real processes (`JobTests`), which no seat does.
+The job object gh runs in (KILL_ON_JOB_CLOSE) is not here: it is car-platform `job.rs`, and the tag's tests of it
+start real processes (`JobTests`), which these diffs avoid.
 """
 from __future__ import annotations
 
@@ -41,7 +41,8 @@ TARGET = "docs/evidence/community/%s/codex-cli-0.158.0.json" % LOGIN
 BRANCH = "compat-report/codex-cli-0.158.0"
 FORK = "%s/codex-auto-resume-windows" % LOGIN
 EXE = r"C:\Tools\gh\gh.exe"
-CWD = SCRATCH
+# Only passed to the recorded runner. Keep the full working directory in the pinned calls.
+CWD = r"C:\scratch\report"
 
 def digest(env):
     return hashlib.sha256(json.dumps(sorted(env.items())).encode("utf-8")).hexdigest()

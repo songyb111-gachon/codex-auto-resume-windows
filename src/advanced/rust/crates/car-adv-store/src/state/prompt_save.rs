@@ -1,6 +1,7 @@
 //! A save interrupted while placing pictures is not a hold that Go on can release.
 use super::{Result, prompts::When, sql};
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 use rusqlite::Connection;
 
 /// Only placement holds have no reason. The older writer left no placing option,
@@ -102,11 +103,7 @@ impl When {
                 std::slice::from_ref(id),
             )?;
             if !images.is_empty() || sql::truthy(&self.held) {
-                let ids = images
-                    .iter()
-                    .map(super::py::py_str)
-                    .collect::<Vec<_>>()
-                    .join(",");
+                let ids = images.iter().map(scalar_text).collect::<Vec<_>>().join(",");
                 sql::exec(
                     db,
                     "INSERT INTO options(capability,choice,value) VALUES ('prompt_queue','pictures:'||?||':'||?,?)",
@@ -152,7 +149,7 @@ pub(super) fn placed(db: &Connection, id: &Value, folder: &std::path::Path) -> R
         db,
         "SELECT 1 FROM options WHERE capability='prompt_queue' AND choice='placing:'||?",
         std::slice::from_ref(id),
-    )? || pictures_missing(db, "main", folder, &super::py::py_str(id), None, false)?
+    )? || pictures_missing(db, "main", folder, &scalar_text(id), None, false)?
     {
         return Ok(false);
     }
@@ -175,9 +172,34 @@ pub(super) fn placed(db: &Connection, id: &Value, folder: &std::path::Path) -> R
 
 /// Preserve a predecessor's result before deletion. Only its immediate successor depended on it.
 pub(super) fn settle(db: &Connection, id: &Value, completed_only: bool) -> Result<()> {
-    let Some(row) = sql::one(db, "SELECT thread_id,position,reason FROM prompts
+    let Some(row) = sql::one(db, "SELECT thread_id,position,reason,finished_at FROM prompts
         WHERE prompt_id=? AND (NOT ? OR (state='done' AND reason IN ('delivered','handed_over') AND words IS NULL))",
         &[id.clone(),Value::Bool(completed_only)])? else {return Ok(())};
+    // History can disappear before the next look. Preserve the same lower
+    // bound for every later prompt in this home, including one not ready yet.
+    if let Some(finished) =
+        car_store::value::number(sql::get(&row, "finished_at")).filter(|at| *at > 0.0)
+    {
+        // Positive timestamps have the same order as their bits. Keep one
+        // exact maximum per successor in the integer-only options table.
+        let args = [
+            sql::get(&row, "thread_id").clone(),
+            sql::get(&row, "position").clone(),
+            saved_home(db, id)?,
+            sql::int(finished.to_bits() as i64),
+        ];
+        sql::exec(
+            db,
+            &format!(
+                "INSERT INTO options(capability,choice,value)
+                 SELECT 'prompt_queue','after:'||p.prompt_id,?4 FROM prompts p
+                 WHERE p.thread_id=?1 AND p.position>?2 AND {SAME_HOME}
+                 AND p.state IN ('waiting','ready','held')
+                 ON CONFLICT(capability,choice) DO UPDATE SET value=max(value,excluded.value)"
+            ),
+            &args,
+        )?;
+    }
     // One already due goes on to its next occurrence with nothing left to wait for.
     let (change, states) = if sql::get(&row, "reason") == &Value::from("delivered") {
         ("depends=0", "'waiting','ready','held'")
@@ -230,13 +252,14 @@ pub(super) fn prune(db: &Connection, before: f64, limit: i64) -> Result<()> {
     Ok(())
 }
 
+/// Whether nothing stored of the prompt has moved since `row` was read. What a listing worked out of it is no change.
 pub(super) fn current(db: &Connection, row: &sql::Row) -> Result<bool> {
     let stored = sql::one(
         db,
         &format!("{} WHERE p.prompt_id=?", SELECT),
         std::slice::from_ref(sql::get(row, "prompt_id")),
     )?;
-    Ok(stored.is_some_and(|stored| prompt_row(stored) == *row))
+    Ok(stored.is_some_and(|stored| prompt_row(stored) == super::returns::stored(row)))
 }
 
 impl super::AdvancedState {
@@ -440,7 +463,7 @@ impl When {
                 return Err(super::Error::stale());
             }
         }
-        let prompt = super::py::py_str(id);
+        let prompt = scalar_text(id);
         if let Some(Value::Array(images)) = old.get("images") {
             let ids = crate::images::of(folder, &prompt);
             if images.len()!=ids.len() || images.iter().zip(ids).any(|(im,(id,_))|
@@ -462,61 +485,32 @@ pub(super) fn stop_series(db: &Connection) -> Result<()> {
         AND record_id IN (SELECT record_id FROM records WHERE state='in_flight' AND withdraw=1)",
         &[],
     )?;
-    Ok(())
-}
-
-/// Only the guard can report a changed image on a reserved occurrence. Undo
-/// that reservation's spend and pace, leaving the release and cancellation to P14.
-pub(super) fn refund_image(db: &Connection, key: &Value) -> Result<()> {
-    let args = std::slice::from_ref(key);
-    let Some(row) = sql::first(
-        db,
-        "SELECT r.thread_id,r.claimed_at FROM records r
-        JOIN prompts p USING(record_id) WHERE r.record_id=? AND r.state='in_flight'
-        AND r.claims>0 AND p.sent_at IS NULL AND p.state='ready'",
-        args,
-    )?
-    else {
-        return Ok(());
-    };
+    // This is the stronger end: one that left after all is taken back out of the queue too.
     sql::exec(
         db,
-        "DELETE FROM spend WHERE spend_id=(SELECT max(spend_id) FROM spend
-        WHERE capability='prompt_queue' AND interruption_id IS NULL AND thread_id=? AND at=?)",
-        &row,
-    )?;
-    sql::exec(
-        db,
-        "UPDATE records SET claims=claims-1, claimed_at=CASE WHEN claims>1 THEN
-        (SELECT max(at) FROM spend WHERE capability='prompt_queue' AND thread_id=records.thread_id
-         AND at<records.claimed_at) END WHERE record_id=?",
-        args,
-    )?;
-    Ok(())
-}
-
-pub(super) fn stop_released(db: &Connection, key: &Value, now: f64) -> Result<()> {
-    let args = [Value::Float(now), key.clone()];
-    sql::exec(
-        db,
-        "UPDATE records SET state='cancelled', finished_at=?, withdraw=0 WHERE record_id=?",
-        &args,
-    )?;
-    sql::exec(
-        db,
-        "UPDATE prompts SET state='cancelled', words=NULL, reason='by_person', finished_at=? WHERE record_id=?",
-        &args,
+        "UPDATE prompts SET reason=NULL WHERE state='ready' AND reason='conversation_off'",
+        &[],
     )?;
     Ok(())
 }
 
 pub(super) const SELECT: &str = "SELECT p.*, c.state AS record_state, c.queue_id AS queue_id, c.withdraw AS withdraw, \
     c.created_at AS waiting_since,
+    (SELECT value FROM options WHERE capability='prompt_queue' AND choice='after:'||p.prompt_id) AS predecessor,
     (SELECT group_concat(choice) FROM options WHERE capability='prompt_queue'
      AND choice >= 'home:'||p.prompt_id||':' AND choice < 'home:'||p.prompt_id||';'
      AND value=p.prompt_id) AS home_note FROM prompts p LEFT JOIN records c ON c.record_id = p.record_id";
 
 pub(super) fn prompt_row(mut row: sql::Row) -> sql::Row {
+    if let Some(Value::Int(ref value)) = row.shift_remove("predecessor")
+        && let Some(bits) = value.as_u64()
+    {
+        let finished = f64::from_bits(bits);
+        let since = car_store::value::number(sql::get(&row, "waiting_since")).unwrap_or_default();
+        if finished.is_finite() && finished > since {
+            row.insert(sql::key("waiting_since"), sql::float(finished));
+        }
+    }
     if row.get("home_note") == Some(&Value::Null) {
         row.shift_remove("home_note");
     }
@@ -569,8 +563,8 @@ pub(super) fn digest(path: &str) -> String {
 }
 
 // A home is its path. Replacing the directory at that path does not change the home.
-fn note(id: &Value, path: &str) -> String {
-    format!("home:{}:{}", super::py::py_str(id), digest(path))
+pub(crate) fn note(id: &Value, path: &str) -> String {
+    format!("home:{}:{}", scalar_text(id), digest(path))
 }
 
 impl super::AdvancedState {
@@ -662,8 +656,9 @@ pub fn matches_home(row: &sql::Row, current: impl FnOnce() -> Option<String>) ->
 pub(super) fn prune_homes(db: &Connection) -> Result<()> {
     sql::exec(
         db,
-        "DELETE FROM options WHERE capability='prompt_queue' AND choice GLOB 'home:*'
-        AND value NOT IN (SELECT prompt_id FROM prompts)",
+        "DELETE FROM options WHERE capability='prompt_queue' AND (
+          (choice GLOB 'home:*' AND value NOT IN (SELECT prompt_id FROM prompts)) OR
+          (choice GLOB 'after:*' AND CAST(substr(choice,7) AS INTEGER) NOT IN (SELECT prompt_id FROM prompts)))",
         &[],
     )?;
     Ok(())

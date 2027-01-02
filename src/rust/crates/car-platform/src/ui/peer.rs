@@ -1,5 +1,5 @@
 //! The window that is open already and the program started beside it (issue #55; HostApp.cs `HandOver`, WindowReopen.cs
-//! `TakeOpenRequest`; WINDOW-DESIGN.md 3.9; seat W0a).
+//! `TakeOpenRequest`).
 //!
 //! Asking is [`crate::handover`]'s, which the watcher uses too: a `WM_COPYDATA` marked "CARP" that carries a page, and on
 //! a second line a row's dialog, answered "OPEN" by the window that takes it. Here is the other end. Not a byte differs
@@ -12,15 +12,16 @@ use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Dwm::{DWM_CLOAKED_APP, DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::UI::WindowsAndMessaging::{
-    ChangeWindowMessageFilterEx, EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW,
-    GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowThreadProcessId, HWND_NOTOPMOST,
-    HWND_TOPMOST, IsIconic, IsWindowVisible, MSGFLT_ALLOW, SW_RESTORE, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SetForegroundWindow, SetWindowPos, ShowWindow, WM_COPYDATA, WS_EX_TOPMOST,
+    ChangeWindowMessageFilterEx, EnumWindows, GW_OWNER, GetWindow, HWND_NOTOPMOST, HWND_TOPMOST,
+    MSGFLT_ALLOW, SW_RESTORE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WM_COPYDATA, WS_EX_TOPMOST,
 };
 use windows::core::BOOL;
 
 use crate::handover::{self, FORMS_CLASS, OPEN_REQUEST_MARK};
 use crate::paths::{from_wide, normcase};
+use crate::win::window as native;
+#[cfg(test)]
+use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetWindowLongPtrW};
 
 /// The longest text a request carries, in bytes: a page alone is at most 64, a page with a row's dialog 240.
 const LONGEST: usize = 512;
@@ -126,8 +127,7 @@ fn another_runs(wanted: &str, named: impl IntoIterator<Item = (u32, Option<Strin
 
 /// Whether a person can see `window`: it is shown, and nobody holds it off the screen.
 pub(super) fn on_screen(window: HWND) -> bool {
-    // SAFETY: a question about a window.
-    unsafe { IsWindowVisible(window) }.as_bool() && cloaked(window) == 0
+    native::visible(window) && cloaked(window) == 0
 }
 
 /// Whether a window, of this process or another, still keeps itself off the screen until it is drawn: a window that
@@ -172,20 +172,17 @@ pub fn shown_from(folder: &str, name: &str) -> Option<isize> {
 }
 
 unsafe extern "system" fn each(window: HWND, l: LPARAM) -> BOOL {
-    // SAFETY: `shown_from`'s own structure. No panic leaves a callback of Windows' (D15).
+    // SAFETY: `shown_from`'s own structure. No panic leaves a callback of Windows'.
     let going = std::panic::catch_unwind(|| judge(window, unsafe { &mut *(l.0 as *mut Search) }));
     BOOL::from(going.unwrap_or(true))
 }
 
 fn judge(window: HWND, search: &mut Search) -> bool {
-    let mut process = 0;
     let mut class = [0u16; 256];
-    // SAFETY: questions about a window, into values of this frame.
-    let forms = unsafe {
-        let owned = GetWindow(window, GW_OWNER).is_ok_and(|owner| !owner.is_invalid());
-        GetWindowThreadProcessId(window, Some(&mut process));
-        !owned && GetClassNameW(window, &mut class) > 0
-    };
+    // SAFETY: Windows validates the borrowed window.
+    let owned = unsafe { GetWindow(window, GW_OWNER) }.is_ok_and(|owner| !owner.is_invalid());
+    let (_, process) = native::thread_process(window);
+    let forms = !owned && native::class_name(window, &mut class) > 0;
     if !forms
         || !on_screen(window)
         || process == 0
@@ -205,17 +202,12 @@ fn judge(window: HWND, search: &mut Search) -> bool {
 
 /// In front, and with the keyboard where Windows allows it.
 pub(super) fn come_forward(window: HWND) {
-    // SAFETY: calls on a window of this thread's.
-    unsafe {
-        forward(
-            IsIconic(window).as_bool(),
-            || {
-                let _ = ShowWindow(window, SW_RESTORE);
-            },
-            || SetForegroundWindow(window).as_bool(),
-            || raise(window),
-        );
-    }
+    forward(
+        native::minimised(window),
+        || native::show(window, SW_RESTORE),
+        || native::activate(window),
+        || raise(window),
+    );
 }
 fn forward(
     iconic: bool,
@@ -260,29 +252,24 @@ fn restore_before_activation_and_raise_only_on_denial() {
 /// Above the others, and nothing taken from whoever is typing: topmost for a moment and back.
 pub(super) fn raise(window: HWND) {
     for order in [HWND_TOPMOST, HWND_NOTOPMOST] {
-        // SAFETY: the order of a window of this thread's.
-        let _ = unsafe {
-            SetWindowPos(
-                window,
-                Some(order),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,
-            )
-        };
+        order_after(window, order);
     }
+}
+
+fn order_after(window: HWND, order: HWND) -> bool {
+    native::position(
+        window,
+        Some(order),
+        [0; 4],
+        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,
+    )
 }
 
 /// `next` comes forward where `window` is in front now, which Windows allows the program in front to do; where another
 /// program is, nothing moves.
 pub(super) fn hand_front(window: HWND, next: isize) {
-    // SAFETY: no memory is passed.
-    unsafe {
-        if GetForegroundWindow() == window {
-            let _ = SetForegroundWindow(HWND(next as *mut _));
-        }
+    if native::foreground() == window {
+        native::activate(HWND(next as *mut _));
     }
 }
 
@@ -315,37 +302,24 @@ fn stands_before(front: Front<'_>) -> bool {
 /// Puts `window` directly behind the one a person is working in, without making it active: true once it stands there.
 /// The order is left as it is where that is a window of our own, the desktop, or one always on top.
 pub(super) fn stand_behind_front(window: HWND) -> bool {
-    // SAFETY: a question without a parameter.
-    stand_behind(window, unsafe { GetForegroundWindow() })
+    stand_behind(window, native::foreground())
 }
 
 fn stand_behind(window: HWND, front: HWND) -> bool {
-    let (mut process, mut class) = (0, [0u16; 64]);
-    // SAFETY: questions about a window, into values of this frame; then the order of our own.
-    unsafe {
-        if front.is_invalid() || front == window {
-            return false;
-        }
-        GetWindowThreadProcessId(front, Some(&mut process));
-        GetClassNameW(front, &mut class);
-        let topmost = GetWindowLongPtrW(front, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
-        stands_before(Front {
-            ours: process == 0 || process == std::process::id(),
-            visible: IsWindowVisible(front).as_bool(),
-            minimised: IsIconic(front).as_bool(),
-            topmost,
-            class: &from_wide(&class),
-        }) && SetWindowPos(
-            window,
-            Some(front),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,
-        )
-        .is_ok()
+    if front.is_invalid() || front == window {
+        return false;
     }
+    let mut class = [0u16; 64];
+    let (_, process) = native::thread_process(front);
+    native::class_name(front, &mut class);
+    let topmost = native::extended_style(front) as u32 & WS_EX_TOPMOST.0 != 0;
+    stands_before(Front {
+        ours: process == 0 || process == std::process::id(),
+        visible: native::visible(front),
+        minimised: native::minimised(front),
+        topmost,
+        class: &from_wide(&class),
+    }) && order_after(window, front)
 }
 
 #[cfg(test)]

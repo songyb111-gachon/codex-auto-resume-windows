@@ -1,7 +1,7 @@
-"""Review of the quiet bridge commands (seat review6b, outputs/plans/v0627-rust/REVIEW-bridge.md): inputs and paths
-the S5.1a diffs do not feed, each run through the reference tag's `controlcli` and through car-control (`car-harness`,
+"""Review of the quiet bridge commands: inputs and paths
+the quiet command diffs do not feed, each run through the reference tag's `controlcli` and through car-control (`car-harness`,
 `bridge.run`) on the same scratch installation and world, as diffs_bridge.BridgeBase runs them. Every test here FAILS
-on car-v0627-review6b (3c4434ca3); each names the finding it reproduces.
+at 3c4434ca3.
 
 Run by run.py with diffs.py (`-k diffs_review_bridge`); never by the lanes' discovery.
 """
@@ -49,10 +49,10 @@ class ArgumentTextDiff(BridgeBase):
 
 
 class ReplaceDiff(BridgeBase):
-    """R-S2: car-control's own writes replace with std::fs::rename (seen.rs:91, oncewords.rs:132, aside.rs:123), which
+    """car-control's own writes replace with std::fs::rename (seen.rs:91, oncewords.rs:132, aside.rs:123), which
     on Windows asks MoveFileExW to replace and falls back to a POSIX-semantics rename; the reference's os.replace is
     MoveFileExW alone, and its os.rename never replaces. A name held by a junction (or a file a reader holds open with
-    share-delete, REVIEW-int5 S2) is replaced by Rust and refused by the reference."""
+    share-delete) is replaced by Rust and refused by the reference."""
 
     def test_failure_seen_over_a_dangling_junction(self):
         stream = lines(request("failure-seen", ident=1), request("status", ident=2))
@@ -67,16 +67,16 @@ class ReplaceDiff(BridgeBase):
         self.same("empty", lines(request("defaults", ident=1)), tune=tune, label="defaults beside a dangling junction")
 
     def test_settings_saved_over_a_dangling_junction(self):
-        # Inherited, not car-control's: car-policy's settings save (REVIEW-int5 S2; fixed on car-v0627-fix4, not in
-        # this branch). Here so the integration sees the bridge answer move with it.
+        # Inherited, not car-control's: car-policy's settings save.
+        # Here so the integration sees the bridge answer move with it.
         stream = lines(request("update", {"notifications": False}, ident=1), request("defaults", ident=2))
         self.same("golden", stream, tune=lambda workspace: dangling_junction(workspace, "config/settings.json"),
                   label="update and defaults over a settings junction", judge_lines=(1, 2))
 
 
 class FloatTextDiff(BridgeBase):
-    """Inherited (REVIEW-int5 S1, fixed on car-v0627-fix5, not in this branch): a heartbeat time that is one of the 46
-    powers of two the JSON writer rounds the wrong way reaches `status` byte for byte. The S5.1a diffs never feed one."""
+    """A heartbeat time that is one of the 46
+    powers of two the JSON writer rounds the wrong way reaches `status` byte for byte. The quiet command diffs never feed one."""
 
     def test_a_heartbeat_time_that_is_a_power_of_two(self):
         def tune(workspace: Path):
@@ -88,7 +88,7 @@ class FloatTextDiff(BridgeBase):
                 connection.close()
 
         self.same("golden", lines(request("status", ident=1)), tune=tune, world={"watcher_running": True},
-                  label="status with a heartbeat of powers of two")
+                  label="status with a heartbeat of powers of two", judge_ticking=True)
 
 
 if __name__ == "__main__":

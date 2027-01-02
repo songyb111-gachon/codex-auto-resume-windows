@@ -1,4 +1,4 @@
-//! `engine/resetmessage.py` (seat S7.2d): a message of a person's own, sent to the conversation they picked when the
+//! `engine/resetmessage.py`: a message of a person's own, sent to the conversation they picked when the
 //! window they picked resets (v0.6.14) - reset_message, at P8, P2 and P3.
 //!
 //! * P8, the errand: the usage windows counted and the rules adopted ([`super::resetwatch`]).
@@ -13,15 +13,19 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
-use car_machine::json::Value;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_machine::json::{Str, Value};
+use car_machine::pyval;
+use car_policy::plug::{
+    Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
+};
 
 use super::credits::Opener;
 use super::resetwatch::{self, Failed, Family, Resets, Row, TOL, Watch, num};
 use super::usage::{Bound, cell, is_time, is_word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::credits;
 use crate::codex::session::Channel;
+use crate::runtime::AsText;
 
 pub const CAPABILITY: &str = crate::control::resets::MESSAGE;
 pub const LONG: &str = crate::control::resets::LONG;
@@ -35,14 +39,6 @@ pub const HOLD_FOR: f64 = 1800.0;
 pub const USAGE: &str = "usage";
 pub const PAUSE: &str = "usage_pause";
 
-fn field<'a>(row: &'a Row, name: &str) -> &'a Value {
-    cell(row, name)
-}
-
-fn eq(one: &Value, other: &Value) -> bool {
-    car_machine::pyval::eq(one, other)
-}
-
 /// `isinstance(value, (int, float))` (a bool among them).
 fn numeric(value: &Value) -> bool {
     matches!(value, Value::Int(_) | Value::Float(_) | Value::Bool(_))
@@ -51,17 +47,17 @@ fn numeric(value: &Value) -> bool {
 /// `carried_by_stop(rule, stops)`: whether a message due is the forced stop's turn to carry - usage_pause stopped its
 /// conversation and that stop's continuation after the reset still waits there, made before the message fell due.
 pub fn carried_by_stop(rule: &Row, stops: &[Row]) -> Result<bool, Raised> {
-    let due = field(rule, "due_at");
+    let due = cell(rule, "due_at");
     if !is_time(due) {
         return Ok(false);
     }
     for stop in stops {
-        let created = field(stop, "created_at");
-        if is_word(field(stop, "capability"), PAUSE)
-            && is_word(field(stop, "kind"), "after_reset")
-            && eq(field(stop, "thread_id"), field(rule, "thread_id"))
-            && matches!(field(stop, "finished_at"), Value::Null)
-            && is_word(field(stop, "record_state"), "waiting")
+        let created = cell(stop, "created_at");
+        if is_word(cell(stop, "capability"), PAUSE)
+            && is_word(cell(stop, "kind"), "after_reset")
+            && pyval::eq(cell(stop, "thread_id"), cell(rule, "thread_id"))
+            && matches!(cell(stop, "finished_at"), Value::Null)
+            && is_word(cell(stop, "record_state"), "waiting")
             && numeric(created)
             && num(due)? >= num(created)?
         {
@@ -71,10 +67,9 @@ pub fn carried_by_stop(rule: &Row, stops: &[Row]) -> Result<bool, Raised> {
     Ok(false)
 }
 
-/// `handed(rule)`: what core is handed of one message, or None (the body S7.2a's skeleton held in `seam_p7` until
-/// Integration 10; the keys are engine/continued's). The rule is subscripted as the reference's is: `record_id`,
-/// `thread_id` and `record_state` always, `sent_at` for one in flight, `state` (and `words` after it) for one waiting -
-/// KeyError where one read is missing (matched since seat proxy4a2: it read a missing key as None).
+/// `handed(rule)`: what core is handed of one message, or None (the keys are engine/continued's). The rule is
+/// subscripted as the reference's is: `record_id`, `thread_id` and `record_state` always, `sent_at` for one in flight,
+/// `state` (and `words` after it) for one waiting - KeyError where one read is missing.
 pub fn handed(rule: &Row) -> Result<Option<Value>, &'static str> {
     use super::continued::{in_flight, is, marker, or_null, truthy, waiting, word};
     let field = |name: &str| rule.get(name);
@@ -112,18 +107,17 @@ pub fn handed(rule: &Row) -> Result<Option<Value>, &'static str> {
 pub fn same_reset(rule: &Row, row: Option<&Row>, record: &Value, now: f64) -> Result<bool, Raised> {
     let reset_at = super::usage::get_of(record, "reset_at")?;
     let Some(row) = row else { return Ok(false) };
-    if !is_word(field(rule, "state"), "counting")
-        || matches!(field(rule, "base"), Value::Null)
+    if !is_word(cell(rule, "state"), "counting")
+        || matches!(cell(rule, "base"), Value::Null)
         || !is_word(super::usage::field(record, "category"), "usage_limit")
         || !numeric(reset_at)
-        || matches!(field(row, "open_reset_at"), Value::Null)
+        || matches!(cell(row, "open_reset_at"), Value::Null)
     {
         return Ok(false);
     }
-    let opened = num(field(row, "open_reset_at"))?;
+    let opened = num(cell(row, "open_reset_at"))?;
     Ok(
-        num(field(row, "resets"))? + 1.0
-            >= num(field(rule, "base"))? + num(field(rule, "ordinal"))?
+        num(cell(row, "resets"))? + 1.0 >= num(cell(rule, "base"))? + num(cell(rule, "ordinal"))?
             && (num(reset_at)? - opened).abs() <= TOL as f64
             && now < opened + HOLD_FOR,
     )
@@ -133,12 +127,12 @@ fn failed(error: Failed) -> Raised {
     error.raised()
 }
 
-/// What the code keeps: its turn of the waiting messages.
+/// What the code keeps.
 pub struct Inner {
     pub paths: Paths,
+    turns: Arc<dyn super::usage::CodexReads>,
     bound: Option<Bound>,
     open: Opener,
-    pub turn: usize,
 }
 
 /// `ResetMessage(paths, session=None)`.
@@ -161,10 +155,10 @@ impl ResetMessage {
     pub fn new(paths: Paths, open: Opener) -> ResetMessage {
         ResetMessage {
             inner: Arc::new(Mutex::new(Inner {
+                turns: super::usage::World::installed().for_watcher(&paths).codex,
                 paths,
                 bound: None,
                 open,
-                turn: 0,
             })),
         }
     }
@@ -270,17 +264,17 @@ impl Inner {
         view: &dyn View,
         now: f64,
     ) -> Result<Option<(&'static str, &'static str)>, Raised> {
-        let thread = car_machine::pytext::py_str(field(rule, "thread_id"));
-        let on = view.thread_enabled(&thread).unwrap_or(true);
+        let thread = car_machine::pytext::py_str(cell(rule, "thread_id"));
+        let on = view.read_thread_enabled(&thread).unwrap_or(true);
         if !on {
             return Ok(Some(("cancelled", "conversation_off")));
         }
-        let created = num(field(rule, "created_at"))?;
-        let due = field(rule, "due_at");
+        let created = num(cell(rule, "created_at"))?;
+        let due = cell(rule, "due_at");
         let waited = if now - created >= KEEP_FOR || matches!(due, Value::Null) {
             false
         } else {
-            let since = field(rule, "waiting_since");
+            let since = cell(rule, "waiting_since");
             let since = if car_machine::pyval::truthy(since) {
                 since.clone()
             } else {
@@ -298,7 +292,7 @@ impl Inner {
         if (now - created >= KEEP_FOR || waited) && !self.held_by_stop(rule, now)? {
             return Ok(Some(("done", "expired")));
         }
-        if let Value::Str(words) = field(rule, "words")
+        if let Value::Str(words) = cell(rule, "words")
             && words.len() > SHORT_LIMIT
             && !self.armed(LONG)
         {
@@ -307,88 +301,118 @@ impl Inner {
         Ok(None)
     }
 
+    /// The forced stops of the message's conversation made in this home; None where they cannot be read now.
+    fn home_stops(&self, rule: &Row, pending: &Value) -> Option<Vec<Row>> {
+        let home = crate::codex::home::codex_home(&self.paths).ok()?;
+        self.bound
+            .as_ref()?
+            .call(|scoped| {
+                let rows =
+                    scoped.continuations_of(&PAUSE.into(), cell(rule, "thread_id"), pending)?;
+                scoped.state.local_answers(&home, rows)
+            })
+            .ok()
+    }
+
+    /// Those of `stops` whose turn is still the conversation's last, which alone can take the message's place - with
+    /// `ending` also those that end by themselves, because a newer turn came or the conversation is gone. A stop whose
+    /// turn was replaced by another of its number is never among them: nothing ends it.
+    fn still_last(&self, rule: &Row, stops: Vec<Row>, ending: bool) -> Option<Vec<Row>> {
+        if stops.is_empty() {
+            return Some(stops);
+        }
+        let bound = self.bound.as_ref()?;
+        let thread = cell(rule, "thread_id");
+        let home = crate::codex::home::codex_home(&self.paths).ok()?;
+        let Some(latest) = self.turns.latest(&home, thread.as_text()?).ok()? else {
+            return Some(if ending { stops } else { Vec::new() });
+        };
+        let id = latest.turn_id.as_text()?;
+        let mut matched = Vec::new();
+        for stop in stops {
+            let last = pyval::eq(cell(&stop, "ordinal"), &latest.ordinal);
+            if (!last && ending)
+                || (last
+                    && bound
+                        .call(|scoped| scoped.state.answers_turn(&stop, &home, id))
+                        .ok()?)
+            {
+                matched.push(stop);
+            }
+        }
+        Some(matched)
+    }
+
     /// `_stop_carries(rule)`: whether a message due waits for the forced stop's turn after the reset to carry it,
     /// usage_pause on; held that look where usage_pause's continuations cannot be read.
     fn stop_carries(&self, rule: &Row) -> bool {
-        if !is_word(field(rule, "state"), "ready")
-            || !is_word(field(rule, "record_state"), "waiting")
-            || !car_machine::pyval::truthy(field(rule, "words"))
+        if !is_word(cell(rule, "state"), "ready")
+            || !is_word(cell(rule, "record_state"), "waiting")
+            || !car_machine::pyval::truthy(cell(rule, "words"))
         {
             return false;
         }
         if !self.armed(PAUSE) {
             return false;
         }
-        let Some(bound) = &self.bound else {
-            return true;
-        };
-        match bound.call(|scoped| {
-            scoped.continuations_of(
-                &Value::from(PAUSE),
-                field(rule, "thread_id"),
-                &Value::Bool(true),
-            )
-        }) {
-            Ok(stops) => carried_by_stop(rule, &stops).unwrap_or(true),
-            Err(_) => true,
-        }
+        self.home_stops(rule, &Value::Bool(true))
+            .and_then(|stops| self.still_last(rule, stops, false))
+            .is_none_or(|stops| carried_by_stop(rule, &stops).unwrap_or(true))
     }
 
     /// `_held_by_stop(rule, now)`: whether a message that would expire is held by the forced stop instead.
     fn held_by_stop(&self, rule: &Row, now: f64) -> Result<bool, Raised> {
-        let state = field(rule, "state");
+        let state = cell(rule, "state");
         if !(is_word(state, "ready") || is_word(state, "counting"))
-            || !is_word(field(rule, "record_state"), "waiting")
-            || !car_machine::pyval::truthy(field(rule, "words"))
+            || !is_word(cell(rule, "record_state"), "waiting")
+            || !car_machine::pyval::truthy(cell(rule, "words"))
         {
             return Ok(false);
         }
         if self.stop_carries(rule) {
             return Ok(true);
         }
-        let due = field(rule, "due_at");
+        let due = cell(rule, "due_at");
         let due = if is_time(due) {
             Some(due.clone())
         } else {
             None
         };
-        let Some(bound) = &self.bound else {
+        let armed = self.armed(PAUSE);
+        let Some(stops) = self.home_stops(rule, &Value::Null) else {
             return Ok(false);
-        };
-        let armed = bound.armed(PAUSE);
-        let stops = match bound.call(|scoped| {
-            scoped.continuations_of(&Value::from(PAUSE), field(rule, "thread_id"), &Value::Null)
-        }) {
-            Ok(stops) => stops,
-            Err(_) => return Ok(false),
         };
         let stops: Vec<Row> = stops
             .into_iter()
             .filter(|stop| {
-                is_word(field(stop, "kind"), "after_reset") && numeric(field(stop, "created_at"))
+                is_word(cell(stop, "kind"), "after_reset") && numeric(cell(stop, "created_at"))
             })
             .collect();
+        let waiting = stops.iter().filter(|stop| {
+            matches!(cell(stop, "finished_at"), Value::Null)
+                && is_word(cell(stop, "record_state"), "waiting")
+        });
         if armed
-            && stops.iter().any(|stop| {
-                matches!(field(stop, "finished_at"), Value::Null)
-                    && is_word(field(stop, "record_state"), "waiting")
-            })
+            && self
+                .still_last(rule, waiting.cloned().collect(), true)
+                .is_none_or(|stops| !stops.is_empty())
         {
             return Ok(true);
         }
+        // One that ended gives the message its day from then, whatever turn came since.
         let since = match &due {
             Some(due) => num(due)?,
-            None => num(field(rule, "created_at"))?,
+            None => num(cell(rule, "created_at"))?,
         };
         for stop in &stops {
-            let finished = field(stop, "finished_at");
+            let finished = cell(stop, "finished_at");
             if !numeric(finished) {
                 continue;
             }
             let finished = num(finished)?;
             if finished >= since
                 && due.as_ref().map_or(Ok(true), |due| {
-                    Ok::<bool, Raised>(num(field(stop, "created_at"))? <= num(due)?)
+                    Ok::<bool, Raised>(num(cell(stop, "created_at"))? <= num(due)?)
                 })?
                 && now - finished < DUE_FOR
             {
@@ -408,9 +432,9 @@ impl Inner {
         }
     }
 
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&self, view: &dyn View) -> Reply<RecordCandidates> {
         let Some(handle) = self.resets() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let rows = self.watch(&handle).by_time()?;
         let now = handle.now();
@@ -421,14 +445,14 @@ impl Inner {
             .map_err(failed)?
         {
             let mut rule = rule;
-            if is_word(field(&rule, "record_state"), "in_flight") {
-                if !matches!(field(&rule, "words"), Value::Null)
-                    && !matches!(field(&rule, "launching_at"), Value::Null)
+            if is_word(cell(&rule, "record_state"), "in_flight") {
+                if !matches!(cell(&rule, "words"), Value::Null)
+                    && !matches!(cell(&rule, "launching_at"), Value::Null)
                 {
-                    let launching = field(&rule, "launching_at").clone();
+                    let launching = cell(&rule, "launching_at").clone();
                     handle
                         .change_rule(
-                            field(&rule, "rule_id"),
+                            cell(&rule, "rule_id"),
                             &Value::from("ready"),
                             &[("sent_at", launching.clone())],
                         )
@@ -442,7 +466,7 @@ impl Inner {
             }
             if let Some((state, reason)) = self.ended(&rule, view, now)? {
                 handle
-                    .end_rule(field(&rule, "rule_id"), state, reason)
+                    .end_rule(cell(&rule, "rule_id"), state, reason)
                     .map_err(failed)?;
                 if reason == "expired" {
                     self.count("expired");
@@ -450,13 +474,17 @@ impl Inner {
                 continue;
             }
             let family: Family = (
-                field(&rule, "bucket").clone(),
-                field(&rule, "minutes").clone(),
+                cell(&rule, "bucket").clone(),
+                cell(&rule, "minutes").clone(),
             );
-            if resetwatch::due(&rule, resetwatch::find(&rows, &family))? {
+            let row = resetwatch::find(&rows, &family);
+            if resetwatch::early(row, now) {
+                continue;
+            }
+            if resetwatch::due(&rule, row)? {
                 handle
                     .change_rule(
-                        field(&rule, "rule_id"),
+                        cell(&rule, "rule_id"),
                         &Value::from("counting"),
                         &[
                             ("state", Value::from("ready")),
@@ -480,71 +508,71 @@ impl Inner {
                 waiting.push(record);
             }
         }
-        if !waiting.is_empty() {
-            let start = (self.turn * car_policy::plug::hands::RECORDS_LIMIT) % waiting.len();
-            waiting.rotate_left(start);
-            self.turn += 1;
-        }
         found.extend(waiting);
         if found.is_empty() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Value(Value::Array(found)))
+        Ok(Answer::Is(RecordCandidates::new(found)))
     }
 
-    fn watched_due(&self, view: &dyn View) -> Spoke {
+    fn watched_due(&self, view: &dyn View) -> Result<Vec<Str>, Raised> {
         let Some(handle) = self.resets() else {
-            return Ok(Said::Value(Value::Array(Vec::new())));
+            return Ok(Vec::new());
         };
-        let now = Value::from(handle.now());
+        let now = handle.now();
+        let rules = handle
+            .reset_rules(Some(CAPABILITY), &Value::Bool(true))
+            .map_err(failed)?;
         let mut rows: Vec<(Family, Row)> = Vec::new();
         for (family, row) in handle.windows().map_err(failed)? {
-            rows.push((family, resetwatch::by_time(&row, &now)?.0));
+            rows.push((family, resetwatch::by_time(&row, &now.into())?.0));
         }
         let mut found = Vec::new();
-        for rule in handle
-            .reset_rules(Some(CAPABILITY), &Value::Bool(true))
-            .map_err(failed)?
-        {
-            if is_word(field(&rule, "record_state"), "in_flight")
-                || matches!(field(&rule, "words"), Value::Null)
+        for rule in rules {
+            if is_word(cell(&rule, "record_state"), "in_flight")
+                || matches!(cell(&rule, "words"), Value::Null)
             {
                 continue;
             }
-            let thread = car_machine::pytext::py_str(field(&rule, "thread_id"));
-            if !view.thread_enabled(&thread).unwrap_or(true) {
+            let thread = car_machine::pytext::py_str(cell(&rule, "thread_id"));
+            if !view.read_thread_enabled(&thread).unwrap_or(true) {
                 continue;
             }
             let family: Family = (
-                field(&rule, "bucket").clone(),
-                field(&rule, "minutes").clone(),
+                cell(&rule, "bucket").clone(),
+                cell(&rule, "minutes").clone(),
             );
-            if is_word(field(&rule, "state"), "ready")
-                || resetwatch::due(&rule, resetwatch::find(&rows, &family))?
+            let row = resetwatch::find(&rows, &family);
+            if resetwatch::early(row, now) {
+                continue;
+            }
+            if is_word(cell(&rule, "state"), "ready")
+                || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, now))
             {
-                let id = field(&rule, "rule_id");
+                let id = cell(&rule, "rule_id");
                 let Value::Int(id) = id else {
                     return Err(Raised::new("TypeError"));
                 };
-                found.push(Value::from(format!("rule:{id}")));
+                found.push(format!("rule:{id}").into());
             }
         }
-        Ok(Said::Value(Value::Array(found)))
+        Ok(found)
     }
 
-    fn gate(&self, name: &Value, record: &Value) -> Spoke {
+    fn gate(&self, q: GateQuestion<'_>) -> Reply<GateDecision> {
         let Some(handle) = self.resets() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        if !is_word(name, USAGE) || !matches!(record, Value::Object(_)) {
-            return Ok(Said::Defer);
+        if q.name != USAGE {
+            return Ok(Answer::Defer);
         }
+        let record = q.record.as_value();
         let thread = super::usage::field(record, "thread_id");
         let read = (|| -> Result<(Vec<Row>, resetwatch::Rows, f64), Failed> {
             let rules: Vec<Row> = handle
                 .reset_rules(Some(CAPABILITY), &Value::Bool(true))?
                 .into_iter()
-                .filter(|rule| eq(field(rule, "thread_id"), thread))
+                .filter(|rule| pyval::eq(cell(rule, "thread_id"), thread))
                 .collect();
             let rows = if rules.is_empty() {
                 Vec::new()
@@ -554,27 +582,24 @@ impl Inner {
             Ok((rules, rows, handle.now()))
         })();
         let Ok((rules, rows, now)) = read else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         for rule in &rules {
-            if is_word(field(rule, "state"), "ready")
-                || is_word(field(rule, "record_state"), "in_flight")
+            if is_word(cell(rule, "state"), "ready")
+                || is_word(cell(rule, "record_state"), "in_flight")
             {
-                let due = field(rule, "due_at");
+                let due = cell(rule, "due_at");
                 if !matches!(due, Value::Null) && (0.0..HOLD_FOR).contains(&(now - num(due)?)) {
-                    return Ok(Said::Word(Alternative::Hold));
+                    return Ok(Answer::Is(GateDecision::Hold));
                 }
                 continue;
             }
-            let family: Family = (
-                field(rule, "bucket").clone(),
-                field(rule, "minutes").clone(),
-            );
+            let family: Family = (cell(rule, "bucket").clone(), cell(rule, "minutes").clone());
             if same_reset(rule, resetwatch::find(&rows, &family), record, now)? {
-                return Ok(Said::Word(Alternative::Hold));
+                return Ok(Answer::Is(GateDecision::Hold));
             }
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 
@@ -585,36 +610,36 @@ impl Code for ResetMessage {
     }
 
     /// P8: an errand while a rule of this capability waits.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         {
             let inner = self.lock();
             let Some(handle) = inner.resets() else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             match handle.reset_rules(Some(CAPABILITY), &Value::Bool(true)) {
                 Ok(found) if !found.is_empty() => {}
-                _ => return Ok(Said::Defer),
+                _ => return Ok(Answer::Defer),
             }
         }
-        Ok(Said::Errand(Box::new(MessageErrand {
+        Ok(Answer::Is(Box::new(MessageErrand {
             inner: self.inner.clone(),
         })))
     }
 
     /// P2: the windows closed by time first, then every message due, with its words, and every one in flight.
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
         self.lock().records(view)
     }
 
     /// While watched: the id of each message whose reset has come by the windows as last stored, or that is due.
-    fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
+    fn watched_due(&mut self, view: &dyn View) -> Option<Result<Vec<Str>, Raised>> {
         Some(self.lock().watched_due(view))
     }
 
     /// P3 `usage`: HOLD a core record of a conversation one of these messages is due or in flight in, or one that
     /// counts for the very reset that record waits for.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        self.lock().gate(name, record)
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        self.lock().gate(q)
     }
 }
 

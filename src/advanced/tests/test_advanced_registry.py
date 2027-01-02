@@ -14,6 +14,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -277,7 +278,10 @@ class ShippedTests(unittest.TestCase):
         from codex_auto_resume_advanced.codex import protocol
         credit = registry.REGISTRY.get("reset_credit")
         self.assertEqual(credit.departs_from, ("A12", "B3", "B4", "B10", "C4", "C9"))
-        self.assertEqual((credit.compat, credit.revision, credit.kind), ("usage_probe", 2, CapabilityKind.ROUTE))
+        # The published definition. What ships now asks again with the second revision (car-adv-policy's BETA_REVISIONS).
+        self.assertEqual((credit.compat, credit.revision, credit.kind), ("usage_probe", 1, CapabilityKind.ROUTE))
+        shipped = (ac.ROOT / "src/advanced/rust/crates/car-adv-policy/src/registry.rs").read_text(encoding="utf-8")
+        self.assertIn('pub const BETA_REVISIONS: &[(&str, i64)] = &[("reset_credit", 2)];', shipped)
         # v0.6.20: MR only decides asking first, so it narrows and never trips (test_advanced_narrowing_parts).
         self.assertEqual((credit.measurements, credit.narrowed_by), ((Measurement.MU, Measurement.MN), (Measurement.MR,)))
         self.assertEqual(credit.points, frozenset({Point.TICK, Point.SCHEDULE}))
@@ -960,16 +964,33 @@ BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worke
                   "page.analytics.lifetime_checked",
                   "page.anchor.last.fixed", "page.anchor.last.unfixed", "page.anchor.last.failed",
                   "page.anchor.last.timed_out", "page.anchor.last.started", "page.anchor.last.tokens",
-                  "page.powertasks.last.not_met", "page.anchor_limits"}
+                  "page.powertasks.last.not_met", "page.anchor_limits",
+                  # A conversation in the VS Code Agents window, and where longer messages are turned on: later than the
+                  # published list of keys.
+                  "page.row.kind.agent_host", "page.row.agent_host_held", "page.row.agent_host_wait",
+                  "page.row.vscode_required", "page.resets.longer",
+                  # The usage analysis can go by name.
+                  "page.analytics.order", "page.analytics.by_name"}
 
 # The warning key a maintainer-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
 # only expired compatibility data keeps (the maintainer's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the
 # set the first test below compares, not the page's words (a warning is not one of them).
 BETA_WARNING_KEYS = {"warning.measurement_failed.expired"}
 
+# The Cloud continuation's name and its five fields. The capability is the Rust edition's own and waits there
+# (car-adv-policy's cloud.rs), so this registry has no definition of it (tests/tag_amendments.json, "beta-features").
+CLOUD_NAME = statement.name_key("cloud_continue")
+CLOUD_KEYS = {CLOUD_NAME} | {statement.key("cloud_continue", field) for field in statement.FIELDS}
+
 
 class ShippedCatalogTests(unittest.TestCase):
     """The words this edition ships now: held to core's catalog rules by core's reader."""
+
+    def setUp(self):
+        shipped = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+        ours = patch.multiple(statement, DIRECTORY=shipped, CATALOGS=statement.Catalogs(shipped))
+        ours.start()
+        self.addCleanup(ours.stop)
 
     def tables(self) -> dict:
         return {locale: l10n.read_catalog(statement.DIRECTORY / ("%s.json" % locale))
@@ -989,7 +1010,7 @@ class ShippedCatalogTests(unittest.TestCase):
                          | set(statement.PAGE_KEYS) | BETA_PAGE_KEYS
                          | set(statement.CONTINUATION_KEYS)
                          | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}
-                         | shipped_statements)
+                         | shipped_statements | CLOUD_KEYS)
         self.assertEqual(len(statement.WARNING_KEYS), 2 + len(ArmingWarning))
         for locale, table in tables.items():
             with self.subTest(locale):
@@ -1006,7 +1027,7 @@ class ShippedCatalogTests(unittest.TestCase):
         english = statement.CATALOGS.words("en")
         wanted = (set(statement.PAGE_KEYS) | BETA_PAGE_KEYS | {"state.off", "state.shadow", "state.armed"}
                   | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}
-                  | set(statement.CONTINUATION_KEYS))
+                  | set(statement.CONTINUATION_KEYS) | {CLOUD_NAME})
         self.assertEqual(set(english), wanted)
         for locale in l10n.LOCALES:
             with self.subTest(locale):

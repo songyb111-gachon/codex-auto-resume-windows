@@ -7,6 +7,7 @@ the keys are remembered newest last, a key still being sent kept newest, and onl
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from pathlib import Path
 import sys
 import unittest
@@ -60,7 +61,7 @@ class ShownOnceHoweverLong(unittest.TestCase):
 
     def test_the_bound_is_the_number_the_docstring_says(self):
         self.assertEqual(plugnotices.SHOWN_KEYS, 64)
-        source = (ROOT / "src" / "codex_auto_resume" / "runtime" / "plugnotices.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "runtime" / "plugnotices.py").read_text(encoding="utf-8")
         self.assertNotIn("at most 64", source)
         self.assertIn("SHOWN_KEYS = 64", source)
 

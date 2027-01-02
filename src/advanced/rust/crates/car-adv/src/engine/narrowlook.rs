@@ -1,16 +1,15 @@
-//! The look-family's narrowed routes on an unsettled Codex (v0.6.27 beta.2, seat nt-a; NARROW-TRY-DESIGN 2.4 SP and 2.5
-//! KG): what keep_going and subagent_parent read, beside their own state, to take their wider route where the measurement
-//! that narrows it (MK, MS) has no verdict for the Codex in force - or only a FAIL made on another Codex (Q-B).
+//! The look-family's narrowed routes on an unsettled Codex (v0.6.27 beta.2): what keep_going and subagent_parent read,
+//! beside their own state, to take their wider route where the measurement that narrows it (MK, MS) has no verdict for
+//! the Codex in force - or only a FAIL made on another Codex.
 //!
 //! No reference: v0.6.26 narrows both until the measurement passes on the engine in force (`engine/keepgoing.py`'s
 //! `allowed`, `engine/subagent.py`'s `tick`). A code made without a [`Narrowing`] (`make`, `make_with`: every world but
 //! the product's - the tag's, the proxy's, the reference diffs' plain ones) reads nothing more and answers exactly that.
 //!
-//! The maintainer's rules (DECISIONS.md "The seven narrowed capabilities", 2026-12-02, Q-A and Q-B), as seat nu2's
-//! `engine::localproof` holds them: a PASS on the engine in force is v0.6.26's wide route (the caller's own
-//! `Scoped::passed`, asked first, so nothing here is read); a FAIL on the engine in force narrows as v0.6.26 does; only
-//! an unsettled engine reaches the route's own check. Read OUTSIDE the capability's `Scoped` (before the look takes its
-//! state, the outcomes kept after it lets go), as `goaltries.json` is kept (REVIEW-gf GFR-N1).
+//! The rules (2026-12-02), as `engine::localproof` holds them: a PASS on the engine in force is v0.6.26's
+//! wide route (the caller's own `Scoped::passed`, asked first, so nothing here is read); a FAIL on the engine in force
+//! narrows as v0.6.26 does; only an unsettled engine reaches the route's own check. Read OUTSIDE the capability's
+//! `Scoped` (before the look takes its state, the outcomes kept after it lets go), as `goaltries.json` is kept.
 
 use std::sync::Arc;
 

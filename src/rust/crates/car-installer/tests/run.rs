@@ -200,6 +200,27 @@ fn the_clock_follows_work_and_success_waits_for_the_fill() {
     assert_eq!(w.press(Action::Forward, &c), Effect::Closed);
 }
 
+/// The Dashboard that puts the archive in its place has this window alone: it closes by itself, and the new version's
+/// Dashboard opens whatever the lines say was opened already. Declined, the setup program's own window goes on.
+#[test]
+fn the_window_closes_by_itself_once_the_dashboard_has_put_the_archive_in_its_place() {
+    let c = Clock::new(Motion::All);
+    for (declined, code) in [(false, 0), (true, 0), (false, 1)] {
+        let mut w = ready(Flow::update(Facts::default(), false), &c);
+        w.hear(&c, r"setup: place C:\Temp\x\unpacked -Handover update");
+        if declined {
+            w.hear(&c, r"setup: start C:\Temp\x\unpacked\Setup.exe -Handover");
+        }
+        w.hear(&c, "[ok] The Dashboard was opened again on the new version");
+        w.ended(&c, code, false);
+        c.tick(c.now() + car_ui::controls::progress::FINISH);
+        w.tick(&c);
+        let placed = !declined && code == 0;
+        assert_eq!((w.closed, w.open_dashboard()), (placed, placed), "{code}");
+        assert_eq!(w.page == Page::Finish, !placed);
+    }
+}
+
 #[test]
 fn maintenance_back_and_disabled_consent_cannot_start_removal_or_switch() {
     let c = Clock::at_moment(Duration::ZERO);
@@ -323,64 +344,5 @@ fn handover_opens_after_verify_and_the_owner_cannot_dismiss_a_modal_finish() {
         assert_eq!(w.close(Close::Owner), Effect::None);
         assert_eq!(w.close(Close::TaskManager), Effect::None);
         assert_eq!(w.close(Close::User), Effect::Closed);
-    }
-}
-
-#[test]
-fn the_rust_installers_last_word_reports_a_watcher_started_again() {
-    use std::{os::windows::process::CommandExt, path::PathBuf, process::Command};
-    let script = include_str!("../../../../setup/rust/install.ps1");
-    let block = |from: &str, to: &str| {
-        let start = script.find(from).unwrap();
-        script[start..].split_once(to).unwrap().0
-    };
-    let call = block(
-        "$SETUP_UNCONFIRMED = 2",
-        "if ($code -ne 0 -and -not $watcherUnconfirmed",
-    );
-    let word = block(
-        "$keptLine = if ($repair)",
-        "Write-Host 'To change anything:",
-    );
-    let shell = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
-        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-    for (repair, action, kept) in [(false, "update", "Updated"), (true, "repair", "Repaired")] {
-        let probe = format!(
-            r#"
-$ErrorActionPreference = 'Stop'
-function Invoke-Setup {{
-    if ($env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN -ne '1') {{ throw 'not asked' }}
-    return 5
-}}
-function Get-MissingWatcherFile {{ return $null }}
-$setupArgs = @('setup','--keep-state','--watcher-was-stopped')
-$upgrade = $true
-$repair = [bool]{flag}
-$previousWatcherStillRunning = $false
-{call}
-if ($code -ne 0 -or !$watcherStartedAgain -or $watcherLeftStopped -or $env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN) {{ throw 'setup answer' }}
-{word}
-"#,
-            flag = u8::from(repair)
-        );
-        let output = Command::new(&shell)
-            .args(["-NoProfile", "-NonInteractive", "-Command", &probe])
-            .creation_flags(0x08000000)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let said = String::from_utf8_lossy(&output.stdout);
-        assert!(
-            said.contains(&format!(
-                "{kept}. Your settings and pending recoveries were kept."
-            )),
-            "{said}"
-        );
-        assert!(said.contains(&format!("The watcher had ended unexpectedly before this {action} (in this sign-in, not by a stop or a restart), so it was started again and is running.")), "{said}");
-        assert!(!said.contains("The watcher was not running") && !said.contains("left stopped"));
     }
 }

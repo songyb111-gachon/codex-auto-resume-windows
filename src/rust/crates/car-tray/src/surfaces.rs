@@ -44,6 +44,7 @@ pub trait Popup {
     fn openings(&self) -> u64;
 }
 pub trait Cards {
+    fn disabled(&mut self) {}
     fn away(&mut self) {}
     fn snapshot(&mut self, _: &Value) {}
     fn settle(&mut self) {}
@@ -374,7 +375,10 @@ impl Host {
         }
     }
     fn menu_results(&mut self) {
-        let mut failed = false;
+        let mut failed = self
+            .actions
+            .missed_card
+            .swap(false, std::sync::atomic::Ordering::AcqRel);
         self.menu_replies.retain(|rx| match rx.try_recv() {
             Err(std::sync::mpsc::TryRecvError::Empty) => true,
             result => {
@@ -425,7 +429,8 @@ impl Host {
         let messages = icon.tray.take();
         for message in messages {
             let Some(icon) = &mut self.icon else { break };
-            let input = icon.message(message, self.views.attention());
+            let attention = self.views.attention();
+            let input = icon.message(message, attention);
             if matches!(message, Message::Session(_))
                 && icon.away()
                 && let Some(cards) = &mut self.cards
@@ -436,8 +441,16 @@ impl Host {
                 self.motion()
             }
             if let Some(input) = input {
-                self.input(input)
+                self.input(input);
+                self.attention_changed(attention);
             }
+        }
+    }
+    fn attention_changed(&mut self, attention: bool) {
+        if attention != self.views.attention()
+            && let Some(icon) = &mut self.icon
+        {
+            icon.message(Message::Changed, false);
         }
     }
     fn draw(&mut self) -> Option<Duration> {
@@ -511,6 +524,9 @@ impl Surfaces for Host {
             return;
         }
         let Ok(Some(icon)) = catch(|| Icon::create(event, self.actions.clone())) else {
+            self.life.started = false;
+            // Closed before TrayStarted releases this attempt for the watcher's normal retry.
+            self.actions.post(Action::Closed);
             self.actions.log.write("tray unavailable (RuntimeError)");
             return;
         };
@@ -551,6 +567,9 @@ impl Surfaces for Host {
         if let Some(i) = &mut self.icon {
             i.set_settings(settings);
             if !i.enabled() {
+                if let Some(cards) = &mut self.cards {
+                    cards.disabled();
+                }
                 self.tip = None;
                 self.menu = None;
                 self.native = None;
@@ -626,7 +645,10 @@ impl Surfaces for Host {
     fn tick(&mut self) -> Option<Duration> {
         self.clock.tick(self.epoch.elapsed());
         self.messages();
-        self.draw()
+        let attention = self.views.attention();
+        let wait = self.draw();
+        self.attention_changed(attention);
+        wait
     }
 }
 #[cfg(test)]

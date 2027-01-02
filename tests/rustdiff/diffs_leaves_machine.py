@@ -1,4 +1,4 @@
-"""S1.1, car-machine: the domain, the registry's format and Python's text, held to the reference tag's own answers.
+"""car-machine: the domain, the registry's format and Python's text, held to the reference tag's own answers.
 
 * VocabParity - every word of vocab.json (`scripts/build/vocab_export.py --ref TAG`) of the modules car-machine, car-config
   and car-words hold is the same in Rust: the Rust side's `export()` is compared with the tag's, module by module,

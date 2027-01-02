@@ -35,6 +35,9 @@ pub fn number(m: &Map, k: &str) -> f64 {
         _ => 0.,
     }
 }
+pub fn numeric(m: &Map, k: &str) -> bool {
+    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
+}
 pub fn yes(m: &Map, k: &str) -> bool {
     m.get(k) == Some(&Value::Bool(true))
 }
@@ -64,7 +67,7 @@ impl Words<'_> {
         self.data.word(self.locale, key)
     }
     pub fn embed(&self, v: impl ToString) -> String {
-        l10n::embedded(&Value::from(v.to_string()), self.locale)
+        l10n::embedded_text(&v.to_string(), self.locale)
     }
     pub fn field(&self, key: &str, name: &str, v: impl ToString) -> String {
         self.s(key).replace(&format!("{{{name}}}"), &self.embed(v))
@@ -179,7 +182,7 @@ impl Words<'_> {
         for entry in items(reading, "windows") {
             let Value::Object(w) = entry else { continue };
             let reset = number(w, "reset_at");
-            let line = if reset > 0. {
+            let line = if reset > self.data.now && reset > 0. {
                 self.field("usage.window_resets", "time", self.clock_time(reset))
             } else {
                 self.s("usage.window")
@@ -235,7 +238,7 @@ impl Words<'_> {
         parts.join(" · ")
     }
     pub fn rate(&self, m: &Map) -> String {
-        if matches!(m.get("success_rate"), Some(Value::Int(_) | Value::Float(_))) {
+        if numeric(m, "success_rate") {
             self.embed(format!(
                 "{}%",
                 (number(m, "success_rate") * 100.).round_ties_even() as i32

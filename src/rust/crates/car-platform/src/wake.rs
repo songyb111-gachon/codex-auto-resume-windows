@@ -1,4 +1,4 @@
-//! The Windows calls of the advanced edition's `win/waketimer.py` and `win/stopflag.py` (seat S7.2c remainder, D3).
+//! The Windows calls of the advanced edition's `win/waketimer.py` and `win/stopflag.py`.
 //!
 //! The reference makes these calls through ctypes with a `kernel`/`power` seam a test fills with a fake that records
 //! its calls. Here the seams are three traits - [`TimerKernel`], [`PowerSettings`] and [`EventKernel`] - each with
@@ -7,7 +7,7 @@
 //! name no Windows call of their own.
 //!
 //! A test never builds the `System*` types: a real timer set with `fResume` wakes a sleeping PC, and the stop event
-//! is the real watcher's (P7-DESIGN section 4). Nothing here suspends, shuts down or writes a power setting: the
+//! is the real watcher's. Nothing here suspends, shuts down or writes a power setting: the
 //! values are read (`PowerRead*ValueIndex`), never written.
 
 use windows::Win32::Foundation::HANDLE;

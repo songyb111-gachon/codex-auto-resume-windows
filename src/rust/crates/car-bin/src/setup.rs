@@ -38,7 +38,7 @@ pub const SETUP_STEPS: i64 = 7;
 const FROM_STANDARD: &str = "standard";
 /// `WATCHER_WAIT` (`control.WATCHER_START_TIMEOUT`).
 pub const WATCHER_WAIT: f64 = car_control::lifecycle::WATCHER_START_TIMEOUT;
-/// The watcher host, beside this program (PLAN 1.7).
+/// The watcher host, beside this program.
 pub const HOST: &str = "CodexAutoResume.exe";
 
 /// `words(key)`: English where the caller's log is, else the language this process speaks.
@@ -62,8 +62,12 @@ fn say(machine: &Machine, io: &mut Io, key: &str) {
 pub const NO_HOME: &str = "RuntimeError: Could not determine home directory.";
 
 /// An exception the reference does not catch, as the dispatcher ends with it: `class: text`.
-fn recursion(class: &'static str) -> CliError {
-    CliError(format!("{class}: {}", car_machine::compat::RECURSION_TEXT))
+fn recursion(why: car_machine::lax::FaultKind) -> CliError {
+    CliError(format!(
+        "{}: {}",
+        why.class(),
+        car_machine::compat::RECURSION_TEXT
+    ))
 }
 
 /// Resolve the configured home or expand the profile. A missing profile must fail before any write.
@@ -176,7 +180,7 @@ pub fn start_watcher(machine: &Machine, home: &str) -> Result<String, CliError> 
         return Ok("not-started".to_owned());
     }
     let argv = car_platform::startup::host_argv(home);
-    // The watcher outlives the window and its progress pipe (review install2 S1).
+    // The watcher outlives the window and its progress pipe.
     let mut process = match app.host().launch_without(
         &argv,
         Path::new(home),
@@ -310,13 +314,12 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     let retained = state.try_exists().map_err(|e| CliError(e.to_string()))?;
     let mut prepare = vec!["--quiet", "install"];
     let edition_from = args.get("edition_from").text().map(str::to_owned);
-    if let Some(edition) = &edition_from {
-        prepare.push("--edition-from");
-        prepare.push(edition);
+    if let Some(edition) = edition_from.as_deref() {
+        prepare.extend(["--edition-from", edition]);
     }
     let mut incomplete = run_cli(machine, &home, &prepare, io, true) != cli::EXIT_OK;
     if incomplete && edition_from.as_deref() == Some(FROM_STANDARD) {
-        // Nothing may run settings left armed by the previous edition (REV-INST-3).
+        // Nothing may run settings left armed by the previous edition.
         say(machine, io, "setup_incomplete");
         io.say(&format!("state: {home}"));
         return Ok(EXIT_ERROR);
@@ -349,7 +352,7 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     let manifest = Path::new(&machine.project_root)
         .join(".codex-plugin")
         .join("plugin.json");
-    // The registry writer needs text. Replace lone surrogates in the display name (fix4).
+    // The registry writer needs text. Replace lone surrogates in the display name.
     let name = car_platform::addremove::display_name(&manifest).map_err(recursion)?;
     let name = name
         .as_str()
@@ -370,8 +373,9 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     let started_again = was_stopped && !pick_stopped && ended_by_itself(machine, &home);
     let left_stopped =
         was_stopped && !started_again && (pick_stopped || !repair::startup_enabled(machine, &home));
-    // Only the archive can settle a reinstall with retained choices. Repair leaves the first record intact.
-    if first.is_some() && (!keep_state || machine.env(ENV_WILL_LOOK_AGAIN).as_deref() == Some("1"))
+    let archive = machine.env(ENV_WILL_LOOK_AGAIN).as_deref() == Some("1");
+    if first.is_some() && (!keep_state || archive)
+        || archive && !incomplete && first::changing(&home, edition_from.as_deref(), &edition)
     {
         first::commit(&home, &edition, &version, register_startup, !left_stopped)?;
     }
@@ -391,7 +395,7 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     io.say("");
     let started = looked_again(machine, &home, started);
     let confirmed = started == "running" || started == "already-running";
-    let unconfirmed_word = if machine.env(ENV_WILL_LOOK_AGAIN).as_deref() == Some("1") {
+    let unconfirmed_word = if archive {
         "setup_unconfirmed_yet"
     } else {
         "setup_unconfirmed"

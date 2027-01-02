@@ -1,8 +1,8 @@
-//! Seat acctmask (issue #74): the account card and the saved accounts' list read each address the same - masked among
+//! #74: the account card and the saved accounts' list read each address the same - masked among
 //! the saved accounts (`accounts::masks`), or whole where account_auto_switch's Show full email addresses is on - and
-//! nothing the product writes or hands a diagnostics bundle carries an address or a mask's extra letters. The harness is
-//! seat nt-b's (`narrowtry_account.rs` by way of `ntr_account.rs`), copied whole so its private helpers serve. Scratch
-//! homes under %TEMP%; the cards' world is scripted; the profiles' seal is the proxy's stand-in; no Codex is asked.
+//! nothing the product writes or hands a diagnostics bundle carries an address or a mask's extra letters. The harness
+//! is `narrowtry_account.rs`'s, by way of `ntr_account.rs`, copied whole so its private helpers serve. Scratch homes
+//! under %TEMP%; the cards' world is scripted; the profiles' seal is the proxy's stand-in; no Codex is asked.
 //!
 //! Run: `cargo test --locked -p car-adv --test acctmask_card` (in src/advanced/rust).
 
@@ -165,7 +165,7 @@ fn paths_of(base: &Path) -> car_config::Paths {
 }
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
-    // Seat acctmask: and the waiting capabilities, as once their measurements passed (account_auto_switch among them).
+    // And the waiting capabilities, as once their measurements passed (account_auto_switch among them).
     let mut shipped = car_adv_policy::registry::definitions();
     shipped.extend(
         car_adv_policy::registry::waiting()
@@ -236,6 +236,7 @@ fn arm(shared: &Shared, engine: Option<&str>) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -277,7 +278,7 @@ fn scripted() {
         world.account_switch = Arc::new(|_| car_adv_codex::codex::account::SIGNED_IN);
         world.restart_busy = Arc::new(|_| Vec::new());
         world.restart_run = Arc::new(|_| (car_adv_codex::codex::restart::RESTARTED, None));
-        // Seat fullemail2: and Switch to this account on the saved accounts' card - a scratch Codex home with a sign-in
+        // And Switch to this account on the saved accounts' card - a scratch Codex home with a sign-in
         // file, a put-in that switches, and a job thread that says when it has ended.
         car_adv_codex::codex::home::install_codex_home(Box::new(|_| {
             lock(&CODEX_HOME)
@@ -304,7 +305,7 @@ fn scripted() {
 }
 
 static SERIAL: Mutex<()> = Mutex::new(());
-/// Seat fullemail2: the scratch Codex home of the case running, and whether the switch's job has ended.
+/// The scratch Codex home of the case running, and whether the switch's job has ended.
 static CODEX_HOME: Mutex<Option<PathBuf>> = Mutex::new(None);
 static SWITCH_ENDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -323,7 +324,7 @@ fn wait(
     panic!("still {busy}");
 }
 
-// ------------------------------------------------------------------ seat acctmask (#74)
+// ------------------------------------------------------------------ #74
 
 const ACCOUNTS: &str = "account_auto_switch";
 const SAVED: [&str; 3] = ["umeyir@gmail.com", "ugur@gmail.com", "zed@example.org"];
@@ -373,13 +374,16 @@ fn generation(shared: &Shared) -> Value {
 fn set_full(shared: &Shared, value: Value) -> Value {
     let generation = generation(shared);
     shared.enter(|runtime| {
-        runtime.arming().set_option(
-            &Value::from(ACCOUNTS),
-            &Value::from("full_email"),
-            &value,
-            &generation,
-            &Value::from("dashboard"),
-        )
+        runtime
+            .arming()
+            .set_option(
+                &Value::from(ACCOUNTS),
+                &Value::from("full_email"),
+                &value,
+                &generation,
+                &Value::from("dashboard"),
+            )
+            .unwrap()
     })
 }
 
@@ -572,7 +576,8 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
     assert_eq!(rows(&shared)[SAVED[1]], Value::from(SAVED[1]));
     assert_eq!(mask_of(&card(&shared)), Value::from(SAVED[0]));
     // ... and nothing the product writes or hands a diagnostics bundle carries one, nor the masks' extra letters.
-    let diagnostics = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
+    let diagnostics =
+        shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap());
     let shown = car_machine::json::to_string(
         &Value::Object(diagnostics),
         &car_machine::json::Options::wire(),
@@ -599,7 +604,7 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
     }
 }
 
-// ------------------------------------------------------------------ seat fullemail2 (#74 follow-up)
+// ------------------------------------------------------------------ #74
 
 fn id_of(shared: &Shared, email: &str) -> Value {
     let store = shared.enter(|runtime| car_adv_control::control::autoswitch::saved(&runtime.paths));
@@ -630,7 +635,7 @@ fn accounts_answer(shared: &Shared) -> Value {
 fn fullemail2_an_automatic_switch_never_turned_on_does_not_block_it() {
     let _serial = lock(&SERIAL);
     let (_base, shared) = with_accounts("unarmed", SAVED[0]);
-    let state = shared.enter(|runtime| runtime.states(true, &[]).state_of(ACCOUNTS));
+    let state = shared.enter(|runtime| runtime.states(true, &[]).unwrap().state_of(ACCOUNTS));
     assert_ne!(
         state,
         car_adv_machine::vocabulary::ArmingState::Armed,

@@ -1,4 +1,4 @@
-//! The S7.2e2 probe (`tests/rustdiff/advtime.py`): one request of cases, each a capability scenario or a pure call of
+//! The probe (`tests/rustdiff/advtime.py`): one request of cases, each a capability scenario or a pure call of
 //! `engine::{supervise, powertasks, wake, analytics, updatecheck, fleet, anchor}`, answered as the reference's script
 //! answers it. Every home is the scratch folder the case names; every stand-in is scripted and logs its calls; nothing
 //! real is asked of Windows (no stop event, no wake timer, no PowerShell, no Codex) and nothing of a network.
@@ -6,10 +6,10 @@
 mod anchor_ops;
 mod common;
 mod fleet_ops;
-// The advanced plug over a case's home (seat fix72: core's claim of a record of the plug's own, `an`'s `claim`).
-#[path = "../advportfix/gil.rs"]
+// The advanced plug over a case's home (core's claim of a record of the plug's own, `an`'s `claim`).
+#[path = "../advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 mod power_ops;
 mod supervise_ops;
 mod update_ops;

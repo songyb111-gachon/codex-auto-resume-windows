@@ -4,7 +4,7 @@
 //! Every named object, lock file and registration the product derives from a home or a user is named from
 //! `normcase(str(Path.home().resolve()))` and a SHA-256 of it. Rust spells the same text here so a name made by
 //! this crate and a name made by the Python reference are the same name - a watcher of either one must find the
-//! other's mutex (PLAN 6.2). The reference is the bundled Python's (3.14.10) `ntpath` (`normcase` is LCMapStringEx on
+//! other's mutex. The reference is the bundled Python's (3.14.10) `ntpath` (`normcase` is LCMapStringEx on
 //! the invariant locale, `realpath` is car-machine's `winpath::realpath_os` asked natively).
 
 use std::ffi::OsStr;
@@ -32,9 +32,9 @@ pub fn wide_os(text: &OsStr) -> Vec<u16> {
 }
 
 /// A NUL-terminated UTF-16 copy of a file's name for a call that opens, moves or looks at it: a name too long for such a
-/// call in its extended form (car-machine's `pyfile::extended`), any other as it is written.
+/// call in its extended form (car-machine's `files::extended`), any other as it is written.
 pub fn wide_file(path: &Path) -> Vec<u16> {
-    wide_os(car_machine::pyfile::extended(path).as_os_str())
+    wide_os(car_machine::files::extended(path).as_os_str())
 }
 
 /// The text of a UTF-16 buffer up to its first NUL.
@@ -171,7 +171,7 @@ fn is_absolute(text: &str) -> bool {
 }
 
 /// A name as the long-path-aware python.exe hands it to Windows: past 260 characters it is taken only where long paths
-/// are on. The two calls below name what every derived name is made from, so they answer as Python's do (PLAN 6.2).
+/// are on. The two calls below name what every derived name is made from, so they answer as Python's do.
 fn wide_as_python(path: &str) -> Vec<u16> {
     let long =
         !path.starts_with("\\\\") && path.encode_utf16().count() >= 260 && long_paths_enabled();
@@ -309,9 +309,7 @@ pub fn resolve_wide(text: &[u16]) -> Result<Vec<u16>, &'static str> {
     match String::from_utf16(text) {
         Ok(plain) => try_realpath(&plain)
             .map(|found| found.encode_utf16().collect())
-            .map_err(|code| {
-                car_machine::pyfile::os_error_class(&std::io::Error::from_raw_os_error(code))
-            }),
+            .map_err(|code| car_machine::files::FileFault::of_code(code).class()),
         Err(_) => Ok(text.to_vec()),
     }
 }
@@ -323,17 +321,13 @@ pub fn home_text() -> Option<String> {
     car_machine::winpath::expanduser("~", &env).ok()
 }
 
-/// The text of the RuntimeError `Path.home()` raises.
-pub const NO_HOME_TEXT: &str = "Could not determine home directory.";
-
-/// The exception `Path.home()` raises where no home can be told, raised as the port raises an exception where a result
-/// cannot carry it (D15: a panic carrying [`car_machine::caught::Raised`], read at each boundary as the class). No
-/// panic location: `resume_unwind` calls no hook and names no source file in the binary.
+/// Leaves everything up to the edge of the process, where no home can be told ([`car_machine::caught::NoHome`]). No panic
+/// location: `resume_unwind` calls no hook and names no source file in the binary.
+///
+/// Not an answer, on purpose: an answer would be taken by the first caller that has one for a mutex, a signal or a
+/// shortcut it could not make, and the person would read about that instead of the home that is missing.
 pub fn raise_no_home() -> ! {
-    std::panic::resume_unwind(Box::new(car_machine::caught::Raised {
-        class: "RuntimeError",
-        message: NO_HOME_TEXT.to_owned(),
-    }))
+    std::panic::resume_unwind(Box::new(car_machine::caught::NoHome))
 }
 
 /// `str(Path.home())`, raising where Python does ([`raise_no_home`]).

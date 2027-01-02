@@ -1,4 +1,4 @@
-//! car-watcher's calls (S6.1): `watcher.loop` runs car-watcher's watch loop over a scripted world, and
+//! car-watcher's calls: `watcher.loop` runs car-watcher's watch loop over a scripted world, and
 //! `watcher.batch` runs the watcher's smaller pieces case by case.
 //!
 //! The world of `watcher.loop` is `tests/rustdiff/diffs_watcher_loop.py`'s, written once here and once in its
@@ -48,7 +48,7 @@ fn list(map: &Map, key: &str) -> Vec<Value> {
 }
 
 fn number(value: &Value) -> f64 {
-    car_machine::pytext::to_float(value).unwrap_or(0.0)
+    car_machine::scalar::number_of(value).unwrap_or(0.0)
 }
 
 /// A scripted answer: `{"raise": class}` or the value.
@@ -116,7 +116,7 @@ struct ScriptEngine {
     calls: Calls,
     detection_failed: Option<bool>,
     failures: Vec<Value>,
-    /// v0.6.27 beta.2 (NU5): the failed turns the history passed over, where the scenario has `passed` - the tag knows
+    /// v0.6.27 beta.2: the failed turns the history passed over, where the scenario has `passed` - the tag knows
     /// nothing of them, so the call is recorded only then.
     passed: Option<Vec<Value>>,
 }

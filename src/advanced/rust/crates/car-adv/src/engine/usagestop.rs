@@ -1,36 +1,40 @@
-//! `engine/usagestop.py` (seat S7.2d): the forced stop near a usage limit (v0.6.16-beta.4, item (h)) - usage_pause.
+//! `engine/usagestop.py`: the forced stop near a usage limit (v0.6.16-beta.4, item (h)) - usage_pause.
 //!
 //! At the stop percentage a person chose for a window, the window is held until it resets, as the plain pause held it
 //! ([`super::usage::PauseCore`]); and each conversation switched on whose turn is running is stopped through the Codex
 //! app's own channel (`codex::ipc`, the Stop button's), once for that window. When the window resets, a conversation it
 //! stopped is continued once by a turn the app starts (Continue after the reset), which also lets the queue the app
-//! paused go; where that is off, a notice asks the person to press Resume. From v0.6.26 (R2, review V1, audit4 B3/B4)
-//! a person's reset message falling due there is carried by that very turn, once, in the continuation's place.
+//! paused go; where that is off, a notice asks the person to press Resume. From v0.6.26 a person's reset message
+//! falling due there is carried by that very turn, once, in the continuation's place.
 //!
 //! Every request to the app is written inside one of core's errand guards. Core's guard is a scope around a body
 //! (`Guards`), the app's channel asks its gate just before the write (`ipc::Gate`): the request runs inside the guard's
-//! body with the guard's answer as its gate (AUDIT-v0628.md: the guard is held over the request's greeting too).
+//! body with the guard's answer as its gate (the guard is held over the request's greeting too).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
 
 use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
 use super::stopkept::{eq, find, forget, pop, put};
 use super::usage::{
-    AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, enabled_latest,
-    is_time, is_word, meter_rows, reset_since, source_of, windows,
+    AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, continue_after,
+    enabled_latest, first_window, is_time, is_word, meter_rows, reset_since, source_of,
 };
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::ipc::Gate;
-use crate::control::meter::{WRAP_UP, switched_on};
+use crate::control::meter::WRAP_UP;
+use crate::runtime::AsText;
 
+mod counts;
 mod notices;
 mod owed;
 mod start;
+pub use counts::counts_here;
 pub use notices::Notice;
 pub use owed::OWED_FOR;
 use start::{Given, Launch, guarded};
@@ -152,51 +156,6 @@ fn codex_window(row: &Row) -> Row {
     window.insert("reset_at".into(), Value::Null);
     window.insert("bucket".into(), Value::from("codex"));
     window
-}
-
-/// `_counts_here(rule, window, row, rows, now)`: whether a counting message falls due at the very reset continuation
-/// `row` waits for, by reset_message's own guard - or its occasion counted already since the stop.
-pub fn counts_here(
-    rule: &Row,
-    window: Option<&Row>,
-    row: &Row,
-    rows: &[(Family, Row)],
-    now: f64,
-) -> Result<bool, Raised> {
-    if let Some(window) = window
-        && resetwatch::due(rule, Some(window))?
-        && is_time(cell(window, "last_closed_at"))
-        && num(cell(window, "last_closed_at"))? >= num(cell(row, "created_at"))?
-    {
-        return Ok(true);
-    }
-    let found: Vec<Row> = windows(rows)
-        .into_iter()
-        .filter(|meter| eq(cell(meter, "minutes"), cell(row, "chain")))
-        .collect();
-    let reset = found
-        .first()
-        .map_or(Value::Null, |meter| cell(meter, "reset_at").clone());
-    if !is_time(&reset) {
-        return Ok(false);
-    }
-    let length = num(cell(row, "chain"))? * 60.0;
-    let mut reset_at = num(&reset)?;
-    if reset_at - length > num(cell(row, "created_at"))? {
-        reset_at -= length;
-    }
-    let reset_value = if reset_at.fract() == 0.0
-        && matches!(reset, Value::Int(_))
-        && matches!(cell(row, "chain"), Value::Int(_))
-    {
-        Value::from(reset_at as i64)
-    } else {
-        Value::from(reset_at)
-    };
-    let mut record = Map::new();
-    record.insert("category".into(), Value::from("usage_limit"));
-    record.insert("reset_at".into(), reset_value);
-    super::resetmessage::same_reset(rule, window, &Value::Object(record), now)
 }
 
 impl UsageStop {
@@ -355,7 +314,7 @@ impl StopInner {
             }
             // Asked again right before the stop, and before the guard: a read of core's inside it would end the guard's
             // own transaction. Switched off since the tick: not stopped; not known: not stopped, and said.
-            match view.thread_enabled(thread) {
+            match view.read_thread_enabled(thread) {
                 Ok(true) => {}
                 Ok(false) => continue,
                 Err(_) => {
@@ -410,13 +369,13 @@ impl StopInner {
             return false;
         };
         match bound.call(|scoped| scoped.options_of(&Value::from(WRAP_UP))) {
-            Ok(options) => switched_on(&options, "wrap_after_reset"),
+            Ok(options) => continue_after(&options),
             Err(_) => false,
         }
     }
 
     /// `_remember(thread, turn, window)`: a conversation it stopped, kept for one turn after its window resets. Public as a
-    /// **test seam** (seat proxy5a3): a test calls the reference's `_remember` on the code (advserve `code_call`).
+    /// **test seam**: a test calls the reference's `_remember` on the code (advserve `code_call`).
     pub fn remember(&self, thread: &str, turn: &TurnSeen, window: &Row) -> bool {
         self.remembering(thread, turn, window).unwrap_or(false)
     }
@@ -425,6 +384,7 @@ impl StopInner {
         let Some(bound) = self.bound() else {
             return Err(Raised::new("AttributeError"));
         };
+        let home = codex_home(self.world(), &self.core.paths, self.home.as_deref())?;
         let going = self.continue_on();
         let thread_value = Value::from(thread);
         let key = Value::from(answer_key(&[
@@ -442,13 +402,13 @@ impl StopInner {
         }
         if !going {
             bound.call(|scoped| {
-                scoped.handle().continuations_writing()?;
+                scoped.handle().writing()?;
                 scoped.state.add_held_continuation(
                     &key,
                     &scoped.capability,
                     &Value::from("after_reset"),
                     &thread_value,
-                    &turn.ordinal,
+                    turn.origin(&home),
                     cell(window, "minutes"),
                     &Value::Null,
                 )
@@ -463,14 +423,14 @@ impl StopInner {
             return Ok(false);
         }
         bound.call(|scoped| {
-            scoped.handle().continuations_writing()?;
+            scoped.handle().writing()?;
             scoped.state.add_continuation(
                 &key,
                 &scoped.capability,
                 &Value::from("after_reset"),
                 &thread_value,
                 &words,
-                &turn.ordinal,
+                turn.origin(&home),
                 cell(window, "minutes"),
                 &Value::Null,
             )
@@ -485,12 +445,9 @@ impl StopInner {
 
     /// Every turn of its own not finished yet, whatever its state; None where they cannot be read.
     fn unfinished(&self) -> Option<Vec<Row>> {
+        let home = codex_home(self.world(), &self.core.paths, self.home.as_deref()).ok()?;
         self.bound()?
-            .call(|scoped| {
-                scoped
-                    .state
-                    .continuations(&scoped.capability, &Value::Null, &Value::Bool(true))
-            })
+            .call(|scoped| super::continued::in_home(scoped, &Value::Bool(true), &home))
             .ok()
     }
 
@@ -508,7 +465,7 @@ impl StopInner {
             return Ok(());
         };
         bound.call(|scoped| {
-            scoped.handle().continuations_writing()?;
+            scoped.handle().writing()?;
             scoped.state.end_answer(record, &scoped.capability, reason)
         })?;
         Ok(())
@@ -558,11 +515,9 @@ impl StopInner {
                 continue;
             }
             let Some((found, rule)) = self.message_instead(&row, &rows, now)? else {
+                self.newer_ends(&row, view, &source, &home)?;
                 continue;
             };
-            if held && !unsure {
-                continue;
-            }
             if found == INSTEAD && !unsure {
                 self.end_answer(&record, "superseded")?;
                 self.count(MESSAGE_INSTEAD);
@@ -574,8 +529,8 @@ impl StopInner {
             // Some(true): on and found by core's reader; Some(false): on, not found; None: off.
             let read = (|| -> Result<Option<bool>, Raised> {
                 let enabled = view
-                    .thread_enabled(&thread)
-                    .map_err(|failed| Raised::new(failed.0))?;
+                    .read_thread_enabled(&thread)
+                    .map_err(|failed| Raised::new(failed.class()))?;
                 if !enabled {
                     return Ok(None);
                 }
@@ -645,7 +600,7 @@ impl StopInner {
             }
             if found == CONTINUE && !(going && worded) && worded {
                 let _ = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped
                         .state
                         .hold_continuation(cell(&row, "answer_id"), &scoped.capability)
@@ -666,7 +621,7 @@ impl StopInner {
             }
             if found == CARRY {
                 if let Some(rule) = rule {
-                    self.carry(&row, &rule, guards, now, failures)?;
+                    self.carry((&row, &home), &rule, guards, now, failures)?;
                 }
                 continue;
             }
@@ -677,20 +632,23 @@ impl StopInner {
                 car_machine::pytext::py_str(words)
             ));
             let ipc = self.world().ipc.clone();
-            let mark = |at: Option<f64>| {
+            let mark = |at: Option<f64>, seen: Option<f64>| {
                 bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.launch_continuation(
                         cell(&row, "answer_id"),
                         &scoped.capability,
                         at,
+                        seen,
                     )
                 })
             };
-            let write = || matches!(mark(Some(now)), Ok(true));
+            let write = || matches!(mark(Some(now), super::usage::number(&doubted)), Ok(true));
+            let still = || self.still_ended(&home, &row);
             let word = match guarded(guards, |permitted| {
                 let mut gate = Launch {
                     permitted,
+                    still: &still,
                     write: &write,
                     launched: false,
                 };
@@ -704,11 +662,11 @@ impl StopInner {
                 continue;
             }
             if REFUSED_STARTS.contains(&word.as_str()) {
-                let _ = mark(None);
+                let _ = mark(None, Some(now));
             }
             if word == UNCONFIRMED {
                 let again = self.backoff_after(&record, failures, now);
-                let _ = mark(Some(again - BACKOFF_SECONDS)); // the same wait for a watcher started anew
+                let _ = mark(Some(again - BACKOFF_SECONDS), Some(now)); // the same wait for a watcher started anew
                 continue;
             }
             if word == STARTED {
@@ -722,6 +680,16 @@ impl StopInner {
             }
         }
         Ok(())
+    }
+
+    /// Whether the turn continuation `row` follows is still the conversation's last and has ended: asked right before
+    /// the one request, for the app is found and answers in its own time. A read that fails is no yes.
+    fn still_ended(&self, home: &str, row: &Row) -> bool {
+        let thread = cell(row, "thread_id").as_text().unwrap_or_default();
+        matches!(self.world().codex.latest(home, thread), Ok(Some(latest))
+            if eq(&latest.ordinal, cell(row, "ordinal")) && FINAL.contains(&latest.status.as_str())
+                && self.bound().is_some_and(|bound| counts::choices_available(bound) && bound.call(|scoped|
+                    scoped.state.answers_turn(row, home, latest.turn_id.as_text().unwrap_or_default())).unwrap_or(false)))
     }
 
     /// `_newer_ends(row, view, source, turns)`: ended superseded where its conversation has newer work than the turn it
@@ -776,7 +744,7 @@ impl StopInner {
     /// message instead - its launch written inside core's guard just before the one request.
     fn carry(
         &mut self,
-        row: &Row,
+        (row, home): (&Row, &str),
         rule: &Row,
         guards: &mut Guards<'_>,
         now: f64,
@@ -800,10 +768,12 @@ impl StopInner {
         ));
         let ipc = self.world().ipc.clone();
         let mut launched = false;
+        let still = || self.still_ended(home, row);
         let write = || matches!(resets.carry_message(cell(rule, "rule_id")), Ok(true));
         let asked = guarded(guards, |permitted| {
             let mut gate = Launch {
                 permitted,
+                still: &still,
                 write: &write,
                 launched: false,
             };
@@ -821,7 +791,7 @@ impl StopInner {
                 put(&mut self.unsure, &record, false);
                 self.backoff_after(&record, failures, now);
                 let _ = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.doubt_continuation(
                         cell(row, "answer_id"),
                         &scoped.capability,
@@ -855,7 +825,7 @@ impl StopInner {
         rows: &[(Family, Row)],
         now: f64,
     ) -> Result<Option<(&'static str, Option<Row>)>, Raised> {
-        let Some(bound) = self.bound() else {
+        let Some(bound) = self.bound().filter(|b| counts::choices_available(b)) else {
             return Ok(None);
         };
         let resets = Resets {
@@ -881,25 +851,22 @@ impl StopInner {
         let since = num(cell(row, "created_at"))?;
         let mut waiting = false;
         for rule in rules {
-            let state = cell(&rule, "state");
+            let state = resetwatch::State::read(&rule);
             let flying = is_word(cell(&rule, "record_state"), "in_flight");
             let sent = ["sent_at", "launching_at"]
                 .iter()
                 .map(|name| cell(&rule, name))
                 .find(|value| is_time(value))
                 .cloned();
-            if is_word(state, "done")
+            if state == resetwatch::State::Done
                 && is_time(cell(&rule, "sent_at"))
                 && num(cell(&rule, "sent_at"))? >= since
             {
                 return Ok(Some((INSTEAD, Some(rule))));
             }
-            if !is_word(state, "ready") {
-                let family: Family = (
-                    cell(&rule, "bucket").clone(),
-                    cell(&rule, "minutes").clone(),
-                );
-                if is_word(state, "counting")
+            if state != resetwatch::State::Ready {
+                let family = resetwatch::family_of(&rule);
+                if state == resetwatch::State::Counting
                     && on
                     && counts_here(&rule, resetwatch::find(&counted, &family), row, rows, now)?
                 {
@@ -952,7 +919,7 @@ impl StopInner {
 }
 
 impl Code for UsageStop {
-    /// The surfaces (S7.3a) and advserve's `code_call` (proxy2) read the code's own view through this downcast.
+    /// The surfaces and advserve's `code_call` read the code's own view through this downcast.
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }
@@ -962,23 +929,22 @@ impl Code for UsageStop {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, view: &dyn View) -> Spoke {
-        let due = self.lock().tick_errand(view);
-        let Some((targets, window)) = due else {
-            return Ok(Said::Defer);
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
+        let Some((targets, window)) = self.lock().tick_errand(view) else {
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(StopErrand {
+        Ok(Answer::Is(Box::new(StopErrand {
             inner: self.inner.clone(),
             targets,
             window,
         })))
     }
 
-    fn gate(&mut self, _name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        Ok(self.lock().core.gate(record))
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        Ok(self.lock().core.gate(q.record))
     }
 
-    fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(Value::Bool(self.lock().core.holds(record))))
+    fn holds(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(self.lock().core.holds(record)))
     }
 }

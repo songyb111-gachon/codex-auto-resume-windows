@@ -1,4 +1,4 @@
-//! advserve's part of seat proxy5f3 (proxy completion part 5): steer_send's code with its world asked of the test
+//! advserve's part: steer_send's code with its world asked of the test
 //! (test_advanced_steer_send), and the calls a test makes on that code or on `engine.steer` by name - call `p5f3`.
 //!
 //! [`steer_code`] - car-adv's `engine::steer::SteerSend` made with an asked `SteerWorld`: each look of the reference's
@@ -22,10 +22,11 @@
 //! [`Replaced`] - a state method a test replaced on the class with a function of its own (`patch.object(type(
 //! runtime.state), "claim_steer", lambda state, steer_id: False)`): each request names them (`state_replaced`,
 //! advproxy proxy5f3_steer.py), and while it runs car-adv's `asked` seam asks the test's function where car-adv calls
-//! that method (`state.claim_steer`, engine/steer.rs) - through seat page's world seam `patched`.
+//! that method (`state.claim_steer`, engine/steer.rs) - through the world seam `patched`.
 
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::steer::{self, SteerWorld};
 use car_adv_codex::codex::ipc::{Gate, GateRaised};
@@ -95,8 +96,8 @@ pub fn steer_world(session: i64, capability: &str) -> SteerWorld {
         asker,
     );
     SteerWorld {
-        // the reference's Codex home look (Integration 15 part 2): the test's `_home` or its `inuse.home(paths)`;
-        // where it raises the steer is left for the next tick
+        // the reference's Codex home look: the test's `_home` or its `inuse.home(paths)`; where it raises the steer is
+        // left for the next tick
         home: Arc::new(move || home.look("home", Vec::new()).map(|_| ()).map_err(|_| ())),
         // `latest_status(home, thread)`: a text, or None (anything else is not RUNNING)
         status: Arc::new(move |thread: &Value| {
@@ -219,7 +220,9 @@ struct AskedCore(ProxyView);
 
 impl car_adv_policy::arming::CoreView for AskedCore {
     fn get(&self, key: &str) -> Result<Value, car_adv_policy::seam::Unavailable> {
-        car_policy::plug::View::get(&self.0, key).map_err(|_| car_adv_policy::seam::Unavailable)
+        let found = car_policy::plug::View::read_record(&self.0, key);
+        let found = found.map_err(|_| car_adv_policy::seam::Unavailable)?;
+        Ok(found.map_or(Value::Null, |row| Value::Object(row.into_row())))
     }
 }
 
@@ -247,7 +250,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             });
             shared
                 .clone()
-                .enter(|runtime| runtime.arming().sweep(&core));
+                .enter(|runtime| runtime.arming().sweep(&core))?;
             Ok(Value::Null)
         }
         // `code.steer_waiting(view, guard)` of the runtime's steer_send code: [capability, view id, guard id]
@@ -280,7 +283,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                     .code(&capability)
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.try_borrow_mut().expect("already borrowed");
-                match code.tick(&view) {
+                match spoken(code.tick(&view)) {
                     Ok(Said::Errand(errand)) => Ok(Some(errand)),
                     Ok(_) => Ok(None),
                     Err(raised) => Err(Fault::class(&raised.class)),

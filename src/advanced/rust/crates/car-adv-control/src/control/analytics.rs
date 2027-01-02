@@ -1,21 +1,21 @@
-//! `control/analytics.py` (seat S7.3a2): the Dashboard's usage and token analytics (v0.6.20, usage_analytics) - its
+//! `control/analytics.py`: the Dashboard's usage and token analytics (v0.6.20, usage_analytics) - its
 //! card read (`advanced-analytics {days}`) and its CSV saved where the person chose (`advanced-analytics-csv {days,
 //! path, replace}`). Each the long-lived bridge's, the Dashboard's alone; neither writes anything of the edition's
 //! state. Labels are resolved now by core's own reader of each watched Codex home, never stored (B8).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
-use car_machine::json::{Int, Map, Str, Value};
+use car_machine::json::{Int, Map, NULL, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{field, get, int, object, text};
+use super::kit::{field, get, int, object, small, text};
 use super::meter::WINDOWS;
 use super::resets::{Result, refusal, standing, state};
+use crate::codex::finished::finished;
 use crate::codex::home::codex_os;
 use crate::codex::tokens;
-use crate::codex::turns::Turns;
 use crate::state::Error;
 use crate::vocabulary::{Measurement, OptionKey, Refusal, ReportRefusal};
 
@@ -99,7 +99,7 @@ pub fn first_day(local: &dyn LocalClock, now: f64, days: i64) -> Result<String> 
 struct Labels {
     homes: Vec<String>,
     sources: Vec<(String, Option<car_codex::source::LocalSource>)>,
-    seen: Vec<(String, Map)>,
+    seen: HashMap<String, Map>,
 }
 
 impl Labels {
@@ -107,7 +107,27 @@ impl Labels {
         Labels {
             homes: homes.to_vec(),
             sources: Vec::new(),
-            seen: Vec::new(),
+            seen: HashMap::new(),
+        }
+    }
+
+    /// The labels of `threads`, each home's database opened once for all of them.
+    fn learn<'a>(&mut self, threads: impl Iterator<Item = &'a str>) {
+        let mut left: BTreeSet<&str> = threads.collect();
+        for home in self.homes.clone() {
+            let Some(source) = self.source(&home) else {
+                continue;
+            };
+            for (thread, mut seen) in source.identities(left.iter().copied()) {
+                let named = ["name", "project", "cwd_basename"]
+                    .iter()
+                    .any(|name| seen.get(*name).is_some_and(pyval::truthy));
+                if named {
+                    seen.insert(Str::new("home"), text(&home));
+                    left.remove(thread);
+                    self.seen.insert(thread.to_owned(), seen);
+                }
+            }
         }
     }
 
@@ -128,31 +148,18 @@ impl Labels {
     }
 
     fn identity(&mut self, thread: &str) -> Map {
-        if let Some((_, found)) = self.seen.iter().find(|(each, _)| each == thread) {
-            return found.clone();
+        if !self.seen.contains_key(thread) {
+            self.learn(std::iter::once(thread));
         }
-        let mut found = blank(vec![
-            ("name", Value::Null),
-            ("project", Value::Null),
-            ("cwd_basename", Value::Null),
-        ]);
-        for home in self.homes.clone() {
-            let seen = self
-                .source(&home)
-                .and_then(|source| source.identity(thread).ok());
-            if let Some(seen) = seen
-                && !seen.is_empty()
-                && ["name", "project", "cwd_basename"]
-                    .iter()
-                    .any(|name| seen.get(*name).is_some_and(pyval::truthy))
-            {
-                found = seen;
-                found.insert(Str::new("home"), text(&home));
-                break;
-            }
-        }
-        self.seen.push((thread.to_owned(), found.clone()));
-        found
+        let unnamed = || {
+            blank(vec![
+                ("name", Value::Null),
+                ("project", Value::Null),
+                ("cwd_basename", Value::Null),
+            ])
+        };
+        let seen = self.seen.entry(thread.to_owned());
+        seen.or_insert_with(unnamed).clone()
     }
 
     fn project(&mut self, thread: &str) -> Value {
@@ -184,43 +191,17 @@ fn lifetime(
 ) -> Vec<(String, Value, Value)> {
     let mut found = Vec::new();
     let mut seen: BTreeSet<String> = known.iter().cloned().collect();
+    let since = (now - (days * 86400) as f64).trunc() as i64;
     for home in homes {
-        let since = (now - (days * 86400) as f64).trunc() as i64;
-        let threads = Turns::new(home, codex_os())
-            .recent(since)
-            .unwrap_or_default();
-        let has_source = labels.source(home).is_some();
-        for thread in threads {
-            if seen.contains(&thread) || !has_source {
-                continue;
+        let Some(source) = labels.source(home) else {
+            continue;
+        };
+        let read = finished(codex_os().as_ref(), home, source, since).unwrap_or_default();
+        for each in read {
+            if seen.insert(each.thread.clone()) {
+                let key = each.project.as_deref().map_or(Value::Null, text);
+                found.push((each.thread, key, int(each.tokens)));
             }
-            seen.insert(thread.clone());
-            let Some(source) = labels.source(home) else {
-                continue;
-            };
-            let read = (|| {
-                let count = source
-                    .task_facts(&thread, false, true)
-                    .ok()?
-                    .get("tokens")
-                    .cloned()
-                    .unwrap_or(Value::Null);
-                let key = source.project_key(&thread).ok()?;
-                Some((count, key))
-            })();
-            let Some((count, key)) = read else {
-                continue;
-            };
-            if matches!(count, Value::Null) {
-                continue;
-            }
-            let key = match key {
-                Some(key) if key.chars().count() >= 16 => {
-                    text(&key.chars().take(16).collect::<String>())
-                }
-                _ => Value::Null,
-            };
-            found.push((thread, key, count));
         }
     }
     found
@@ -293,13 +274,19 @@ fn conversation(thread: &Value, lifetime: Value) -> Map {
     blank(pairs)
 }
 
-/// `aggregate(runtime, days, now=)`: the card's numbers, and the homes read.
-pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec<String>)> {
+/// `aggregate(runtime, days, now=)`: the card's numbers with the first `limit` projects, and the homes read. The sums and
+/// `more` count them all.
+pub fn aggregate(
+    runtime: &dyn Context,
+    days: i64,
+    now: f64,
+    limit: usize,
+) -> Result<(Map, Vec<String>)> {
     let measured = verdict(runtime);
-    // beta.2 (seat nt-c, Q-B): where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
+    // beta.2: where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
     // in a row whose counts did not hold up, show lifetime totals; every other world answers v0.6.26's route.
-    // beta.6 (seat ntc): `route_by` "check" where those lifetime totals were decided by this PC's own check, for the
-    // card's sentence (NARROW-TRY-DESIGN 2.6: "the narrower route, decided at runtime"); absent everywhere else.
+    // beta.6: `route_by` "check" where those lifetime totals were decided by this PC's own check, for the
+    // card's sentence ("the narrower route, decided at runtime"); absent everywhere else.
     let (way, by_check) = match runtime.arming().local_standing(Measurement::Mtok) {
         Some(here) => {
             let record = here.record(rules::ROUTE);
@@ -370,6 +357,11 @@ pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec
             None => project.conversations.push((thread, item)),
         }
     }
+    labels.learn(
+        projects
+            .iter()
+            .flat_map(|project| project.conversations.iter().map(|each| each.0.as_str())),
+    );
     let mut shown: Vec<Map> = Vec::new();
     for project in projects {
         let mut items: Vec<Map> = project
@@ -452,8 +444,8 @@ pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec
         }
     }
     total.insert(Str::new("lifetime"), lifetime_total);
-    let more = shown.len().saturating_sub(PROJECTS_LIMIT);
-    shown.truncate(PROJECTS_LIMIT);
+    let more = shown.len().saturating_sub(limit);
+    shown.truncate(limit);
     let mut found = blank(vec![
         ("route", text(way)),
         ("measured", measured),
@@ -513,33 +505,18 @@ fn paces(runtime: &dyn Context, now: f64) -> Result<Vec<Value>> {
     Ok(found)
 }
 
-/// `_behind(runtime, homes, now)`: whether more is left to read than one pass reads.
-fn behind(runtime: &dyn Context, homes: &[String], now: f64) -> bool {
+/// `_behind(runtime, homes, now)`: whether the last pass, of `last`, left something that is to be read.
+fn behind(runtime: &dyn Context, homes: &[String], now: f64, last: &Value) -> bool {
+    let last = small(last);
     let read = || -> Option<bool> {
         let known = state(runtime, "token_files").ok()?.token_files().ok()?;
         let rollouts =
             tokens::rollouts(&car_codex::system::PolicyOs, homes, now, tokens::KEEP_DAYS).ok()?;
-        let mut left: i64 = 0;
-        for rollout in rollouts {
-            let row = known
-                .get(rollout.key.as_str())
-                .cloned()
-                .unwrap_or(Value::Null);
-            let offset =
-                if matches!(row, Value::Object(_)) && pyval::truthy(&field(&row, "thread_id")) {
-                    match &field(&row, "offset") {
-                        Value::Int(offset) => offset.as_i64()?,
-                        _ => return None,
-                    }
-                } else {
-                    0
-                };
-            left += rollout.size - offset;
-            if left > tokens::PASS_BYTES {
-                return Some(true);
-            }
-        }
-        Some(false)
+        Some(rollouts.iter().any(|rollout| {
+            let row = known.get(rollout.key.as_str()).unwrap_or(&NULL);
+            let kept = |name| small(&field(row, name));
+            tokens::left_unread(rollout, kept("offset").zip(kept("size")), last)
+        }))
     };
     read().unwrap_or(false)
 }
@@ -549,12 +526,12 @@ pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
     let Some(days) = days_of(runtime, days) else {
         return Ok(refusal(Refusal::InvalidRequest));
     };
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let now = runtime.now();
     let read = (|| -> Result<_> {
-        let found = aggregate(runtime, days, now)?;
+        let found = aggregate(runtime, days, now, PROJECTS_LIMIT)?;
         let last = state(runtime, "stamped")?
             .stamped(&text(CAPABILITY), &text(OptionKey::LastIngest.as_str()))?;
         Ok((found, last))
@@ -572,13 +549,12 @@ pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
         Value::Array(DAYS.iter().map(|days| int(*days)).collect()),
     );
     found.insert(Str::new("paces"), Value::Array(paces(runtime, now)?));
+    let behind = per_day && behind(runtime, &homes, now, &last);
     found.insert(Str::new("last_ingest"), last);
-    found.insert(
-        Str::new("behind"),
-        Value::Bool(per_day && behind(runtime, &homes, now)),
-    );
+    found.insert(Str::new("behind"), Value::Bool(behind));
     Ok(Value::Object(found))
 }
 
 mod csv;
 pub use csv::save_csv;
+pub(crate) use csv::whole_or_none;

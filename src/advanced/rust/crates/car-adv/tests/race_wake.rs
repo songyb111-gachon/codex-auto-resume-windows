@@ -1,8 +1,8 @@
-//! Seat auditbugs (REVRACE-FINDINGS, inherited 2; v0.6.26 `engine/wake.py` `_loop`): the wake timer's watch is one
-//! thread at a time, held by `watching`. A look whose cancel of the timer raised (Windows refused `CancelWaitableTimer`)
-//! ended the watch's thread with `watching` still set - v0.6.26's `_loop` has no `finally` - so no watch was started again
-//! until the watcher restarted, and a wake set after that was never taken back when the capability was turned off or the
-//! watcher stopped ticking: the PC woke for nothing. (A panic there lets go of the watch since seat d15a; a raise did not.)
+//! As v0.6.26's `engine/wake.py` `_loop`: the wake timer's watch is one thread at a time, held by `watching`. A look
+//! whose cancel of the timer raised (Windows refused `CancelWaitableTimer`) ended the watch's thread with `watching`
+//! still set - v0.6.26's `_loop` has no `finally` - so no watch was started again until the watcher restarted, and a
+//! wake set after that was never taken back when the capability was turned off or the watcher stopped ticking: the PC
+//! woke for nothing. (A panic there lets go of the watch; a raise did not.)
 //!
 //! The case runs the watch's thread as the product does, on a thread of its own, joined - no wait is timed.
 
@@ -19,6 +19,9 @@ use car_adv::engine::wake::{Timer, WakeForReset};
 use car_machine::json::Value;
 
 use common::{Case, lock};
+
+#[path = "race_wake/waits.rs"]
+mod waits;
 
 const NOW: i64 = 1_800_000_000;
 
@@ -130,5 +133,53 @@ fn a_wake_watch_whose_cancel_raised_is_started_again_at_the_next_tick() {
     );
     assert_eq!(joined(&threads), vec![true]);
     assert_eq!(code.due(), None, "the second watch took the timer back");
+    made.close();
+}
+
+/// A timer Windows does not take back at the first try, and says so.
+struct StillSet {
+    due: Option<f64>,
+    tries: usize,
+}
+
+impl Timer for StillSet {
+    fn due(&self) -> Option<f64> {
+        self.due
+    }
+    fn set(&mut self, at: f64) -> Result<bool, Raised> {
+        self.due = Some(at);
+        Ok(true)
+    }
+    fn cancel(&mut self) -> Result<bool, Raised> {
+        self.tries += 1;
+        if self.tries == 1 {
+            return Ok(false);
+        }
+        Ok(self.due.take().is_some())
+    }
+    fn allowed(&mut self) -> Result<bool, Raised> {
+        Ok(true)
+    }
+}
+
+#[test]
+fn a_wake_that_is_still_set_is_watched_until_it_is_gone() {
+    let home = scratch("wake-still-set");
+    let made = case(&home, false);
+    let timer = StillSet {
+        due: None,
+        tries: 0,
+    };
+    let code = WakeForReset::new(
+        made.paths.clone(),
+        Some(Box::new(timer)),
+        Some(Box::new(|_| Ok(()))),
+    );
+    code.bind_to(made.bound());
+    code.apply(Some((NOW + 3600) as f64)).unwrap();
+    assert_eq!(code.look(), Ok(true), "the PC would wake all the same");
+    assert!(code.due().is_some());
+    assert_eq!(code.look(), Ok(false));
+    assert_eq!(code.due(), None);
     made.close();
 }

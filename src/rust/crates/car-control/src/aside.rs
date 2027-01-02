@@ -1,5 +1,5 @@
 //! `control/policy.py`'s `set_aside` and `_prune_set_aside`: where Restore defaults keeps a settings file the
-//! product cannot read before it writes the defaults (v0.6.23, audit K1) - beside it, never over another.
+//! product cannot read before it writes the defaults (v0.6.23) - beside it, never over another.
 
 use std::path::{Path, PathBuf};
 
@@ -133,7 +133,7 @@ fn replace_loss(path: &Path, contents: &str) -> std::io::Result<()> {
         .and_then(|_| file.sync_all());
     drop(file);
     written
-        .and_then(|_| car_machine::pyfile::replace(&temp, path))
+        .and_then(|_| car_machine::files::replace(&temp, path))
         .inspect_err(|_| {
             let _ = std::fs::remove_file(&temp);
         })

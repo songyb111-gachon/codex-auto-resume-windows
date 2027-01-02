@@ -1,4 +1,4 @@
-//! The store's calls, through car-store (S1.2): this replaced S0.4's `state.rs` stand-in.
+//! The store's calls, through car-store: this replaced `state.rs` stand-in.
 //!
 //! `store.script` opens a `Store` the way the Python's `Store(home, migrate=..., check=..., clock=...)` does
 //! and runs a list of operations on it, each `{"method", "args", "kwargs"}` with the Python method's own
@@ -15,198 +15,26 @@ use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use crate::facade::store::Call;
+use car_machine::domain::newtypes::InterruptionId;
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Str, Value};
-use car_policy::classify::gates::{Limits, Vector};
-use car_store::claims::{Claim, Correlate, Withdrawn};
+use car_machine::lax::FaultKind;
+use car_store::claims::{Correlate, Withdrawn};
 use car_store::downgrade::downgrade_state_at;
 use car_store::open::{AdapterError, OpenState, Opened, Windows, open_state};
-use car_store::records::{Register, Update};
-use car_store::watcher::Beat;
-use car_store::{Error, LegacyStore, Options, Row, Store};
+use car_store::records::{RecordChanges, Register, Update};
+use car_store::{Error, LegacyStore, Options, Row, Store, watcher::Beat};
 
 type Answer = std::result::Result<Value, Error>;
 
-fn type_error(message: &str) -> Error {
-    Error::Python("TypeError", message.into())
-}
-
-/// One call's arguments: positional, then by keyword (the core proxy's claims read it too: coreproxy_store.rs).
-pub(crate) struct Call<'a> {
-    args: &'a [Value],
-    kwargs: Option<&'a Map>,
-}
-
-impl<'a> Call<'a> {
-    pub(crate) fn of(operation: &'a Map) -> Call<'a> {
-        let args = match operation.get("args") {
-            Some(Value::Array(args)) => args.as_slice(),
-            _ => &[],
-        };
-        let kwargs = match operation.get("kwargs") {
-            Some(Value::Object(kwargs)) => Some(kwargs),
-            _ => None,
-        };
-        Call { args, kwargs }
-    }
-
-    fn get(&self, index: usize, name: &str) -> Option<&'a Value> {
-        self.args
-            .get(index)
-            .or_else(|| self.kwargs.and_then(|kwargs| kwargs.get(name)))
-    }
-
-    fn value(&self, index: usize, name: &str) -> Value {
-        self.get(index, name).cloned().unwrap_or(Value::Null)
-    }
-
-    pub(crate) fn number(&self, index: usize, name: &str) -> Result<f64, Error> {
-        self.optional_number(index, name)?
-            .ok_or_else(|| type_error(&format!("{name} is required")))
-    }
-
-    fn optional_number(&self, index: usize, name: &str) -> Result<Option<f64>, Error> {
-        match self.get(index, name) {
-            None | Some(Value::Null) => Ok(None),
-            Some(value @ (Value::Int(_) | Value::Float(_))) => Ok(car_store::value::number(value)),
-            Some(_) => Err(type_error(&format!("{name} must be a number"))),
-        }
-    }
-
-    pub(crate) fn text(&self, index: usize, name: &str) -> Result<String, Error> {
-        self.optional_text(index, name)?
-            .ok_or_else(|| type_error(&format!("{name} is required")))
-    }
-
-    fn text_or(&self, index: usize, name: &str, default: &str) -> Result<String, Error> {
-        Ok(self
-            .optional_text(index, name)?
-            .unwrap_or_else(|| default.to_string()))
-    }
-
-    fn optional_text(&self, index: usize, name: &str) -> Result<Option<String>, Error> {
-        match self.get(index, name) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::Str(found)) => Ok(Some(found.as_str().unwrap_or_default().to_string())),
-            Some(_) => Err(type_error(&format!("{name} must be a str"))),
-        }
-    }
-
-    /// A bool argument; anything else is the store's own refusal of it.
-    fn flag(&self, index: usize, name: &str, refusal: &str) -> Result<bool, Error> {
-        match self.get(index, name) {
-            Some(Value::Bool(on)) => Ok(*on),
-            _ => Err(Error::store(refusal)),
-        }
-    }
-
-    fn truthy(&self, index: usize, name: &str) -> bool {
-        self.get(index, name).is_some_and(car_store::value::truthy)
-    }
-
-    fn int_or(&self, index: usize, name: &str, default: i64) -> i64 {
-        match self.get(index, name) {
-            Some(Value::Int(found)) => found.as_i64().unwrap_or(default),
-            Some(Value::Bool(on)) => i64::from(*on),
-            _ => default,
-        }
-    }
-
-    fn row(&self, index: usize, name: &str) -> Result<Row, Error> {
-        match self.get(index, name) {
-            Some(Value::Object(found)) => Ok(found.clone()),
-            _ => Err(type_error(&format!("{name} must be a dict"))),
-        }
-    }
-
-    fn strings(&self, index: usize, name: &str) -> Vec<String> {
-        match self.get(index, name) {
-            Some(Value::Array(items)) => items
-                .iter()
-                .filter_map(|item| car_store::value::text(item).map(str::to_string))
-                .collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    fn values(&self, index: usize, name: &str) -> Vec<Value> {
-        match self.get(index, name) {
-            Some(Value::Array(items)) => items.clone(),
-            _ => Vec::new(),
-        }
-    }
-
-    fn pair(&self, index: usize, name: &str) -> Result<Option<(f64, f64)>, Error> {
-        match self.get(index, name) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::Array(pair)) if pair.len() == 2 => {
-                match (
-                    car_store::value::number(&pair[0]),
-                    car_store::value::number(&pair[1]),
-                ) {
-                    (Some(a), Some(b)) => Ok(Some((a, b))),
-                    _ => Err(type_error(&format!("{name} must be two numbers"))),
-                }
-            }
-            Some(_) => Err(type_error(&format!("{name} must be two numbers"))),
-        }
-    }
-
-    fn limits(&self, index: usize, name: &str) -> Result<Option<Limits>, Error> {
-        let Some(found) = self.get(index, name) else {
-            return Ok(None);
-        };
-        let Value::Object(found) = found else {
-            return Ok(None);
-        };
-        let need = |key: &str| {
-            found
-                .get(key)
-                .and_then(car_store::value::number)
-                .ok_or_else(|| Error::Python("KeyError", format!("'{key}'")))
-        };
-        let maybe = |key: &str| found.get(key).and_then(car_store::value::number);
-        Ok(Some(Limits {
-            max_no_progress: need("max_no_progress")?,
-            max_chain_continuations: need("max_chain_continuations")?,
-            max_recovery_attempts: need("max_recovery_attempts")?,
-            max_chain_seconds: maybe("max_chain_seconds"),
-            managed_max_recovery_attempts: maybe("managed_max_recovery_attempts"),
-        }))
-    }
-
-    fn gates(&self, index: usize, name: &str) -> Option<Vector> {
-        let Some(Value::Object(found)) = self.get(index, name) else {
-            return None;
-        };
-        let mut vector = Vector::default();
-        for (gate, answer) in found {
-            if let Value::Array(pair) = answer
-                && let (Some(result), Some(reason)) = (
-                    pair.first().and_then(car_store::value::text),
-                    pair.get(1).and_then(car_store::value::text),
-                )
-            {
-                vector.set(
-                    gate.as_str().unwrap_or_default(),
-                    (result.to_string(), reason.to_string()),
-                );
-            }
-        }
-        Some(vector)
-    }
-
-    pub(crate) fn claim(&self) -> Result<Claim, Error> {
-        Ok(Claim {
-            limits: self.limits(usize::MAX, "limits")?,
-            gates: self.gates(usize::MAX, "gates"),
-            quiet_until: self.optional_number(usize::MAX, "quiet_until")?,
-            relaxed: self.optional_text(usize::MAX, "relaxed")?,
-            resend: self.pair(usize::MAX, "resend")?,
-            forced: self.truthy(usize::MAX, "forced"),
-            caps: self.pair(usize::MAX, "caps")?,
-            ..Claim::default()
-        })
-    }
+fn records(found: Vec<Record>) -> Value {
+    Value::Array(
+        found
+            .into_iter()
+            .map(|record| Value::Object(record.into_row()))
+            .collect(),
+    )
 }
 
 fn rows(found: Vec<Row>) -> Value {
@@ -316,12 +144,12 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
             &call.text(1, "turn_id")?,
             call.optional_text(2, "owner_id")?.as_deref(),
         )?),
-        "get" => maybe_row(store.get(&k()?)?),
-        "all_records" => rows(store.all_records()?),
-        "records_in" => rows(store.records_in(
-            &call.strings(0, "states"),
-            call.optional_text(1, "home_key")?.as_deref(),
-        )?),
+        "get" => maybe_row(store.record(&call.id()?)?.map(Record::into_row)),
+        "all_records" => records(store.all_record_rows()?),
+        "records_in" => {
+            let (states, home) = call.selection()?;
+            records(store.records_with(&states, home.as_ref())?)
+        }
         "home_keys" => Value::Array(store.home_keys()?),
         "cancel_home" => Value::from(store.cancel_home(
             &call.text(0, "home_key")?,
@@ -336,11 +164,9 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
         )?),
         "update" => {
             let mut changes = Map::new();
-            if let Some(kwargs) = call.kwargs {
-                for (name, value) in kwargs {
-                    if !NOT_KEYWORDS.contains(&name.as_str().unwrap_or_default()) {
-                        changes.insert(name.clone(), value.clone());
-                    }
+            for (name, value) in call.keywords() {
+                if !NOT_KEYWORDS.contains(&name.as_str().unwrap_or_default()) {
+                    changes.insert(name.clone(), value.clone());
                 }
             }
             let options = Update {
@@ -349,7 +175,8 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
                 event: call.optional_text(usize::MAX, "event")?,
                 flags: call.int_or(usize::MAX, "flags", 0),
             };
-            store.update(&k()?, &changes, &options)?;
+            let id = call.id()?;
+            store.update_record(&id, &RecordChanges::from_columns(changes), &options)?;
             Value::Null
         }
         // claims
@@ -481,19 +308,27 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
             store.hide_history(call.number(0, "now")?, &call.text_or(1, "actor", "gui")?)?,
         ),
         // schedule
-        "postpone" => answer(store.postpone(
-            &k()?,
-            &call.text(1, "thread_id")?,
-            &call.value(2, "until"),
-            call.number(3, "now")?,
-            &call.text_or(4, "actor", "gui")?,
-        )?),
-        "unpostpone" => answer(store.unpostpone(
-            &k()?,
-            &call.text(1, "thread_id")?,
-            call.number(2, "now")?,
-            &call.text_or(3, "actor", "gui")?,
-        )?),
+        "postpone" => answer(
+            store
+                .postpone(
+                    &k()?,
+                    &call.text(1, "thread_id")?,
+                    &call.value(2, "until"),
+                    call.number(3, "now")?,
+                    &call.text_or(4, "actor", "gui")?,
+                )?
+                .answer,
+        ),
+        "unpostpone" => answer(
+            store
+                .unpostpone(
+                    &k()?,
+                    &call.text(1, "thread_id")?,
+                    call.number(2, "now")?,
+                    &call.text_or(3, "actor", "gui")?,
+                )?
+                .answer,
+        ),
         "open_objection_window" => Value::Bool(store.open_objection_window(
             &k()?,
             call.number(1, "until")?,
@@ -571,8 +406,8 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
             call.optional_number(1, "until")?,
         )?),
         _ => {
-            return Err(Error::Python(
-                "AttributeError",
+            return Err(Error::typed(
+                FaultKind::MissingAttribute,
                 format!("'Store' object has no attribute '{method}'"),
             ));
         }
@@ -606,8 +441,8 @@ pub(crate) fn operate_legacy(store: &LegacyStore, method: &str, call: &Call<'_>)
         "disabled_threads" => Value::Array(store.disabled_threads()?),
         "version" => Value::from(store.version),
         _ => {
-            return Err(Error::Python(
-                "AttributeError",
+            return Err(Error::typed(
+                FaultKind::MissingAttribute,
                 format!("'LegacyStore' object has no attribute '{method}'"),
             ));
         }
@@ -681,7 +516,7 @@ fn timed(operation: &Map, run: impl FnOnce() -> Value) -> Value {
 }
 
 /// One store call named as the Python's method (`{"method", "args", "kwargs"}`), answered as `store.script` answers
-/// each: the value, or `{"raised", "message"}` (S4.1's engine sessions make a person's actions through it).
+/// each: the value, or `{"raised", "message"}` (engine sessions make a person's actions through it).
 pub fn call(store: &Store, operation: &Map) -> Value {
     settle(operate(store, &method_of(operation), &Call::of(operation)))
 }
@@ -847,12 +682,13 @@ pub fn open(home: &Path, request: &Map) -> Value {
     }))
 }
 
-/// `store.record_state`: the state of one record, opened by car-store (S0.4's call, kept).
+/// `store.record_state`: the state of one record, opened by car-store.
 pub fn record_state(home: &Path, interruption_id: &str) -> Answer {
     let store = Store::open(home, crate::links::for_store())?;
-    Ok(store.get(interruption_id)?.map_or(Value::Null, |row| {
-        car_store::value::get(&row, "state").clone()
-    }))
+    let id = InterruptionId::new(interruption_id.into());
+    Ok(store
+        .record(&id)?
+        .map_or(Value::Null, |record| record.field("state").clone()))
 }
 
 /// `store.schema_version`.

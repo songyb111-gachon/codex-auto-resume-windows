@@ -4,6 +4,7 @@
 use car_machine::domain::states::RecordState;
 use car_machine::json::Str;
 use car_machine::json::Value;
+use car_machine::lax::FaultKind;
 
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
@@ -67,8 +68,25 @@ pub(crate) fn not_waiting(state: &str) -> &'static str {
 /// (accepted, detail): the answer of a person's action.
 pub type Answer = (bool, Value);
 
+/// What a person was asked to hide: these recoveries alone, or none that ended after the question was put.
+#[derive(Debug, Default)]
+pub struct Question {
+    pub recoveries: Option<Vec<String>>,
+    pub through: Option<f64>,
+}
+impl Question {
+    fn about(&self, row: &Row) -> bool {
+        let listed = self.recoveries.as_ref().is_none_or(|ids| {
+            text_of(row, "interruption_id").is_some_and(|id| ids.iter().any(|each| each == id))
+        });
+        let ended = crate::value::arithmetic(get(row, "outcome_at")).unwrap_or(0.);
+        listed && self.through.is_none_or(|through| ended <= through)
+    }
+}
+
+/// Whether a sending nobody confirmed is still looked for in Codex.
 // At the last instant of reconciliation a late queue receipt can still change the row.
-fn followed(row: &Row, now: f64) -> Result<bool> {
+pub fn followed(row: &Row, now: f64) -> Result<bool> {
     if text_of(row, "state") != Some(RecordState::SubmissionUnknown.as_str()) {
         return Ok(false);
     }
@@ -77,10 +95,30 @@ fn followed(row: &Row, now: f64) -> Result<bool> {
         &Value::Float(now),
         &Value::Float(UNKNOWN_WINDOW),
     )
-    .map_err(|class| Error::Python(class, String::new()))
+    .map_err(|class| Error::reported(class, ""))
 }
 
 impl Store {
+    /// Whether a cancel asked for earlier is still being carried out on this recovery or another of its chain.
+    pub fn being_withdrawn(&self, interruption_id: &str, now: f64) -> Result<bool> {
+        self.transaction(|connection| {
+            let Some(row) = self.row(connection, interruption_id)? else {
+                return Ok(false);
+            };
+            let origin = get(&row, "chain_origin_id").clone();
+            for found in self.record_rows(connection, " WHERE chain_origin_id=?", &[origin])? {
+                let each = found.as_ref();
+                if each.cancel_requested().coerced()
+                    && (!each.state().required().is_ok_and(RecordState::is_terminal)
+                        || followed(found.to_row(), now)?)
+                {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })
+    }
+
     /// `cancel_interruption(interruption_id, now, actor="gui")`: one recovery stopped, and its whole chain.
     pub fn cancel_interruption(
         &self,
@@ -272,7 +310,7 @@ impl Store {
             let target = waiting_state(&row, now)?;
             execute(
                 connection,
-                "UPDATE interruptions SET state=?, history_hidden_at=NULL, outcome_at=NULL, recovery_attempts=0, no_progress_count=0, retry_count=0, chain_continuations=0, budget_resets=budget_resets+1, chain_first_detected_at=detected_at, last_error='budget_restored', next_retry_at=? WHERE interruption_id=?",
+                "UPDATE interruptions SET state=?, history_hidden_at=NULL, outcome_at=NULL, recovery_attempts=0, no_progress_count=0, retry_count=0, chain_continuations=0, budget_resets=min(budget_resets,9223372036854775806)+1, chain_first_detected_at=detected_at, last_error='budget_restored', next_retry_at=? WHERE interruption_id=?",
                 &[string(target), Value::Float(now), string(interruption_id)],
             )?;
             event(connection, now, "reset_budget", Event {
@@ -306,7 +344,7 @@ impl Store {
             }
             execute(
                 connection,
-                "UPDATE interruptions SET next_retry_at=?, retry_now_count=retry_now_count+1, gate_eval=? WHERE interruption_id=?",
+                "UPDATE interruptions SET next_retry_at=?, retry_now_count=min(retry_now_count,9223372036854775806)+1, gate_eval=? WHERE interruption_id=?",
                 &[Value::Float(now), crate::schedule::clicked(&row, now), string(interruption_id)],
             )?;
             event(connection, now, "retry_now", Event {
@@ -333,7 +371,10 @@ impl Store {
     ) -> Result<bool> {
         check_now(now)?;
         let Some((_, code)) = RESCAN_EVENTS.iter().find(|(name, _)| *name == outcome) else {
-            return Err(Error::Python("ValueError", "not a rescan outcome".into()));
+            return Err(Error::typed(
+                FaultKind::InvalidValue,
+                "not a rescan outcome",
+            ));
         };
         let reason = match text(reason) {
             Some(word) if has(REASONS, word) => reason.clone(),
@@ -381,12 +422,17 @@ impl Store {
 
     /// `hide_history(now, actor="gui")`: {hidden, kept}. Display only; never deletes a row.
     pub fn hide_history(&self, now: f64, actor: &str) -> Result<Row> {
+        self.hide_asked(now, actor, &Question::default())
+    }
+
+    /// Only what the question was about: a recovery it did not stand for is kept.
+    pub fn hide_asked(&self, now: f64, actor: &str, asked: &Question) -> Result<Row> {
         check_now(now)?;
         self.transaction(|connection| {
             let (mut hidden, mut kept) = (0i64, 0i64);
             for row in self.records(connection, " WHERE history_hidden_at IS NULL", &[])? {
                 let state = text_of(&row, "state").unwrap_or_default();
-                if !has(TERMINAL, state) || followed(&row, now)? {
+                if !has(TERMINAL, state) || followed(&row, now)? || !asked.about(&row) {
                     kept += 1;
                     continue;
                 }

@@ -1,12 +1,12 @@
-//! Seat S7.4: `runtime.py`'s `run_measurement` and `complete_measurement` (the maintainer's Q2 (a)), over `crate::measure`.
+//! `runtime.py`'s `run_measurement` and `complete_measurement`, over `crate::measure`.
 //!
 //! The reference keeps the measurement's seams on the runtime (`measure_session_factory=`, `measure_backend=`,
 //! `measure_launcher=`, `measure_cli=`, `measure_ipc=`, `measure_hands=`, `evidence_dir=`) and, where one is not given,
 //! builds the live one (`measure.live_backend`, `live_session_factory`, `live_launcher`, `live_cli`, `live_ipc`,
-//! `live_hands`). Here they are a [`Measuring`] the entry point keeps beside the runtime (`runtime/mod.rs` is S7.2a's),
-//! and the live builders are a [`Live`] it hands in: the product's is S7.3d's to write (the real session over
-//! car-codex's backend, MW's WMI chain, the hands). Without a `Live`, a seam not given stays absent - the probe then
-//! answers as the reference does for a seam that is not there (`no session was provided`, the launcher not wired).
+//! `live_hands`). Here they are a [`Measuring`] the entry point keeps beside the runtime, and the live builders are a
+//! [`Live`] it hands in: the product's is `product/measuring.rs` (the real session over car-codex's backend, MW's WMI
+//! chain, the hands). Without a `Live`, a seam not given stays absent - the probe then answers as the reference does
+//! for a seam that is not there (`no session was provided`, the launcher not wired).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,8 +16,8 @@ use car_machine::json::{Map, Value};
 
 use super::Runtime;
 use crate::measure::{
-    self, BackendView, Cli, Hand, Look, Raised, Request, Res, RestartHand, Seams, SessionFactory,
-    Timing, World,
+    self, BackendView, Cli, Hand, Look, ProbeFault, Request, Res, RestartHand, Seams,
+    SessionFactory, Timing, World,
 };
 use crate::vocabulary::{Measurement, Verdict};
 
@@ -39,7 +39,7 @@ pub trait Live {
     fn restart(&mut self, _backend: Option<&BackendView>, _paths: &Paths) -> Option<RestartHand> {
         None
     }
-    /// MQR's maker of core's own Backend (v0.6.27 beta.3, seat nu11p); None: `mqr` finds no route to drive.
+    /// MQR's maker of core's own Backend (v0.6.27 beta.3); None: `mqr` finds no route to drive.
     fn route(
         &mut self,
         _backend: Option<&BackendView>,
@@ -253,6 +253,6 @@ impl Runtime {
 }
 
 /// What a raised measurement is to a surface: the class (`EvidenceUnavailable`, `EvidenceError`, ...).
-pub fn raised_class(raised: &Raised) -> String {
+pub fn raised_class(raised: &ProbeFault) -> String {
     raised.class()
 }

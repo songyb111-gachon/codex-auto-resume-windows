@@ -1,13 +1,14 @@
-//! `parallel_dispatch`'s code (seat S7.2e1; `engine/parallel.py`): how many sends may wait for their receipts at once
+//! `parallel_dispatch`'s code (`engine/parallel.py`): how many sends may wait for their receipts at once
 //! (P12) - the person's Workers option, 2 by default, and 2 at most until MQ passed on the Codex in force.
 
 use car_config::Paths;
 use car_machine::json::Value;
 
 use super::narrowed::Narrowing;
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::proof::Route;
 use crate::vocabulary::{Measurement, OptionKey};
+use car_policy::plug::{Answer, PartitionQuestion, WorkerCount};
 
 pub const CAPABILITY: &str = "parallel_dispatch";
 pub const WORKERS: [i64; 7] = [2, 3, 4, 5, 6, 7, 8];
@@ -57,8 +58,8 @@ fn py_min(a: Value, b: Value) -> Value {
 pub struct ParallelDispatch {
     pub paths: Paths,
     binding: Option<Binding>,
-    /// v0.6.27 beta.2 (seat nt-b; NARROW-TRY-DESIGN 2.2, DECISIONS.md "The seven narrowed capabilities" Q-E): the
-    /// product's narrowing. None in every other world (v0.6.26's: two at most wherever MQ did not pass).
+    /// v0.6.27 beta.2: the product's narrowing. None in every other world (v0.6.26's: two at most wherever MQ did not
+    /// pass).
     pub narrowing: Option<Narrowing>,
 }
 
@@ -70,15 +71,12 @@ impl Code for ParallelDispatch {
 
     /// P12: the Workers option, held to 2 until MQ passed for the Codex in force; DEFER with fewer than two records
     /// due, or a state that cannot be read.
-    fn partition(&mut self, records: &Value) -> Spoke {
+    fn partition(&mut self, q: PartitionQuestion<'_>) -> Reply<WorkerCount> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Value::Array(items) = records else {
-            return Ok(Said::Defer);
-        };
-        if items.len() < 2 {
-            return Ok(Said::Defer);
+        if q.records.len() < 2 {
+            return Ok(Answer::Defer);
         }
         let read = binding.with(|scoped| {
             let options = scoped.options().map_err(|_| ())?;
@@ -86,23 +84,23 @@ impl Code for ParallelDispatch {
             Ok::<_, ()>((options, measured))
         });
         let Some(Ok((options, measured))) = read else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let chosen = option_in(Ok(options), OptionKey::Workers, &WORKERS, DEFAULT_WORKERS);
-        Ok(Said::Value(if measured || self.workers_at_once() {
+        let workers = if measured || self.workers_at_once() {
             chosen
         } else {
             py_min(chosen, Value::from(UNMEASURED_WORKERS))
-        }))
+        };
+        Ok(WorkerCount::checked(&workers).map_or(Answer::Defer, Answer::Is))
     }
 }
 
 impl ParallelDispatch {
-    /// Seat nt-b (Q-E: "the person's Workers choice at once", not the ramp): where MQ did not pass, whether the
-    /// Workers option stands as chosen - MQ not failed on the Codex in force (a FAIL made on another Codex no longer
-    /// narrows, Q-B). Every pooled send is still proven by its own receipt and a send whose fate cannot be known turns
-    /// the capability off (K7), as at two. False (two at most) where the table cannot be read and in a world with no
-    /// narrowing.
+    /// Where MQ did not pass, whether the Workers option stands as chosen - MQ not failed on the Codex in force (a FAIL
+    /// made on another Codex no longer narrows). Every pooled send is still proven by its own receipt and a send whose
+    /// fate cannot be known turns the capability off (K7), as at two. False (two at most) where the table cannot be
+    /// read and in a world with no narrowing.
     fn workers_at_once(&self) -> bool {
         let Some(narrowing) = &self.narrowing else {
             return false;
@@ -123,7 +121,7 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     }))
 }
 
-/// `make(paths)` with the product's narrowing (seat nt-b): the installed edition's maker hands it.
+/// `make(paths)` with the product's narrowing: the installed edition's maker hands it.
 pub fn make_with(paths: &Paths, narrowing: Narrowing) -> Option<Box<dyn Code>> {
     Some(Box::new(ParallelDispatch {
         paths: paths.clone(),

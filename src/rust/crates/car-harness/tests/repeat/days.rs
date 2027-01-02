@@ -1,4 +1,4 @@
-//! Whole simulated days (v0.6.28, outputs/plans/v0628-fastcheck/DESIGN-REPLACE-24H.md part B, C and D): the product's
+//! Whole simulated days (v0.6.28): the product's
 //! own loop (car-watcher `watchloop::run`) over the product's own App - its log, its settings, its state, its number
 //! line, its notices, its icon's snapshots - and the product's engine over the repeat check's scratch Codex. Only the
 //! clocks, this PC's presence and power, and the engine's backend are the test's: a wait turns the clock, so a day is
@@ -239,20 +239,11 @@ impl PowerPort for Power {
     }
 }
 
-/// The notice's PowerShell, which shows nothing.
-struct NoShell;
+struct NoToast;
 
-impl car_surface::seam::PowerShell for NoShell {
-    fn available(&self) -> bool {
+impl car_surface::seam::ToastSink for NoToast {
+    fn show(&self, _: &str, _: &str, _: bool, _: Duration) -> bool {
         true
-    }
-    fn run(
-        &self,
-        _script: &str,
-        _values: &[(&str, &str)],
-        _timeout: Duration,
-    ) -> Result<i32, car_surface::seam::NotRun> {
-        Ok(0)
     }
 }
 
@@ -272,7 +263,7 @@ fn no_toast() {
     let answers = Value::Object(answers);
     car_watcher::notices::stand_in(Some(car_watcher::notices::StandIn {
         presence: Arc::new(move || Ok(answers.clone())),
-        powershell: Arc::new(NoShell),
+        sink: Arc::new(NoToast),
         clock: None,
     }));
 }
@@ -1112,7 +1103,7 @@ impl World for Turned {
         ))
     }
     fn new_afterwork(&mut self) -> Res<AfterWork> {
-        let clock = self.side.clock.clone();
+        let (clock, elapsed) = (self.side.clock.clone(), self.side.clock.clone());
         let host = car_control::host::SystemHost::new(&self.side.base.to_string_lossy());
         Ok(AfterWork::new(
             Box::new(car_control::Control::new(
@@ -1122,7 +1113,8 @@ impl World for Turned {
             )),
             Box::new(ThisPowerdown),
             Box::new(move || clock.now()),
-        ))
+        )
+        .elapsed_by(Box::new(move || Some(elapsed.now()))))
     }
     fn watcher_notice(&self, event: &str, detail: Map, last: bool) -> Res<()> {
         self.app.watcher_notice(event, detail, last)
@@ -1546,7 +1538,7 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
 /// start with a small ledger file, so their readings alone cannot tell a capped cache from SQLite's default 2 MiB.
 /// Read the file again after the first claim has attached it and core has had its chance to cap it.
 fn filled_caches() -> Option<String> {
-    use car_policy::plug::{Alternative, Answer, Hook, Ledger, Plug, Point};
+    use car_policy::plug::{Answer, ClaimDecision, ClaimQuestion, Hook, Plug};
 
     struct NoLinks;
     impl car_store::session::Links for NoLinks {
@@ -1557,13 +1549,8 @@ fn filled_caches() -> Option<String> {
 
     struct Attaches(String, Arc<std::sync::atomic::AtomicUsize>);
     impl Plug for Attaches {
-        fn claim_ledger(
-            &self,
-            connection: &mut dyn Ledger,
-            _record: &Value,
-            _now: f64,
-            _carried: &[Point],
-        ) -> Hook<Alternative> {
+        fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+            let connection = q.connection;
             let listed = connection
                 .execute("PRAGMA database_list", &[])
                 .expect("the list");
@@ -1692,7 +1679,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         std::fs::write(file, line.repeat(room / line.len())).expect("a log");
     }
     let sizes: Sizes = Rc::default();
-    let events = Arc::new(Events::new());
+    let events = Arc::new(Events::for_host());
     events.tray_started(true);
     events.closed();
     events.attach_cards();

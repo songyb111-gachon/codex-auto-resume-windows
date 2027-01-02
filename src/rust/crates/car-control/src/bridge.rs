@@ -12,13 +12,14 @@
 //! the stable code, and nothing else - no traceback, no path, no identifier.
 //!
 //! The wire is UTF-8 and one line per message, written by car-machine's writer exactly as
-//! `json.dumps(..., ensure_ascii=False, allow_nan=False)` writes it (D5, D12).
+//! `json.dumps(..., ensure_ascii=False, allow_nan=False)` writes it.
 
 use std::io::{Read, Write};
 
+use car_machine::chars;
 use car_machine::compat::loads;
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext;
+use car_policy::plug::{Surface, SurfaceFacts};
 
 use crate::error::{ControlError, FALLBACK_CODE, Failure, Res, refuse};
 use crate::layer::Control;
@@ -254,9 +255,9 @@ fn plugged(control: &Control, command: &Value, argument: &Value) -> Result<Reply
         if let Some(facts) = facts
             && let car_policy::plug::Answer::Is(added) = control
                 .plug()
-                .surface(car_policy::plug::Surface::Bridge, &facts)
+                .surface_question(SurfaceFacts::new(Surface::Bridge, &facts))
         {
-            return Ok(Reply::named("result", added));
+            return Ok(Reply::named("result", added.into()));
         }
     }
     Err(ControlError::plain("unknown command"))
@@ -300,7 +301,7 @@ fn answer(control: &Control, line: &str) -> (Value, Value) {
     (id, reply)
 }
 
-/// D15's boundary for the bridge: Python's `except Exception` around a command (`dispatch`, :550-553, and `serve`,
+/// The bridge's boundary for a panic: Python's `except Exception` around a command (`dispatch`, :550-553, and `serve`,
 /// :607-611) is, for a panic, an unwind caught here. A panic is the generic refusal, as any exception the reference
 /// does not name is, and the caller goes on to read the next line (or to exit as the refusal does).
 fn unwound(work: impl FnOnce() -> Reply) -> Value {
@@ -377,7 +378,7 @@ pub fn serve(control: &Control, input: &mut dyn Read, output: &mut dyn Write) ->
 
 /// One line of the stream, answered and written. False where Python's loop would have died.
 fn line_done(control: &Control, raw: &str, output: &mut dyn Write) -> bool {
-    let line = pytext::strip(raw.trim_start_matches('\u{feff}'));
+    let line = chars::strip(raw.trim_start_matches('\u{feff}'));
     if line.is_empty() {
         return true;
     }

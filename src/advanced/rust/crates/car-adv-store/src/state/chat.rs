@@ -3,6 +3,7 @@
 use car_machine::json::Value;
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::py;
 use super::schema::CHAT_WORDS;
@@ -62,8 +63,10 @@ impl AdvancedState {
         record_id: &Value,
         at: &Value,
     ) -> Result<i64> {
-        self.add_current_chat(thread_id, words, record_id, at, &Value::Null)
+        self.add_current_chat(thread_id, words, record_id, at, &Value::Null, None)
     }
+    /// The same over the choices of `generation`, for the Codex home `home`, whose alone it is from then on. One waiting
+    /// in the conversation of that id in another home does not stand in its way.
     pub fn add_current_chat(
         &self,
         thread_id: &Value,
@@ -71,8 +74,9 @@ impl AdvancedState {
         record_id: &Value,
         at: &Value,
         generation: &Value,
+        home: Option<&str>,
     ) -> Result<i64> {
-        py::thread(thread_id)?;
+        let thread = py::thread(thread_id)?;
         words_of(words)?;
         py::key(record_id, "record id")?;
         let now = self.now(at)?;
@@ -83,9 +87,7 @@ impl AdvancedState {
             if sql::exists(connection, "SELECT 1 FROM records WHERE record_id=?", std::slice::from_ref(record_id))? {
                 return Err(Error::state("record id taken"));
             }
-            if sql::exists(connection,
-                "SELECT 1 FROM chat_messages WHERE thread_id=? AND state IN ('waiting','in_flight')",
-                std::slice::from_ref(thread_id))? {
+            if super::homes::waiting_here(connection, thread, home)? {
                 return Err(Error::refused("being_sent"));
             }
             sql::exec(
@@ -99,7 +101,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
-            sql::insert(
+            let id = sql::insert(
                 connection,
                 "INSERT INTO chat_messages (thread_id, words, state, record_id, created_at) VALUES (?,?,?,?,?)",
                 &[
@@ -109,7 +111,11 @@ impl AdvancedState {
                     record_id.clone(),
                     float(now),
                 ],
-            )
+            )?;
+            if let Some(home) = home {
+                super::homes::save(connection, CAPABILITY, id, home)?;
+            }
+            Ok(id)
         })
     }
 
@@ -200,21 +206,17 @@ impl AdvancedState {
 
     /// `chat_released(record_id)`: a claim given back before its send began.
     pub fn chat_released(&self, record_id: &Value) -> Result<bool> {
+        self.return_chat(record_id, true, &car_machine::json::NULL)
+    }
+    fn return_chat(&self, record_id: &Value, refund: bool, at: &Value) -> Result<bool> {
         py::key(record_id, "record id")?;
-        let now = self.now(&Value::Null)?;
+        let now = self.now(at)?;
         self.writing(|connection| {
-            let released = sql::exec(
+            let released = sql::exists(
                 connection,
-                "UPDATE records SET state=? WHERE record_id=? AND state=? AND EXISTS \
-                 (SELECT 1 FROM chat_messages WHERE record_id=? AND state=?)",
-                &[
-                    string(RecordState::Waiting.as_str()),
-                    record_id.clone(),
-                    string(RecordState::InFlight.as_str()),
-                    record_id.clone(),
-                    string(ChatState::Waiting.as_str()),
-                ],
-            )? == 1;
+                "SELECT 1 FROM chat_messages WHERE record_id=? AND state='waiting'",
+                std::slice::from_ref(record_id),
+            )? && self.hand_back(connection, record_id, now, refund)? != Back::No;
             if released {
                 // Only an explicit pre-send release can undo a launch stamp. Unknown stays in flight.
                 sql::exec(
@@ -222,14 +224,6 @@ impl AdvancedState {
                     "UPDATE chat_messages SET sent_at=NULL WHERE record_id=? AND state='waiting'",
                     std::slice::from_ref(record_id),
                 )?;
-                // Chat was turned off while it was being sent: it never went, and does not wait for another day.
-                if sql::exists(
-                    connection,
-                    "SELECT 1 FROM records WHERE record_id=? AND withdraw=1",
-                    std::slice::from_ref(record_id),
-                )? {
-                    turned_off(connection, record_id, now)?;
-                }
             }
             Ok(released)
         })
@@ -241,11 +235,16 @@ impl AdvancedState {
         if matches!(movement, Value::Array(_) | Value::Object(_)) {
             return Err(Error::type_error("unhashable type"));
         }
-        let Some((reason, state)) = py::text(movement).and_then(ends) else {
+        let Some((told, (reason, state))) =
+            py::text(movement).and_then(|told| Some((told, ends(told)?)))
+        else {
             return Err(Error::state("invalid move"));
         };
         let now = self.now(at)?;
         self.writing(|connection| {
+            if self.of_another(connection, record_id, told)? {
+                return Ok(false);
+            }
             let ended = sql::exec(
                 connection,
                 "UPDATE chat_messages SET state=?, reason=?, words=NULL, finished_at=? WHERE record_id=? AND state IN \
@@ -293,7 +292,7 @@ impl AdvancedState {
         queue_id: &Value,
     ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
-        let movement = py::py_str(movement);
+        let movement = car_machine::scalar::scalar_text(movement);
         if self.chat_by_record(record_id)?.is_none() {
             return Ok(None);
         }
@@ -302,7 +301,7 @@ impl AdvancedState {
                 self.chat_queued(record_id, at, queue_id)?;
             }
             "released" | "not_started" => {
-                self.chat_released(record_id)?;
+                self.return_chat(record_id, movement == "released", at)?;
             }
             "withdrawn" => {
                 let end = if py::is_word(reason, &["paused"]) {
@@ -313,7 +312,9 @@ impl AdvancedState {
                 self.chat_ended(record_id, &string(end), at)?;
             }
             other if ends(other).is_some() => {
-                self.chat_ended(record_id, &string(other), at)?;
+                if !self.chat_ended(record_id, &string(other), at)? {
+                    return Ok(None);
+                }
             }
             "waiting" | "withdraw_refused" => {}
             _ => return Ok(None),
@@ -338,31 +339,6 @@ impl AdvancedState {
             .into_iter()
             .map(as_sent)
             .collect()),
-        })
-    }
-
-    /// `release_unlaunched_chats(after, at=None)`.
-    pub fn release_unlaunched_chats(&self, after: &Value, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(0);
-            };
-            let after = py::minus_operand(after)?;
-            let keys = sql::tuples(
-                connection,
-                "SELECT c.record_id FROM chat_messages m JOIN records c ON c.record_id = m.record_id WHERE m.state=? \
-                 AND m.sent_at IS NULL AND c.state=? AND c.claimed_at IS NOT NULL AND c.claimed_at <= ?",
-                &[string(ChatState::Waiting.as_str()), string(RecordState::InFlight.as_str()), float(now - after)],
-            )?;
-            for key in &keys {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=? WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
-                )?;
-            }
-            Ok(keys.len() as i64)
         })
     }
 
@@ -409,6 +385,25 @@ impl AdvancedState {
                 )?;
             }
             Ok(keys.len() as i64)
+        })
+    }
+
+    /// The conversation's own switch went off: what waits there ends, and what is being sent does not come back.
+    pub fn chat_off_in(&self, thread_id: &Value, at: &Value) -> Result<i64> {
+        let reason = ChatReason::ConversationOff.as_str();
+        let ended = self.cancel_chat(&string(reason), &Value::Null, thread_id, at)?;
+        self.transaction(false, |connection| match connection {
+            None => Ok(ended),
+            Some(db) => {
+                super::unlaunched::withdraw(
+                    db,
+                    super::unlaunched::Kind::Chat,
+                    "m.thread_id=?",
+                    std::slice::from_ref(thread_id),
+                    reason,
+                )?;
+                Ok(ended)
+            }
         })
     }
 }

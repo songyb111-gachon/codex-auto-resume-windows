@@ -1,4 +1,4 @@
-"""Seat proxy5f: a hook of a shipped capability's code a test calls on the code itself, car-adv's (advserve `p5f`
+"""A hook of a shipped capability's code a test calls on the code itself, car-adv's (advserve `p5f`
 `code.hook`, examples/advserve/ops_proxy5f.rs).
 
 `runtime._code_of(definition)` is worlds.RustCode on Rust; `code.gate("usage", record, {})`

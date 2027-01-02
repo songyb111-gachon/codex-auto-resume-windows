@@ -8,7 +8,7 @@ impl car_policy::plug::Plug for Elsewhere {
     }
 }
 
-/// Seat guardfix (coreport2's seam left): the watcher's own `engine_moved` takes the plug's engines where core's
+/// The watcher's own `engine_moved` takes the plug's engines where core's
 /// pairing saw none, as the command line's does and v0.6.26 final's `_served_elsewhere` does.
 #[test]
 fn the_plugs_engines_are_taken_where_cores_pairing_saw_none() {

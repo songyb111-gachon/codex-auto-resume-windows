@@ -1,17 +1,17 @@
-//! The logic of `scripts/watcher_launcher.py` (P6-DESIGN 1.6): the stable entry point of the autostarted watcher,
+//! The logic of `scripts/watcher_launcher.py`: the stable entry point of the autostarted watcher,
 //! however the product was installed - its phases, the relaunch mark's wait, AFTER_STOP, P13's questions to the plug
 //! (SUPERVISE at the start, RESTART once a supervised child ended), relaunching once after `EXIT_SCHEMA_NEWER`, the
-//! plugin root's order (F10, Q6 (a): kept), and `launcher.log` and `errors.log`, line for line.
+//! plugin root's order (standard F10: kept), and `launcher.log` and `errors.log`, line for line.
 //!
-//! What D8 retired is not here: `_again_without_remote_debug` and `NO_REMOTE_DEBUG` (no interpreter remains, so the
-//! host starts with nothing to turn off), `_on_chosen`, `_again_under_bundled`, `_came_up` and `_not_up` (the Python
-//! choice). The host's `Main` (S6.2b) hands this its world: the folder the launcher runs from, the environment,
-//! the clock, the edition's plug, the child process starter (car-platform's one starter, CREATE_NO_WINDOW) and the
-//! watcher itself.
+//! What a program without Python has no use for is not here: `_again_without_remote_debug` and `NO_REMOTE_DEBUG` (no
+//! interpreter remains, so the host starts with nothing to turn off), `_on_chosen`, `_again_under_bundled`, `_came_up`
+//! and `_not_up` (the Python choice). The host's `Main` hands this its world: the folder the launcher runs from, the
+//! environment, the clock, the edition's plug, the child process starter (car-platform's one starter, CREATE_NO_WINDOW)
+//! and the watcher itself.
 
 use std::path::{Path, PathBuf};
 
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 
 pub const CONFIG_NAME: &str = "runtime.json";
 pub const EXIT_SCHEMA_NEWER: i32 = 4;
@@ -32,7 +32,7 @@ pub const UNSUPERVISED_FILE: &str = "unsupervised.txt";
 pub const LAUNCH_LOG: &str = "launcher.log";
 /// v0.6.26: 200, not 50 - a supervised start writes about four lines.
 pub const LAUNCH_LOG_LINES: usize = 200;
-/// launcher.log's line for a stop the host asked before the watcher ran (REVRACE F1; no line of the reference's).
+/// launcher.log's line for a stop the host asked before the watcher ran (no line of the reference's).
 pub const STOPPED_BEFORE_START: &str =
     "a stop was asked before the watcher started; not starting it";
 
@@ -52,7 +52,7 @@ pub trait LauncherWorld {
     /// `os.environ.pop(name, None)`.
     fn take_env(&mut self, name: &str) -> Option<String>;
     fn sleep(&mut self, seconds: f64);
-    /// Whether the host asked this process's watcher to stop (`car_stop`, REVRACE F1): no watcher is started after it.
+    /// Whether the host asked this process's watcher to stop (`car_stop`): no watcher is started after it.
     /// The reference's launcher had no host to ask it: never.
     fn stop_asked(&mut self) -> bool {
         false
@@ -69,7 +69,7 @@ pub trait LauncherWorld {
     /// Whether the installed edition's plug is the standard edition's (NULL), which is never told `clean`.
     fn plug_is_null(&mut self, home: &Path) -> bool;
     /// `plug.supervise_held()`.
-    fn supervise_held(&mut self, home: &Path) -> Value;
+    fn supervise_held(&mut self, home: &Path) -> Option<Str>;
     /// `_ended_cleanly(paths)`.
     fn ended_cleanly(&mut self, home: &Path) -> Option<bool>;
     /// Whether `App(Paths(home), enable_logging=False).watcher_running` can be had at all.
@@ -80,6 +80,9 @@ pub trait LauncherWorld {
     fn run_watcher(&mut self, home: &Path, command: &[String]) -> i32;
     /// The program a supervised child or the relaunch runs (the host's own image), or None where there is none.
     fn child_program(&self) -> Option<PathBuf>;
+    fn prepare_stop(&mut self, _home: &Path) -> Option<car_platform::sync::StopEvent> {
+        None
+    }
     /// `subprocess.Popen(arguments, creationflags=CREATE_NO_WINDOW, every stream DEVNULL)`.
     fn start_child(&mut self, arguments: &[String]) -> Result<Box<dyn Child>, String>;
     /// The relaunch: detached, with RELAUNCH_MARK set in its environment.
@@ -161,7 +164,7 @@ fn text<'a>(map: &'a Map, key: &str) -> Option<&'a str> {
 }
 
 /// `resolve_plugin_root(config)`: the installed application wins, then this product's own marketplace copy (newest by
-/// write time), then the recorded copy (F10).
+/// write time), then the recorded copy (standard F10).
 pub fn resolve_plugin_root(world: &dyn LauncherWorld, config: &Map) -> Option<PathBuf> {
     let home = match config.get("home") {
         Some(Value::Str(found)) => found.as_str().map(PathBuf::from),
@@ -274,14 +277,11 @@ fn unsupervised(world: &dyn LauncherWorld, home: &Path, word: Option<&str>) {
 
 /// `_why_held(home)`: why the start question named no supervisor, a closed word, or None.
 fn why_held(world: &mut dyn LauncherWorld, home: &Path) -> Option<String> {
-    match &world.supervise_held(home) {
-        Value::Str(word) => word.as_str().and_then(|word| {
-            // `word.replace("_", "").isalpha()`: Python's letters (L*), not Rust's Alphabetic (REVIEW-std N2).
-            let letters: String = word.chars().filter(|c| *c != '_').collect();
-            car_machine::pytext::is_alpha(&letters).then(|| word.to_owned())
-        }),
-        _ => None,
-    }
+    let held = world.supervise_held(home)?;
+    let word = held.as_str()?;
+    // `word.replace("_", "").isalpha()`: Python's letters (L*), not Rust's Alphabetic.
+    let letters: String = word.chars().filter(|c| *c != '_').collect();
+    car_machine::chars::is_alpha(&letters).then(|| word.to_owned())
 }
 
 /// `_start_answer(here, home)`: (the answer, why no supervisor was named where one was asked for).
@@ -353,6 +353,8 @@ fn supervised(
         "run".to_owned(),
         CHILD_ARGUMENT.to_owned(),
     ];
+    // Clear once before the first spawn. Never erase a stop during restart backoff.
+    let _stop = world.prepare_stop(home);
     let mut started = false;
     let mut last = EXIT_ERROR;
     loop {
@@ -592,7 +594,7 @@ pub fn main(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
     code
 }
 
-/// `_guarded(argv)`: run, and make sure a crash says so somewhere (D15: a panic is the exception here).
+/// `_guarded(argv)`: run, and make sure a crash says so somewhere (a panic is the exception here).
 pub fn guarded(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
     let here = world.here();
     match car_machine::caught::catch(std::panic::AssertUnwindSafe(|| main(world, argv))) {

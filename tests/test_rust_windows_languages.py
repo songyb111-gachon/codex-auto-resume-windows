@@ -1,15 +1,15 @@
-"""The Rust product asks Windows for the user's preferred UI languages wherever v0.6.26 did (portfixb b6; D12).
+"""The Rust product asks Windows for the user's preferred UI languages wherever v0.6.26 did.
 
 v0.6.26's `l10n._windows_preferred()` (GetUserPreferredUILanguages, MUI_LANGUAGE_NAME) is what a language setting of
-`system` follows - the continuation's text, the notices, the icon's words, the Dashboard's strings. Until portfixb the Rust
+`system` follows - the continuation's text, the notices, the icon's words, the Dashboard's strings. Previously the Rust
 watcher handed every one of those an empty list, so a Korean Windows got English continuations (the soak's one-hour trial:
 48/139 characters on Python, 51/266 on Rust). car-platform's `languages::preferred_ui_languages` is the one reader now
 (`tests/rustdiff/diffs_languages.py` holds its algorithm to the tag's over stand-in answers); this holds the wiring: no
 product source of the standard workspace hands a language choice an empty list, and the host's `windows_languages` is
 that reader.
 
-Integration 14 widened it to src/advanced/rust: car-adv's cards and catalogs read Windows' languages through the reader an
-entry point installs (`product::install_windows_languages`, S7.3d2's seam), so each advanced entry point that makes the
+This also covers src/advanced/rust: car-adv's cards and catalogs read Windows' languages through the reader an
+entry point installs (`product::install_windows_languages`), so each advanced entry point that makes the
 plug - car-adv-bin's `codex-auto-resume.exe` and car-adv-host's `car_core.dll` - must install car-platform's reader
 before it: one that skips it gives an advanced Windows English cards where v0.6.26 followed the system.
 """
@@ -78,7 +78,7 @@ class WindowsLanguagesTests(unittest.TestCase):
         self.assertRegex(seam, r"pub fn windows_languages\(\) -> Vec<String> \{")
 
     def test_the_host_and_the_engine_ask_windows(self):
-        host = product(CRATES / "car-control" / "src" / "host.rs")
+        host = product(CRATES / "car-control" / "src" / "host" / "system.rs")
         body = re.search(r"fn windows_languages\(&self\) -> Vec<String> \{(.*?)\n    \}", host, re.S)
         self.assertIsNotNone(body)
         self.assertIn(READER + "()", body.group(1))

@@ -1,4 +1,4 @@
-//! What tests/test_gui_skeleton.py and test_gui_v0617_diagnostics.py held of the C# window's Diagnostics (ledger LED4).
+//! What tests/test_gui_skeleton.py and test_gui_v0617_diagnostics.py held of the C# window's Diagnostics.
 use super::*;
 use crate::{
     actions::tests::{data, matrix, mount, view},

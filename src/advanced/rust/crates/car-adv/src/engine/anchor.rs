@@ -1,4 +1,4 @@
-//! Start the 5-hour window early (`window_anchor`, v0.6.20), at P8 (seat S7.2e2, `engine/anchor.py`).
+//! Start the 5-hour window early (`window_anchor`, v0.6.20), at P8 (`engine/anchor.py`).
 //!
 //! Codex's 5-hour usage window starts at the first use, so a late first use gives a late reset. With this on, when the
 //! 5-hour window is idle, the watcher sends one near-free request (MANCHOR's `codex exec ... "Reply with OK"`) so the
@@ -10,10 +10,10 @@ use car_machine::json::Value;
 use car_machine::localclock::LocalClock;
 use car_machine::pyval::Py;
 
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Code, Raised, Said, Spoke};
+use crate::capabilities::{Code, Own, Raised, Ran, Reply};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 
@@ -104,10 +104,7 @@ pub fn encode_time(hour: &Value, minute: &Value) -> Option<i64> {
 
 /// `decode_time(value)`: the minute of the day a time option holds, or None.
 pub fn decode_time(value: &Value) -> Option<i64> {
-    let value = int(value)?;
-    (TIME_SHIFT..=TIME_RANGE.1)
-        .contains(&value)
-        .then_some(value - TIME_SHIFT)
+    choices::minute(int(value)?)
 }
 
 /// `clock_text(value)`: HH:MM, "" for off.
@@ -117,27 +114,15 @@ pub fn clock_text(value: &Value) -> String {
     })
 }
 
-/// `picked(options)`: the minutes of the day of the times picked, each once, in order.
+mod choices;
+use choices::Schedule;
+
 pub fn picked(options: &Value) -> Vec<i64> {
-    let mut found: Vec<i64> = TIME_OPTIONS
-        .iter()
-        .filter_map(|key| decode_time(field(options, key.as_str())))
-        .collect();
-    found.sort_unstable();
-    found.dedup();
-    found
+    Schedule::read(options).times()
 }
 
-/// `after_reset_on(options)`: on unless a person turned it off (a missing value is on).
 pub fn after_reset_on(options: &Value) -> bool {
-    let found = match options {
-        Value::Object(map) => map.get(OptionKey::AnchorAfterReset.as_str()).cloned(),
-        _ => None,
-    };
-    sql::py_eq(
-        &found.unwrap_or(Value::Int(ON.into())),
-        &Value::Int(ON.into()),
-    )
+    Schedule::read(options).after_reset
 }
 
 /// `int(now)`: a float truncated toward zero; a NaN is a ValueError, an infinity an OverflowError.
@@ -190,30 +175,11 @@ pub fn slot_due(
     done: &Value,
     local: &dyn LocalClock,
 ) -> Py<Option<i64>> {
-    let mut due: Option<i64> = None;
-    for minute in picked(options) {
-        for days in [0, -1] {
-            let found = occurrence(now, days, minute, local)?;
-            if (found as f64) <= now && now < (found + SLOT_GRACE) as f64 && after(found, done)? {
-                due = Some(due.map_or(found, |due| due.max(found)));
-            }
-        }
-    }
-    Ok(due)
+    Schedule::read(options).slot_due(now, done, local)
 }
 
-/// `reset_due(options, now, seen, done)`: the reset seen that is due now, or None.
 pub fn reset_due(options: &Value, now: f64, seen: &Value, done: &Value) -> Py<Option<i64>> {
-    let Some(seen) = int(seen) else {
-        return Ok(None);
-    };
-    if !after_reset_on(options) || now < (seen + AFTER_RESET) as f64 {
-        return Ok(None);
-    }
-    if !matches!(done, Value::Null) && !after(seen, done)? {
-        return Ok(None);
-    }
-    Ok(Some(seen))
+    Schedule::read(options).reset_due(now, seen, done)
 }
 
 /// `next_due(options, now, slot_done, seen, reset_done)`: the earliest occasion still to come, or None.
@@ -226,7 +192,8 @@ pub fn next_due(
     local: &dyn LocalClock,
 ) -> Py<Option<i64>> {
     let mut found: Vec<i64> = Vec::new();
-    for minute in picked(options) {
+    let schedule = Schedule::read(options);
+    for minute in schedule.times() {
         for days in [0, 1] {
             let at = occurrence(now, days, minute, local)?;
             if (at as f64) > now && int(slot_done).is_none_or(|done| at > done) {
@@ -234,7 +201,7 @@ pub fn next_due(
             }
         }
     }
-    if after_reset_on(options)
+    if schedule.after_reset
         && let Some(seen) = int(seen)
         && int(reset_done).is_none_or(|done| seen > done)
         && ((seen + AFTER_RESET) as f64) > now
@@ -244,37 +211,12 @@ pub fn next_due(
     Ok(found.into_iter().min())
 }
 
-/// `for window in windows or ()`, the dicts among them; a truthy value that cannot be iterated is a TypeError.
-fn rows(windows: &Value) -> Py<Vec<&Value>> {
-    match windows {
-        Value::Array(items) => Ok(items
-            .iter()
-            .filter(|each| matches!(each, Value::Object(_)))
-            .collect()),
-        Value::Object(_) | Value::Str(_) => Ok(Vec::new()),
-        other if !sql::truthy(other) => Ok(Vec::new()),
-        _ => Err("TypeError"),
-    }
-}
+mod windows;
+use windows::{Selected, select};
 
-/// `windows_of(windows)`: (the 5-hour window, the weekly window) of one reading, the `codex` bucket's else `legacy`.
 pub fn windows_of(windows: &Value) -> Py<(Option<Value>, Option<Value>)> {
-    let rows = rows(windows)?;
-    for bucket in ["codex", "legacy"] {
-        let mine: Vec<&Value> = rows
-            .iter()
-            .copied()
-            .filter(|window| *field(window, "bucket") == word(bucket))
-            .collect();
-        let minutes = |window: &&Value, wanted: i64| {
-            sql::py_eq(field(window, "window_minutes"), &Value::Int(wanted.into()))
-        };
-        if let Some(five) = mine.iter().find(|window| minutes(window, FIVE_HOUR)) {
-            let weekly = mine.iter().find(|window| minutes(window, WEEKLY));
-            return Ok((Some((*five).clone()), weekly.map(|each| (*each).clone())));
-        }
-    }
-    Ok((None, None))
+    let pair = select(windows)?;
+    Ok((pair.five.cloned(), pair.weekly.cloned()))
 }
 
 /// `(reading or {}).get(name)`: a falsy reading is `{}`; a truthy one that is not a dict raises AttributeError.
@@ -306,15 +248,15 @@ fn numeric(value: &Value) -> Py<f64> {
 
 /// `running_reset(reading, now)`: the reset ahead of a 5-hour window this reading shows running, or None.
 pub fn running_reset(reading: &Value, now: f64) -> Py<Option<i64>> {
-    let (five, _weekly) = windows_of(reading_get(reading, "windows")?)?;
+    let Selected { five, .. } = select(reading_get(reading, "windows")?)?;
     let Some(five) = five else {
         return Ok(None);
     };
-    let Some(reset) = int(field(&five, "reset_at")) else {
+    let Some(reset) = int(field(five, "reset_at")) else {
         return Ok(None);
     };
     // `not five["used_percent"] > 0`: a NaN is not above it either.
-    if numeric(item(&five, "used_percent")?)?.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+    if numeric(item(five, "used_percent")?)?.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
     {
         return Ok(None);
     }
@@ -323,22 +265,22 @@ pub fn running_reset(reading: &Value, now: f64) -> Py<Option<i64>> {
 
 /// `judge(first, second)`: what two readings at least STEADY_GAP apart say of the 5-hour window.
 pub fn judge(first: &Value, second: &Value) -> Py<&'static str> {
-    let mut found: Vec<(f64, Value)> = Vec::new();
+    let mut found: Vec<(f64, &Value)> = Vec::new();
     for reading in [first, second] {
-        let (five, weekly) = windows_of(reading_get(reading, "windows")?)?;
+        let Selected { five, weekly } = select(reading_get(reading, "windows")?)?;
         let at = reading_get(reading, "at")?;
         let (Some(five), Some(at)) = (five, crate::control::meter::number(at)) else {
             return Ok(UNREADABLE);
         };
         if let Some(weekly) = weekly
-            && numeric(item(&weekly, "used_percent")?)? >= 100.0
+            && numeric(item(weekly, "used_percent")?)? >= 100.0
         {
             return Ok(WEEKLY_FULL);
         }
         found.push((at, five));
     }
-    let (at1, five1) = &found[0];
-    let (at2, five2) = &found[1];
+    let (at1, five1) = found[0];
+    let (at2, five2) = found[1];
     if numeric(item(five1, "used_percent")?)? > 0.0 || numeric(item(five2, "used_percent")?)? > 0.0
     {
         return Ok(RUNNING);
@@ -351,7 +293,7 @@ pub fn judge(first: &Value, second: &Value) -> Py<&'static str> {
         return Ok(UNREADABLE);
     }
     let window = WINDOW_SECONDS as f64;
-    let steady = [(*at1, reset1), (*at2, reset2)]
+    let steady = [(at1, reset1), (at2, reset2)]
         .iter()
         .all(|(at, reset)| (((*reset as f64) - at) - window).abs() <= OFFSET_TOLERANCE);
     let moving = ((reset2 - reset1) as f64) >= (at2 - at1) - DRIFT_TOLERANCE;
@@ -1228,7 +1170,7 @@ pub fn finish_request(child: car_platform::spawn::Child, timeout: f64) -> Finish
             if let Err(late) = late.communicate(KILL_WAIT) {
                 let super::updatecheck::Late { mut child, back } = *late;
                 std::thread::spawn(move || {
-                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    // What it prints is dropped anyway; a panic ends the wait.
                     let _ = car_machine::caught::catch(move || {
                         let _ = child.wait();
                         let _ = back.finish();
@@ -1245,9 +1187,8 @@ pub fn finish_request(child: car_platform::spawn::Child, timeout: f64) -> Finish
     }
 }
 
-/// A request a harness started in place of the process (test seam, seat proxy4a): the advanced proxy hands
-/// window_anchor the test's own `subprocess.Popen` stand-in. Never made in the product, where every request is the
-/// process [`start_request`] starts.
+/// A scripted proxy request.
+#[cfg(feature = "proxy-test")]
 pub trait Communicate: Send {
     /// `process.communicate(timeout=...)`: (exit code, what it printed, its errors); `Err(true)` for TimeoutExpired,
     /// `Err(false)` for any other raise.
@@ -1257,6 +1198,7 @@ pub trait Communicate: Send {
 }
 
 /// `start_request` of a harness's own (test seam): the request for `backend` in `folder`, `plain` as argv_for's.
+#[cfg(feature = "proxy-test")]
 pub type Start = Box<
     dyn Fn(&dyn RequestBackend, &std::path::Path, bool) -> Result<Box<dyn Communicate>, Raised>
         + Send
@@ -1275,9 +1217,8 @@ fn finished(code: i64, printed: &[u8], errors: &[u8]) -> Finished {
     }
 }
 
-/// `finish_request(process, timeout)` of a harness's request: waited for at most `timeout`, killed after it (and
-/// waited KILL_WAIT more, whatever that raises); `None` where `communicate` raised anything else - the waiting thread
-/// ends there, as the reference's does.
+/// Finish a scripted request, allowing one more wait after a timeout.
+#[cfg(feature = "proxy-test")]
 pub fn finish_asked(request: &mut dyn Communicate, timeout: f64) -> Option<Finished> {
     match request.communicate(timeout) {
         Ok((code, printed, errors)) => Some(finished(code, &printed, &errors)),
@@ -1309,6 +1250,7 @@ fn exited() -> Finished {
 /// The request a start made: the process, or a harness's.
 enum Process {
     Child(car_platform::spawn::Child),
+    #[cfg(feature = "proxy-test")]
     Asked(Box<dyn Communicate>),
 }
 
@@ -1441,7 +1383,7 @@ struct Inner {
     begin: Begin,
     log: Log,
     local: Local,
-    /// A harness's start in place of the process (test seam, [`Communicate`]); None in the product.
+    #[cfg(feature = "proxy-test")]
     start: Option<Start>,
     memory: std::sync::Mutex<Memory>,
 }
@@ -1452,8 +1394,6 @@ pub struct WindowAnchor {
     inner: std::sync::Arc<Inner>,
 }
 
-type Answer<T> = Result<T, Raised>;
-
 fn key(option: OptionKey) -> Value {
     word(option.as_str())
 }
@@ -1463,10 +1403,6 @@ fn int_value(value: &Value) -> Option<i64> {
         Value::Int(number) => number.as_i64(),
         _ => None,
     }
-}
-
-fn number_value(value: &Value) -> Option<f64> {
-    crate::control::meter::number(value)
 }
 
 impl WindowAnchor {
@@ -1489,6 +1425,7 @@ impl WindowAnchor {
                 begin,
                 log,
                 local,
+                #[cfg(feature = "proxy-test")]
                 start: None,
                 memory: std::sync::Mutex::new(Memory {
                     pending: None,
@@ -1504,8 +1441,7 @@ impl WindowAnchor {
         }
     }
 
-    /// The same code, its requests started by `start` (test seam, seat proxy4a: the advanced proxy's asked world);
-    /// a code already shared is left as it is.
+    #[cfg(feature = "proxy-test")]
     pub fn starting_with(mut self, start: Start) -> WindowAnchor {
         if let Some(inner) = std::sync::Arc::get_mut(&mut self.inner) {
             inner.start = Some(start);
@@ -1519,11 +1455,12 @@ impl WindowAnchor {
         backend: &dyn RequestBackend,
         folder: &std::path::Path,
         plain: bool,
-    ) -> Result<Process, Raised> {
-        match &self.inner.start {
-            Some(start) => start(backend, folder, plain).map(Process::Asked),
-            None => start_request(backend, folder, plain).map(Process::Child),
+    ) -> Own<Process> {
+        #[cfg(feature = "proxy-test")]
+        if let Some(start) = &self.inner.start {
+            return start(backend, folder, plain).map(Process::Asked);
         }
+        start_request(backend, folder, plain).map(Process::Child)
     }
 
     /// `bind(scoped)` with a harness's own state.
@@ -1535,9 +1472,7 @@ impl WindowAnchor {
         lock(&self.inner.memory)
     }
 
-    /// **Test seam** (seat proxy4a2; the product never calls it): the occasion held between its two reads, as the
-    /// reference's `code._pending` dict (`why`, `occurrence`, `first`, and `tokens` where a verify read set them) - or
-    /// None. What a harness reads where a test reads the reference's private memory.
+    #[cfg(feature = "proxy-test")]
     pub fn pending_seen(&self) -> Option<Value> {
         let pending = self.memory().pending.clone()?;
         let mut map = car_machine::json::Map::new();
@@ -1553,7 +1488,7 @@ impl WindowAnchor {
     /// The state it was bound to; AttributeError (where its caller asked: `Raised::here`) where none is, as the
     /// reference's `self._scoped.<read>` raises on None.
     #[track_caller]
-    fn bound(&self) -> Answer<Bound> {
+    fn bound(&self) -> Own<Bound> {
         let bound = lock(&self.inner.bound).clone();
         match bound {
             Some(bound) => Ok(bound),
@@ -1561,20 +1496,20 @@ impl WindowAnchor {
         }
     }
 
-    /// **Test seam** (seat proxy5h2; the product never calls it): the reference's `code._scoped = None` - a fault of
-    /// the capability's own, its state gone, so its next read raises AttributeError as the reference's does.
+    #[cfg(feature = "proxy-test")]
     pub fn unbind(&self) {
         *lock(&self.inner.bound) = None;
     }
 
-    fn stamped(&self, option: OptionKey) -> Answer<Value> {
+    fn stamped(&self, option: OptionKey) -> Own<Value> {
         self.bound()?.read(|scoped| scoped.stamped(&key(option)))
     }
 
     /// `_stamp(key, value)`: Some(true) kept, Some(false) not kept (not on), None where the state could not be written.
     fn stamp(&self, option: OptionKey, value: i64) -> Option<bool> {
-        // `except Exception: return None` - a panic too (D15).
+        // `except Exception: return None` - a panic too.
         car_machine::caught::catch(|| {
+            #[cfg(feature = "proxy-test")]
             if let Some(found) =
                 self.replaced("_stamp", vec![key(option), Value::Int(value.into())])
             {
@@ -1593,21 +1528,17 @@ impl WindowAnchor {
         .flatten()
     }
 
-    /// `WindowAnchor.<method>` as a test replaced it on the reference's class (test seam,
-    /// [`crate::capabilities::replaced`]): None where nothing replaced it, as in the product.
-    fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Result<Value, Raised>> {
+    #[cfg(feature = "proxy-test")]
+    fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Own<Value>> {
         let on = |bound: Bound| bound.with(|scoped| scoped.on.is_some_and(|on| on()));
-        crate::capabilities::replaced::asked(
-            CAPABILITY,
-            method,
-            args,
-            self.bound().ok().and_then(on),
-        )
+        let on = self.bound().ok().and_then(on);
+        crate::capabilities::replaced::asked(CAPABILITY, method, args, on)
     }
 
-    // `_unstamp`, `_count` and `_say`: each `except Exception: pass`, a panic too (D15).
+    // `_unstamp`, `_count` and `_say`: each `except Exception: pass`, a panic too.
     fn unstamp(&self, option: OptionKey) {
         let _ = car_machine::caught::catch(|| {
+            #[cfg(feature = "proxy-test")]
             if self.replaced("_unstamp", vec![key(option)]).is_some() {
                 return;
             }
@@ -1630,24 +1561,23 @@ impl WindowAnchor {
     }
 
     #[track_caller]
-    fn now(&self) -> Answer<f64> {
+    fn now(&self) -> Own<f64> {
         self.bound()?.now()
     }
 
-    fn options(&self) -> Answer<Value> {
-        Ok(Value::Object(
-            self.bound()?.read(|scoped| scoped.options())?,
-        ))
+    fn options(&self) -> Own<Schedule> {
+        let options = self.bound()?.read(|scoped| scoped.options())?;
+        Ok(Schedule::read(&Value::Object(options)))
     }
 
     // ------------------------------------------------------------------ P8
     /// The tick: an errand where there is something to do; reads nothing but its own stamps.
-    pub fn ticked(&self) -> Spoke {
+    pub fn ticked(&self) -> Reply<Box<dyn Errand>> {
         if lock(&self.inner.bound).is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        // `try: ... except Exception: return DEFER` - a panic too (D15).
-        let due = car_machine::caught::catch(|| -> Answer<bool> {
+        // `try: ... except Exception: return DEFER` - a panic too.
+        let due = car_machine::caught::catch(|| -> Own<bool> {
             let now = self.now()?;
             self.account_changed();
             let (ended, running, pending) = {
@@ -1665,7 +1595,8 @@ impl WindowAnchor {
                 return Ok(false);
             }
             if let Some(pending) = pending {
-                let at = number_value(field(&pending.first, "at")).unwrap_or(f64::NAN);
+                let at =
+                    crate::control::meter::number(field(&pending.first, "at")).unwrap_or(f64::NAN);
                 return Ok(now - at >= STEADY_GAP);
             }
             let looked = self.memory().looked;
@@ -1681,8 +1612,8 @@ impl WindowAnchor {
                 || self.learn_due(now)?)
         });
         match due {
-            Ok(Ok(true)) => Ok(Said::Errand(Box::new(AnchorErrand(self.clone())))),
-            _ => Ok(Said::Defer),
+            Ok(Ok(true)) => Ok(Answer::Is(Box::new(AnchorErrand(self.clone())))),
+            _ => Ok(Answer::Defer),
         }
     }
 
@@ -1691,7 +1622,7 @@ impl WindowAnchor {
         let Ok(bound) = self.bound() else {
             return;
         };
-        // `except Exception: return` - a panic too (D15).
+        // `except Exception: return` - a panic too.
         let _ = car_machine::caught::catch(|| {
             bound.with(|scoped| -> Result<(), crate::state::Error> {
                 if !scoped.armed(&word(ACCOUNT_SWITCH)) {
@@ -1716,23 +1647,25 @@ impl WindowAnchor {
     }
 
     /// `_occasion(now)`: a time picked first, then a reset seen; or None.
-    fn occasion(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
+    fn occasion(&self, now: f64) -> Own<Option<(&'static str, i64)>> {
         let options = self.options()?;
         let done = self.stamped(OptionKey::AnchorSlotDone)?;
-        if let Some(slot) =
-            slot_due(&options, now, &done, self.inner.local.as_ref()).map_err(Raised::new)?
+        if let Some(slot) = options
+            .slot_due(now, &done, self.inner.local.as_ref())
+            .map_err(Raised::new)?
         {
             return Ok(Some((SLOT, slot)));
         }
         let seen = self.stamped(OptionKey::AnchorSeenReset)?;
         let reset_done = self.stamped(OptionKey::AnchorResetDone)?;
-        Ok(reset_due(&options, now, &seen, &reset_done)
+        Ok(options
+            .reset_due(now, &seen, &reset_done)
             .map_err(Raised::new)?
             .map(|seen| (RESET, seen)))
     }
 
     /// `_open(now)`: the occasion due now, unless a passing failure's retry is not due yet.
-    fn open(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
+    fn open(&self, now: f64) -> Own<Option<(&'static str, i64)>> {
         let occasion = self.occasion(now)?;
         let Some(occasion) = occasion else {
             return Ok(None);
@@ -1749,8 +1682,8 @@ impl WindowAnchor {
     }
 
     /// `_learn_due(now)`.
-    fn learn_due(&self, now: f64) -> Answer<bool> {
-        if !self.memory().held_open.is_empty() || !after_reset_on(&self.options()?) {
+    fn learn_due(&self, now: f64) -> Own<bool> {
+        if !self.memory().held_open.is_empty() || !self.options()?.after_reset {
             return Ok(false);
         }
         if let Some(seen) = int_value(&self.stamped(OptionKey::AnchorSeenReset)?)
@@ -1764,7 +1697,7 @@ impl WindowAnchor {
 
     // ------------------------------------------------------------------ the errand
     /// `look(view, guard)`.
-    pub fn look(&self, view: &dyn View, guards: &mut Guards<'_>) -> Answer<()> {
+    pub fn look(&self, view: &dyn View, guards: &mut Guards<'_>) -> Own<()> {
         if self.settle(Some(guards))? {
             return Ok(());
         }
@@ -1772,16 +1705,15 @@ impl WindowAnchor {
         if self.memory().pending.is_some() {
             return self.second(view, guards, now);
         }
-        // `except Exception: return None` - a panic too (D15): its own state unreadable now, the tick looks again.
-        let found =
-            car_machine::caught::catch(|| -> Answer<(Option<(&'static str, i64)>, bool)> {
-                for over in self.span_over(now) {
-                    self.span_ended(over, now)?;
-                }
-                let occasion = self.open(now)?;
-                let learn = occasion.is_none() && self.learn_due(now)?;
-                Ok((occasion, learn))
-            });
+        // `except Exception: return None` - a panic too: its own state unreadable now, the tick looks again.
+        let found = car_machine::caught::catch(|| -> Own<(Option<(&'static str, i64)>, bool)> {
+            for over in self.span_over(now) {
+                self.span_ended(over, now)?;
+            }
+            let occasion = self.open(now)?;
+            let learn = occasion.is_none() && self.learn_due(now)?;
+            Ok((occasion, learn))
+        });
         let Ok(Ok((occasion, learn))) = found else {
             return Ok(());
         };
@@ -1795,7 +1727,7 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn first(&self, view: &dyn View, occasion: (&'static str, i64), now: f64) -> Answer<()> {
+    fn first(&self, view: &dyn View, occasion: (&'static str, i64), now: f64) -> Own<()> {
         let (why, occurrence) = occasion;
         if let Some(reason) = self.before(view, now) {
             return self.skip(why, occurrence, reason, None);
@@ -1810,17 +1742,17 @@ impl WindowAnchor {
             Value::Bool(false) => return self.skip(why, occurrence, "signed_out", None),
             _ => return self.skip(why, occurrence, "unreadable", None),
         }
-        let (five, weekly) = windows_of(field(&reading, "windows")).map_err(Raised::new)?;
+        let Selected { five, weekly } = select(field(&reading, "windows")).map_err(Raised::new)?;
         let Some(five) = five else {
             return self.skip(why, occurrence, "unreadable", None);
         };
         if let Some(weekly) = weekly
-            && numeric_of(item_of(&weekly, "used_percent")?)? >= 100.0
+            && numeric_of(item_of(weekly, "used_percent")?)? >= 100.0
         {
             let until = self.past_weekly(why, &reading, now)?;
             return self.skip(why, occurrence, "weekly", until);
         }
-        if numeric_of(item_of(&five, "used_percent")?)? > 0.0 {
+        if numeric_of(item_of(five, "used_percent")?)? > 0.0 {
             return self.skip(why, occurrence, "running", None);
         }
         self.memory().pending = Some(Pending {
@@ -1832,7 +1764,7 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn second(&self, view: &dyn View, guards: &mut Guards<'_>, now: f64) -> Answer<()> {
+    fn second(&self, view: &dyn View, guards: &mut Guards<'_>, now: f64) -> Own<()> {
         let Some(pending) = self.memory().pending.take() else {
             return Ok(());
         };
@@ -1850,7 +1782,8 @@ impl WindowAnchor {
         if why == VERIFY {
             return self.verified(found, &reading, &pending);
         }
-        let first_at = number_value(field(&pending.first, "at")).unwrap_or(f64::NAN);
+        let first_at =
+            crate::control::meter::number(field(&pending.first, "at")).unwrap_or(f64::NAN);
         if !(0.0 <= now - first_at && now - first_at <= SLOT_GRACE as f64) {
             return self.skip(why, occurrence, "unreadable", None);
         }
@@ -1883,15 +1816,9 @@ impl WindowAnchor {
 
     /// `_before(view, now)`: why no window may be started now, or None.
     fn before(&self, view: &dyn View, now: f64) -> Option<&'static str> {
-        // Each read's `except Exception` arm, a panic too (D15).
-        let settings = car_machine::caught::catch(|| view.settings())
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or(Value::Null);
-        if !matches!(settings, Value::Object(_))
-            || !matches!(field(&settings, "enabled"), Value::Bool(true))
-            || car_machine::pyval::truthy(field(&settings, "observe_only"))
-        {
+        // Each read's `except Exception` arm, a panic too.
+        let settings = car_machine::caught::catch(|| view.read_settings());
+        if !matches!(settings, Ok(Ok(settings)) if settings.recovering()) {
             return Some("paused");
         }
         if (self.inner.told)().is_none() {
@@ -1928,12 +1855,12 @@ impl WindowAnchor {
         occurrence: i64,
         guards: &mut Guards<'_>,
         now: f64,
-    ) -> Answer<()> {
+    ) -> Own<()> {
         let folder = folder_of(&self.inner.paths);
         if !ready_folder(&folder) {
             return self.skip(why, occurrence, "folder", None);
         }
-        // `except Exception: skip "home"` - a panic too (D15).
+        // `except Exception: skip "home"` - a panic too.
         let Ok(Ok(backend)) = car_machine::caught::catch(|| self.backend()) else {
             return self.skip(why, occurrence, "home", None);
         };
@@ -1942,7 +1869,7 @@ impl WindowAnchor {
         let mut switched_off = false;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         // The guard's `except Exception` (refused "state" where nothing started) and the start's (nothing started, its
-        // stamp taken back), each a panic too (D15).
+        // stamp taken back), each a panic too.
         let guarded = car_machine::caught::catch(|| {
             guards(&mut |permitted| {
                 if !permitted {
@@ -1988,7 +1915,7 @@ impl WindowAnchor {
         self.done(why, occurrence);
         self.unstamp(OptionKey::AnchorStoppedAt);
         self.count("started");
-        // `_unread_config`: `except Exception: unreadable = False` - a panic too (D15).
+        // `_unread_config`: `except Exception: unreadable = False` - a panic too.
         if car_machine::caught::catch(|| config_unreadable(&backend.codex_home())).unwrap_or(false)
         {
             self.say(
@@ -2018,7 +1945,7 @@ impl WindowAnchor {
             let occasion = occasion.clone();
             move || code.finish(&occasion, &slot)
         };
-        // `except Exception: wait()` - a begin that panicked too (D15); a waiting thread that already took the request
+        // `except Exception: wait()` - a begin that panicked too; a waiting thread that already took the request
         // leaves nothing here to wait for.
         if !matches!(
             car_machine::caught::catch(|| (self.inner.begin)(Box::new(waiting))),
@@ -2036,6 +1963,7 @@ impl WindowAnchor {
         };
         let answered = car_machine::caught::catch(move || match process {
             Process::Child(child) => finish_request(child, TIMEOUT),
+            #[cfg(feature = "proxy-test")]
             Process::Asked(mut asked) => {
                 finish_asked(asked.as_mut(), TIMEOUT).unwrap_or_else(exited)
             }
@@ -2056,7 +1984,7 @@ impl WindowAnchor {
             return false;
         }
         // Each `except Exception` arm (no backend: not sent; the guard or the start raised: nothing started), a panic
-        // too (D15).
+        // too.
         let Ok(Ok(backend)) = car_machine::caught::catch(|| self.backend()) else {
             return false;
         };
@@ -2087,7 +2015,7 @@ impl WindowAnchor {
     }
 
     /// `_settle(guard)`: a request that ended; whether there was one.
-    fn settle(&self, guards: Option<&mut Guards<'_>>) -> Answer<bool> {
+    fn settle(&self, guards: Option<&mut Guards<'_>>) -> Own<bool> {
         let Some((occasion, answered)) = self.memory().ended.take() else {
             return Ok(false);
         };
@@ -2151,10 +2079,10 @@ impl WindowAnchor {
         Ok(true)
     }
 
-    fn verified(&self, found: &str, reading: &Value, pending: &Pending) -> Answer<()> {
+    fn verified(&self, found: &str, reading: &Value, pending: &Pending) -> Own<()> {
         let started = pending.occurrence;
         if found == RUNNING && !matches!(reading, Value::Null) {
-            let (five, _weekly) = windows_of(field(reading, "windows")).map_err(Raised::new)?;
+            let Selected { five, .. } = select(field(reading, "windows")).map_err(Raised::new)?;
             let reset = match &five {
                 Some(five) => item_of(five, "reset_at")?.clone(),
                 None => Value::Null,
@@ -2183,12 +2111,12 @@ impl WindowAnchor {
 
     // ------------------------------------------------------------------ helpers
     /// `_remember(reading, now)`: a running window's reset ahead, kept as the reset seen.
-    fn remember(&self, reading: &Value, now: f64) -> Answer<()> {
+    fn remember(&self, reading: &Value, now: f64) -> Own<()> {
         let reset = running_reset(reading, now).map_err(Raised::new)?;
         let Some(reset) = reset else {
             return Ok(());
         };
-        // `try: ... except Exception: pass` - a panic too (D15).
+        // `try: ... except Exception: pass` - a panic too.
         let _ = car_machine::caught::catch(|| {
             let Ok(seen) = self.stamped(OptionKey::AnchorSeenReset) else {
                 return;
@@ -2211,13 +2139,13 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn stamp_raising(&self, option: OptionKey, value: i64) -> Answer<bool> {
+    fn stamp_raising(&self, option: OptionKey, value: i64) -> Own<bool> {
         self.bound()?
             .read(|scoped| scoped.stamp(&key(option), &Value::Int(value.into())))
     }
 
     /// `_backend()`: core's Backend for the pair the watcher told - never another.
-    fn backend(&self) -> Answer<Box<dyn RequestBackend>> {
+    fn backend(&self) -> Own<Box<dyn RequestBackend>> {
         if (self.inner.told)().is_none() {
             return Err(Raised::new("LookupError"));
         }
@@ -2226,8 +2154,8 @@ impl WindowAnchor {
 
     /// `_read(account)`: one usage read through a session of its own, or None.
     fn read(&self, account: bool) -> Value {
-        // `except Exception: return None` - a panic too (D15).
-        let found = car_machine::caught::catch(|| -> Answer<(Value, Option<bool>)> {
+        // `except Exception: return None` - a panic too.
+        let found = car_machine::caught::catch(|| -> Own<(Value, Option<bool>)> {
             if (self.inner.told)().is_none() {
                 return Err(Raised::new("LookupError"));
             }
@@ -2243,11 +2171,14 @@ impl WindowAnchor {
             };
             let reply = session.call(crate::codex::credits::READ, &params)?;
             let parsed = crate::codex::credits::parse(&reply).map_err(Raised::new)?;
-            // Malformed permission already suppresses the windows in the shared parser.
-            if field(&parsed, "ordinary_usage_allowed") == &Value::Bool(false) {
+            // Reset credits can still use numbers when permission is malformed.
+            if !matches!(
+                field(&reply, "ordinaryUsageAllowed"),
+                Value::Null | Value::Bool(true)
+            ) {
                 return Ok((Value::Null, signed));
             }
-            Ok((field(&parsed, "windows").clone(), signed))
+            Ok((super::usage::take_windows(parsed), signed))
         });
         let Ok(Ok((windows, signed))) = found else {
             return Value::Null;
@@ -2264,7 +2195,7 @@ impl WindowAnchor {
 }
 
 /// `dictionary[key]` in the capability: a KeyError where it is missing.
-fn item_of<'a>(value: &'a Value, name: &str) -> Answer<&'a Value> {
+fn item_of<'a>(value: &'a Value, name: &str) -> Own<&'a Value> {
     match value {
         Value::Object(map) => map.get(name).ok_or_else(|| Raised::new("KeyError")),
         _ => Err(Raised::new("TypeError")),
@@ -2272,7 +2203,7 @@ fn item_of<'a>(value: &'a Value, name: &str) -> Answer<&'a Value> {
 }
 
 /// A number as Python compares it against one (`bool` is one); anything else a TypeError.
-fn numeric_of(value: &Value) -> Answer<f64> {
+fn numeric_of(value: &Value) -> Own<f64> {
     match value {
         Value::Bool(flag) => Ok(f64::from(u8::from(*flag))),
         Value::Int(number) => Ok(number.as_i64().map_or(f64::INFINITY, |n| n as f64)),
@@ -2284,7 +2215,7 @@ fn numeric_of(value: &Value) -> Answer<f64> {
 struct AnchorErrand(WindowAnchor);
 
 impl Errand for AnchorErrand {
-    fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+    fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Ran {
         self.0
             .look(view, guards)
             .map(|()| Value::Null)
@@ -2293,7 +2224,7 @@ impl Errand for AnchorErrand {
 }
 
 impl Code for WindowAnchor {
-    fn bind(&mut self, binding: crate::capabilities::Binding) -> Option<Result<(), Raised>> {
+    fn bind(&mut self, binding: crate::capabilities::Binding) -> Option<Own<()>> {
         self.bind_to(Bound::of(binding));
         Some(Ok(()))
     }
@@ -2303,20 +2234,20 @@ impl Code for WindowAnchor {
         Some(self)
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked()
     }
 }
 
 /// The product's begin: a daemon thread.
-pub fn thread_begin(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
+pub fn thread_begin(target: Box<dyn FnOnce() + Send>) -> Own<()> {
     car_machine::stack::try_spawn_deep("car-anchor", target)
         .map(|_| ())
         .map_err(|_| Raised::new("RuntimeError"))
 }
 
 /// `make(paths)`: the pair the watcher told (`inuse.told`); the session, core's Backend and the watcher's log are the
-/// entry points' to hand (S7.3d: `inuse.backend` over the live `Discovery`, `protocol.Session`, core's logbook) -
+/// entry points' to hand (`inuse.backend` over the live `Discovery`, `protocol.Session`, core's logbook) -
 /// until then no usage can be read and no request is started (every occasion is held `unreadable`).
 pub fn make(paths: &car_config::Paths) -> Option<Box<dyn Code>> {
     let home = paths.home.clone();

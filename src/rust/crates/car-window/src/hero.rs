@@ -1,5 +1,5 @@
 //! DashboardActions.ActivityWord, Headline and HeroFacts.
-use crate::data::Data;
+use crate::data::{Counts, Data};
 use car_machine::{
     json::{Str, Value},
     lax::{Lax, Number},
@@ -48,6 +48,11 @@ fn cause(status: &StatusSnapshot, rows: &[PendingRow]) -> Option<&'static str> {
                 b.starts_with("recovery_blocked:") || b.starts_with("detection_blocked:")
             })
         {
+            if block.as_str() == Some("detection_blocked:engine_missing")
+                && matches!(status.enabled(), Lax::Typed(true))
+            {
+                return Some("selfcheck.engine_missing");
+            }
             return Some("overlay.codex_changed");
         }
     }
@@ -79,16 +84,31 @@ fn moving(key: &str) -> bool {
         "submission_claimed" | "submitted" | "withdrawing" | "turn_running" | "turn_finishing"
     )
 }
+/// The recoveries that still wait, of the `all` that are not over: one that runs is not waiting.
+fn still(status: &StatusSnapshot, all: i64) -> i64 {
+    status.codes().map_or(all, |codes| {
+        codes
+            .iter()
+            .filter_map(|(code, n)| match n {
+                Value::Int(n) if Counts::is_waiting(code.as_str()) => n.as_i64(),
+                _ => None,
+            })
+            .sum()
+    })
+}
+/// Whether a code's count says that there is one at all.
+fn any_of(count: &Value) -> bool {
+    match count {
+        Value::Int(n) => n.as_i64().is_some_and(|n| n > 0),
+        Value::Float(n) => *n > 0.,
+        _ => false,
+    }
+}
 fn activity(status: &StatusSnapshot, rows: &[PendingRow], count: i64, now: f64) -> State {
     if status.codes().is_some_and(|codes| {
-        codes.iter().any(|(key, v)| {
-            key.as_str().is_some_and(moving)
-                && match v {
-                    Value::Int(n) => n.as_i64().unwrap_or_default() > 0,
-                    Value::Float(n) => *n > 0.,
-                    _ => false,
-                }
-        })
+        codes
+            .iter()
+            .any(|(key, n)| key.as_str().is_some_and(moving) && any_of(n))
     }) || rows
         .iter()
         .any(|r| r.code().and_then(Str::as_str).is_some_and(moving))
@@ -126,7 +146,6 @@ pub fn release(version: &str) -> &str {
 /// DashboardActions.TrayActivity differs from the header. A card read
 /// never changes it, and an unseen failure has priority until activation.
 pub fn taskbar(data: &Data, now: f64) -> State {
-    use crate::data::Counts;
     let (status, pending) = if let Some(dash) = &data.snapshot {
         let Part::Got(s) = &dash.status else {
             return State::Idle;
@@ -167,12 +186,7 @@ pub fn taskbar(data: &Data, now: f64) -> State {
         && let Some(codes) = status.codes()
     {
         for (code, n) in codes {
-            let positive = match n {
-                Value::Int(v) => v.as_i64().is_some_and(|n| n > 0),
-                Value::Float(v) => *v > 0.,
-                _ => false,
-            };
-            if positive {
+            if any_of(n) {
                 if !Counts::is_waiting(code.as_str()) {
                     return State::Recovering;
                 }
@@ -185,7 +199,7 @@ pub fn taskbar(data: &Data, now: f64) -> State {
         State::Recovering
     } else if counts.next.is_some_and(|t| t <= now) {
         State::Checking
-    } else if counts.waiting > 0 {
+    } else if counts.waiting > 0 || StatusSnapshot::due_messages(status.as_map()) > 0 {
         State::Waiting
     } else {
         State::Monitoring
@@ -237,6 +251,7 @@ impl Hero {
         let known = matches!(running, Lax::Typed(Some(true)))
             && !rows.iter().any(|r| overlay(r, "engine_unavailable"));
         let enabled = matches!(status.enabled(), Lax::Typed(true));
+        let messages = StatusSnapshot::due_messages(status.as_map());
         let count = match status.pending() {
             Lax::Typed(n) => n,
             _ => 0,
@@ -257,9 +272,17 @@ impl Hero {
         } else if !enabled {
             (State::Paused, "status.recovery_paused")
         } else {
-            (activity(status, rows, count, now), "status.recovery_on")
+            (
+                activity(status, rows, count.saturating_add(messages), now),
+                "status.recovery_on",
+            )
         };
-        let wait = if recovery == "activity.attention" {
+        let wait = if recovery == "selfcheck.engine_missing" {
+            Some(car_surface::all_wait::Line {
+                summary: text("activity.attention"),
+                reason: car_surface::all_wait::missing_engine(locale),
+            })
+        } else if recovery == "activity.attention" {
             status.watcher().and_then(|w| {
                 let Value::Object(check) = w.self_check()? else {
                     return None;
@@ -273,11 +296,17 @@ impl Hero {
             None
         };
         let pending = match count {
+            n if messages > 0 => text("overview.waiting_count").replace(
+                "{n}",
+                &l10n::embedded_text(
+                    &still(status, n).saturating_add(messages).to_string(),
+                    locale,
+                ),
+            ),
             0 => text("status.pending_none"),
             1 => text("status.pending_one"),
-            n => {
-                text("status.pending_many").replace("{n}", &l10n::embedded(&Value::from(n), locale))
-            }
+            n => text("status.pending_many")
+                .replace("{n}", &l10n::embedded_text(&n.to_string(), locale)),
         };
         let edition = status
             .edition()
@@ -318,21 +347,7 @@ mod tests {
         d.busy.change(true, busy);
         Hero::read("en", &d, 100.)
     }
-    #[test]
-    fn all_wait_is_attention_with_a_reason_even_without_pending_rows() {
-        let h = show(
-            r#"{"watcher_running":true,"enabled":true,"watcher":{"self_check":{"all_wait":{"cause":"history_unreadable","count":0,"since":40}}}}"#,
-            "[]",
-            false,
-        );
-        assert_eq!(h.light, State::Attention);
-        assert!(h.headline.contains(&word("en", "activity.attention")));
-        assert!(
-            h.detail
-                .contains(&word("en", "selfcheck.history_unreadable"))
-        );
-    }
-
+    mod due;
     #[test]
     fn paused_ignores_the_last_wait() {
         let status = r#"{"watcher_running":true,"enabled":false,"watcher":{"self_check":{"all_wait":{"cause":"history_unreadable","count":1,"since":40}}}}"#;

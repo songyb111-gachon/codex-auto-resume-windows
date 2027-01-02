@@ -143,7 +143,8 @@ fn item<'a>(row: &'a Value, key: &str) -> Result<&'a Value, Failed> {
     }
 }
 
-fn field<'a>(row: &'a Value, key: &str) -> &'a Value {
+/// `row[key]`, or null where the row has no such key or is no object.
+pub(crate) fn field<'a>(row: &'a Value, key: &str) -> &'a Value {
     match row {
         Value::Object(map) => map.get(key).unwrap_or(&car_machine::json::NULL),
         _ => &car_machine::json::NULL,
@@ -155,7 +156,7 @@ fn field<'a>(row: &'a Value, key: &str) -> &'a Value {
 pub fn snapshot(rows: &[Value]) -> String {
     let joined: Vec<String> = rows
         .iter()
-        .map(|row| car_machine::pytext::py_str(field(row, "interruption_id")))
+        .map(|row| car_machine::scalar::scalar_text(field(row, "interruption_id")))
         .collect();
     let digest = car_machine::hash::sha256(joined.join("\n").as_bytes());
     car_machine::hash::hex(&digest)[..16].to_owned()
@@ -222,7 +223,7 @@ const METRICS: [(&str, &str); 6] = [
 fn percent_d(value: &Value) -> Result<String, Failed> {
     match value {
         Value::Bool(flag) => Ok(i64::from(*flag).to_string()),
-        Value::Int(_) => Ok(car_machine::pytext::py_str(value)),
+        Value::Int(_) => Ok(car_machine::scalar::scalar_text(value)),
         Value::Float(x) if x.is_finite() => Ok(format!("{}", x.trunc() as i64)),
         _ => Err(Failed::Raised("TypeError".into())),
     }
@@ -275,7 +276,7 @@ pub fn metrics(document: &Value) -> Result<String, Failed> {
             for (code, count) in states.iter() {
                 lines.push(format!(
                     "{name}{{state=\"{}\"}} {}",
-                    car_machine::pytext::py_str(&Value::Str(code.clone())),
+                    car_machine::scalar::scalar_text(&Value::Str(code.clone())),
                     percent_d(count)?
                 ));
             }
@@ -342,12 +343,17 @@ pub fn pause(layer: &dyn Layer) -> Result<Value, Failed> {
 pub fn cancel(layer: &dyn Layer, alias: &Value, listed: &Value) -> Result<Value, Failed> {
     let record = resolve(layer, alias, listed)?;
     let found = layer.cancel_interruption(item(&record, "interruption_id")?, ACTOR)?;
-    let changed = car_machine::pyval::truthy(field(&found, "changed"));
+    let changed = changed(&found);
     Ok(object([
         ("done", Value::Bool(true)),
         ("task", alias.clone()),
         ("changed", Value::Bool(changed)),
     ]))
+}
+
+/// Whether a [`cancel`]'s answer says it changed anything: a task that had already ended is not one it cancelled.
+pub fn changed(answer: &Value) -> bool {
+    car_machine::pyval::truthy(field(answer, "changed"))
 }
 
 /// `release(layer, alias, listed)`.

@@ -447,6 +447,7 @@ fn ordinary(w: &World, side: &Side, folder: &str) -> Vec<String> {
                 "gui"
             )
             .unwrap()
+            .answer
             .0
     );
     w.store

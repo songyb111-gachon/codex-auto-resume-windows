@@ -1,4 +1,4 @@
-//! JSON as the Python product writes it, byte for byte (D5, D12).
+//! JSON as the Python product writes it, byte for byte.
 //!
 //! Reading goes through serde_json ([`from_str`]); writing is our own ([`to_string`]), because
 //! every bridge answer, MCP reply and state file is what Python's `json.dumps` writes, and
@@ -37,6 +37,7 @@
 
 pub(crate) mod depth;
 mod float;
+pub(crate) use float::push_repr;
 mod read;
 mod text;
 mod value;

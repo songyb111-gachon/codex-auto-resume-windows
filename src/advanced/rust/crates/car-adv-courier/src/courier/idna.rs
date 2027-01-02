@@ -1,4 +1,4 @@
-//! `encodings.idna` as `socket.getaddrinfo` encodes a host name (seat advhost, AUDIT-LEFT W3, row 396): CPython hands
+//! `encodings.idna` as `socket.getaddrinfo` encodes a host name: CPython hands
 //! Windows the name's IDNA 2003 form, never its UTF-16, so [`super::api::lan_addresses`] asks for the same name.
 //!
 //! [`encode`] is the codec's `encode`: an ASCII name as it is (each label checked: none empty but the last, none of 64

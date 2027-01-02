@@ -36,13 +36,13 @@ fn pair(home: &Home) -> Json {
 #[test]
 fn a_day_with_two_neighbors() {
     let home = Home::new("day");
-    let (calls,_)=home.run(&[30;2879],json!({"poll":30,"values":pair(&home),"neighbors":true,"builds":failures(110),"app_runs":true}));
+    let (calls,_)=home.run(&[30;2879],json!({"poll":30,"values":pair(&home),"neighbors":true,"builds":failures(500),"app_runs":true}));
     assert_eq!(count(&calls, "tick"), 5760);
     assert_eq!(count(&calls, "neighbor"), 2);
-    // Five through t=900, then t=1800 through t=85500. Midnight belongs to tomorrow.
+    // At once, after a minute, then every three minutes. Midnight belongs to tomorrow.
     assert_eq!(
         count(&calls, "build"),
-        5 + (1800..86400).step_by(900).count()
+        2 + (180..86400).step_by(180).count()
     );
     assert_eq!(warnings(&calls).len(), 1);
 }

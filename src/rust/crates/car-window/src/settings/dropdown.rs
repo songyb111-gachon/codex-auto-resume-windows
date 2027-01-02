@@ -1,4 +1,4 @@
-//! The same W1 Combo owns the value, the animated field and its list.
+//! The same Combo owns the value, the animated field and its list.
 //! The client is the available screen in a WindowRender job.
 use super::*;
 use car_platform::ui::{

@@ -1,9 +1,9 @@
-//! What the command line asks of the engine (seat coreport): `App.backend()` of the App a command builds
+//! What the command line asks of the engine: `App.backend()` of the App a command builds
 //! (`commands/base._app`), `compatio.engine_word(app.paths, version)` and the doctor's
 //! `compatio.live_view(app.paths, app.codex_home, backend=backend, discovery={}, source=app.source())`, for car-bin's
 //! `SystemOutside` (`status`, `doctor`).
 //!
-//! A command's App is fresh: it has seen no app serving from elsewhere. Since decision 16 (the maintainer, 2026-12-10)
+//! A command's App is fresh: it has seen no app serving from elsewhere. Since 2026-12-10
 //! discovery asks the app which engine it runs whenever the app runs, and otherwise only where none passes
 //! (`ask_app_if_none=True`), as [`crate::join::maker`]'s `discover` asks it for a watcher that has seen nothing yet
 //! (`car_codex::compat::probes::discover_asking_app`). The backend found is kept for the rest of the process (`self._backend`),
@@ -23,14 +23,14 @@ pub mod installer;
 mod pairing;
 pub use pairing::*;
 
-/// NU11 (NU11-13-DESIGN 1.8): what the log says of an engine accepted on the second route, `codex queue` no longer
+/// What the log says of an engine accepted on the second route, `codex queue` no longer
 /// offering `--thread`/`--message` and Codex's app server offering `thread/queue/add`: the compatible word's sentence...
 pub const ENGINE_LOG_ROUTE_COMPATIBLE: &str = "is compatible: its local checks pass (`codex queue` no longer offers --thread/--message; Codex's app server offers thread/queue/add, so continuations go through it), and the registry data in force does not verify this build";
 /// ...and the checks-only form. car-control's own report places records under both (`ownreport::evidence`).
 pub const ENGINE_LOG_ROUTE_CHECKS_ONLY: &str = "passes its local checks (Codex's app server offers thread/queue/add; `codex queue` no longer offers --thread/--message)";
 
 /// `ENGINE_LOG_WORDS.get(word, ENGINE_LOG_CHECKS_ONLY)` (runtime/loop.py), the words App.backend() logs. `app_server`:
-/// the engine was accepted on the second route (`Backend::last_route()`, NU11); the route is capped at COMPATIBLE, so
+/// the engine was accepted on the second route (`Backend::last_route()`); the route is capped at COMPATIBLE, so
 /// only the compatible word and the checks-only form say it, and every other word is as it was.
 pub fn engine_log_words(word: Option<&str>, app_server: bool) -> &'static str {
     match word {
@@ -97,7 +97,7 @@ pub fn engine_word(project_root: &str, state_dir: &Path, version: &str) -> Optio
     engine_word_on(project_root, state_dir, version, false)
 }
 
-/// [`engine_word`] for an engine accepted on the route `app_server` says (NU11): on the second route the word is the
+/// [`engine_word`] for an engine accepted on the route `app_server` says: on the second route the word is the
 /// gate's for an engine whose `codex queue` flags are gone and whose app server offers the add - at most COMPATIBLE.
 pub fn engine_word_on(
     project_root: &str,
@@ -173,7 +173,7 @@ pub fn backend(
     (found, logged)
 }
 
-/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)` (and, decision 16, whenever the app runs): the lines it
+/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)` (and whenever the app runs): the lines it
 /// logs pushed onto `logged`.
 fn discover(
     project_root: &str,
@@ -375,7 +375,7 @@ pub fn run(
     crate::watchloop::run(&mut app, &mut state, once, poll)
 }
 
-/// Whether the command line's `run` is handed to the installation's host (seat guardfix, REVIEW-gate2 NOTE 1): v0.6.26's
+/// Whether the command line's `run` is handed to the installation's host: v0.6.26's
 /// `run` without `--once` drew the watcher's icon in its own process (`_start_tray`, where `show_tray` is on), which in
 /// the Rust product only the host draws. So a `run` that would draw it - not `--once`, `show_tray` on, no `--poll` and no
 /// `--codex-exe` of its own (which the host's start cannot carry), the home's host there - runs the watcher in the host;
@@ -409,13 +409,16 @@ pub fn run_through_host(
         .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case("CODEX_HOME"))
         .collect();
     env.push(("CODEX_HOME".into(), codex_home.into()));
+    let run = car_machine::hash::hex(&car_control::host::std_random(16));
+    env.retain(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case(CONSOLE_RUN));
+    env.push((CONSOLE_RUN.into(), run.clone().into()));
     let mut seen = std::fs::metadata(log_file).map_or(0, |found| found.len());
     let spawn = Spawn::new(argv)
         .with_env(env)
         .with_streams(Stream::Null, Stream::Null, Stream::Null)
         .with_cwd(home);
     let mut host = SystemStarter.start_detached(&spawn, cfg!(test)).ok()?;
-    car_platform::console::interrupts_stop(state_dir);
+    car_platform::console::interrupts_stop(&console_target(state_dir, &run));
     loop {
         let ended = host.try_wait().ok().flatten();
         let mut stderr = std::io::stderr();
@@ -430,6 +433,28 @@ pub fn run_through_host(
         car_platform::console::interrupt_again();
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
+}
+
+pub(crate) const CONSOLE_RUN: &str = "CAR_CONSOLE_RUN";
+
+pub(crate) fn console_target(state: &str, run: &str) -> String {
+    format!(r"{state}\console-{run}")
+}
+
+#[test]
+fn console_stop_cannot_reach_the_first_watcher() {
+    use car_platform::sync::StopEvent;
+    let state = format!("car-console-owner-{}", std::process::id());
+    let mut first = StopEvent::new(&state).unwrap();
+    first.enter().unwrap();
+    let second = StopEvent::new(&console_target(&state, "second")).unwrap();
+    let _ = second.signal();
+    assert!(!first.wait(0.));
+    let mut own = StopEvent::new(&console_target(&state, "second")).unwrap();
+    own.enter().unwrap();
+    assert!(second.signal());
+    assert!(own.wait(0.));
+    assert!(!first.wait(0.));
 }
 
 /// The lines `log_file` gained past `seen` bytes, each as the console mirror writes it (CR LF), where
@@ -575,7 +600,7 @@ mod tests {
         assert_eq!(steps.asked, ["identity", "moved", "again"]);
     }
 
-    /// Seat guardfix (REVIEW-gate2 NOTE 1): which `run` goes to the host - the one that would draw the icon.
+    /// Which `run` goes to the host - the one that would draw the icon.
     #[test]
     fn only_a_run_that_draws_the_icon_goes_to_the_host() {
         assert!(hands_to_host(false, None, false, true, true));

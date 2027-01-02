@@ -1,20 +1,21 @@
 //! `Runtime.moved` (P14) and its tripwires (`runtime.py`).
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::classify::gates::{PASS, RESEND_RETURNED, decode_gates};
-use car_policy::plug::Point;
+use car_policy::plug::{Movement, Point};
 
 use super::ask::{StrValue, own_record};
 use super::{
-    NOT_DELIVERED_ON_OPEN, Py, Runtime, SUBMITTING, WITHDRAWN_UNCONFIRMED, caught, field, key_of,
-    object,
+    HookResult, NOT_DELIVERED_ON_OPEN, Runtime, SUBMITTING, WITHDRAWN_UNCONFIRMED, caught, field,
+    key_of, object,
 };
 use crate::engine::foropen::CAPABILITY as QUEUE_FOR_OPEN;
 use crate::engine::sessions::CAPABILITY as OTHER_SESSIONS;
 use crate::engine::silent::CAPABILITY as SILENT;
 use crate::vocabulary::{ArmingState, JournalCode, OffReason, OverrideKind};
 
-/// core's shown reason for a P23 take-back (car-machine's beta vocabulary, seat GF1).
+/// core's shown reason for a P23 take-back (car-machine's beta vocabulary).
 const CHANNEL_NOT_TAKEN: &str = car_machine::vocab_beta::CHANNEL_NOT_TAKEN;
 
 /// `RECORD_MOVES`.
@@ -32,8 +33,9 @@ fn move_code(movement: &str) -> Option<&'static str> {
 }
 
 impl Runtime {
-    /// `moved(record, state)`: P14 - core has moved `record` to `state`.
-    pub fn moved(&self, record: &Value, state: &str) -> Py<()> {
+    /// `moved(record, state)`: P14 - core has moved the record to its state.
+    pub fn movement(&self, q: Movement<'_>) -> HookResult<()> {
+        let (record, state) = (q.record.as_value(), q.state.as_str());
         if self.registry.is_empty() {
             return Ok(());
         }
@@ -60,15 +62,15 @@ impl Runtime {
         if own_record(record) && RECORD_MOVES.contains(&state) {
             return self.record_moved(record, state);
         }
-        if state == SUBMITTING && object(record).is_some() {
+        if state == SUBMITTING {
             self.pooled_acted(record)?;
             self.words_sent(record);
         }
         if self.not_delivered_on_open(record, state)?
-            || self.not_dispatched_by_session(record, state)
-            || self.refused_by_codex()
+            || self.not_dispatched_by_session(record, state)?
+            || self.refused_by_codex()?
         {
-            self.states(true, &[]);
+            self.states(true, &[])?;
         }
         if (state == "turn_started"
             || state == WITHDRAWN_UNCONFIRMED
@@ -81,18 +83,18 @@ impl Runtime {
         {
             self.host_end(record, false);
         }
-        if self.arming().moved(record, state) {
-            self.states(true, &[]);
+        if self.arming().moved(record, state)? {
+            self.states(true, &[])?;
         }
         self.verify_moved(record, state);
         Ok(())
     }
 
-    /// P14 handed on to the codes that answer at P23 (v0.6.27 beta, seat GF2; no reference): the Goal try learns what
-    /// core did with the item it queued (GOAL-FALLBACK-DESIGN 2.3 E5-E8). A code already made is told; one not yet made
-    /// is made only where its capability last stood on or watched, or for a row a P23 take-back moved (after a restart
-    /// no P23 is asked of a row already taken back, and its entry in `goaltries.json` waits for this move). Nothing new
-    /// is read to decide, so every v0.6.26 row moves as it did. What it answers is not read and never trips it.
+    /// P14 handed on to the codes that answer at P23 (v0.6.27 beta; no reference): the Goal try learns what core did
+    /// with the item it queued. A code already made is told; one not yet made is made only where its capability last
+    /// stood on or watched, or for a row a P23 take-back moved (after a restart no P23 is asked of a row already taken
+    /// back, and its entry in `goaltries.json` waits for this move). Nothing new is read to decide, so every v0.6.26
+    /// row moves as it did. What it answers is not read and never trips it.
     fn verify_moved(&self, record: &Value, state: &str) {
         for definition in self.registry.at(Point::Verify) {
             let made = self.code.borrow().contains_key(&definition.id);
@@ -102,12 +104,14 @@ impl Runtime {
             {
                 continue;
             }
-            let _ = self.call_own(definition, |code| code.moved(record, state));
+            let _ = self.call_own(definition, |code| {
+                code.moved(Movement::new(RecordRef::from_value(record)?, state))
+            });
         }
     }
 
     /// A row core took back because the Goal try's P23 said Codex did not take it in time (`last_error`
-    /// `channel_not_taken`, seat GF1): stored as `not_delivered_on_open` like a queue_for_open or other_sessions
+    /// `channel_not_taken`): stored as `not_delivered_on_open` like a queue_for_open or other_sessions
     /// take-back, but neither of theirs (v0.6.26 never writes that reason). A row read from the store says so itself.
     fn channel_taken_back(record: &Value) -> bool {
         field(record, "last_error").as_str_value() == Some(CHANNEL_NOT_TAKEN)
@@ -127,16 +131,18 @@ impl Runtime {
             .any(|definition| {
                 self.code.borrow().contains_key(&definition.id)
                     && matches!(
-                        self.call_own(definition, |code| code.taking_back(record).map(Ok)),
+                        self.call_own(definition, |code| {
+                            code.taking_back(RecordRef::from_value(record)?).map(Ok)
+                        }),
                         Ok(Some(Ok(true)))
                     )
             })
     }
 
-    /// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message that went by Codex's own queue
-    /// behind a running turn (After this turn, or "Add it to Codex's queue now") came to on the Codex in force, kept in
-    /// `localproof.json` for `prompt_queue.after_turn`: delivered VERIFIED, unknown UNKNOWN; every other end (cancelled,
-    /// taken back by a Pause, superseded, handed over) counts nothing. Only where this PC keeps local evidence
+    /// v0.6.27 beta.2: what a queued message that went by Codex's own queue behind a running turn (After this turn, or
+    /// "Add it to Codex's queue now") came to on the Codex in force, kept in `localproof.json` for
+    /// `prompt_queue.after_turn`: delivered VERIFIED, unknown UNKNOWN; every other end (cancelled, taken back by a
+    /// Pause, superseded, handed over) counts nothing. Only where this PC keeps local evidence
     /// (`Arming::local_standing`: never a v0.6.26 world) and MT is not settled on that Codex (no PASS, no FAIL made on
     /// it); written after core's move, outside every state transaction. Nothing here changes what is sent.
     fn after_turn_seen(&self, moved: &crate::state::sql::Row, movement: &str) {
@@ -176,12 +182,14 @@ impl Runtime {
                 continue;
             };
             // Nothing kept on a raise: the lines are told again at the next send.
-            let _ = self.call_own(definition, |code| code.words_sent(record));
+            let _ = self.call_own(definition, |code| {
+                code.words_sent(RecordRef::from_value(record)?)
+            });
         }
     }
 
     /// `_pooled_acted(record)` (v0.6.17): a claim that pooled `record` committed - the capability at P12 acted.
-    fn pooled_acted(&self, record: &Value) -> Py<()> {
+    fn pooled_acted(&self, record: &Value) -> HookResult<()> {
         let pooled = self
             .pooled
             .borrow_mut()
@@ -203,7 +211,7 @@ impl Runtime {
 
     /// `_not_delivered_on_open(record, state)`: core took back a continuation queued for opening because Codex did not
     /// run it when the conversation was opened - the capability whose override queued it turns off (or, kept on, notes).
-    fn not_delivered_on_open(&self, record: &Value, state: &str) -> Py<bool> {
+    fn not_delivered_on_open(&self, record: &Value, state: &str) -> HookResult<bool> {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
@@ -229,56 +237,58 @@ impl Runtime {
         }
         Ok(self
             .arming()
-            .trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)
+            .trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)?
             .unwrap_or(false))
     }
 
     /// `_not_dispatched_by_session(record, state)`: a continuation another Codex session held did not take it within
     /// the delivery window - other_sessions turns off (or, kept on, notes).
-    fn not_dispatched_by_session(&self, record: &Value, state: &str) -> bool {
+    fn not_dispatched_by_session(&self, record: &Value, state: &str) -> HookResult<bool> {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
             || self.taken_back_by_a_try(record)
         {
-            return false;
+            return Ok(false);
         }
         let gates = decode_gates(field(record, "gate_eval"));
         let Some(gate) = gates.get("thread_available") else {
-            return false;
+            return Ok(false);
         };
         if gate.0 != PASS || gate.1 != car_policy::classify::vocab_gen::domain_gates::SESSION {
-            return false;
+            return Ok(false);
         }
         if car_machine::pyval::truthy(field(record, "session_delete_unknown"))
             // A bound Agents submission gets its own receipt at settlement.
             || car_engine::tosession::session_owner(field(record, "gate_eval")).is_some()
             || self.host_end(record, true)
         {
-            return false;
+            return Ok(false);
         }
-        self.arming()
-            .trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)
-            .unwrap_or(false)
+        Ok(self
+            .arming()
+            .trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)?
+            .unwrap_or(false))
     }
 
     /// `_refused_by_codex()`: a route met Codex refusing a turn with no input - silent_continuation turns off, once.
-    fn refused_by_codex(&self) -> bool {
+    fn refused_by_codex(&self) -> HookResult<bool> {
         if !crate::codex::headless::EMPTY_REFUSED.load(std::sync::atomic::Ordering::SeqCst)
             || self.refused_tripped.get().is_some()
             || self.registry.get(SILENT).is_none()
         {
-            return false;
+            return Ok(false);
         }
         self.refused_tripped.set(Some(self.now()));
-        self.arming()
-            .trip(SILENT, OffReason::RefusedByCodex)
-            .unwrap_or(false)
+        Ok(self
+            .arming()
+            .trip(SILENT, OffReason::RefusedByCodex)?
+            .unwrap_or(false))
     }
 
     /// `_record_moved(record, move)`: P14 for a record of the edition's own - its rule and record as core says they
     /// are now, counted in its capability's words, and (unproven a day after it was sent) its capability turned off.
-    fn record_moved(&self, record: &Value, movement: &str) -> Py<()> {
+    pub(super) fn record_moved(&self, record: &Value, movement: &str) -> HookResult<()> {
         let at = || Value::Float(self.now());
         let word = Value::Str(movement.into());
         let id = field(record, "record_id");
@@ -357,12 +367,15 @@ impl Runtime {
                     .counted(&capability, &Value::Str(code.into()), &at()),
             )?;
         }
-        self.follow_move(&moved, movement);
-        Ok(())
+        self.follow_move(&moved, movement)
     }
 
     /// What follows a move the state has written and counted: kept as evidence, and the capability's trip or its Keep on.
-    pub(super) fn follow_move(&self, moved: &crate::state::sql::Row, movement: &str) {
+    pub(super) fn follow_move(
+        &self,
+        moved: &crate::state::sql::Row,
+        movement: &str,
+    ) -> HookResult<()> {
         let capability = moved.get("capability").cloned().unwrap_or(Value::Null);
         if capability.as_str_value() == Some(crate::engine::promptqueue::CAPABILITY) {
             self.after_turn_seen(moved, movement);
@@ -370,8 +383,11 @@ impl Runtime {
         if car_machine::pyval::truthy(moved.get("trip").unwrap_or(&Value::Null))
             && let Some(capability) = capability.as_str_value()
         {
-            let _ = self.arming().trip(capability, OffReason::SubmissionUnknown);
-            self.states(true, &[]);
+            let _ = self
+                .arming()
+                .trip(capability, OffReason::SubmissionUnknown)?;
+            self.states(true, &[])?;
         }
+        Ok(())
     }
 }

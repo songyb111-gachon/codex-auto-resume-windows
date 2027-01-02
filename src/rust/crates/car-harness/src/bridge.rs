@@ -1,5 +1,5 @@
 //! `bridge.run`: car-control's bridge, driven as `controlcli` is - `serve` over request lines, or one command
-//! per process - over a scratch home and a "world" the request names (S5.1a, `tests/rustdiff/diffs_bridge*.py`).
+//! per process - over a scratch home and a "world" the request names (`tests/rustdiff/diffs_bridge*.py`).
 //!
 //! The world is what the reference's golden installation stands in for: the clock, the watcher's mutex, the Run
 //! key, the policy keys, the install lock, the Codex home, the compatibility view, the languages. The Python side
@@ -44,13 +44,13 @@ pub struct WorldHost {
     account_codex_home: Option<String>,
     app_homes: Vec<Str>,
     boot: Boot,
-    /// S5.1b: the acting calls' answers, and the record of the calls made.
+    /// The acting calls' answers, and the record of the calls made.
     pub acts: Arc<crate::acting::Acts>,
-    /// S5.2: what the panel asks of Windows - the text size, the UI font, and which letters each face lacks.
+    /// What the panel asks of Windows - the text size, the UI font, and which letters each face lacks.
     text_size: Value,
     ui_face: Option<String>,
     lacks: Map,
-    /// F10: the world's race - the record the cancel just cancelled is gone before the read after it.
+    /// The world's race - the record the cancel just cancelled is gone before the read after it.
     gone_after_cancel: bool,
 }
 
@@ -460,7 +460,7 @@ pub fn run(home: &Path, request: &Map) -> Value {
     };
     let acts = Arc::clone(&host.acts);
     let host = real_checks(&world, host, home);
-    // Seat covhost: the world's `surface_plug` stands in for the edition's plug (P10 answers of the world's own).
+    // The world's `surface_plug` stands in for the edition's plug (P10 answers of the world's own).
     let plug = match world.get("surface_plug") {
         Some(Value::Object(spec)) => {
             Guarded::new(Box::new(crate::covhost::SurfacePlug(spec.clone())))
@@ -477,7 +477,7 @@ pub fn run(home: &Path, request: &Map) -> Value {
         Some(Value::Str(mode)) if mode.as_str() == Some("serve") => {
             car_control::bridge::serve(&control, &mut input.as_slice(), &mut output)
         }
-        // S5.2: the MCP server's loop over the same control, as `mcpserver.Server(control).serve()`.
+        // The MCP server's loop over the same control, as `mcpserver.Server(control).serve()`.
         Some(Value::Str(mode)) if mode.as_str() == Some("mcp") => {
             car_control::mcp::Server::new(&control).serve(&mut input.as_slice(), &mut output)
         }
@@ -520,24 +520,24 @@ impl car_policy::plug::Plug for StatusPlug {
     fn badge(&self) -> &'static str {
         "Advanced"
     }
-    fn surface(
+    fn surface_question(
         &self,
-        name: car_policy::plug::Surface,
-        _facts: &Value,
-    ) -> car_policy::plug::Hook<Value> {
-        Ok(car_policy::plug::Answer::Is(
-            if name == car_policy::plug::Surface::Status {
-                self.0.clone()
-            } else {
-                Value::Object(Map::new())
-            },
-        ))
+        q: car_policy::plug::SurfaceFacts<'_>,
+    ) -> car_policy::plug::Hook<car_policy::plug::SurfaceFields> {
+        use car_policy::plug::{Answer, Surface, SurfaceFields};
+        let none = Value::Object(Map::new());
+        let added = if q.name == Surface::Status {
+            &self.0
+        } else {
+            &none
+        };
+        Ok(SurfaceFields::checked(added).map_or(Answer::Defer, Answer::Is))
     }
 }
 
-/// Integration 12: a plug that names a start route at P9 - the world's `start_plug`: `route` (what its start answers;
+/// A plug that names a start route at P9 - the world's `start_plug`: `route` (what its start answers;
 /// none, DEFER), `held` (why it held one), `told` (false: a route with no `told`), `told_raises` - each word it is told
-/// a line of told.log in the home, as actworld.py's `_StartPlug`; with `record` (seat cxstart) each command line its
+/// a line of told.log in the home, as actworld.py's `_StartPlug`; with `record` each command line its
 /// start is handed a line of route.log in the home.
 struct StartPlug {
     spec: Map,
@@ -585,9 +585,9 @@ impl car_policy::plug::StartRoute for ToldRoute {
 }
 
 impl car_policy::plug::Plug for StartPlug {
-    fn start_route(
+    fn start_request(
         &self,
-        _request: &Value,
+        _: car_policy::plug::StartRequest<'_>,
     ) -> car_policy::plug::Hook<Box<dyn car_policy::plug::StartRoute>> {
         let Some(answer) = self.spec.get("route") else {
             return Ok(car_policy::plug::Answer::Defer);
@@ -601,12 +601,15 @@ impl car_policy::plug::Plug for StartPlug {
             raises: matches!(self.spec.get("told_raises"), Some(Value::Bool(true))),
         })))
     }
-    fn start_held(&self) -> Result<Value, car_policy::plug::HookFailed> {
-        Ok(self.spec.get("held").cloned().unwrap_or(Value::Null))
+    fn read_start_held(&self) -> Result<Option<Str>, car_policy::plug::HookFailed> {
+        Ok(match self.spec.get("held") {
+            Some(Value::Str(held)) => Some(held.clone()),
+            _ => None,
+        })
     }
 }
 
-/// S6.2b4: with `"real_checks": true` the world's host is wrapped as the product wraps its own
+/// With `"real_checks": true` the world's host is wrapped as the product wraps its own
 /// (car-watcher `checkhost::WatcherHost`): Diagnostics' check and Rescan's judge run by the watcher's own rules over the
 /// world's answers, and `presence` is what Windows says of a notice's route (`{"raise": class}` raises).
 fn real_checks(world: &Map, host: Arc<WorldHost>, home: &Path) -> Arc<dyn Host> {
@@ -743,9 +746,9 @@ pub fn call(home: &Path, request: &Map) -> Value {
         "rescan" => control.rescan(&word(0), matches!(arg(1), Value::Bool(true))),
         "cancel_interruption" => control.cancel_interruption(&arg(0), &word(1)),
         "cancel_all_pending" => control.cancel_all_pending(&word(0)),
-        "clear_history" => control.clear_history(&word(0)),
+        "clear_history" => control.clear_history(&Default::default(), &word(0)),
         "own_report" => control.own_report(),
-        // The final-port seat (FINAL-DELTA #15): the status a plug's meter adds to, as `get_status` answers it.
+        // The status a plug's meter adds to, as `get_status` answers it.
         "get_status" => control.get_status(),
         _ => return rejected("no such method", "request_failed"),
     };

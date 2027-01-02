@@ -1,10 +1,9 @@
-//! keep_going's and subagent_parent's narrowed routes on a Codex their measurement has no verdict for (v0.6.27 beta.2,
-//! seat nt-a; NARROW-TRY-DESIGN 2.4 SP and 2.5 KG; DECISIONS.md "The seven narrowed capabilities" Q-A, Q-B).
+//! keep_going's and subagent_parent's narrowed routes on a Codex their measurement has no verdict for (v0.6.27 beta.2).
 //!
 //! car-adv's real runtime over a scratch home (no Codex, no registry, no network): the arming, the continuations table,
 //! P8's tick and errand and P2's records as core asks them; the codes made as the product makes them
 //! (`make_narrowed`, the local evidence a `MemoryFile` the case can look into) or as every other world does (`make_with`,
-//! v0.6.26's), over the case's own looks of a Codex home. Each case names the F-case of the design it holds.
+//! v0.6.26's), over the case's own looks of a Codex home. Each case says what it holds.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -26,8 +25,10 @@ use car_adv_policy::proof::{Outcome, Route};
 use car_adv_policy::registry::{CapabilityDef, Registry};
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Point, ReadFailed, View};
+use car_policy::plug::{Point, Read, View};
 
 const T0: f64 = 1_800_000_000.0;
 const ENGINE: &str = "0.155.0";
@@ -78,40 +79,6 @@ fn thread_of(value: &Value) -> String {
     }
 }
 
-impl Looks for Fake {
-    fn recent(&self, _since: f64) -> Result<Vec<Value>, Unreadable> {
-        Ok(lock(&self.0).recent.iter().map(|each| text(each)).collect())
-    }
-    fn latest(&self, thread_id: &Value) -> Result<Option<Turn>, Unreadable> {
-        Ok(lock(&self.0).turns.get(&thread_of(thread_id)).cloned())
-    }
-    fn between(&self, _: &Value, _: &Value, _: &Value) -> Result<i64, Unreadable> {
-        Ok(0)
-    }
-    fn plan_statuses(&self, thread_id: &Value) -> Result<Option<Vec<String>>, Unreadable> {
-        match lock(&self.0).plans.get(&thread_of(thread_id)) {
-            None => Ok(None),
-            Some(Ok(statuses)) => Ok(Some(statuses.clone())),
-            Some(Err(())) => Err(Unreadable),
-        }
-    }
-    fn goal(&self, _thread_id: &Value) -> Result<Option<String>, Unreadable> {
-        Ok(None)
-    }
-    fn own(&self, _thread_id: &Value, _widened: bool) -> Result<bool, Unreadable> {
-        Ok(true)
-    }
-    fn children(&self, parent: &Value) -> Result<Vec<Child>, Unreadable> {
-        let mut home = lock(&self.0);
-        home.lineage_reads += 1;
-        match home.children.get(&thread_of(parent)) {
-            None => Ok(Vec::new()),
-            Some(Ok(children)) => Ok(children.clone()),
-            Some(Err(())) => Err(Unreadable),
-        }
-    }
-}
-
 fn turn(turn_id: &str, ordinal: i128, progress: bool) -> Turn {
     let mut kinds = vec![("userMessage".to_owned(), 1)];
     if progress {
@@ -152,89 +119,12 @@ fn plan(words: &[&str]) -> Result<Vec<String>, ()> {
 
 struct TestEdges;
 
-impl Edges for TestEdges {
-    fn default_view(&self) -> Result<Value, Unavailable> {
-        Err(Unavailable)
-    }
-    fn default_live_view(&self) -> Result<Value, Unavailable> {
-        Err(Unavailable)
-    }
-    fn table_for(&self, _: Option<&str>) -> Result<Table, Unavailable> {
-        Ok(Table::new())
-    }
-    fn checked_for(
-        &self,
-        _: Option<&str>,
-    ) -> Result<BTreeMap<Measurement, AutoResult>, Unavailable> {
-        Ok(Default::default())
-    }
-    fn sending_points(&self) -> Vec<Point> {
-        vec![Point::Gates, Point::Text, Point::Sender, Point::Unloaded]
-    }
-    fn hook_follow(&self, _: bool) {}
-    fn power_tasks_follow(&self, _: bool) {}
-    fn account_forget(&self) {}
-    fn usage_touched(&self, _: OptionKey) -> Vec<i64> {
-        Vec::new()
-    }
-    fn usage_order_problem(
-        &self,
-        _: &BTreeMap<String, BTreeMap<OptionKey, i64>>,
-        _: &[i64],
-    ) -> (Option<String>, Option<String>) {
-        (None, None)
-    }
-    fn usage_previews(&self, _: f64) -> Vec<(i64, Option<String>)> {
-        Vec::new()
-    }
-    fn wording_problem(&self, _: &Value) -> Option<String> {
-        None
-    }
-    fn wording_limit(&self) -> i64 {
-        0
-    }
-    fn wording_placeholders(&self) -> Vec<String> {
-        Vec::new()
-    }
-}
-
 #[derive(Debug)]
 struct NoLinks;
 
-impl car_config::Links for NoLinks {
-    fn is_symlink(&self, _: &Path) -> bool {
-        false
-    }
-}
-
 struct Counter(Mutex<u64>);
 
-impl car_adv_store::state::seam::Tokens for Counter {
-    fn hex(&self, count: usize) -> String {
-        let mut held = lock(&self.0);
-        *held += 1;
-        let width = count * 2;
-        let padded = format!("{:0>width$x}", *held);
-        padded[padded.len() - width..].to_owned()
-    }
-}
-
 struct TheView(f64);
-
-impl View for TheView {
-    fn now(&self) -> f64 {
-        self.0
-    }
-    fn get(&self, _: &str) -> Result<Value, ReadFailed> {
-        Ok(Value::Null)
-    }
-    fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        Ok(Vec::new())
-    }
-    fn thread_enabled(&self, _: &str) -> Result<bool, ReadFailed> {
-        Ok(true)
-    }
-}
 
 fn locales() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -277,253 +167,10 @@ struct SharedFile(MemoryFile);
 
 struct Handed(Arc<SharedFile>);
 
-impl ProofFile for Handed {
-    fn read(&self) -> Option<Value> {
-        self.0.0.read()
-    }
-    fn present(&self) -> bool {
-        self.0.0.present()
-    }
-    fn write(&self, value: &Value) -> bool {
-        self.0.0.write(value)
-    }
-}
-
-impl Drop for Case {
-    fn drop(&mut self) {
-        self.shared.enter(|runtime| runtime.state.close());
-        let _ = std::fs::remove_dir_all(&self.base);
-    }
-}
-
 fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
     rows.iter()
         .map(|(measurement, verdict, on)| (*measurement, (*verdict, (*on).to_owned())))
         .collect()
-}
-
-impl Case {
-    fn new(capability: &str, made: Made, measured: Table) -> Case {
-        Case::with_file(capability, made, measured, Arc::new(SharedFile::default()))
-    }
-
-    fn with_file(capability: &str, made: Made, measured: Table, file: Arc<SharedFile>) -> Case {
-        let base = scratch();
-        let home = base.to_string_lossy().into_owned();
-        let paths = car_config::Paths::new(
-            Some(&home),
-            &home,
-            &|_| None,
-            car_config::Os::here(false, Arc::new(NoLinks)),
-        )
-        .expect("paths");
-        let definition = car_adv_policy::registry::definitions()
-            .into_iter()
-            .find(|definition| definition.id == capability)
-            .expect("a shipped capability");
-        let registry = Arc::new(Registry::new(vec![definition]).expect("registry"));
-        let clock = Arc::new(Mutex::new(T0));
-        let fake = Fake::default();
-        let engine = Arc::new(Mutex::new(Some(ENGINE.to_owned())));
-        let catalogs = Arc::new(Catalogs::new(locales(), Box::new(|| "en".to_owned())));
-        let words: Words = Arc::new(
-            move |key: &str, locale: Option<&str>, fields: &[(&str, String)]| {
-                catalogs.text(key, locale, fields).ok().flatten()
-            },
-        );
-        let world = LookWorld {
-            looks: Arc::new(fake.clone()),
-            words,
-        };
-        let proof = Arc::new(LocalProof::new(Box::new(Handed(Arc::clone(&file)))));
-        let narrowing = {
-            let (engine, measured) = (Arc::clone(&engine), measured.clone());
-            Narrowing {
-                proof,
-                engine: Arc::new(move || lock(&engine).clone()),
-                table: Arc::new(move |_| Some(measured.clone())),
-            }
-        };
-        let view = object(&[
-            ("status", text("ok")),
-            (
-                "engine",
-                object(&[("found", Value::Bool(true)), ("version", text(ENGINE))]),
-            ),
-            (
-                "capabilities",
-                object(&[
-                    (
-                        "thread_eligibility",
-                        object(&[("state", text("COMPATIBLE"))]),
-                    ),
-                    (
-                        "outcome_observation",
-                        object(&[("state", text("COMPATIBLE"))]),
-                    ),
-                    (
-                        "not_loaded_recovery",
-                        object(&[("state", text("COMPATIBLE"))]),
-                    ),
-                ]),
-            ),
-        ]);
-        let ticking = Arc::clone(&clock);
-        let options = Options {
-            registry,
-            clock: Arc::new(move || *lock(&ticking)),
-            policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
-            view: Some(Arc::new(move || Ok(view.clone()))),
-            measured: Some(Arc::new(move || Ok(measured.clone()))),
-            live: None,
-            catalogs: Catalogs::new(locales(), Box::new(|| "en".to_owned())),
-            edges: Box::new(TestEdges),
-            maker: Arc::new(
-                move |definition: &CapabilityDef,
-                      paths: &car_config::Paths|
-                      -> Option<Box<dyn Code>> {
-                    match (definition.id.as_str(), made) {
-                        ("keep_going", Made::Plain) => keepgoing::make_with(paths, world.clone()),
-                        ("keep_going", Made::Narrowed) => {
-                            keepgoing::make_narrowed(paths, world.clone(), narrowing.clone())
-                        }
-                        ("subagent_parent", Made::Plain) => {
-                            subagent::make_with(paths, world.clone())
-                        }
-                        ("subagent_parent", Made::Narrowed) => {
-                            subagent::make_narrowed(paths, world.clone(), narrowing.clone())
-                        }
-                        _ => None,
-                    }
-                },
-            ),
-            tokens: Arc::new(Counter(Mutex::new(0))),
-            log: None,
-            auto_check: None,
-        };
-        let shared = Shared::new(paths, options);
-        let case = Case {
-            shared,
-            clock,
-            home: fake,
-            file,
-            engine,
-            base,
-        };
-        case.arm(capability);
-        case
-    }
-
-    /// Armed as a person arms it: confirming the warnings its statement shows.
-    fn arm(&self, capability: &str) {
-        self.shared.enter(|runtime| {
-            let definition = runtime.registry.get(capability).expect("shipped").clone();
-            let generation = runtime
-                .state
-                .meta()
-                .ok()
-                .and_then(|meta| meta.get("generation").cloned())
-                .unwrap_or(Value::Null);
-            let warnings = Value::Array(
-                runtime
-                    .arming()
-                    .warnings(&definition, None)
-                    .into_iter()
-                    .map(|word| text(word.as_str()))
-                    .collect(),
-            );
-            let answer = runtime
-                .arming()
-                .arm(&ArmRequest {
-                    capability: text(capability),
-                    state: text("armed"),
-                    revision: Value::from(definition.revision),
-                    generation,
-                    acknowledged_version: text(ENGINE),
-                    warnings,
-                    also: Value::Null,
-                    keep_on: Value::Bool(false),
-                    actor: text("dashboard"),
-                })
-                .expect("armed");
-            assert!(
-                matches!(&answer, Value::Object(map) if map.get("done") == Some(&Value::Bool(true))),
-                "{answer:?}"
-            );
-        });
-    }
-
-    fn now(&self) -> f64 {
-        *lock(&self.clock)
-    }
-
-    fn at(&self, seconds: f64) {
-        *lock(&self.clock) = T0 + seconds;
-    }
-
-    /// P8: the tick and, where it answered an errand, the errand run (outside the runtime, as core runs it). Whether
-    /// an errand was answered.
-    fn look(&self) -> bool {
-        let view = TheView(self.now());
-        let errands = self
-            .shared
-            .enter(|runtime| runtime.tick(&view))
-            .expect("tick");
-        let Some(errands) = errands else { return false };
-        let mut guards = |body: &mut dyn FnMut(bool) -> Value| Ok(body(true));
-        car_policy::plug::Errand::run(&errands, &view, &mut guards).expect("errand");
-        true
-    }
-
-    /// P2: the words of every continuation of the capability's waiting.
-    fn waiting(&self) -> Vec<String> {
-        let view = TheView(self.now());
-        self.shared
-            .enter(|runtime| runtime.records(&view))
-            .expect("records")
-            .iter()
-            .map(|record| match record {
-                Value::Object(map) => match map.get("words").or_else(|| map.get("prompt")) {
-                    Some(Value::Str(words)) => words.as_str().unwrap_or_default().to_owned(),
-                    _ => format!("{record:?}"),
-                },
-                _ => format!("{record:?}"),
-            })
-            .collect()
-    }
-
-    fn keep(&self, thread: &str, count: i64, used: usize) {
-        self.shared.enter(|runtime| {
-            runtime
-                .state
-                .set_keep_going(&text(thread), &Value::from(count), &Value::Null)
-                .expect("kept");
-            for _ in 0..used {
-                runtime
-                    .state
-                    .keep_going_used(&text(thread), &Value::Null)
-                    .expect("used");
-            }
-        });
-    }
-
-    /// The local evidence as the store wrote it: (verified, contradicted, unknown, streak) of `route` on `engine`.
-    fn record(&self, route: Route, engine: &str) -> Option<(i64, i64, i64, i64)> {
-        let written = self.file.0.read()?;
-        let proofs = car_adv_policy::proof::Proofs::parse(&written)?;
-        proofs.record(route, engine).map(|record| {
-            (
-                record.verified,
-                record.contradicted,
-                record.unknown,
-                record.streak,
-            )
-        })
-    }
-
-    fn written(&self) -> bool {
-        self.file.0.present()
-    }
 }
 
 /// keep_going's conversation THREAD, kept with a count of 5 of which 3 are used, its latest turn made progress.
@@ -544,7 +191,10 @@ fn sent(case: &Case) -> usize {
     case.waiting().len()
 }
 
-// ------------------------------------------------------------------------------------------------ keep_going (KG)
+#[path = "narrowtry_a/answer.rs"]
+mod answer;
+#[path = "narrowtry_a/runtime.rs"]
+mod runtime;
 
 /// KF1: a plan every step of which reads as a known status - the person's count, not three; the reading kept verified.
 #[test]
@@ -751,7 +401,7 @@ fn kf7_restart_keeps_the_record() {
 }
 
 /// A PASS here and a FAIL here answer v0.6.26's, and the file is never read or written; a FAIL made on another Codex is
-/// unsettled (Q-B).
+/// unsettled.
 #[test]
 fn pass_here_fail_here_are_v0626s_and_fail_elsewhere_is_unsettled() {
     let clean = || Some(plan(&["pending"]));
@@ -944,7 +594,7 @@ fn sf5_restart_between_the_looks_starts_again() {
 }
 
 /// MS PASS here: v0.6.26's look (one look is enough, nothing kept); MS FAIL here: no look at all; MS FAIL on another
-/// Codex: the self-checked look (Q-B).
+/// Codex: the self-checked look.
 #[test]
 fn ms_pass_here_fail_here_and_elsewhere() {
     let pass = subagent_case(
@@ -986,7 +636,7 @@ fn no_table_no_wider_route() {
 
 // ------------------------------------------------------------------------------------------------ the words
 
-/// Every advanced language says both routes (seat nt-a): keep_going's `does` names MK, the three and a FAIL on the
+/// Every advanced language says both routes: keep_going's `does` names MK, the three and a FAIL on the
 /// version; subagent_parent's names MS and the two looks; both `risks` say what is kept on this computer and name the
 /// measurement. English holds the exact sentences.
 #[test]

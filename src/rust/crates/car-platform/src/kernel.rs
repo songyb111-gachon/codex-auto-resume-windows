@@ -217,7 +217,7 @@ fn wide_value(buffer: &[u16]) -> String {
     String::from_utf16_lossy(&buffer[..end])
 }
 
-/// `package_roots(family)` (v0.6.26 final, live acceptance R2b): the folder of every package of the family `family`
+/// `package_roots(family)` (v0.6.26 final): the folder of every package of the family `family`
 /// installed for this account, as Windows' package manager names it (GetPackagesByPackageFamily, then
 /// GetPackagePathByFullName for each full name), whether or not any process of the package runs. Nothing is opened,
 /// read or started - the two calls ask the account's package repository - and nothing is answered where the family
@@ -235,7 +235,7 @@ pub fn package_roots(family: &str) -> Vec<String> {
 /// registration (`DeveloperSigned`/`DeveloperUnsigned`), not a sideloaded one (`LineOfBusiness`), not unsigned.
 pub const ORIGIN_STORE: i32 = PackageOrigin_Store.0;
 
-/// Seat nufix (REVIEW-nu NUR-N1): one package of a family as Windows' package manager knows it - its full name
+/// One package of a family as Windows' package manager knows it - its full name
 /// (`Name_Version_Arch_ResourceId_PublisherId`), its folder, and how it came to be installed (`GetStagedPackageOrigin`;
 /// -1 where Windows did not say).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -258,7 +258,7 @@ impl PackageRecord {
     }
 }
 
-/// Seat nufix (NUR-N1): [`package_roots`] with each package's full name and origin - the same two calls, and
+/// [`package_roots`] with each package's full name and origin - the same two calls, and
 /// `GetStagedPackageOrigin` for each full name. Nothing is opened, read or started. None where Windows could not say.
 pub fn package_records(family: &str) -> Option<Vec<PackageRecord>> {
     family_packages(family, true)
@@ -423,30 +423,14 @@ pub fn host_verdict(
 /// made.
 pub(crate) fn toolhelp() -> Vec<(u32, u32, String)> {
     let mut found = Vec::new();
-    let mut entry = PROCESSENTRY32W {
-        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: the snapshot is owned (closed when the block ends); `entry` is this frame's with its size set.
-    unsafe {
-        let Some(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
-            .ok()
-            .and_then(Handle::new)
-        else {
-            return found;
-        };
-        let mut more = Process32FirstW(snapshot.raw(), &mut entry).is_ok();
-        while more {
-            found.push((
-                entry.th32ProcessID,
-                entry.th32ParentProcessID,
-                crate::paths::from_wide(&entry.szExeFile),
-            ));
-            more = Process32NextW(snapshot.raw(), &mut entry).is_ok();
-        }
-    }
+    let _ = table::walk(|pid, parent, name| {
+        found.push((pid, parent, name));
+        Ok(())
+    });
     found
 }
+
+pub(crate) mod table;
 
 fn open_limited(pid: u32) -> Option<Handle> {
     win::open_process(PROCESS_QUERY_LIMITED_INFORMATION, pid)
@@ -776,7 +760,7 @@ mod host_order;
 mod nufix_package_record_tests {
     use super::*;
 
-    /// Seat nufix (REVIEW-nu NUR-N1): a package record's identity name and origin, over synthetic records only (no
+    /// A package record's identity name and origin, over synthetic records only (no
     /// package of this PC is asked).
     #[test]
     fn a_record_names_its_identity_and_says_whether_the_store_installed_it() {

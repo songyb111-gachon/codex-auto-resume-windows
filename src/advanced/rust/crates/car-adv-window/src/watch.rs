@@ -1,11 +1,11 @@
 //! Last card, after choices and samples. Only the answers the window
 //! understands have dedicated labels. Never display an unknown wire token.
-use crate::{frame::*, joined::numeric, model::*};
+use crate::{frame::*, model::*};
 use car_machine::json::Map;
 use car_ui::{theme::Token, tree::NodeId};
 use car_window::{
     data::Data,
-    display::{Words, number, yes},
+    display::{Words, number, numeric, yes},
     page::View,
 };
 impl Catalog {

@@ -1,7 +1,7 @@
-"""D15 stays true: every place a panic could leave the Rust product's code is caught (D15-PANIC-PLAN section 4).
+"""Every place a panic could leave the Rust product's code is caught.
 
-Decision D15 (plans/v0627-rust/DECISIONS.md): panics are caught at every thread and DLL boundary; abort is reconsidered
-in v0.6.28. The d15a-d seats put a catch at each boundary the plan's inventory found; this holds them there, on the
+Panics are caught at every thread and DLL boundary; abort is reconsidered
+in v0.6.28. This checks that each boundary keeps its catch, on the
 shipped sources of both workspaces (`src/rust/crates/*/src`, `src/advanced/rust/crates/*/src`; not car-harness, which never
 ships, nor tests, examples, a file's `#[cfg(test)]` items or the file a `#[cfg(test)] mod x;` names), read through tests/rustscan.py. Nothing is built or run.
 
@@ -82,6 +82,10 @@ ANSWERED = {
     ("src/advanced/rust/crates/car-adv/src/engine/wake.rs", "thread_start"): (
         1, ("src/advanced/rust/crates/car-adv/src/engine/wake.rs", "WakeForReset::watch"),
         "the wake timer's target is built in `watch`, its loop caught so `watching` is let go (3.2)"),
+    ("src/advanced/rust/crates/car-adv/src/engine/cloud.rs", "started"): (
+        1, ("src/advanced/rust/crates/car-adv/src/engine/cloud.rs", "Inner::begin"),
+        "its two bodies are built in `begin` and `send`: the steps are caught where they are built, the send in `deliver`, "
+        "and either's flag comes down with its thread (`Busy`)"),
     ("src/advanced/rust/crates/car-adv/src/engine/fleet.rs", "thread_spawn"): (
         1, None, "a pass that ends early is seen through the worker's `is_finished` and started again (3.2's 'recovers')"),
     ("src/advanced/rust/crates/car-adv-control/src/control/fleet.rs", "spawn_access"): (
@@ -522,8 +526,8 @@ class ShownToFail(unittest.TestCase):
     def test_a_main_handing_on_to_an_uncaught_function(self):
         rel = "src/rust/crates/car-bin/src/lib.rs"
         found = changed(rel, "std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, "
-                             "&words)))\n        .unwrap_or(FAILED)",
-                        "car_machine::stack::run_deep(move || setup(&edition, &words))").uncaught()
+                             "&words, own)))\n        .unwrap_or(FAILED)",
+                        "car_machine::stack::run_deep(move || setup(&edition, &words, own))").uncaught()
         self.assertTrue(any("bin/setup.rs" in each and "setup_main" in each for each in found), found)
 
     def test_a_new_program_without_a_catch(self):

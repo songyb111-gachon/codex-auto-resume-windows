@@ -1,4 +1,4 @@
-//! The measurements' live builders (seat S7.3d2): `measure.py`'s `live_backend`, `live_session_factory`,
+//! The measurements' live builders: `measure.py`'s `live_backend`, `live_session_factory`,
 //! `live_launcher`, `live_cli`, `live_ipc` and `live_hands`, as `runtime::measurement::Live` asks for them.
 //!
 //! | here | the reference |
@@ -10,12 +10,12 @@
 //! | [`SystemLive::hands`] | `live_hands`: open_link, power, wake_after, scratch_cli, anchor_request, stop_hook, steer_ipc, m4_hook_note, profile_read, account_swap, auto_check |
 //! | [`SystemLive::restart`] | `live_hands`' `codex_restart` (MALR) |
 //!
-//! A measurement is a person's (the maintainer's Q2): nothing here is run by a seat or a test. Every hand reaches this PC
-//! (the engine, Windows' power settings, a wake timer, the Desktop's pipe, the person's Codex home), so the tests
-//! prove the pure parts only - what a hand makes of what Windows or the engine answered ([`wake_after_with`],
-//! [`power_look_with`], [`facts_value`], [`finished_value`], [`stdout_text`], [`hook_notes`], [`raised_of`]) - over
-//! stand-ins that record their calls. The engine is started only through car-platform's guarded starter, which
-//! refuses this PC's Codex wherever `CAR_NO_REAL_ENGINE` is set.
+//! A measurement is a person's: nothing here is run by a test. Every hand reaches this PC (the engine, Windows' power
+//! settings, a wake timer, the Desktop's pipe, the person's Codex home), so the tests prove the pure parts only - what
+//! a hand makes of what Windows or the engine answered ([`wake_after_with`], [`power_look_with`], [`facts_value`],
+//! [`finished_value`], [`stdout_text`], [`hook_notes`], [`raised_of`]) - over stand-ins that record their calls. The
+//! engine is started only through car-platform's guarded starter, which refuses this PC's Codex wherever
+//! `CAR_NO_REAL_ENGINE` is set.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,11 +25,12 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 
 use crate::codex::authfile::Fault;
 use crate::codex::inuse::BackendError;
 use crate::measure::{
-    BackendView, Cli, Hand, Look, MeasureSession, Raised, Res, RestartHand, SessionFactory,
+    BackendView, Cli, Hand, Look, MeasureSession, ProbeFault, Res, RestartHand, SessionFactory,
     SharedOpen,
 };
 use crate::runtime::measurement::Live;
@@ -80,39 +81,39 @@ fn text_of(value: &Value) -> Option<String> {
 
 // ------------------------------------------------------------------------------------------------ what was raised
 /// Core's error as the measurement sees it raised: `AdapterError(code)` with its code, else the class.
-pub fn raised_of(error: &car_codex::errors::Error) -> Raised {
+pub fn raised_of(error: &car_codex::errors::Error) -> ProbeFault {
     use car_codex::errors::Error;
     match error {
-        Error::Adapter(code) => Raised::Adapter {
+        Error::Adapter(code) => ProbeFault::Adapter {
             class: "AdapterError".into(),
             method: None,
             code: text(code),
         },
-        Error::Python(class) => Raised::Other((*class).into()),
-        Error::Os => Raised::Other("OSError".into()),
-        Error::Sqlite => Raised::Other("Error".into()),
-        Error::Source(_) => Raised::Other("SourceError".into()),
+        Error::Python(class) => ProbeFault::Other((*class).into()),
+        Error::Os => ProbeFault::of(FaultKind::Io),
+        Error::Sqlite => ProbeFault::Other("Error".into()),
+        Error::Source(_) => ProbeFault::Other("SourceError".into()),
     }
 }
 
 /// `inuse.backend(paths)`'s refusal, raised.
-pub fn backend_raised(error: BackendError) -> Raised {
+pub fn backend_raised(error: BackendError) -> ProbeFault {
     match error {
-        BackendError::Adapter(code) | BackendError::Check(code) => Raised::Adapter {
+        BackendError::Adapter(code) | BackendError::Check(code) => ProbeFault::Adapter {
             class: "AdapterError".into(),
             method: None,
             code: text(&code),
         },
-        BackendError::Config(_) => Raised::Other("ConfigError".into()),
-        BackendError::Raised(class) => Raised::Other(class.into()),
+        BackendError::Config(_) => ProbeFault::of(FaultKind::Configuration),
+        BackendError::Raised(class) => ProbeFault::Other(class.into()),
     }
 }
 
-fn fault_raised(fault: Fault) -> Raised {
-    Raised::Other(fault.class)
+fn fault_raised(fault: Fault) -> ProbeFault {
+    ProbeFault::Other(fault.class.into())
 }
 
-fn raised_fault(raised: &Raised) -> Fault {
+fn raised_fault(raised: &ProbeFault) -> Fault {
     Fault::new(&raised.class(), "raised by the measurement")
 }
 
@@ -257,7 +258,7 @@ fn open_with(
         config_for(measurement, config),
     )
     .map(Opened)
-    .map_err(Raised::from)
+    .map_err(ProbeFault::from)
 }
 
 /// `live_session_factory(paths, backend)`: a real one-turn session against the installed Codex, restricted to the
@@ -369,7 +370,7 @@ pub fn facts_value(facts: &crate::codex::wmi_escape::Facts) -> Value {
 }
 
 /// `_kernel()` and the process calls MW's chain makes, on this PC: car-platform's kernel calls, the helper started
-/// through the guarded starter (windowless, with the chain's flags). The Rust route (seat mwhelper): where the
+/// through the guarded starter (windowless, with the chain's flags). The Rust route: where the
 /// reference started `startup.python_launcher()`'s pythonw on its bootstrap, this starts the installation's own
 /// windowless measurement program ([`role_program`]: `<app>\bin\codex-auto-resume-measure.exe`) on its `helper` role,
 /// and the helper starts the same program's `heartbeat` through WMI; where the program is not there, nothing is started
@@ -380,7 +381,7 @@ pub struct SystemChain {
 }
 
 /// The installation's windowless measurement program: `<project_root>\bin\codex-auto-resume-measure.exe`, beside the
-/// core (PLAN 1.7).
+/// core.
 pub fn role_program(project_root: &Path) -> PathBuf {
     project_root
         .join("bin")
@@ -461,8 +462,8 @@ impl crate::codex::wmi_escape::Chain for SystemChain {
             Stream::Null,
             Stream::Null,
         );
-        // Detached: the helper inherits only its three NUL streams, never its caller's pipes (seat instfix's audit of
-        // every start that outlives its caller; the reference's Popen(close_fds=True)).
+        // Detached: the helper inherits only its three NUL streams, never its caller's pipes (as the reference's
+        // Popen(close_fds=True)).
         let child = SystemStarter
             .start_detached(&spawn, cfg!(test))
             .map_err(|_| crate::codex::wmi_escape::Raised("OSError"))?;
@@ -516,43 +517,13 @@ impl crate::codex::wmi_escape::Chain for SystemChain {
     }
 }
 
-/// What MW's helper and heartbeat ask of this PC (`wmi_escape::RoleHands`): car-platform's `pwsh::run` (the in-box
-/// PowerShell, `CREATE_NO_WINDOW`, the values beside the script) and `kernel::process_context`, `os.replace` as
-/// CPython makes it (car-platform `files::replace`), and this process's id. Only the measurement program's roles use
-/// it, inside the chain a person's MW run starts.
+/// Native calls made by the helper and heartbeat inside the measurement.
 pub struct SystemRoleHands;
 
 impl crate::codex::wmi_escape::RoleHands for SystemRoleHands {
-    fn pwsh_run(
-        &mut self,
-        script: &str,
-        values: &[(String, String)],
-        timeout: f64,
-    ) -> Result<i32, crate::codex::wmi_escape::Raised> {
-        use car_platform::pwsh::RunError;
-        use car_platform::spawn::SpawnError;
-        let borrowed: Vec<(&str, Option<&str>)> = values
-            .iter()
-            .map(|(name, value)| (name.as_str(), Some(value.as_str())))
-            .collect();
-        let timeout = if timeout.is_finite() && timeout > 0.0 {
-            std::time::Duration::from_secs_f64(timeout)
-        } else {
-            std::time::Duration::ZERO
-        };
-        car_platform::pwsh::run(
-            &car_platform::spawn::SystemStarter,
-            script,
-            &borrowed,
-            timeout,
-        )
-        .map_err(|error| {
-            crate::codex::wmi_escape::Raised(match error {
-                RunError::PowerShell(_) => "PowerShellError",
-                RunError::Spawn(SpawnError::Timeout) => "TimeoutExpired",
-                RunError::Spawn(SpawnError::Os(_)) => "OSError",
-            })
-        })
+    fn create(&mut self, command: &str, timeout: f64) -> car_platform::wmi::Answer {
+        let timeout = std::time::Duration::try_from_secs_f64(timeout).unwrap_or_default();
+        car_platform::wmi::heartbeat(command, timeout)
     }
     fn sleep(&mut self, seconds: f64) {
         if seconds.is_finite() && seconds > 0.0 {
@@ -720,10 +691,10 @@ fn seconds_of(value: Option<&Value>) -> Res<f64> {
         Some(Value::Int(number)) => number
             .as_i64()
             .map(|number| number as f64)
-            .ok_or_else(|| Raised::Other("OverflowError".into())),
+            .ok_or_else(|| ProbeFault::of(FaultKind::NumberOverflow)),
         Some(Value::Float(number)) => Ok(*number),
         Some(Value::Bool(flag)) => Ok(f64::from(u8::from(*flag))),
-        _ => Err(Raised::Other("TypeError".into())),
+        _ => Err(ProbeFault::of(FaultKind::WrongKind)),
     }
 }
 
@@ -743,7 +714,7 @@ pub fn wake_after_with(hands: &mut dyn PowerHands, seconds: f64, bound: f64) -> 
     let answer = (|| -> Res<()> {
         let ticks = (seconds * 10_000_000.0).trunc();
         if !ticks.is_finite() {
-            return Err(Raised::Other("OverflowError".into()));
+            return Err(ProbeFault::of(FaultKind::NumberOverflow));
         }
         let due = (-ticks) as i64;
         let (wall, interrupt) = (hands.wall(), hands.unbiased());
@@ -754,7 +725,7 @@ pub fn wake_after_with(hands: &mut dyn PowerHands, seconds: f64, bound: f64) -> 
         }
         let millis = (bound * 1000.0).trunc();
         if !millis.is_finite() {
-            return Err(Raised::Other("OverflowError".into()));
+            return Err(ProbeFault::of(FaultKind::NumberOverflow));
         }
         let millis = millis.clamp(0.0, f64::from(u32::MAX)) as u32;
         let fired = hands.wait(timer, millis) == 0;
@@ -781,17 +752,12 @@ pub fn wake_after_with(hands: &mut dyn PowerHands, seconds: f64, bound: f64) -> 
 // ------------------------------------------------------------------------------------------------ the other hands
 /// `not any(folder.iterdir())`: where the folder cannot be listed (gone, say) `iterdir` raises, out of the hand (its
 /// answer is then None).
-fn folder_is_empty(folder: &Path) -> Result<bool, Raised> {
-    let raised = |error: std::io::Error| {
-        Raised::Other(
-            match error.kind() {
-                std::io::ErrorKind::NotFound => "FileNotFoundError",
-                std::io::ErrorKind::PermissionDenied => "PermissionError",
-                std::io::ErrorKind::NotADirectory => "NotADirectoryError",
-                _ => "OSError",
-            }
-            .into(),
-        )
+fn folder_is_empty(folder: &Path) -> Result<bool, ProbeFault> {
+    let raised = |error: std::io::Error| match error.kind() {
+        std::io::ErrorKind::NotFound => ProbeFault::of(FaultKind::FileNotFound),
+        std::io::ErrorKind::PermissionDenied => ProbeFault::of(FaultKind::PermissionDenied),
+        std::io::ErrorKind::NotADirectory => ProbeFault::Other("NotADirectoryError".into()),
+        _ => ProbeFault::io(error),
     };
     let mut entries = std::fs::read_dir(folder).map_err(raised)?;
     match entries.next() {
@@ -831,8 +797,7 @@ pub use car_codex::schema::gettempdir;
 /// `m4_hook_note()`'s reading of the notes file: one JSON value a line, lines that are not JSON skipped. Err where
 /// the file is not UTF-8 (the reference's UnicodeDecodeError, which its `except OSError` does not catch).
 pub fn hook_notes(bytes: &[u8]) -> Res<Vec<Value>> {
-    let whole =
-        std::str::from_utf8(bytes).map_err(|_| Raised::Other("UnicodeDecodeError".into()))?;
+    let whole = std::str::from_utf8(bytes).map_err(|_| ProbeFault::of(FaultKind::Decoding))?;
     let whole = whole.replace("\r\n", "\n").replace('\r', "\n");
     Ok(crate::engine::anchor::splitlines(&whole)
         .into_iter()
@@ -856,7 +821,7 @@ fn email_lower(found: &Value) -> Res<Value> {
                     .collect::<String>(),
             ))
         }
-        Some(_) => Err(Raised::Other("AttributeError".into())),
+        Some(_) => Err(ProbeFault::of(FaultKind::MissingAttribute)),
     }
 }
 
@@ -1218,7 +1183,7 @@ impl Live for SystemLive {
             let mut chain = SystemChain::new(&root);
             crate::codex::wmi_escape::probe(&mut chain, &src)
                 .map(|facts| facts_value(&facts))
-                .map_err(|raised| Raised::Other(raised.0.into()))
+                .map_err(|raised| ProbeFault::Other(raised.0.into()))
         })
     }
 
@@ -1286,7 +1251,7 @@ impl Live for SystemLive {
                     &car_surface::seam::SystemLaunch,
                 )
                 .map(Value::Bool)
-                .map_err(|class| Raised::Other(class.into()))
+                .map_err(|class| ProbeFault::Other(class.into()))
             }),
         );
         hands.insert(
@@ -1332,8 +1297,7 @@ impl Live for SystemLive {
             "anchor_request".into(),
             Box::new(move |_: &[Value]| {
                 let engine = given.engine()?;
-                let folder = crate::autocheck::mkdtemp("car-manchor-")
-                    .map_err(|_| Raised::Other("OSError".into()))?;
+                let folder = crate::autocheck::mkdtemp("car-manchor-").map_err(ProbeFault::io)?;
                 let backend = engine.backend(None);
                 let Ok(child) = crate::engine::anchor::start_request(&backend, &folder, false)
                 else {
@@ -1352,7 +1316,7 @@ impl Live for SystemLive {
                 let env = |name: &str| std::env::var(name).ok();
                 let os = car_codex::system::Platform::new().config;
                 let home = crate::codex::inuse::home(Some(&stopping.home), &env, &os)
-                    .map_err(|class| Raised::Other(class.into()))?;
+                    .map_err(|class| ProbeFault::Other(class.into()))?;
                 let declared = crate::control::hookplugin::present(
                     &stopping,
                     Some(Path::new(&home)),
@@ -1771,12 +1735,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// REVIEW-adv2 P1: an account read that raised inside MSWAP's switch is carried out as it was raised (its class and
+    /// An account read that raised inside MSWAP's switch is carried out as it was raised (its class and
     /// code), never read as the unknown account.
     #[test]
     fn a_read_that_raised_leaves_the_switch_as_it_was_raised() {
         let carried = Carried::default();
-        let raised = Raised::Adapter {
+        let raised = ProbeFault::Adapter {
             class: "AdapterError".into(),
             method: None,
             code: text("no_backend"),
@@ -1786,21 +1750,21 @@ mod tests {
             .expect_err("the read's raise is the read's answer");
         assert_eq!(fault.class, "AdapterError");
         assert!(
-            matches!(carried.out(fault), Raised::Adapter { code, .. } if code == text("no_backend"))
+            matches!(carried.out(fault), ProbeFault::Adapter { code, .. } if code == text("no_backend"))
         );
         // What the switch itself raises (a store's error) is its own, and the kept raise is gone once used.
         assert!(
-            matches!(carried.out(Fault::new("OSError", "x")), Raised::Other(class) if class == "OSError")
+            matches!(carried.out(Fault::new("OSError", "x")), ProbeFault::Other(fault) if fault.diagnostic.class() == "OSError")
         );
         assert!(carried.read(Ok(Value::Null)).is_ok());
         // A class that is not the read's is not given the read's raise.
         let _ = carried.read(Err(raised));
         assert!(
-            matches!(carried.out(Fault::new("ValueError", "x")), Raised::Other(class) if class == "ValueError")
+            matches!(carried.out(Fault::new("ValueError", "x")), ProbeFault::Other(fault) if fault.diagnostic.class() == "ValueError")
         );
     }
 
-    /// REVIEW-adv2: `not any(folder.iterdir())` raises where the folder cannot be listed - the hand answers None - and
+    /// `not any(folder.iterdir())` raises where the folder cannot be listed - the hand answers None - and
     /// answers by what is in it where it can.
     #[test]
     fn the_anchor_folder_that_cannot_be_listed_is_a_raise_not_a_folder_with_something_in_it() {
@@ -1813,11 +1777,11 @@ mod tests {
         assert!(matches!(folder_is_empty(&base), Ok(false)));
         let gone = base.join("gone");
         assert!(
-            matches!(folder_is_empty(&gone), Err(Raised::Other(class)) if class == "FileNotFoundError")
+            matches!(folder_is_empty(&gone), Err(ProbeFault::Other(fault)) if fault.diagnostic.class() == "FileNotFoundError")
         );
         assert!(matches!(
             folder_is_empty(&base.join("left")),
-            Err(Raised::Other(class)) if class == "NotADirectoryError" || class == "OSError"
+            Err(ProbeFault::Other(fault)) if ["NotADirectoryError", "OSError"].contains(&fault.diagnostic.class())
         ));
         let _ = std::fs::remove_dir_all(&base);
     }

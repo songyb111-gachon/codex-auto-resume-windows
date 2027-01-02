@@ -2,6 +2,7 @@
 //! notifier calls - each read from the settings in force when a notice is shown.
 
 use super::*;
+use car_policy::plug::{Surface, SurfaceFacts};
 
 impl App {
     /// What a notice's route needs: the settings in force, the plug, the state folder and the card inbox.
@@ -38,19 +39,14 @@ impl App {
                     return Ok(false);
                 }
                 let identity = identity();
-                let field = |key: &str| match &values {
-                    Value::Object(map) => map.get(key).cloned().unwrap_or(Value::Null),
-                    _ => Value::Null,
+                let nothing = Map::new();
+                let settings = match &values {
+                    Value::Object(settings) => settings,
+                    _ => &nothing,
                 };
                 let sound = event == car_policy::classify::vocab_gen::needsyou::EVENT
-                    && matches!(
-                        field(car_policy::classify::vocab_gen::needsyou::SOUND_FIELD),
-                        Value::Bool(true)
-                    );
-                let locale = match &values {
-                    Value::Object(settings) => crate::surface::language(settings),
-                    _ => crate::surface::language(&Map::new()),
-                };
+                    && switches::Switches::of(settings).sounds;
+                let locale = crate::surface::language(settings);
                 let clock = crate::notices::local_clock();
                 let speech = car_surface::speech::Speech::new(locale, clock.as_ref());
                 let stay = Value::Array(
@@ -120,7 +116,8 @@ impl App {
             let snapshot = StoreTray(store).snapshot()?;
             let added = self
                 .plug
-                .surface(car_policy::plug::Surface::Tray, &snapshot);
+                .surface_question(SurfaceFacts::new(Surface::Tray, &snapshot))
+                .map(Value::from);
             self.edition_notices(&added)
         });
     }

@@ -1,7 +1,7 @@
-//! The local evidence's statement field as a person sees it (v0.6.27 beta, seat nu2; NARROW-TRY-DESIGN section 3):
-//! a narrowed capability's statement gains `local` beside `check` only in a world that keeps local evidence and only
-//! where that evidence holds a record of one of its routes on the Codex in force (or cannot be read). Every other
-//! statement - every world of v0.6.26, every capability with nothing seen - is the tag's key for key.
+//! The local evidence's statement field as a person sees it (v0.6.27 beta): a narrowed capability's statement gains
+//! `local` beside `check` only in a world that keeps local evidence and only where that evidence holds a record of one
+//! of its routes on the Codex in force (or cannot be read). Every other statement - every world of v0.6.26, every
+//! capability with nothing seen - is the tag's key for key.
 //!
 //! The runtime is car-adv's real one over a scratch home (no Codex, no registry, no network); the world is the test's
 //! `Edges`, which says what the evidence holds (`local_proofs`; the product's reads `localproof.json`).

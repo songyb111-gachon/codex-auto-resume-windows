@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 use car_config::{Paths, Which};
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
+use car_policy::settings::keys;
 use car_policy::settings::managed::{self, Managed};
 use car_policy::settings::os::Os;
 use car_store::Store;
@@ -54,7 +56,7 @@ pub trait EngineMaker {
         None
     }
     fn app_identity(&mut self) -> Res<Value> {
-        Err(Fault::named("EngineNotJoined", ""))
+        Err(Fault::new(FaultKind::EngineNotJoined, ""))
     }
     /// `_recovery_facts(store, engine)`.
     fn recovery_facts(
@@ -65,7 +67,7 @@ pub trait EngineMaker {
         Ok((None, BTreeMap::new()))
     }
     fn home_backend(&mut self, _path: &str, _exe: &str) -> Res<Box<dyn HomeBackend>> {
-        Err(Fault::named("EngineNotJoined", ""))
+        Err(Fault::new(FaultKind::EngineNotJoined, ""))
     }
     #[allow(clippy::too_many_arguments)]
     fn home_engine(
@@ -78,11 +80,11 @@ pub trait EngineMaker {
         _values: &Map,
         _managed: &Managed,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Fault::named("EngineNotJoined", ""))
+        Err(Fault::new(FaultKind::EngineNotJoined, ""))
     }
 }
 
-/// The standard maker before the integration joins car-engine here: every build refused, typed.
+/// The standard maker before car-engine is joined here: every build refused, typed.
 pub struct NotJoined;
 
 impl EngineMaker for NotJoined {
@@ -93,8 +95,8 @@ impl EngineMaker for NotJoined {
         _managed: &Managed,
         _plug: Arc<car_policy::plug::Guarded>,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Fault::named(
-            "EngineNotJoined",
+        Err(Fault::new(
+            FaultKind::EngineNotJoined,
             "car-engine is joined to the watcher by the integration",
         ))
     }
@@ -188,7 +190,7 @@ pub struct App {
     settings_unread: bool,
     settings_stamp: Rc<std::cell::Cell<Option<car_policy::settings::Stamp>>>,
     mutex: Option<car_platform::sync::Mutex>,
-    stop: Option<Rc<car_platform::sync::StopEvent>>,
+    stop: Option<Rc<crate::events::Stops>>,
     wake: Option<car_platform::sync::WakeEvent>,
     /// The Codex home's lock, shared with the engines' `home_lock` question.
     home_lock: Rc<RefCell<Option<car_platform::homelock::HomeLock>>>,
@@ -204,7 +206,7 @@ pub struct App {
     watcher_notices: std::sync::OnceLock<Arc<crate::notices::WatcherNotices>>,
     /// The icon's look at the demo event (`on_demo=self._demo`), while the surfaces are up.
     demo: Option<crate::demo::DemoLook>,
-    /// `self._codex_exe_arg`: the command line's `--codex-exe` (`run`, seat coreport); the watcher the host starts has
+    /// `self._codex_exe_arg`: the command line's `--codex-exe` (`run`); the watcher the host starts has
     /// none.
     codex_exe_arg: Option<String>,
     /// The number line, from the first wait between two ticks on.
@@ -227,14 +229,14 @@ impl App {
         App::with_codex_exe(start, None)
     }
 
-    /// `App(paths, codex_exe=...)`: the command line's `run` (seat coreport), whose `--codex-exe` comes before the
+    /// `App(paths, codex_exe=...)`: the command line's `run`, whose `--codex-exe` comes before the
     /// `codex_exe` setting, now and at every read of the settings after (`self._codex_exe_arg or ...`).
     pub fn with_codex_exe(start: Start, codex_exe: Option<String>) -> App {
         App::for_command_line(start, codex_exe, false)
     }
 
     /// `App(paths, codex_exe=..., console=not args.quiet)` of the command line's `run`: with `console`, every line of
-    /// the watcher's log is mirrored on this process's stderr (`setup_logging(console=True)`, seat coreport2).
+    /// the watcher's log is mirrored on this process's stderr (`setup_logging(console=True)`).
     pub fn for_command_line(start: Start, codex_exe: Option<String>, console: bool) -> App {
         let codex_exe_arg = codex_exe.filter(|named| !named.is_empty());
         let paths = &start.paths;
@@ -349,8 +351,7 @@ impl App {
     }
 
     /// `watcher_running()`: True/False, or None when the probe itself is unavailable.
-    /// Asked off the calling thread, as control's probe is: on the thread holding the mutex it would be had again
-    /// (seat popfix).
+    /// Asked off the calling thread, as control's probe is: on the thread holding the mutex it would be had again.
     pub fn watcher_running(state_dir: &str) -> Option<bool> {
         car_platform::sync::held_elsewhere(state_dir)
     }
@@ -416,25 +417,7 @@ impl HomesApp for App {
     }
 }
 
-/// `time.strftime("[%Y-%m-%d %H:%M:%S] ")` now, in this PC's zone (the error log's stamp).
-pub(crate) fn stamp_now() -> String {
-    car_watcher_stamp(&crate::clock::LogClock::here())
-}
-
-/// `time.strftime("[%Y-%m-%d %H:%M:%S] ")` in this PC's zone.
-fn car_watcher_stamp(_clock: &crate::clock::LogClock) -> String {
-    use car_machine::localclock::LocalClock;
-    let now = crate::clock::wall();
-    match car_platform::localclock::Crt.localtime(now.floor()) {
-        Ok(tm) => format!(
-            "[{:04}-{:02}-{:02} {:02}:{:02}:{:02}] ",
-            tm.year, tm.mon, tm.mday, tm.hour, tm.min, tm.sec
-        ),
-        Err(_) => "[0000-00-00 00:00:00] ".into(),
-    }
-}
-
-use switches::{adapter, codex_exe_setting};
+use switches::{Switches, adapter, codex_exe_setting};
 
 impl World for App {
     fn enter_mutex(&mut self) -> Result<bool, Adapter> {
@@ -454,13 +437,10 @@ impl World for App {
         }
     }
     fn enter_stop(&mut self) -> Result<(), Adapter> {
-        let mut stop =
-            car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
-        stop.enter().map_err(adapter)?;
-        // REVRACE F1: replay a host request made before the event existed or while clearing an old event.
-        if self.events.stop_asked() {
-            let _ = stop.signal();
-        }
+        let stop = self
+            .events
+            .open_stop(&self.paths.state_dir)
+            .map_err(adapter)?;
         self.stop = Some(Rc::new(stop));
         Ok(())
     }
@@ -487,32 +467,28 @@ impl World for App {
         *self.home_lock.borrow_mut() = Some(lock);
         Ok(())
     }
+    fn settle_interrupted(&mut self) {
+        // What cannot be settled now stays seen as in flight, and nothing is sent beside it.
+        let _ = car_machine::caught::catch(|| self.plug.held().before_handover());
+    }
     fn exit_home_lock(&mut self) {
         self.home_lock.borrow_mut().take();
     }
     fn wait_for(&mut self, wake: bool, seconds: f64) -> Fired {
         let Some(stop) = self.stop.as_ref() else {
-            std::thread::sleep(std::time::Duration::from_secs_f64(
-                seconds.clamp(0.0, 3600.0),
-            ));
+            let delay = seconds.clamp(0.0, 3600.0);
+            std::thread::sleep(std::time::Duration::from_secs_f64(delay));
             return Fired::Timeout;
         };
-        if !wake || self.wake.is_none() {
-            return if stop.wait(seconds) {
-                Fired::Stop
-            } else {
-                Fired::Timeout
-            };
-        }
+        let wake = self.wake.as_ref().filter(|_| wake);
         let handles = [
-            stop.raw(),
-            self.wake
-                .as_ref()
-                .and_then(car_platform::sync::WakeEvent::raw),
+            stop.shared.raw(),
+            stop.console.as_ref().and_then(|event| event.raw()),
+            wake.and_then(|wake| wake.raw()),
         ];
         match car_platform::sync::wait_any(&handles, seconds) {
-            Some(0) => Fired::Stop,
-            Some(1) => Fired::Wake,
+            Some(0 | 1) => Fired::Stop,
+            Some(2) => Fired::Wake,
             _ => Fired::Timeout,
         }
     }
@@ -563,10 +539,9 @@ impl World for App {
         self.refresh_settings(None);
         self.managed_pause(store);
         if self.settings_good
-            && store.settings_facts().is_ok_and(|s| {
-                s.observe_only
-                    != matches!(self.settings.get("observe_only"), Some(Value::Bool(true)))
-            })
+            && store
+                .settings_facts()
+                .is_ok_and(|s| s.observe_only != Switches::of(&self.settings).observes_only)
         {
             self.observe_only(store);
         }
@@ -578,7 +553,7 @@ impl World for App {
         self.refresh_settings(None);
         self.managed_pause(store);
         if !self.settings_good {
-            return Err(Fault::named("Unreadable", "not read yet"));
+            return Err(Fault::new(FaultKind::Unreadable, "not read yet"));
         }
         let named = self
             .codex_exe_arg
@@ -587,7 +562,7 @@ impl World for App {
         self.maker.refresh_codex_exe(named);
         let held = &self.home_lock;
         if !held.borrow_mut().as_mut().is_some_and(|lock| lock.ready()) {
-            return Err(Fault::named("AdapterError", "home_unavailable"));
+            return Err(Fault::new(FaultKind::Adapter, "home_unavailable"));
         }
         self.observe_only(store);
         let mut engine =
@@ -603,15 +578,15 @@ impl World for App {
         // v0.6.11: the policy keys are asked every tick, the way the file's stamp is, and a Pause one holds is made
         // good before the tick whatever else changed.
         let held = self.host.managed();
-        let now = car_policy::settings::stamp(self.paths.path(Which::SettingsFile)).ok();
+        let now = car_policy::settings::stamp(&*self.os, self.paths.path(Which::SettingsFile)).ok();
         let reread = now.is_none() || self.settings_unread || now != self.settings_stamp.get();
         if !reread && held == self.managed {
             if let Some(store) = engine.and_then(|reload| reload.store) {
                 self.managed_pause(store);
-                if store.settings_facts().is_ok_and(|s| {
-                    s.observe_only
-                        != matches!(self.settings.get("observe_only"), Some(Value::Bool(true)))
-                }) {
+                if store
+                    .settings_facts()
+                    .is_ok_and(|s| s.observe_only != Switches::of(&self.settings).observes_only)
+                {
                     self.observe_only(store);
                 }
             }
@@ -627,9 +602,7 @@ impl World for App {
         let mut quiet_changed = false;
         if reread && let Some(stored) = self.read_settings() {
             // clamp shows only the first managed window. The engines also enforce the personal one.
-            quiet_changed = ["quiet_hours_start", "quiet_hours_end", "quiet_hours_days"]
-                .iter()
-                .any(|name| self.stored.get(*name) != stored.get(*name));
+            quiet_changed = switches::quiet_hours(&self.stored) != switches::quiet_hours(&stored);
             self.stored = stored;
             self.settings_good = true;
         }
@@ -637,7 +610,7 @@ impl World for App {
         if values == self.settings && !keys_changed && !quiet_changed {
             return;
         }
-        let previous = self.settings.get("interface_language").cloned();
+        let previous = keys::interface_language().lookup(&self.settings).cloned();
         self.settings = values;
         *self
             .shared_settings
@@ -657,8 +630,10 @@ impl World for App {
             }
         }
         let settings = Value::Object(self.settings.clone());
-        self.events.queue_settings(&settings);
-        if self.settings.get("interface_language") != previous.as_ref() && self.tray {
+        if self.events.hosted {
+            self.events.queue_settings(&settings);
+        }
+        if keys::interface_language().lookup(&self.settings) != previous.as_ref() && self.tray {
             self.pending_words = Some(crate::surface::catalog_for(&self.settings));
             crate::surface::refresh_words(&self.popup, &mut self.pending_words, &self.events);
         }
@@ -712,16 +687,9 @@ impl World for App {
         ))
     }
     fn new_waking(&mut self) -> Option<Waking> {
-        let state_dir = self.paths.state_dir.clone();
-        Some(Waking::new(
-            Box::new(crate::waking::ThisPower),
-            Arc::new(move || {
-                if let Ok(wake) = car_platform::sync::WakeEvent::new(&state_dir) {
-                    wake.signal();
-                }
-                Ok(())
-            }),
-            Box::new(crate::clock::wall),
+        Some(Waking::here(
+            self.paths.state_dir.clone(),
+            Arc::clone(&self.plug),
         ))
     }
     fn new_afterwork(&mut self) -> Res<AfterWork> {
@@ -760,7 +728,10 @@ impl World for App {
             .map(|numbers| numbers.look(now, crate::clock::wall()))
     }
     fn start_tray(&mut self) -> bool {
-        if self.settings.get("show_tray") == Some(&Value::Bool(false)) {
+        if !self
+            .events
+            .wants_tray(Switches::of(&self.settings).hides_icon)
+        {
             return self.events.hosted;
         }
         let icon = if self.paths.path(Which::IconFile).is_file() {
@@ -845,7 +816,7 @@ impl World for App {
     fn write_self_check(&mut self, written: &Value) -> Res<()> {
         let path = &self.paths.self_check_file;
         car_codex::compat::files::write_json_atomic(path, written, "selfcheck.")
-            .map_err(|_| Fault::named("OSError", ""))
+            .map_err(|_| Fault::new(FaultKind::Io, ""))
     }
 }
 

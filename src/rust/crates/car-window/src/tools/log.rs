@@ -19,8 +19,12 @@ struct Parts {
     labels: [String; 2],
 }
 impl Parts {
+    /// The order asked for by time: None is the file's own.
+    fn descending(&self, d: &Dialog) -> Option<bool> {
+        self.table.get(d).columns[0].descending
+    }
     fn newest_first(&self, d: &Dialog) -> bool {
-        self.table.get(d).columns[0].descending == Some(true)
+        self.descending(d) == Some(true)
     }
     fn label(&self, d: &mut Dialog) {
         let label = &self.labels[usize::from(self.newest_first(d))];
@@ -34,8 +38,13 @@ impl Parts {
         let first = !self.newest_first(d);
         let at = super::table::place(d, self.table.id, clock);
         d.tree.change::<car_ui::list::List>(self.table.id, |l| {
+            let mut rows = l.rows().to_vec();
+            if l.columns[0].descending.is_none() {
+                sort_by_time(&mut rows);
+            }
+            rows.reverse();
             l.columns[0].descending = Some(first);
-            l.replace(at, l.rows().iter().rev().cloned().collect());
+            l.replace(at, rows);
             Some(car_ui::tree::Change::Look)
         });
         self.label(d);
@@ -91,7 +100,7 @@ fn lines(w: &Words<'_>, m: Option<&Map>) -> (String, Vec<Row>) {
             let Value::Object(l) = line else { return None };
             let at = text(l, "at").unwrap_or_default();
             let s = text(l, "text").unwrap_or_default();
-            // Identical events can be written in the same second. W1 needs unique keys.
+            // Identical events can be written in the same second. The list needs unique keys.
             let n = seen.entry((at, s)).or_insert(0usize);
             *n += 1;
             Some(Row::new(
@@ -101,6 +110,10 @@ fn lines(w: &Words<'_>, m: Option<&Map>) -> (String, Vec<Row>) {
         })
         .collect();
     (label, rows)
+}
+// The file can run backwards when the clock changes. Keep file order within each second.
+fn sort_by_time(rows: &mut [Row]) {
+    rows.sort_by(|a, b| a.cells[0].cmp(&b.cells[0]));
 }
 impl Pane for Log {
     fn build(
@@ -213,15 +226,19 @@ impl Pane for Log {
             let result = result(&answer);
             let (said, mut rows) = lines(&w, result);
             let matched = result.map_or(0, |m| number(m, "matched") as i32);
-            let neutral = if matched == 0 {
+            let newest = if matched == 0 {
                 said.clone()
             } else {
-                format!("{} / {}", w.embed(rows.len()), w.embed(matched))
+                w.field("logs.newest_first", "shown", rows.len())
+                    .replace("{matched}", &w.embed(matched))
             };
-            p.labels = [said, neutral];
+            p.labels = [said, newest];
             p.label(t.dialog);
-            if p.newest_first(t.dialog) {
-                rows.reverse()
+            if let Some(descending) = p.descending(t.dialog) {
+                sort_by_time(&mut rows);
+                if descending {
+                    rows.reverse();
+                }
             }
             let m = crate::page::measure(&p.frame.setter, t.dialog.room);
             p.table.replace(

@@ -12,10 +12,11 @@
 
 use std::io::{Read, Write};
 
+use car_machine::chars;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
-use car_policy::plug::{Answer, Surface};
+use car_machine::scalar;
+use car_policy::plug::{Answer, Surface, SurfaceFacts};
 use car_policy::settings::DASHBOARD_ONLY;
 
 use crate::bridge::{GENERIC_ERROR, encode, statistics_days};
@@ -23,12 +24,15 @@ use crate::error::{ControlError, FALLBACK_CODE, Failure};
 use crate::layer::Control;
 
 use super::tools::{
-    PANEL_DISPLAY_MODES, PANEL_PREFERRED_MODE, SETTINGS_UI, object, plugged_tools, settings_schema,
-    tools,
+    PANEL_DISPLAY_MODES, PANEL_PREFERRED_MODE, SETTINGS_UI, object, plugged_tools, text as string,
+    yes,
 };
 
 pub mod method;
-use method::{Method, RpcError};
+use method::{Request, RpcError};
+mod answer;
+mod call;
+use call::Call;
 mod snapshot;
 mod tool;
 
@@ -83,8 +87,8 @@ fn ends_with_codex(ends: Option<bool>) -> &'static str {
     }
 }
 
-/// Why a request was not answered with a result: the reference's three ways out of `handle`'s `try`.
-enum Raised {
+/// Tool refusals stay in the result. Protocol failures use the error envelope.
+enum CallError {
     /// `ControlError`: a refused call, a tool-level failure.
     Control(ControlError),
     /// `UnknownName`: a tool or resource this server does not have.
@@ -93,50 +97,69 @@ enum Raised {
     Other,
 }
 
-impl From<Failure> for Raised {
-    fn from(failure: Failure) -> Raised {
+impl From<Failure> for CallError {
+    fn from(failure: Failure) -> CallError {
         match failure {
-            Failure::Control(error) => Raised::Control(error),
-            Failure::Other(_) => Raised::Other,
+            Failure::Control(error) => CallError::Control(error),
+            Failure::Other(_) => CallError::Other,
         }
     }
 }
 
-impl From<ControlError> for Raised {
-    fn from(error: ControlError) -> Raised {
-        Raised::Control(error)
+impl From<ControlError> for CallError {
+    fn from(error: ControlError) -> CallError {
+        CallError::Control(error)
     }
 }
 
-type Out<T> = Result<T, Raised>;
+type Out<T> = Result<T, CallError>;
 
 fn refuse<T>(message: impl Into<Str>) -> Out<T> {
-    Err(Raised::Control(ControlError::new(message, FALLBACK_CODE)))
+    Err(CallError::Control(ControlError::new(
+        message,
+        FALLBACK_CODE,
+    )))
 }
 
-fn result(id: &Value, result: Value) -> Value {
-    object([
-        ("jsonrpc", Value::from("2.0")),
-        ("id", id.clone()),
-        ("result", result),
-    ])
+/// Keep the fallback id alongside the encoded object, including an invalid
+/// request whose id has already been replaced with null.
+struct Response {
+    id: Value,
+    message: Value,
+}
+
+impl Response {
+    fn error(id: Value, error: RpcError) -> Self {
+        Self {
+            message: error.into_value(id.clone()),
+            id,
+        }
+    }
+
+    fn answer(id: Value, answer: Out<Value>) -> Self {
+        let result = match answer {
+            Ok(value) => value,
+            Err(CallError::Control(error)) => failure(error.message, &error.code),
+            Err(CallError::UnknownName(what)) => {
+                return Self::error(id, RpcError::InvalidParams(what.into()));
+            }
+            Err(CallError::Other) => return Self::error(id, RpcError::Internal),
+        };
+        let message = object([
+            ("jsonrpc", string("2.0")),
+            ("id", id.clone()),
+            ("result", result),
+        ]);
+        Self { id, message }
+    }
 }
 
 /// `_failure(message, code)`: a refused call - the sentence a reader gets, and the same refusal as a value.
 fn failure(message: Str, code: &str) -> Value {
     object([
-        ("isError", Value::Bool(true)),
-        (
-            "content",
-            Value::Array(vec![object([
-                ("type", Value::from("text")),
-                ("text", Value::Str(message)),
-            ])]),
-        ),
-        (
-            "structuredContent",
-            object([("error_code", Value::from(code))]),
-        ),
+        ("isError", yes(true)),
+        ("content", content(message)),
+        ("structuredContent", object([("error_code", string(code))])),
     ])
 }
 
@@ -152,7 +175,7 @@ pub fn no_homes(value: &Value) -> Value {
                 }
                 let kept = if name.is_some_and(|each| PATH_SETTINGS.contains(&each)) {
                     if car_machine::pyval::truthy(item) {
-                        Value::from("<set>")
+                        string("<set>")
                     } else {
                         Value::Null
                     }
@@ -168,16 +191,16 @@ pub fn no_homes(value: &Value) -> Value {
     }
 }
 
-/// `_reply(summary, data, meta=None)`.
+fn content(message: Str) -> Value {
+    Value::Array(vec![object([
+        ("type", string("text")),
+        ("text", Value::Str(message)),
+    ])])
+}
+
 fn reply(summary: impl Into<Str>, data: &Value, meta: Option<Value>) -> Value {
     let mut map = Map::new();
-    map.insert(
-        Str::from("content"),
-        Value::Array(vec![object([
-            ("type", Value::from("text")),
-            ("text", Value::Str(summary.into())),
-        ])]),
-    );
+    map.insert("content".into(), content(summary.into()));
     map.insert(Str::from("structuredContent"), no_homes(data));
     if let Some(meta) = meta {
         map.insert(Str::from("_meta"), meta);
@@ -192,8 +215,11 @@ fn field<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     }
 }
 
-fn arg(arguments: &Map, name: &str) -> Value {
-    arguments.get(name).cloned().unwrap_or(Value::Null)
+fn as_text(value: &Value) -> Option<&str> {
+    match value {
+        Value::Str(s) => s.as_str(),
+        _ => None,
+    }
 }
 
 /// `"%d" % value`, as a reply's count says it.
@@ -202,7 +228,7 @@ fn count(value: Option<&Value>) -> Out<String> {
         Some(Value::Int(int)) => Ok(int.to_string()),
         Some(Value::Bool(on)) => Ok(i64::from(*on).to_string()),
         Some(Value::Float(x)) if x.is_finite() => Ok(format!("{}", x.trunc() as i128)),
-        _ => Err(Raised::Other),
+        _ => Err(CallError::Other),
     }
 }
 
@@ -213,7 +239,7 @@ fn text(value: Option<&Value>) -> Out<String> {
             .as_str()
             .map(str::to_owned)
             .unwrap_or_else(|| String::from_utf8_lossy(text.as_bytes()).into_owned())),
-        Some(_) | None => Err(Raised::Other),
+        Some(_) | None => Err(CallError::Other),
     }
 }
 
@@ -226,21 +252,13 @@ fn capitalised(sentence: &str) -> String {
     }
 }
 
-/// `{True: a, False: b}.get(value, c)`: a bool, or 1 and 0 as Python's hashing makes them the same keys.
-fn running_word(
-    value: Option<&Value>,
-    yes: &'static str,
-    no: &'static str,
-    neither: &'static str,
-) -> &'static str {
+/// Older status values can use zero and one for the watcher flag.
+fn running(value: Option<&Value>) -> Option<bool> {
     match value {
-        Some(Value::Bool(true)) => yes,
-        Some(Value::Bool(false)) => no,
-        Some(Value::Int(int)) if int.as_i64() == Some(1) => yes,
-        Some(Value::Int(int)) if int.as_i64() == Some(0) => no,
-        Some(Value::Float(x)) if *x == 1.0 => yes,
-        Some(Value::Float(x)) if *x == 0.0 => no,
-        _ => neither,
+        Some(Value::Bool(on)) => Some(*on),
+        Some(Value::Int(int)) => int.as_i64().filter(|n| matches!(n, 0 | 1)).map(|n| n == 1),
+        Some(Value::Float(x)) if *x == 0. || *x == 1. => Some(*x == 1.),
+        _ => None,
     }
 }
 
@@ -318,14 +336,14 @@ impl<'a> Server<'a> {
 
     /// One line: parsed, dispatched, every response written. False where the reference's loop dies.
     fn line_done(&mut self, raw: &str, output: &mut dyn Write) -> bool {
-        let line = pytext::strip(raw.trim_start_matches('\u{feff}'));
+        let line = chars::strip(raw.trim_start_matches('\u{feff}'));
         if line.is_empty() {
             return true;
         }
         let message = match loads(line) {
             Ok(message) => message,
             Err(LoadsError::Recursion) => return false,
-            Err(_) => return write(&RpcError::Parse.into_value(Value::Null), output),
+            Err(_) => return write(Response::error(Value::Null, RpcError::Parse), output),
         };
         self.dispatch(&message, 0, output)
     }
@@ -347,102 +365,60 @@ impl<'a> Server<'a> {
             }
             Value::Object(map) => {
                 let response =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.handle(map)))
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.respond(map)))
                         .unwrap_or_else(|_| {
-                            let id = map.get("id").cloned().unwrap_or(Value::Null);
-                            Some(RpcError::Internal.into_value(id))
+                            let id = method::request_id(map).cloned().unwrap_or(Value::Null);
+                            Some(Response::error(id, RpcError::Internal))
                         });
                 match response {
-                    Some(response) => write(&response, output),
+                    Some(response) => write(response, output),
                     None => true,
                 }
             }
-            _ => write(&RpcError::NotObject.into_value(Value::Null), output),
+            _ => write(Response::error(Value::Null, RpcError::NotObject), output),
         }
     }
 
     // ------------------------------------------------------------------- protocol
     /// `handle(message)`: one request's response, or None for a notification.
     pub fn handle(&mut self, message: &Map) -> Option<Value> {
-        let method = message.get("method");
-        let request_id = message.get("id").cloned().unwrap_or(Value::Null);
-        let valid_id = match &request_id {
-            Value::Null | Value::Str(_) | Value::Int(_) => true,
-            Value::Float(x) => x.is_finite(),
-            _ => false,
-        };
-        let is_text = matches!(method, Some(Value::Str(_)));
-        if message.get("jsonrpc") != Some(&Value::from("2.0")) || !is_text || !valid_id {
-            let id = if valid_id {
-                request_id.clone()
-            } else {
-                Value::Null
-            };
-            return Some(RpcError::InvalidRequest.into_value(id));
-        }
-        if !message.contains_key("id") {
-            return None;
-        }
-        let Some(Value::Str(method)) = method else {
-            return None;
-        };
-        let empty = Value::Object(Map::new());
-        let params = message.get("params").unwrap_or(&empty);
-        let Value::Object(params) = params else {
-            return Some(
-                RpcError::InvalidParams("params must be an object".into()).into_value(request_id),
-            );
-        };
-        let Some(known) = method.as_str().and_then(Method::from_name) else {
-            return Some(RpcError::MethodNotFound(method.clone()).into_value(request_id));
-        };
-        Some(match self.invoke(known, params) {
-            Ok(value) => result(&request_id, value),
-            Err(Raised::Control(refused)) => {
-                result(&request_id, failure(refused.message, &refused.code))
-            }
-            Err(Raised::UnknownName(what)) => {
-                RpcError::InvalidParams(what.into()).into_value(request_id)
-            }
-            Err(Raised::Other) => RpcError::Internal.into_value(request_id),
-        })
+        self.respond(message).map(|response| response.message)
     }
 
-    fn initialize(&mut self, params: &Map) -> Value {
+    fn respond(&mut self, message: &Map) -> Option<Response> {
+        let empty = object([]);
+        match Request::read(message, &empty) {
+            Request::Notification => None,
+            Request::Invalid(id, error) => Some(Response::error(id.clone(), error)),
+            Request::Ready { id, method, params } => Some(Response::answer(
+                id.clone(),
+                self.invoke(method, params, &empty),
+            )),
+        }
+    }
+
+    fn initialize(&mut self, version: &str) -> Value {
         self.initialized = true;
-        let version = match params.get("protocolVersion") {
-            Some(Value::Str(asked))
-                if asked
-                    .as_str()
-                    .is_some_and(|each| SUPPORTED_PROTOCOLS.contains(&each)) =>
-            {
-                Value::Str(asked.clone())
-            }
-            _ => Value::from(PROTOCOL_VERSION),
-        };
         object([
-            ("protocolVersion", version),
+            ("protocolVersion", string(version)),
             (
                 "capabilities",
                 object([
-                    ("tools", object([("listChanged", Value::Bool(false))])),
+                    ("tools", object([("listChanged", yes(false))])),
                     (
                         "resources",
-                        object([
-                            ("subscribe", Value::Bool(false)),
-                            ("listChanged", Value::Bool(false)),
-                        ]),
+                        object([("subscribe", yes(false)), ("listChanged", yes(false))]),
                     ),
                 ]),
             ),
             (
                 "serverInfo",
                 object([
-                    ("name", Value::from(SERVER_NAME)),
+                    ("name", string(SERVER_NAME)),
                     ("version", Value::from(self.version())),
                 ]),
             ),
-            ("instructions", Value::from(INSTRUCTIONS)),
+            ("instructions", string(INSTRUCTIONS)),
         ])
     }
 
@@ -450,7 +426,7 @@ impl<'a> Server<'a> {
     fn version(&self) -> String {
         match self.control.get_status() {
             Ok(status) => match field(&status, "version") {
-                Some(value) if car_machine::pyval::truthy(value) => pytext::py_str(value),
+                Some(value) if car_machine::pyval::truthy(value) => scalar::scalar_text(value),
                 _ => "unknown".to_owned(),
             },
             Err(_) => "unknown".to_owned(),
@@ -461,17 +437,14 @@ impl<'a> Server<'a> {
         let host = std::sync::Arc::clone(&self.control.host);
         let environ = |name: &str| host.environ(name);
         let windows = || host.windows_languages();
-        let chosen = match settings.get("interface_language") {
-            Some(Value::Str(text)) => text.as_str().map(str::to_owned),
+        let chosen = match car_policy::settings::keys::interface_language().lookup(settings) {
+            Some(Value::Str(text)) => text.as_str(),
             _ => None,
         };
-        car_words::l10n::set_preference(chosen.as_deref(), &environ, &windows);
+        car_words::l10n::set_preference(chosen, &environ, &windows);
     }
 
-    fn read_resource(&self, params: &Map) -> Out<Value> {
-        if params.get("uri") != Some(&Value::from(SETTINGS_UI)) {
-            return Err(Raised::UnknownName("unknown resource"));
-        }
+    fn read_resource(&self) -> Out<Value> {
         let settings = self.control.get_settings()?;
         self.set_language(&settings);
         let host = std::sync::Arc::clone(&self.control.host);
@@ -483,12 +456,12 @@ impl<'a> Server<'a> {
                 ..Default::default()
             },
         )
-        .map_err(|_| Raised::Other)?;
+        .map_err(|_| CallError::Other)?;
         Ok(object([(
             "contents",
             Value::Array(vec![object([
-                ("uri", Value::from(SETTINGS_UI)),
-                ("mimeType", Value::from("text/html+skybridge")),
+                ("uri", string(SETTINGS_UI)),
+                ("mimeType", string("text/html+skybridge")),
                 ("text", Value::from(page)),
                 (
                     "_meta",
@@ -497,14 +470,9 @@ impl<'a> Server<'a> {
                         object([
                             (
                                 "availableDisplayModes",
-                                Value::Array(
-                                    PANEL_DISPLAY_MODES
-                                        .iter()
-                                        .map(|m| Value::from(*m))
-                                        .collect(),
-                                ),
+                                super::tools::texts(PANEL_DISPLAY_MODES),
                             ),
-                            ("preferredDisplayMode", Value::from(PANEL_PREFERRED_MODE)),
+                            ("preferredDisplayMode", string(PANEL_PREFERRED_MODE)),
                         ]),
                     )]),
                 ),
@@ -513,100 +481,40 @@ impl<'a> Server<'a> {
     }
 
     // ---------------------------------------------------------------------- tools
-    fn call_tool(&self, params: &Map) -> Out<Value> {
-        let name = params.get("name");
-        let empty = Value::Object(Map::new());
-        let arguments = params.get("arguments").unwrap_or(&empty);
-        let Value::Object(arguments) = arguments else {
-            return refuse("arguments must be an object");
-        };
-        let core = tools();
-        let wanted = |tool: &&Value| match (field(tool, "name"), name) {
-            (Some(a), Some(b)) => a == b,
-            _ => false,
-        };
-        let mut plugged = false;
-        let tool = match core.iter().find(wanted) {
-            Some(tool) => tool.clone(),
-            None => {
-                let offered = self.plugged()?;
-                match offered.iter().find(wanted) {
-                    Some(tool) => {
-                        plugged = true;
-                        tool.clone()
-                    }
-                    None => return Err(Raised::UnknownName("unknown tool")),
-                }
-            }
-        };
-        let schema = field(&tool, "inputSchema");
-        let Some(Value::Object(offered)) = schema.and_then(|schema| field(schema, "properties"))
-        else {
-            return Err(Raised::Other);
-        };
-        if arguments.keys().any(|key| !offered.contains_key(key)) {
-            return refuse("unrecognized tool arguments");
-        }
-        if let Some(required) = schema.and_then(|schema| field(schema, "required")) {
-            let Value::Array(required) = required else {
-                return Err(Raised::Other);
-            };
-            for key in required {
-                let Value::Str(key) = key else {
-                    return Err(Raised::Other);
-                };
-                if !arguments.contains_key(key) {
-                    return refuse("missing required tool arguments");
-                }
-            }
-        }
-        if let Some(flag) = arguments.get("include_finished")
-            && !matches!(flag, Value::Bool(_))
-        {
-            return refuse("include_finished must be true or false");
-        }
-        let name = match name {
-            Some(Value::Str(name)) => name.as_str().unwrap_or_default().to_owned(),
-            _ => return Err(Raised::Other),
-        };
-        if plugged {
-            return self.plugged_call(&name, arguments);
-        }
-        self.tool(&name, arguments)
-    }
-
     /// `_plugged_tools()`: the edition's plug's tools after core's; none in the standard edition.
     fn plugged(&self) -> Out<Vec<Value>> {
         let plug = self.control.plug();
         if plug.is_null() {
             return Ok(Vec::new());
         }
-        let facts = object([("request", Value::from("tools"))]);
-        Ok(match plug.surface(Surface::Mcp, &facts) {
-            Answer::Is(added) => plugged_tools(field(&added, "tools")),
-            _ => plugged_tools(None),
-        })
+        let facts = object([("request", string("tools"))]);
+        Ok(
+            match plug.surface_question(SurfaceFacts::new(Surface::Mcp, &facts)) {
+                Answer::Is(added) => plugged_tools(added.field("tools")),
+                _ => plugged_tools(None),
+            },
+        )
     }
 
     /// `_plugged_call(name, arguments)`: a call to one of the plug's own tools, answered by the plug alone.
-    fn plugged_call(&self, name: &str, arguments: &Map) -> Out<Value> {
+    fn plugged_call(&self, name: &str, arguments: &Value) -> Out<Value> {
         let facts = object([
-            ("request", Value::from("call")),
-            ("tool", Value::from(name)),
-            ("arguments", Value::Object(arguments.clone())),
+            ("request", string("call")),
+            ("tool", string(name)),
+            ("arguments", arguments.clone()),
         ]);
-        if let Answer::Is(answer) = self.control.plug().surface(Surface::Mcp, &facts) {
-            let refused = field(&answer, "refused");
-            if let Some(Value::Str(refused)) = refused
-                && !pytext::strip(&String::from_utf8_lossy(refused.as_bytes())).is_empty()
+        let asked = SurfaceFacts::new(Surface::Mcp, &facts);
+        if let Answer::Is(answer) = self.control.plug().surface_question(asked) {
+            if let Some(Value::Str(refused)) = answer.field("refused")
+                && !chars::strip(&String::from_utf8_lossy(refused.as_bytes())).is_empty()
             {
-                let points: Vec<u32> = refused.code_points().take(300).collect();
+                let points = refused.code_points().take(300);
                 return refuse(Str::from_code_points(points).unwrap_or_default());
             }
             if let (Some(Value::Str(summary)), Some(data @ Value::Object(_))) =
-                (field(&answer, "summary"), field(&answer, "data"))
+                (answer.field("summary"), answer.field("data"))
             {
-                let points: Vec<u32> = summary.code_points().take(500).collect();
+                let points = summary.code_points().take(500);
                 return Ok(reply(
                     Str::from_code_points(points).unwrap_or_default(),
                     data,
@@ -632,7 +540,7 @@ impl<'a> Server<'a> {
         let host = std::sync::Arc::clone(&self.control.host);
         let view = host.compat_view(&self.control.state_dir(), settings);
         let mut summary = super::seam::mcp_view(&view).ok();
-        // NU13: the summary says what this computer's own recoveries on this exact Codex came to, beside the registry's.
+        // The summary says what this computer's own recoveries on this exact Codex came to, beside the registry's.
         if let Some(Value::Object(map)) = summary.as_mut() {
             map.insert(
                 Str::from("local"),
@@ -651,14 +559,13 @@ impl<'a> Server<'a> {
 
 /// `_write(payload)`: one response as one line - the response, else the internal error for its id, else that error
 /// with a null id. False where nothing could be written (the reference's loop dies).
-fn write(payload: &Value, output: &mut dyn Write) -> bool {
-    let id = field(payload, "id").cloned().unwrap_or(Value::Null);
+fn write(response: Response, output: &mut dyn Write) -> bool {
+    let Response {
+        id,
+        message: payload,
+    } = response;
     let failed = RpcError::Internal.into_value(id);
-    let line = match encode(&[
-        payload.clone(),
-        failed,
-        RpcError::Internal.into_value(Value::Null),
-    ]) {
+    let line = match encode(&[payload, failed, RpcError::Internal.into_value(Value::Null)]) {
         Ok(line) => line,
         Err(_) => return false,
     };

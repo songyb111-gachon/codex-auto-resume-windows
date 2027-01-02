@@ -87,8 +87,8 @@ impl LauncherWorld for Stopped {
     fn plug_is_null(&mut self, _home: &Path) -> bool {
         true
     }
-    fn supervise_held(&mut self, _home: &Path) -> Value {
-        Value::Null
+    fn supervise_held(&mut self, _home: &Path) -> Option<Str> {
+        None
     }
     fn ended_cleanly(&mut self, _home: &Path) -> Option<bool> {
         None
@@ -145,7 +145,7 @@ fn log(world: &Stopped) -> String {
     std::fs::read_to_string(world.here.join("logs").join(LAUNCH_LOG)).unwrap_or_default()
 }
 
-/// REVRACE F1: a stop asked while the launcher follows another watcher's stop ends that wait, and nothing starts.
+/// A stop asked while the launcher follows another watcher's stop ends that wait, and nothing starts.
 #[test]
 fn a_stop_asked_while_following_a_stop_starts_nothing() {
     let mut world = Stopped::new("follow", Some(3));

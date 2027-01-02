@@ -13,6 +13,7 @@ the real build, and the release job runs the real one.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import io
 import json
 import os
@@ -90,7 +91,6 @@ def pair() -> tuple[dict, dict]:
         audit.WINDOW: b"MZ\x00\x00the standard window\x00Overview",
         "payload/codex-auto-resume.ico": b"\x00\x00\x01\x00an icon",
         "payload/app/.codex-plugin/plugin.json": manifest("Codex Auto Resume"),
-        "payload/app/src/codex_auto_resume/edition.py": ('ADVANCED_PACKAGE = "%s"\n' % PACKAGE).encode(),
         "payload/app/src/codex_auto_resume/engine.py": b"def tick(view):\n    return view\n",
         "payload/app/src/codex_auto_resume/__init__.py": b"",
         LAUNCHER: b"MZ\x00\x00the launcher",
@@ -203,9 +203,10 @@ class InventoryTests(unittest.TestCase):
                                 "src/advanced/rust/crates/car-adv-window/src")
         self.assertIn("src/advanced/rust/crates/car-adv-window/src/main.rs", shipped)
         self.assertIn("src/advanced/src/%s/plug.py" % PACKAGE, shipped)
+        published = ref26.published()
         for name in shipped:
             with self.subTest(name):
-                lf = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+                lf = audit.source(ROOT, name, published).read_bytes().replace(b"\r\n", b"\n")
                 self.assertIn(hashlib.sha256(lf).hexdigest(), tree.digests)
                 self.assertIn(hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest(), tree.digests)
         with tempfile.TemporaryDirectory() as empty, self.assertRaises(SystemExit):
@@ -221,8 +222,10 @@ class CleanPairTests(unittest.TestCase):
         self.assertEqual(audit.check_digests(standard, tree), [])
         found, used = audit.check_names(standard, tree)
         self.assertEqual(found, [])
-        self.assertEqual(used, {("payload/app/src/codex_auto_resume/edition.py", PACKAGE),
-                                ("install/install.ps1", PACKAGE)})
+        self.assertEqual(used, {("install/install.ps1", PACKAGE)})
+        removed = "payload/app/src/codex_auto_resume/edition.py"
+        found, _ = audit.check_names({removed: PACKAGE.encode()}, tree)
+        self.assertEqual(found, ["(c) %s spells %s" % (removed, PACKAGE)])
         self.assertEqual(audit.check_executables(standard, tree), [])
         self.assertEqual(audit.check_binaries(audit.expand(standard)), [])
         self.assertEqual(audit.check_superset(standard, advanced), [])
@@ -234,7 +237,7 @@ class CleanPairTests(unittest.TestCase):
             theirs = write_zip(Path(work) / "advanced.zip", advanced)
             self.assertEqual(audit.audit(ours, theirs, rebuild=lambda root, where: ours), [])
             # The repository's own plug, which is what audit() reads the advanced tree from.
-            real = (ROOT / "src" / "advanced" / "src" / PACKAGE / "plug.py").read_bytes()
+            real = (ref26.roots(True)[1] / PACKAGE / "plug.py").read_bytes()
             broken = write_zip(Path(work) / "broken.zip", dict(standard, **{"payload/app/x.py": real}))
             found = audit.audit(broken, theirs, rebuild=lambda root, where: ours)
             self.assertTrue(any(line.startswith("(b)") for line in found), found)
@@ -271,8 +274,8 @@ class FaultTests(unittest.TestCase):
                 self.assertEqual(found, ["(c) %s spells %s" % (entry, name)])
 
     def test_c_an_allowance_is_for_one_name_in_one_entry(self):
-        entry = "payload/app/src/codex_auto_resume/edition.py"
-        spoiled = self.standard[entry] + b"from x import AdvancedPlug\n"
+        entry = "install/install.ps1"
+        spoiled = self.standard[entry] + b"# AdvancedPlug\n"
         found, _ = audit.check_names(dict(self.standard, **{entry: spoiled}), self.tree)
         self.assertEqual(found, ["(c) %s spells AdvancedPlug" % entry])
 
@@ -496,9 +499,14 @@ class AllowanceTests(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def test_what_the_standard_build_copies_is_read(self):
-        self.assertIn("payload/app/src/codex_auto_resume/edition.py", self.shipped)
+        package = "src/codex_auto_resume/"
+        current = {name for name in audit.tracked(ROOT, package.rstrip("/")) if not name.endswith(".py")}
         self.assertIn("install/install.ps1", self.shipped)
-        self.assertGreater(len(self.shipped), 150, "the copy itself looks wrong")
+        self.assertIn(package + "data/codex_compat.json", current)
+        self.assertEqual({name.removeprefix("payload/app/") for name in self.shipped
+                          if name.startswith("payload/app/" + package)}, current)
+        for name in current:
+            self.assertEqual(self.shipped["payload/app/" + name], (ROOT / name).read_bytes())
 
     def test_every_allowance_is_needed_and_nothing_else_is_named(self):
         found, used = audit.check_names(self.shipped, self.tree)

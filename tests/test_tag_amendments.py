@@ -1,26 +1,26 @@
 """v0.6.26's own test files on the Rust branch: each is the tag's, dev's own later version, or on the amendment list.
 
-Gate check 2 (plans/v0627-rust/DECISIONS.md "When the port may go to dev and main") runs the tag's tests unedited on the
-Rust core. Some cannot be: they pin a Python-era start or a C# file that a maintainer decision removed (D8, D18, P6 Q4, S6.2a),
-or the repository's shape. The maintainer accepted (2026-11-29, "Gate check 2 and the tag's edited tests") a named list of
+CI runs the tag's tests unedited on the
+Rust core. Some cannot be: they pin a Python-era start or a C# file that Rust removed,
+or the repository's shape. The repository records a named list of
 those files, as test_released_calls.AMENDED is for v0.6.10's scenarios: tests/tag_amendments.json. Every file the tag
 has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
 
 * byte-equal to the tag's (read as git stores it: CRLF in the checkout is LF in the blob), or
 * byte-equal to dev's own later version of it ("dev": the commit and the digest of that version), or
-* in "amended": its class (TEST-EDITS: W-i, W-d, S, H, A), the decision it follows, the (non-merge) commits that made the edit, one
+* in "amended": its class (W-i, W-d, S, H, A), the decision it follows, the (non-merge) commits that made the edit, one
   line on what stays asserted, a Rust twin for every W-d file's dropped check (or the decision that took the behaviour
   away), and the sha-256 of the file as it is now - FROZEN: a later edit fails here until the entry is updated on
-  purpose (three files another seat edits again, ui4's, say "recompute": Integration 15 sets their digest). A file
+  purpose. A file
   amended under one decision and reworded later by a wording-only decision (WORDING_ONLY: maintainerword, 2026-12-08)
   keeps its decision and names the wording one in "also", or
 * in "moved": the digest of the approved text after the folder moves and what the edit keeps, or
-* in "restored": a file another seat restores to the tag's text (gate2ci's workflow-shape fixes, ui4's make_gui change
-  and Integration 15 for test_advanced_page_standard). It is expected byte-equal to the tag; until then only the text
+* in "restored": a file restored to the tag's text.
+  It is expected byte-equal to the tag; until then only the text
   it waits in passes, and once it is the tag's again its entry must go, or
-* in "retired": the lifted size limit's file, D8's six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
-  courier.pythonorg (seat proxy5b2's ledger), which stay as the tag's or at their recorded move digest and are not counted
-  by gate check 2's advanced half.
+* in "retired": the Python-only tests, the lifted size limit's file, the six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
+  courier.pythonorg, which stay as the tag's or at their recorded move digest and are not counted
+  by the advanced test run.
 
 tests/data/durations.json ("no_verdict") deals CI parts and holds no verdict. Where the tag is not in the checkout this
 is skipped, except on CI, which fetches every tag (test.yml: fetch-depth 0).
@@ -47,7 +47,7 @@ ON_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 SCOPES = ("tests", "advanced/tests")
 EXCLUDED = "tests/rustdiff/"
 CLASSES = ("W-i", "W-d", "S", "H", "A")
-# What the maintainer's decision named, and what TEST-EDITS found: the files other seats restore to the tag's text.
+# Files restored to the tag's text.
 RESTORED_BY_SEATS = {
     "tests/test_split_runs.py", "tests/test_release_notes_bound.py", "tests/test_build_tooling_audit.py",
     "tests/test_installer_v0623_audit.py", "tests/test_setup.py", "tests/test_legacy_bootstraps.py",
@@ -55,12 +55,12 @@ RESTORED_BY_SEATS = {
 }
 # A restored file that LATER maintainer decisions changed again, with those decisions' keys in the order they came and the
 # date the first one's text holds: it is amended under the last of them alone (and, beside it, only a wording-only one in
-# "also"). test_split_runs pins release.yml's test job, which the first beta's release gate (maintainer 2026-12-04,
-# DECISIONS.md "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust); and test.yml's
-# matrix, whose 3.14 and 3.15 jobs ran without the window modules from the maintainer's 2026-12-08 decision (seat
-# winlane, "onewindowpython"); and test.yml's lanes, which the maintainer's T1 of 2026-12-06 (DECISIONS.md "Tests
-# Rust-centred", seat gate) turned into the Rust gate - it came to dev last, merged into v0.6.27-beta.6 on the maintainer's
-# word of 2026-12-12 (seat gate2int), so it is the last. test_build_tooling_audit pins the jobs' time limits, which that
+# "also"). test_split_runs pins release.yml's test job, which the first beta's release gate
+# turned into rust.yml's call plus the rest of the release lane; and test.yml's
+# matrix, whose 3.14 and 3.15 jobs ran without the window modules
+# and test.yml's lanes,
+# which switched to Rust in v0.6.27-beta.6.
+# test_build_tooling_audit pins the jobs' time limits, which that
 # same switch moved. test_setup's one docstring names the maintainer (maintainerword, 2026-12-08: wording only), and its
 # source check holds the Setup's second start, which asks the archive's own setup program (nopowershell, 2026-12-20).
 AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": (("first-beta-release", "onewindowpython", "tests-rust-centred"),
@@ -70,9 +70,9 @@ AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": (("first-beta-release", "
 # Decisions that change words alone (comments, docstrings, messages): the only ones an amended file may name in "also",
 # beside the decision it is amended under. maintainerword: the maintainer, 2026-12-08, "owner" -> "maintainer".
 WORDING_ONLY = {"maintainerword"}
-# The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
+# The tag's advanced test files, and how many the advanced test run counts.
 ADVANCED_TAG_FILES = 281
-ADVANCED_COUNTED = 274
+ADVANCED_COUNTED = 273
 
 
 def digest(data: bytes) -> str:
@@ -191,7 +191,7 @@ def load() -> dict:
 
 
 class ShapeTests(unittest.TestCase):
-    """The list itself, without git: every entry says what TEST-EDITS asked of it."""
+    """The list itself, without git: every entry has the required fields."""
 
     @classmethod
     def setUpClass(cls):
@@ -236,8 +236,8 @@ class ShapeTests(unittest.TestCase):
         self.assertGreaterEqual(named, 7)
 
     def test_the_files_other_seats_restored_are_the_tags_and_on_no_list(self):
-        """gate2ci's workflow-shape files and test_advanced_page_standard returned to the tag's text (Integration 15
-        part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment - but one a later maintainer
+        """The workflow tests and test_advanced_page_standard returned to the tag's text:
+        'restored' is empty, and none of them is an amendment - but one a later maintainer
         decision changed again (AMENDED_AFTER_RESTORING), which is amended under that decision and no other but a
         wording-only one (WORDING_ONLY) beside it."""
         self.assertEqual(self.listing["restored"], {})
@@ -259,18 +259,26 @@ class ShapeTests(unittest.TestCase):
                     self.assertNotIn(path, self.listing["amended"])
 
     def test_no_file_waits_for_its_digest(self):
-        """ui4's three files (test_edition_build, test_edition_window, test_reproducible) had their digests set on
-        purpose at Integration 15 part 2: nothing waits with 'recompute' or 'pending' any more."""
+        """Three files (test_edition_build, test_edition_window, test_reproducible) had their digests set on
+        purpose: nothing waits with 'recompute' or 'pending' any more."""
         waiting = sorted(path for path, entry in self.listing["amended"].items()
                          if "recompute" in entry or "pending" in entry)
         self.assertEqual(waiting, [])
 
-    def test_every_retirement_is_d8s_or_the_size_limits(self):
-        # The size limit's file went whole by the maintainer's own word (2026-12-26, "크기 제한 풀자"); every other is D8's.
+    def test_every_retirement_is_approved(self):
+        # The size limit's file was removed. The others covered the Python picker.
         limit = self.listing["retired"]["tests/data/release_budget.json"]
         self.assertEqual((limit["decision"], limit["state"]), ("nosizelimit", "deleted"))
         self.assertRegex(self.listing["decisions"]["nosizelimit"], r"\bmaintainer 2026-12-26\b")
-        d8s = {path: entry for path, entry in self.listing["retired"].items() if path != "tests/data/release_budget.json"}
+        retired = self.listing["retired"]
+        published = {path for path, entry in retired.items() if entry["decision"] == "published-python"}
+        self.assertIn("published-python", self.listing["decisions"])
+        self.assertEqual(len(published), 38)
+        self.assertEqual(digest("\n".join(sorted(published)).encode()),
+                         "c6c0d4ab96a139ff7e72a8abd84055957a7c5bebdfc136dff221ef199b492f24")
+        for path in published:
+            self.assertEqual(retired[path]["state"], "deleted")
+        d8s = {path: retired[path] for path in retired.keys() - published - {"tests/data/release_budget.json"}}
         for path, entry in d8s.items():
             with self.subTest(path):
                 self.assertEqual(entry["decision"], "D8")

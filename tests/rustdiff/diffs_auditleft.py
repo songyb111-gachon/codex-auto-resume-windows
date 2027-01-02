@@ -1,13 +1,13 @@
-"""Seat auditleft: what seat audit0 left of the maintainer's audit answers O4, O1 and O2 (DECISIONS.md "Audit draft answers and
-the private release run"), each shown on both sides as an INTENDED case of intended.json.
+"""Additional changes from the reference,
+each shown on both sides as an INTENDED case of intended.json.
 
 * O4WordsDiff - the bridge's `strings` in every shipped language: Rust's catalog is v0.6.26's with one key more,
   `power.unavailable.no_power_action` (the Dashboard's line while CAR_NO_POWER_ACTION is set), laid in right after
   `power.unavailable.privilege`; each language's sentence is a case `word <locale> <key>` (reference null) and is the
   sentence the Python's catalog of this tree has; everything else of the answer - every other key, its order, the bytes
-  - is the reference's but for NU13's catalog words (nu13.ADDED, the Compatible sentence) and the three other words
-  seat catjson moved from car-words' beta.rs into every catalog (nu13.MOVED), the installer's words (nu13.SETUP) and the
-  Korean Checked sentence (nu13.MAKER, seat makerword) and the saved reset's sentence (nu13.WEEKLY, seat resetname),
+  - is the reference's but for the beta's catalog words (nu13.ADDED, the Compatible sentence) and the three other words
+  moved from car-words' beta.rs into every catalog (nu13.MOVED), the installer's words (nu13.SETUP) and the
+  Korean Checked sentence (nu13.MAKER) and the saved reset's sentence (nu13.WEEKLY),
   judged by nu13.settle under `strings <locale> [nu13]`, `[catjson]`, `[setup]`, `[makerword]` and `[resetname]`. Every other bridge stream takes exactly the O4 bytes out
   (intended.without_added_words).
 
@@ -20,6 +20,7 @@ import json
 from rustdiff import bridgeworld as bw
 from rustdiff import core, intended, nu13
 from rustdiff.diffs import RECORD
+from rustdiff.gen_catalogs import HEADING_WORDS
 from rustdiff.diffs_bridge import BridgeBase, lines, request
 
 ROOT = core.ROOT
@@ -65,12 +66,16 @@ class O4WordsDiff(BridgeBase):
                 self.assertEqual(said, this_trees_catalog(locale)[O4_KEY], "the Python's catalog says the same")
                 keys = list(mine["strings"])
                 self.assertEqual(keys[keys.index(O4_KEY) - 1], "power.unavailable.privilege", "right after it")
-                # Every other key, in order, and the bytes, are the reference's - but for NU13's eight keys and its
-                # Compatible sentence (b3w) and the words seat catjson moved into the catalogs, which the strings carry
+                # Every other key, in order, and the bytes, are the reference's - but for the beta's eight keys and its
+                # Compatible sentence and the words moved into the catalogs, which the strings carry
                 # as every catalog key: nu13.settle judges those bytes (intended.json NU13-meaning-compatible-auditleft,
                 # catjson-moved-words-auditleft-*), and anything else left over fails here.
-                order = [key for key in keys if key in nu13.SORT]
-                self.assertEqual(order, list(nu13.SORT))
+                newest = "logs.newest_first"
+                self.assertEqual(keys[keys.index("logs.shown") + 1], newest)
+                self.assertEqual(mine["strings"][newest], this_trees_catalog(locale)[newest])
+                intended.held(self, "newest first " + locale, theirs["strings"].get(newest), mine["strings"][newest])
+                order = [key for key in keys if key in HEADING_WORDS]
+                self.assertEqual(order, list(HEADING_WORDS))
                 self.assertEqual(keys[keys.index(order[0]):keys.index("edition.standard")], order)
                 intended.held(self, "heading order " + locale,
                               [theirs["strings"].get(k) for k in order], [mine["strings"][k] for k in order])
@@ -78,17 +83,22 @@ class O4WordsDiff(BridgeBase):
                 self.assertEqual(keys[start:start + len(nu13.READ_WORDS)], list(nu13.READ_WORDS))
                 for key in nu13.READ_WORDS:
                     self.assertEqual(mine["strings"][key], this_trees_catalog(locale)[key])
-                # The added setting's label and help, each before the word this tree's catalog has next.
+                for key in nu13.LONG_HISTORY:
+                    self.assertEqual(keys[keys.index(key) - 1], "why.projection_table_missing")
+                    self.assertEqual(mine["strings"][key], this_trees_catalog(locale)[key])
+                    intended.held(self, "long history " + locale, theirs["strings"].get(key), mine["strings"][key])
+                # The added setting's label and help and the two words about messages, each before the word this tree's catalog has next.
                 ours = this_trees_catalog(locale)
-                spoken = list(ours)
-                for key in nu13.AGENT_WORDS:
+                # Every translation overlays English without moving its keys.
+                spoken = list(this_trees_catalog("en"))
+                for key in nu13.AGENT_WORDS + nu13.MESSAGE_WORDS:
                     self.assertEqual(mine["strings"][key], ours[key])
                     self.assertEqual(keys[keys.index(key) + 1], spoken[spoken.index(key) + 1])
                 beside = ((O4_KEY,) + nu13.SORT + nu13.ADDED + nu13.MOVED + nu13.SETUP + nu13.HISTORY
-                          + nu13.LOGS76 + nu13.MEMNOW + nu13.READ_WORDS + nu13.AGENT_WORDS)
+                          + nu13.LOGS76 + nu13.MEMNOW + nu13.READ_WORDS + nu13.AGENT_WORDS + nu13.LONG_HISTORY + nu13.MESSAGE_WORDS)
                 rest = {key: value for key, value in mine["strings"].items() if key not in beside}
                 self.assertEqual(list(rest), list(theirs["strings"]))
-                # The Compatible sentence (NU13), the saved reset's (resetname) and, in Korean, the Checked one (makerword)
+                # The Compatible sentence, the saved reset's (resetname) and, in Korean, the Checked one (makerword)
                 # are judged by nu13.settle; the values v0.6.29's review changed (l10n) the reference speaks too.
                 changed = (nu13.CHANGED, nu13.WEEKLY) + ((nu13.MAKER,) if locale == "ko" else ())
                 self.assertEqual({key: value for key, value in rest.items() if key not in changed},

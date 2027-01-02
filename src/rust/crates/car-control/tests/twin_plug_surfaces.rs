@@ -13,7 +13,9 @@ use std::sync::{Arc, Mutex};
 
 use car_control::diagnostics::Redactor;
 use car_machine::json::{Map, Options, Str, Value};
-use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, Surface};
+use car_policy::plug::{
+    Answer, Guarded, Hook, HookFailed, Plug, Surface, SurfaceFacts, SurfaceFields,
+};
 
 #[derive(Clone)]
 enum Says {
@@ -30,16 +32,19 @@ struct Asked {
 }
 
 impl Plug for Asked {
-    fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        let (name, facts) = (q.name, q.fields);
+        let added =
+            |value: &Value| Ok(SurfaceFields::checked(value).map_or(Answer::Defer, Answer::Is));
         self.asked
             .lock()
             .unwrap()
             .push(format!("{name:?} {}", text(facts)));
         match (&self.says, name) {
-            (Says::Echo, Surface::Bridge) => Ok(Answer::Is(object(&[("echo", facts.clone())]))),
-            (Says::Word, _) => Ok(Answer::Is(Value::from("yes"))),
+            (Says::Echo, Surface::Bridge) => added(&object(&[("echo", facts.clone())])),
+            (Says::Word, _) => added(&Value::from("yes")),
             (Says::Fails, _) => Err(HookFailed),
-            (Says::Added(added), Surface::Diagnostics) => Ok(Answer::Is(added.clone())),
+            (Says::Added(fields), Surface::Diagnostics) => added(fields),
             _ => Ok(Answer::Defer),
         }
     }

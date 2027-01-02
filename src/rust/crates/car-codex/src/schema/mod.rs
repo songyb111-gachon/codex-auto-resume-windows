@@ -1,6 +1,6 @@
-//! NU11 (NU11-13-DESIGN 1.2): the engine's own generated protocol schema - what Codex says it offers - judged, and asked.
+//! The engine's own generated protocol schema - what Codex says it offers - judged, and asked.
 //!
-//! The pure judging moved here from the advanced edition's automatic check (`autocheck.rs`, seat S7.2c) unchanged,
+//! The pure judging moved here from the advanced edition's automatic check (`autocheck.rs`) unchanged,
 //! byte for byte, so core's second send route and the advanced edition's automatic check read a schema with one code
 //! (`diffs_advcodex_autocheck.py` holds that check's answers equal to the tag's). What is new is [`queue_add_verdict`] (the
 //! `protocol_queue_add_method` check: `thread/queue/add` with threadId and input, and `thread/queue/delete`) and
@@ -12,9 +12,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use car_machine::chars::is_space;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Str, Value};
-use car_machine::pytext::is_space;
 use car_machine::pyval::{self, Py};
 use car_platform::spawn::{Spawn, Stream};
 
@@ -475,7 +475,7 @@ mod tests {
         Value::Object(whole)
     }
 
-    /// T1 (NU11-13-DESIGN 1.10): listed with its params -> PASS; the add, a param or the delete missing -> FAIL; a
+    /// Listed with its params -> PASS; the add, a param or the delete missing -> FAIL; a
     /// document that is not Codex's whole schema -> UNAVAILABLE.
     #[test]
     fn the_queue_add_check_judges_a_schema() {
@@ -520,7 +520,7 @@ mod tests {
         }
     }
 
-    /// W1 (AUDIT-LEFT row 364): TEMP names a folder that is not there and TMP one that is: Python's `gettempdir` skips
+    /// TEMP names a folder that is not there and TMP one that is: Python's `gettempdir` skips
     /// the first (its probe cannot write there) and answers TMP's; the folder is left as it was.
     #[test]
     fn a_missing_temp_gives_way_to_a_writable_tmp() {

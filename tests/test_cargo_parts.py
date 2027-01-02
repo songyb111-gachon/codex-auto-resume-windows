@@ -151,6 +151,28 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn(once, job("rust"))
             self.assertNotIn(once, job("rust-tests"))
 
+    def test_a_check_that_fails_stops_none_of_the_others(self):
+        """One unformatted file kept a whole run from saying anything about the advanced workspace's tests."""
+        for name, ready, last in (("rust", "flags", "The groundwork holds"), ("package", "archives", "Check the shipped DLLs")):
+            made, checks = job(name).split("        id: %s\n" % ready)
+            self.assertNotIn("cancelled()", made)
+            steps = re.findall(r"(?m)^      - name: (.+)\n((?:        .*\n|\n)*)", checks)
+            names = [each for each, _body in steps]
+            count = next(i for i, each in enumerate(names) if each.startswith(last)) + 1
+            self.assertGreaterEqual(count, 8)
+            # The first check of `rust` stands right behind the preparing step and needs no condition.
+            for each, body in steps[name == "rust":count]:
+                with self.subTest(job=name, step=each):
+                    needs = {"Download the published archives once": "pinned",
+                             "Check every published archive against scripts/release.json": "published",
+                             "Update, repair, go back and update again on scratch homes": "published"}.get(each, ready)
+                    self.assertRegex(body, r"(?m)^        if: \$\{\{ (?:.+ && )?!cancelled\(\) && steps\.%s\.outcome == 'success' \}\}$" % needs)
+                    self.assertNotIn("continue-on-error", body)
+            for needed in ("pinned", "published") if name == "package" else ():
+                self.assertEqual(checks.count("        id: %s\n" % needed), 1)
+        self.assertIn('cargo fmt --check -p "$(basename "$crate")" || failed=1; done\n          exit "$failed"',
+                      step(job("rust"), "cargo fmt --check"))
+
     def test_the_second_job_reads_the_first_one_s_cache(self):
         rust = step(job("rust"), "Restore the registry, the target folder and cargo-deny")
         other = step(job("rust-tests"), "Restore the registry and the target folder")

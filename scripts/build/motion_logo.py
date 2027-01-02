@@ -27,9 +27,9 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+ref26.activate()
 
 KIND = "logo"
 # How often the curve is sampled, in ms, unless the plan says (step_ms): forty frames a second.
@@ -138,7 +138,7 @@ def render_input(plan: dict) -> str:
     import hashlib
     import json
     import make_screenshots as shots
-    package = ROOT / "src" / "codex_auto_resume"
+    package = ref26.source("src/codex_auto_resume")
     parts = [json.dumps(plan, sort_keys=True), shots.icon_drawing(),
              "\n".join(sorted(shots.reached_definitions(package, (("brand", "icon_render"), ("ui.tray", "icon_turn"),
                                                                   ("brand", "_breath"))))),

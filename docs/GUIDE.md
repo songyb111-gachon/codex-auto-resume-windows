@@ -63,8 +63,10 @@ unzip.
 The setup program is the release archive of [From the release archive](#from-the-release-archive)
 in one file. It carries that archive byte for byte, with the archive's SHA-256 beside it. When you
 start it, it checks the archive against that digest and stops if they differ, unpacks it into a new
-folder of its own in your temporary folder, runs the archive's own `Install.cmd` there - the same
-installer - and then removes that folder. From v0.6.16 it does this in a window of its own, in the
+folder of its own in your temporary folder, installs from there and then removes that folder. From v0.6.31 it
+does the whole installation itself, in its own process, as the archive's setup program does; until v0.6.30 it
+ran the archive's `Install.cmd` there, and it still does for a removal, or when it was started from inside an app
+installed as a package. From v0.6.16 it does this in a window of its own, in the
 Dashboard's look - the theme your installation is set to, where there is one - and in your Windows language (you
 can pick another): it says what it installs, which
 edition and version, and where; asks only what the installer has a choice about - whether to run at
@@ -83,13 +85,15 @@ it again, and the installer says so only of such a window. With `-Silent` it doe
 downloads nothing. Codex may refresh an earlier Git marketplace if its registration survives.
 Setup needs no administrator rights and no prerequisites. It loads DLLs from Windows' System32
 folder only, so a DLL lying beside it in Downloads is never loaded, and it stops if a `.config` file
-is beside it. Started from a command line, it passes switches such as `-SkipStartup` on to
-`Install.cmd`, and refuses anything but switches and plain words.
+is beside it. Started from a command line, it takes the switches `Install.cmd` takes, such as
+`-SkipStartup`, and refuses anything but switches and plain words.
 
-If setup stops before it finishes, close anything holding the files and run the same installer again.
+If setup stops before it finishes, close anything holding the files and run a setup program again. From v0.6.31 it
+need not be the same one: whichever setup program or update of v0.6.31 or later comes next, of another version or
+edition too, first puts right what was left and then does what you asked, and uninstalling works as well.
 For an unfinished first installation, the window asks about Windows sign-in again. For an update, it keeps
 your settings and pending recoveries and restarts a watcher the update stopped. If you were switching
-editions, confirm the switch again. Repair remains available for a completed installation of the same version.
+editions, you may have to confirm the switch again. Repair remains available for a completed installation of the same version.
 
 From v0.6.16, `-Silent` installs without a question and without waiting for a key:
 `CodexAutoResume-Setup-vX.Y.Z.exe -Silent`, which is how `winget` runs it. Nothing else changes: it prints what
@@ -244,7 +248,7 @@ Foundation's signature. The two files still named `runtime\python.exe` and `runt
 programs of this project's, unsigned too, that only an earlier version's updater or registration starts:
 each passes a command line an earlier version used on to the program that does that work now, and refuses
 any other. On the setup program's route SmartScreen asks about the setup program alone: what
-it unpacks carries no downloaded-file mark, so the `Install.cmd` inside is not asked about again.
+it unpacks carries no downloaded-file mark, so nothing inside is asked about again.
 On every route, Smart App Control, where it is turned on, may block its
 unsigned programs: the watcher `CodexAutoResume.exe`, the core `codex-auto-resume.exe` the settings window
 and the commands run, the settings window `CodexAutoResumeSettings.exe` and
@@ -293,6 +297,14 @@ answer says that pre-releases could not be checked, beside an answer about relea
 where GitHub refused because the requests it allows a network (60 an hour, which a VPN or a shared connection uses up
 for everyone on it) have run out, it says so and when the limit resets, and **Install another version...** says the
 same. The command line prints `releases: rate-limited <reset>` or `releases: unread`.
+
+**Who puts an update in its place.** From v0.6.31 the Dashboard does it itself once the download has passed its checks: no
+program starts from the temporary folder the download was unpacked in. What has to be known is asked of the version that is installed, and the
+first new program to start is the new core, in the installation's own folder, while the version you had can still come back.
+If that core cannot start or does not answer, that version is put back and goes on. The version you have does the
+update, so this begins with the first update after v0.6.31. The new version's own setup program, started from the temporary
+folder, still does a first installation, a change of edition, an older version or the same one again, an update asked for
+on the command line or by the plugin, and one over an installation whose core is missing.
 
 **Which versions update in the app.** Every installation from v0.6.0 on updates with **Check for updates**, in the
 edition it has, keeping your settings, history and everything waiting. Three pre-releases cannot read their own version in
@@ -343,7 +355,7 @@ The switch also waits if the app cannot tell whether it can safely withdraw a qu
 you edited alone.
 
 If your first installation was interrupted and v0.6.29-beta, v0.6.29-beta.2 or v0.6.29-beta.3 cannot read the
-installation record, finish the installation with the installer you started with, then use **Install another version...**.
+installation record, finish the installation with the installer you started with, or with a setup program of v0.6.31 or later, then use **Install another version...**.
 
 **Pre-releases too.** Pre-releases are offered as releases are, older and newer, in either edition: one
 you pick by name and confirm is installed as a release would be, an older one with your state converted
@@ -370,7 +382,7 @@ final and is never sent again, a conversation that waited for you or whose conti
 deliver is switched off, and Observe only, if it is on, becomes a pause. A watcher that does not stop
 within the minute gets nothing installed and its state left as it was, but it was asked to stop and may
 still do so afterwards, and nothing starts it again then: if the header says it is not running, press
-**Start watcher**. A conversion that fails starts the watcher again and installs nothing. Then the version's own installer runs in the setup window, headed as an install of another version, with the download and the steps filling its bar, and ends with its exit code and its log; it keeps every record, your pause and the
+**Start watcher**. A conversion that fails starts the watcher again and installs nothing. Then the version is installed in the setup window - by its own installer, or, from v0.6.31, by the Dashboard itself where it is a newer version of the edition you have - headed as an install of another version, with the download and the steps filling its bar and its exit code and log at the end; it keeps every record, your pause and the
 sign-in choice. A version older than v0.6.16 knows neither the entry in Settings > Apps nor the uninstaller kept
 for it, so picking one over an installation that has them first removes both. While all this runs, every action button on the page is greyed, **Start watcher**
 included.
@@ -856,6 +868,8 @@ ownership information. It never acquires a lock on the app's file.
   Codex's files - and shows, for every version of Codex the log names, how many records it holds,
   how many were delivered and how the rule above counts them (worked, failed, neither, or worked
   and failed), what was left out and why, the report's SHA-256, and the whole report under them.
+  From v0.6.31 no report is written while a log file that is there cannot
+  be read, since it may name another version of Codex around any record: the window says so, and *Write again* tries again.
   *Copy report* copies exactly the text the SHA-256 is of, and *Write again* reads the records
   anew. Each version's part is the body codex-compat-reporter writes, except that its progress
   counts are left empty, because the Dashboard does not read Codex's history. Nothing is sent and
@@ -1024,11 +1038,10 @@ That writes the archive and its setup program under `build/dist/rust/`; install 
 its `Install.cmd` or the setup program. To check a published release against its tagged source, see
 [docs/VERIFY.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md).
 
-`src/` still holds the Python engine of v0.6.26, the last Python release: the reference the Rust core was
-ported from and is compared with, and what the test suite runs on beside the Rust core (see
-[Testing](#testing)). It still runs on its own, with **Python 3.13 or newer** on your PATH and no settings
-window, no panel and no bundled runtime, and the rest of this section and [Quick start](#quick-start) are its
-command line. It is not this release's core, though: what changed since v0.6.26 changed in the Rust core
+The reference engine lives at tag `v0.6.26`, the last Python release. Run the Python commands here
+and in [Quick start](#quick-start) from a checkout of that tag with **Python 3.13 or newer** on PATH.
+The test suite reads that tag through `scripts/build/ref26.py` (see [Testing](#testing)).
+Changes since v0.6.26 are in the Rust core
 alone. An installation's own command line is `app\bin\codex-auto-resume.exe` in the installation folder; it
 takes the same commands, except that `status`, `pending`, `enable`, `disable`, `cancel`, `stop`, `doctor`,
 `logs`, `uninstall` and `downgrade-state` are the skill's commands there, as the installed
@@ -1679,7 +1692,8 @@ Pending, History, the Codex panel and the cards show the alias beside a record o
   run (`%LOCALAPPDATA%\OpenAI\Codex\chrome-native-hosts-v2.json`). A folder is offered only if it could be
   added - a local Codex home with its state database, not the default home or one already listed, under
   any spelling. **Add** adds it as *Add a Codex home...* does, with the same limit of three; with three
-  added the card says so instead. **Not now** sets that folder aside for good. The switch *Suggest Codex
+  added the card says so instead. **Not now** sets that folder aside; once you
+  have set 16 later ones aside, it may be suggested again. The switch *Suggest Codex
   homes found on this PC*, on by default, turns the looking off.
 
 ### Languages
@@ -1824,7 +1838,7 @@ keeps settings, pending recoveries, history and logs, as `Uninstall.cmd` does; `
 too. Written with the folder, `--home FOLDER uninstall`, it also takes `--keep-logs`, which keeps the logs beside
 `--purge`, and `--keep-state`, which says the default and is refused beside `--purge`.
 
-From a source checkout, the Python engine of v0.6.26 still deletes this tool's own state and logs unless it is told not to
+In a checkout of tag `v0.6.26`, the Python engine deletes this tool's own state and logs unless it is told otherwise
 (`--keep-logs` keeps the logs; `--keep-state` keeps settings and pending recoveries):
 
 ```bash
@@ -1892,8 +1906,8 @@ Design rules enforced in code:
 - **No network code.** The recovery runtime opens no connection of its own. In the Rust core only the
   advanced edition's courier reaches the network, over HTTPS through Windows' WinHTTP and, for e-mail, over SMTP; and
   in the Python engine it was ported from, a test fails if an import line names one of the common
-  networking modules (`socket`, `ssl`, `http`, `urllib.request` and others). It reads the tracked Python files under
-  `src/` and `scripts/`, but for the build tools in `scripts/build/`, the advanced edition's courier and
+  networking modules (`socket`, `ssl`, `http`, `urllib.request` and others). It reads that engine's packages, at tag
+  `v0.6.26`, and the tracked Python files under `scripts/`, but for the build tools in `scripts/build/`, the advanced edition's courier and
   `scripts/codex_early.py`, a check of new Codex versions that runs on GitHub and is in no release. What does reach the network, and through what, is listed under [Privacy](#privacy).
 - **Opens no Codex file for writing.** Codex databases are opened with `mode=ro` and
   `query_only`, and no Codex database, rollout or configuration file is opened for writing. For a
@@ -1911,18 +1925,19 @@ Design rules enforced in code:
   within a Windows session.
 - **Exact thread only.** Thread ids are validated as canonical UUIDs and passed as separate argv
   elements. The Rust programs start every process from one place, with an argument list and no
-  shell, and a test reads their source for any other start. The one exception is the setup program's
-  start of the archive's `Install.cmd`: a batch file needs the system's `cmd.exe` (`/d /s /v:off /c`), and that
+  shell, and a test reads their source for any other start. The one exception is the one-file setup program's
+  start of the archive's `Install.cmd`, from v0.6.31 only for a removal or inside an app installed as a package: a batch file needs the system's `cmd.exe` (`/d /s /v:off /c`), and that
   command line is built only from a checked path and plain switches. In the Python engine no code uses
   `shell=True`, `os.system`, `eval` or `exec`, and every subprocess gets an argument list.
 - **Only what it can classify.** A failure it cannot classify is not retried, and neither is any
   category listed as never recovered under
   [What is recovered, and what is not](#what-is-recovered-and-what-is-not).
-- **Values are data, not script.** Windows PowerShell runs the installer, the uninstaller and the
-  plugin's setup script. The tool's own code also uses it, each time with a fixed script, to raise Windows notifications
-  (and, until v0.6.24, to list the ChatGPT/Codex processes and, until v0.6.27, to create the Start Menu shortcut). Values such
-  as a conversation title or a folder name reach those scripts as environment variables, which the
-  scripts read as plain text and do not run. Releases v0.4.0 through v0.5.6 wrote those names into
+- **Values are data, not script.** Windows PowerShell runs the archive's `install.ps1`, the uninstaller and the
+  plugin's setup script. From v0.6.31 the tool's own code uses it only, with one fixed script, for a notification Windows
+  does not take from the program directly (until v0.6.30 for every notification, until v0.6.24 to list the ChatGPT/Codex
+  processes and until v0.6.27 to create the Start Menu shortcut). Values such
+  as a conversation title or a folder name reach that script as environment variables, which it
+  reads as plain text and does not run. Releases v0.4.0 through v0.5.6 wrote those names into
   the script text, where a name containing a curly quote could run PowerShell; v0.5.7 and later
   pass them only as data.
 - **No duplicate resume.** The interruption is durably reserved before any external process can
@@ -1952,8 +1967,8 @@ update check or automatic compatibility refresh, and no server of this project's
 them. The tool itself transmits none of your prompts, the assistant's replies, tool input or
 output, file contents, account identifiers, credentials or error text anywhere. The recovery runtime, the Rust core,
 makes no network request in the standard edition: only the advanced edition's courier makes any. In the
-Python engine it was ported from, a test fails if an import line names a networking module, with the
-exceptions *No network code* names above.
+Python engine it was ported from (the packages at tag `v0.6.26`), a test fails if an import line names a
+networking module, with the exceptions *No network code* names above.
 
 What this tool causes to reach the network, as far as has been checked, goes to OpenAI and
 GitHub and, if a Git marketplace registration survives setup, to its host. Older installers
@@ -2042,12 +2057,11 @@ changing a language makes no network request. [PRIVACY.md](PRIVACY.md) has the d
 
 ## Testing
 
-The tests are written in Python, and the same suite runs on two subjects: the Python engine in `src/`,
-and the Rust core, where a shim sends the product's entry points and its engine to the Rust builds. Run it
-on the Python engine:
+The tests use the verified Python packages from the local `v0.6.26` tag. On the Rust lanes a shim
+routes the entry points and engine to Rust. To run the reference tests from this checkout
 
 ```powershell
-$env:PYTHONPATH = 'src'
+$env:PYTHONPATH = 'src;tests'
 python -m unittest discover -s tests
 ```
 
@@ -2055,7 +2069,7 @@ These tests use fakes and temporary directories. They never contact the ChatGPT 
 message to any conversation, so they are safe to run anywhere and are what CI runs. On every push that
 changes more than documents, CI
 builds the Rust core and runs the suite on it (`tests/rustdiff/rust_lanes.py`), with the advanced
-edition's own tests file by file against the Python engine. The files that need the Python engine run on
+edition's own tests file by file against the Python engine, the packages at tag `v0.6.26`. The files that need the Python engine run on
 it, on Python 3.14.10, and one job compiles every source and runs the tools' own tests on the newest
 Python 3.15. The whole suite runs on the Python engine once a week and on request. 3.13 stays the oldest Python the
 sources are written for, but no job runs the suite on it. CI also runs the Rust workspaces' own checks - `cargo fmt --check`,
@@ -2065,7 +2079,7 @@ workspaces' own tests run with `cargo test --locked` in `src/rust/` and in `src/
 There is also an opt-in live check against your real environment. It verifies binary discovery,
 app pairing, loaded-state classification, and usage reading. It sends no message to any
 conversation; reading usage does ask OpenAI for your current usage through Codex, as the watcher
-does before a resume. It runs on the Python engine:
+does before a resume. It runs on the Python engine, from a checkout of tag `v0.6.26`:
 
 ```powershell
 $env:CODEX_AR_LIVE = '1'; $env:PYTHONPATH = 'src'; python -m unittest tests.test_integration_live

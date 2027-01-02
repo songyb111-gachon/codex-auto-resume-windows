@@ -1,4 +1,4 @@
-//! `win/appclose.py` (seat S7.2b): ending the Codex app's main process, for the restart a person agreed to
+//! `win/appclose.py`: ending the Codex app's main process, for the restart a person agreed to
 //! (account_switch) or the automatic switch's (account_auto_switch). Two ways, the gentler first (`codex::restart`
 //! decides when):
 //!
@@ -8,7 +8,7 @@
 //!   about.
 //!
 //! Nothing else is ended, asked or read. Every function answers false rather than fail where Windows says no. The
-//! Windows calls are car-platform's (`car_platform::restart`, D3), asked through its [`Manager`] and [`Kernel`] traits in
+//! Windows calls are car-platform's (`car_platform::restart`), asked through its [`Manager`] and [`Kernel`] traits in
 //! the reference's order, so a diff hands both sides a stand-in that logs them; [`Windows`] is the real one.
 
 pub use car_platform::restart::{Kernel, Manager, Windows};
@@ -16,6 +16,8 @@ pub use car_platform::restart::{Kernel, Manager, Windows};
 use car_machine::json::Value;
 
 pub const ERROR_SUCCESS: u32 = 0;
+/// The Restart Manager asked, and the program did not close.
+pub const ERROR_FAIL_SHUTDOWN: u32 = 351;
 pub const PROCESS_TERMINATE: u32 = 0x0001;
 pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 pub const SYNCHRONIZE: u32 = 0x0010_0000;
@@ -43,18 +45,24 @@ pub fn low_bits(value: &Value) -> (u64, bool) {
 }
 
 /// `ask_close(pid, created)`: Windows' request to close the process `pid` made at `created` (FILETIME as one integer):
-/// whether Windows says it was closed. Not forced; a program that will not close stays open and this answers false.
-pub fn ask_close(manager: &dyn Manager, pid: &Value, created: &Value) -> bool {
+/// whether Windows says it was closed; None where it could not be asked at all. Not forced; a program that will not close
+/// stays open and this answers false.
+pub fn ask_close(manager: &dyn Manager, pid: &Value, created: &Value) -> Option<bool> {
     if !positive(pid) || !positive(created) {
-        return false;
+        return None;
     }
-    let Ok(session) = manager.start_session() else {
-        return false;
-    };
+    let session = manager.start_session().ok()?;
     let (pid, _) = low_bits(pid);
     let (created, _) = low_bits(created);
-    let answer = manager.register(session, pid as u32, created) == ERROR_SUCCESS
-        && manager.shutdown(session, 0) == ERROR_SUCCESS; // 0: no RmForceShutdown
+    let answer = if manager.register(session, pid as u32, created) == ERROR_SUCCESS {
+        match manager.shutdown(session, 0) {
+            ERROR_SUCCESS => Some(true), // 0: no RmForceShutdown
+            ERROR_FAIL_SHUTDOWN => Some(false),
+            _ => None,
+        }
+    } else {
+        None
+    };
     manager.end_session(session);
     answer
 }

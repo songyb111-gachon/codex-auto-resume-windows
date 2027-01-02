@@ -1,8 +1,8 @@
-//! `win/`: the advanced edition's own Windows pieces (seat S7.2c remainder): [`stopflag`] (the supervisor's look at
+//! `win/`: the advanced edition's own Windows pieces: [`stopflag`] (the supervisor's look at
 //! the watcher's stop event) and [`waketimer`] (a timer that wakes the PC, and whether Windows allows one). Their
-//! Windows calls are car-platform's `wake` traits (D3); nothing here calls Windows itself. [`appclose`] (the Restart
-//! Manager's close of the app, no force) is seat S7.2b's over car-platform's `restart`; the skeleton (S7.2a) lists it.
-//! [`dpapi`] (seat S7.2a) is `win/dpapi.py`: this product's label over car-platform's `dpapi`.
+//! Windows calls are car-platform's `wake` traits; nothing here calls Windows itself. [`appclose`] (the Restart
+//! Manager's close of the app, no force) is over car-platform's `restart`.
+//! [`dpapi`] is `win/dpapi.py`: this product's label over car-platform's `dpapi`.
 
 pub mod appclose;
 pub mod dpapi;
@@ -30,8 +30,8 @@ mod tests {
         }
     }
 
-    /// P7-DESIGN 3.5 and 4: car-adv imports no suspend or shutdown call - the wake timer wakes, it never sleeps or
-    /// shuts the PC down, and car-adv makes no Windows call of its own at all (D3).
+    /// car-adv imports no suspend or shutdown call - the wake timer wakes, it never sleeps or
+    /// shuts the PC down, and car-adv makes no Windows call of its own at all.
     #[test]
     fn car_adv_names_no_suspend_or_shutdown_call() {
         let mut found = Vec::new();

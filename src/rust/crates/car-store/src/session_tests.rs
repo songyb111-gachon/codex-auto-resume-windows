@@ -166,3 +166,103 @@ mod properties {
         std::fs::remove_dir(folder).unwrap();
     }
 }
+
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(label: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("car-store-{label}-{}", std::process::id()));
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+
+    fn open(&self) -> super::Result<super::Store> {
+        super::Store::open(&self.0, std::sync::Arc::new(NoLinks))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+struct NoLinks;
+impl super::Links for NoLinks {
+    fn is_symlink(&self, _: &std::path::Path) -> bool {
+        false
+    }
+}
+
+#[test]
+fn launch_busy_refusal_and_read_failure_are_three_distinct_results() {
+    let home = Scratch::new("busy");
+    let store = home.open().unwrap();
+    let writer = super::Connection::open(&store.path).unwrap();
+    let id = "a".repeat(64);
+    let before = std::fs::read(&store.path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let ask = || store.submission_consent(&id, std::convert::identity);
+    assert_eq!(ask().unwrap(), None);
+    let db = store.connection();
+    let timeout: u32 = db
+        .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(u128::from(timeout), super::BUSY_TIMEOUT.as_millis());
+    writer.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(ask().unwrap(), Some(false));
+    let failure = store.launch_guard(
+        |_| Err(super::Error::store("read failure")),
+        |_| panic!("unexpected launch"),
+    );
+    assert_eq!(failure.unwrap_err().to_string(), "StoreError: read failure");
+    assert!(db.is_autocommit());
+    assert_eq!(std::fs::read(&store.path).unwrap(), before);
+}
+
+#[test]
+fn bad_database_is_refused_untouched() {
+    let home = Scratch::new("corrupt");
+    let path = home.0.join("state.sqlite");
+    let bytes = [0x42; 4096];
+    std::fs::write(&path, bytes).unwrap();
+    let error = home.open().err().expect("corrupt state");
+    assert_eq!(
+        error.to_string(),
+        "StoreError: Cannot open valid auto-resume state"
+    );
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
+}
+
+#[test]
+fn constraint_and_disk_full_undo_earlier_writes() {
+    let home = Scratch::new("limited");
+    let path = home.0.join("state.sqlite");
+    let db = super::Connection::open(&path).unwrap();
+    db.execute_batch("CREATE TABLE t(x UNIQUE); INSERT INTO t VALUES(1); PRAGMA max_page_count=3")
+        .unwrap();
+    let before = std::fs::read(&path).unwrap();
+    for (sql, code) in [
+        (
+            "INSERT INTO t VALUES(1)",
+            rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE,
+        ),
+        (
+            "INSERT INTO t VALUES(zeroblob(1048576))",
+            rusqlite::ffi::SQLITE_FULL,
+        ),
+    ] {
+        let result = super::begin(&db, super::Begin::Immediate, |db| {
+            db.execute_batch("INSERT INTO t VALUES(2)")?;
+            let error = db.execute_batch(sql).unwrap_err();
+            assert_eq!(error.sqlite_error().unwrap().extended_code, code);
+            Err::<(), _>(super::Error::from(error))
+        });
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "StoreError: State transaction failed"
+        );
+        assert!(db.is_autocommit());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}

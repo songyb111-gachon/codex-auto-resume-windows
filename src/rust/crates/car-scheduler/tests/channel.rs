@@ -6,11 +6,14 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use car_machine::domain::states::{RecordState, plain_move};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS;
 use car_policy::classify::value::{get, number, text_of};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Plug, Point};
+use car_policy::plug::{
+    Answer, Guarded, Hook, HookFailed, Plug, Point, VerifyDecision, VerifyQuestion,
+};
 use car_scheduler::watch::{self, CHANNEL_NOT_TAKEN, channel_reason_of};
 use car_scheduler::{Correlate, Host, Row, Source, Store, Withdrawn};
 
@@ -35,32 +38,14 @@ fn merge(row: &mut Row, changes: &Row) {
     }
 }
 
-/// The stub plug: wants P23 (or not), and answers NOT_CONFIRMED once `now - submitted_at >= WINDOW` - the design's E3
-/// window in its simplest form; what it was handed is kept.
-struct Stub {
-    wants: bool,
-    asked: Arc<Mutex<Vec<Value>>>,
-}
+#[path = "channel/questions.rs"]
+mod questions;
+use questions::stub;
 
-impl Plug for Stub {
-    fn wants(&self, point: Point) -> Result<bool, HookFailed> {
-        Ok(self.wants && point == Point::Verify)
-    }
-    fn verify(&self, record: &Value) -> Hook<Alternative> {
-        self.asked.lock().unwrap().push(record.clone());
-        let Value::Object(row) = record else {
-            return Err(HookFailed);
-        };
-        let now = number(get(row, "now")).ok_or(HookFailed)?;
-        let at = number(get(row, "submitted_at")).ok_or(HookFailed)?;
-        Ok(if now - at >= WINDOW || now < at {
-            Answer::Is(Alternative::NotConfirmed)
-        } else {
-            Answer::Defer
-        })
-    }
-}
-
+#[path = "channel/clock.rs"]
+mod clock;
+#[path = "channel/edited.rs"]
+mod edited;
 #[path = "channel/interleaved.rs"]
 mod interleaved;
 #[path = "channel/lasting.rs"]
@@ -70,6 +55,7 @@ mod receipts;
 
 #[derive(Default)]
 struct World {
+    questions: questions::Script,
     duration: Cell<f64>,
     elapsed: Cell<f64>,
     unreadable: Cell<bool>,
@@ -81,6 +67,8 @@ struct World {
     log_outage: Cell<bool>,
     /// Codex's queue: (queue id, thread, proof).
     queue: RefCell<Vec<(String, String, String)>>,
+    /// What each read of the queue says of its items' words, the last one from then on. None: that read fails.
+    digests: RefCell<Vec<edited::Read>>,
     /// Codex's history rows that hold a proof: (proof, row).
     history: RefCell<Vec<(String, Map)>>,
     /// What the next deletes answer (true: deleted and gone); empty is true.
@@ -104,14 +92,21 @@ impl Store for World {
     fn update(&self, key: &str, changes: &Row, _: Option<f64>, _: Option<&str>, _: i64) -> Py<()> {
         self.writes.set(self.writes.get() + 1);
         if let Some(row) = self.rows.borrow_mut().get_mut(key) {
+            if let Some(to) = text_of(changes, "state") {
+                let state = |word: Option<&str>| word.and_then(RecordState::parse).unwrap();
+                let from = state(text_of(row, "state"));
+                assert!(plain_move(from, state(Some(to))), "{from:?} to {to}");
+            }
             merge(row, changes);
         }
         Ok(())
     }
     fn thread_enabled(&self, _: &str) -> Py<bool> {
+        self.questions.note("thread_enabled");
         Ok(true)
     }
     fn settings(&self) -> Py<Row> {
+        self.questions.note("settings");
         Ok(row_of(&[
             ("enabled", Value::Bool(self.enabled.get())),
             ("observe_only", Value::Bool(false)),
@@ -332,21 +327,27 @@ impl Host for Core {
         text_of(turn, "kind") == Some("foreign")
     }
     fn valid_interruption(&mut self, _: &Row) -> Py<bool> {
+        self.world.questions.note("valid_interruption");
         Ok(true)
     }
     fn loaded(&mut self, _: &str) -> Py<Value> {
+        self.world.questions.note("loaded");
         Ok(Value::from("loaded"))
     }
     fn for_open(&self, row: &Row) -> Py<bool> {
-        Ok(get(row, "for_open") == &Value::Bool(true))
+        self.world.questions.note("for_open");
+        self.world.questions.route(row)
     }
     fn to_session(&self, row: &Row) -> bool {
+        self.world.questions.note("to_session");
         get(row, "to_session") == &Value::Bool(true)
     }
     fn open_reason(&mut self, _: &Row, _: &Value, _: f64) -> Py<Option<String>> {
+        self.world.questions.note("open_reason");
         Ok(None)
     }
     fn session_reason(&self, _: &Row, _: &Value, _: f64) -> Option<String> {
+        self.world.questions.note("session_reason");
         None
     }
     fn projection_fresh(&mut self, _: &str) -> Option<bool> {
@@ -359,6 +360,7 @@ impl Host for Core {
         self.world.fresh.get()
     }
     fn observing(&self, _: &Row) -> bool {
+        self.world.questions.note("observing");
         false
     }
     fn waiting_state(&self, _: &Row) -> Py<String> {
@@ -371,15 +373,6 @@ impl Host for Core {
         self.channel_asked.fetch_add(1, Ordering::Relaxed);
         Ok(channel_reason_of(&self.plug, row, now))
     }
-}
-
-fn stub(wants: bool) -> (Guarded, Arc<Mutex<Vec<Value>>>) {
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let plug = Stub {
-        wants,
-        asked: Arc::clone(&asked),
-    };
-    (Guarded::new(Box::new(plug)), asked)
 }
 
 fn taken_back(core: &Core) {
@@ -434,7 +427,7 @@ fn f2_not_taken_is_taken_back_and_released_once_nothing_ran() {
             .contains(&(released.to_owned(), Value::from("not_delivered_on_open")))
     );
     assert_eq!(core.world.deleted.get(), 1);
-    // A second interruption tries again: P23 holds no memory of its own (Q1), core asks it every pass.
+    // A second interruption tries again: P23 holds no memory of its own, core asks it every pass.
     core.world.rows.borrow_mut().clear();
     core.moves.clear();
     core.logs.clear();
@@ -493,7 +486,7 @@ fn f7a_deleted_but_history_stale_ends_unknown() {
 
 #[test]
 fn f7b_deleted_then_back_in_the_queue_is_deleted_again_and_ends_unknown() {
-    // REVIEW-gf GFR-1 (seat GF2): the settle window counts from the first delete, so a P23 take-back whose item came
+    // The settle window counts from the first delete, so a P23 take-back whose item came
     // back is never released - deleted again, unknown, never sent again.
     let (plug, _) = stub(true);
     let mut core = Core::new(plug);
@@ -520,7 +513,7 @@ fn f7b_deleted_then_back_in_the_queue_is_deleted_again_and_ends_unknown() {
 
 use receipts::withdrawn;
 
-/// DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)": every family of withdrawal - the releasable ones
+/// Every family of withdrawal - the releasable ones
 /// (a Pause, Observe only, a window ended, queue_for_open's / other_sessions' not_delivered_on_open, the Goal try's
 /// channel_not_taken) and the settled ones (cancel, superseded, expired) - whose item comes back is deleted again and
 /// ends `submission_unknown` / `withdraw_unconfirmed`, never released, never sent again (v0.6.26 kept the window from

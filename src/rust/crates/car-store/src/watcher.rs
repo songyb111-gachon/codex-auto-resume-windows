@@ -2,7 +2,10 @@
 //! (store/notices.py); counts and the last seven days (store/reporting.py).
 
 use car_machine::domain::states::RecordState;
+use car_machine::domain::usage::{StoredWindows, UsageError, UsageReading};
+use car_machine::json::Value::{Array, Float, Null, Object};
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
+use car_machine::lax::FaultKind;
 
 use crate::errors::{Error, Result};
 use crate::journal::finite_value;
@@ -125,13 +128,54 @@ fn reading(found: &Option<(Value, Value)>) -> Result<Option<(f64, String)>> {
     let Some((at, windows)) = found else {
         return Ok(None);
     };
-    let Some(stored) = usage::encode(windows)? else {
+    let Some(windows) =
+        StoredWindows::read(windows).map_err(|fault| crate::machine::raised(fault.class()))?
+    else {
+        return Ok(None);
+    };
+    let Some(stored) = windows
+        .encode()
+        .map_err(|fault| crate::machine::raised(fault.class()))?
+    else {
         return Ok(None);
     };
     if !epoch_store(at)? {
         return Ok(None);
     }
     Ok(Some((number(at).expect("a time"), stored)))
+}
+
+impl Beat {
+    /// Whether the state would ever take this heartbeat's reading: one it refuses is refused every time.
+    pub fn usage_fits(&self) -> bool {
+        reading(&self.usage).is_ok()
+    }
+}
+
+/// Decode the compact column before checking its time. The view borrows the output only.
+pub fn heartbeat_usage<'a>(
+    stored: &Value,
+    at: &Value,
+    output: &'a mut Value,
+) -> Result<Option<UsageReading<'a>>> {
+    let windows = usage::decode(stored)?;
+    let Some((windows, at)) = windows.zip(finite_value(at, None)) else {
+        *output = Null;
+        return Ok(None);
+    };
+    *output = Object(
+        [
+            (Str::lit("read_at"), Float(at)),
+            (Str::lit("windows"), Array(windows)),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    match UsageReading::try_from(&*output) {
+        Ok(reading) => Ok(Some(reading)),
+        Err(UsageError::Malformed(_)) => Ok(None),
+        Err(UsageError::Fault(fault)) => Err(crate::machine::raised(fault.class())),
+    }
 }
 
 impl Store {
@@ -195,9 +239,9 @@ impl Store {
     pub fn watcher_ended(&self, now: f64, end: &str) -> Result<bool> {
         check_now(now)?;
         if !matches!(end, "clean" | "memory_guard") {
-            return Err(Error::Python(
-                "ValueError",
-                "not how a watcher ends on purpose".into(),
+            return Err(Error::typed(
+                FaultKind::InvalidValue,
+                "not how a watcher ends on purpose",
             ));
         }
         self.transaction(|connection| {
@@ -222,8 +266,9 @@ impl Store {
         let Some(row) = found.into_iter().next() else {
             return Ok(None);
         };
-        let windows = usage::decode(get(&row, "usage"))?;
-        let at = finite_value(get(&row, "usage_at"), None);
+        let mut reading = Null;
+        let valid =
+            heartbeat_usage(get(&row, "usage"), get(&row, "usage_at"), &mut reading)?.is_some();
         let end = get(&row, "end_mark");
         let mut status = Row::new();
         let mut put = |name: &str, value: Value| {
@@ -265,18 +310,7 @@ impl Store {
                 Value::Null
             },
         );
-        put(
-            "usage",
-            match (windows, at) {
-                (Some(windows), Some(at)) => {
-                    let mut reading = Map::new();
-                    reading.insert(Str::lit("read_at"), Value::Float(at));
-                    reading.insert(Str::lit("windows"), Value::Array(windows));
-                    Value::Object(reading)
-                }
-                _ => Value::Null,
-            },
-        );
+        put("usage", if valid { reading } else { Null });
         put(
             "awake_since",
             float_or_null(finite_value(get(&row, "awake_since"), None)),

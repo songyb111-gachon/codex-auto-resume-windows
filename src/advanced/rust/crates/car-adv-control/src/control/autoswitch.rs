@@ -1,10 +1,10 @@
-//! `control/autoswitch.py` (seat S7.3a2): the Dashboard's saved accounts (account_auto_switch, v0.6.22) - the bridge's
+//! `control/autoswitch.py`: the Dashboard's saved accounts (account_auto_switch, v0.6.22) - the bridge's
 //! six commands, the Dashboard's alone: the card read in every state, Add an account, Save the account in use, Read
 //! usage, Switch to this account, and delete one or all.
 //!
 //! What reaches Codex or Windows (the add's `codex login`, a saved account's usage read on a scratch home, the account
 //! read on the real home, the switch itself, the busy rule and the engines listing) is the surfaces' World's
-//! (`surfaces::World`): the bare world reaches nothing real, the entry points hand the live one (S7.3d). The add, the
+//! (`surfaces::World`): the bare world reaches nothing real, the entry points hand the live one. The add, the
 //! read and the switch run on a thread of this process's own (the World's `spawn`); what each is doing is kept per
 //! installation home, as the module's `_ADDING`, `_READING` and `_SWITCHING`.
 
@@ -26,8 +26,10 @@ use crate::vocabulary::{ArmingState, OptionKey, Refusal};
 
 pub mod choice;
 mod commands;
-use choice::{best, seen};
+mod reads;
+use choice::best;
 pub use commands::*;
+pub use reads::*;
 
 pub const CAPABILITY: &str = "account_auto_switch";
 /// The capabilities whose cards show the saved accounts: either on or watched lets a person add, save and read them.
@@ -55,7 +57,7 @@ pub struct Reading {
 struct Held {
     adding: BTreeMap<PathBuf, String>,
     reading: BTreeMap<PathBuf, Reading>,
-    // The switch's word, the address as its row showed it when it began, and (seat fullemail2) the saved account's id,
+    // The switch's word, the address as its row showed it when it began, and the saved account's id,
     // so the answer says it as the rows say it now - whole where Show full email addresses was turned on since.
     switching: BTreeMap<PathBuf, (String, Value, Value)>,
 }
@@ -66,24 +68,23 @@ fn hold() -> std::sync::MutexGuard<'static, Held> {
     HOLD.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// **Test seam** (seat proxy5c2; the product installs none): what Read usage's job ends with where a harness's test
-/// replaced the reference's `read_all` - asked where the job is made, on the request's thread; None runs car-adv's own
-/// [`read_all`] on the job's thread as ever. `Some(state)` is the state the job then keeps (`None` within: no word).
+#[cfg(feature = "proxy-test")]
 pub type ReadAllOf = Box<dyn Fn(&Paths) -> Option<Option<String>> + Send + Sync>;
 
+#[cfg(feature = "proxy-test")]
 static READ_ALL_OF: std::sync::OnceLock<ReadAllOf> = std::sync::OnceLock::new();
 
-/// Install the test seam [`ReadAllOf`], once (advserve).
+#[cfg(feature = "proxy-test")]
 pub fn install_read_all(hook: ReadAllOf) {
     let _ = READ_ALL_OF.set(hook);
 }
 
-/// **Test seam** (seat proxy5c2): `_READING.get(home)` as it stands - the reference's module memory a test reads.
+#[cfg(feature = "proxy-test")]
 pub fn reading_of(home: &Path) -> Option<Reading> {
     hold().reading.get(home).cloned()
 }
 
-/// **Test seam** (seat proxy5c2): `_READING.pop(home, None)`.
+#[cfg(feature = "proxy-test")]
 pub fn forget_reading(home: &Path) -> Option<Reading> {
     hold().reading.remove(home)
 }
@@ -97,10 +98,6 @@ pub fn saved(paths: &Paths) -> Profiles {
     crate::codex::live_profiles::live_profiles(Path::new(&paths.home))
 }
 
-fn wall() -> f64 {
-    crate::state::session::wall_clock()
-}
-
 fn fault(error: Fault) -> Error {
     Error::python(super::resets::class_of(&error.class), error.message)
 }
@@ -109,7 +106,7 @@ fn profile_error(error: profiles::ProfileError) -> Error {
     Error::python(super::resets::class_of(error.class), error.message)
 }
 
-/// Seat acctmask (#74): whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
+/// #74: whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
 /// off where the state cannot be read.
 pub fn full_email(runtime: &dyn Context) -> bool {
     state(runtime, "options")
@@ -119,7 +116,7 @@ pub fn full_email(runtime: &dyn Context) -> bool {
         .is_some_and(|value| pyval::eq(&value, &int(1)))
 }
 
-/// Seat acctmask (#74): the account card's address as the Dashboard shows it beside the saved accounts - the whole
+/// #74: the account card's address as the Dashboard shows it beside the saved accounts - the whole
 /// address where Show full email addresses is on, else its mask among the saved accounts' addresses
 /// (`accounts::masks`), so the card and its account's row read the same. Display only.
 pub fn shown_address(runtime: &dyn Context, email: &Value) -> Value {
@@ -136,10 +133,10 @@ pub fn shown_address(runtime: &dyn Context, email: &Value) -> Value {
 }
 
 /// `_kept_standing(runtime)`.
-pub fn kept_standing(runtime: &dyn Context) -> bool {
+pub fn kept_standing(runtime: &dyn Context) -> Result<bool> {
     STANDING
         .iter()
-        .any(|capability| standing(runtime, capability))
+        .try_fold(false, |on, name| Ok(on || standing(runtime, name)?))
 }
 
 /// `_codex_home(runtime)`.
@@ -152,8 +149,8 @@ fn usable(home: Result<PathBuf>) -> &'static str {
     usable_by(home, authfile::usable)
 }
 
-/// [`usable`] with the reader given (D15, seat d15f: the smallest seam a test reaches the panic through, plan 1.6):
-/// `try: usable = authfile.usable(codex_home) except Exception: usable = authfile.UNREADABLE` - a panic is that raise.
+/// [`usable`] with the reader given (the smallest seam a test reaches the panic through): `try: usable =
+/// authfile.usable(codex_home) except Exception: usable = authfile.UNREADABLE` - a panic is that raise.
 fn usable_by(
     home: Result<PathBuf>,
     read: impl FnOnce(&Path) -> std::result::Result<&'static str, Fault>,
@@ -171,19 +168,24 @@ fn usable_by(
 fn sweep(store: &Profiles) {
     quietly(|| {
         let _ = store.locked(0.0, || {
-            authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
+            authfile::sweep(
+                &store.directory,
+                None,
+                crate::state::session::wall_clock(),
+                authfile::SCRATCH_STALE,
+            );
             Ok(())
         });
     });
 }
 
-/// D15 (seat d15f): `_sweep`'s `try: ... except Exception: pass`, the body given (plan 1.6's seam).
+/// `_sweep`'s `try: ... except Exception: pass`, the body given (a test's seam).
 fn quietly(body: impl FnOnce()) {
     let _ = car_machine::caught::catch(body);
 }
 
-/// D15 (seat d15f): `try: read() except Exception: None` - the card's `switched_at` and the watcher's usage reading,
-/// the read given (plan 1.6's seam).
+/// `try: read() except Exception: None` - the card's `switched_at` and the watcher's usage reading,
+/// the read given (a test's seam).
 fn or_none(read: impl FnOnce() -> Value) -> Value {
     car_machine::caught::catch(read).unwrap_or(Value::Null)
 }
@@ -203,9 +205,9 @@ pub fn view(
             &made
         }
     };
-    let standing = kept_standing(runtime);
+    let standing = kept_standing(runtime)?;
     let word = if standing {
-        // D15 (seat d15f): `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
+        // `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
         text(
             car_machine::caught::catch(|| usable(codex_home(runtime)))
                 .unwrap_or(authfile::UNREADABLE),
@@ -262,11 +264,11 @@ pub fn view(
     ])
     .into_object()
     .unwrap_or_default();
-    let now = now.unwrap_or_else(wall);
+    let now = now.unwrap_or_else(crate::state::session::wall_clock);
     for (key, value) in meters(runtime, store, &reading, now, usage)? {
         answer.insert(key, value);
     }
-    // Seat fullemail2 (#74): the switch's account as its row reads now (masked among the others, or whole where Show
+    // #74: the switch's account as its row reads now (masked among the others, or whole where Show
     // full email addresses is on), never the form it had when the switch began; the kept one where its row is gone.
     if let Some(Value::Array(rows)) = answer.get("profiles")
         && let Some(mask) = rows.iter().find_map(|row| match row {
@@ -346,6 +348,14 @@ pub fn in_use(rows: &[Map]) -> Value {
     picked.map_or(Value::Null, |(_, id)| id)
 }
 
+/// Whether the watcher's reading at `at` was made before the account in use was switched to: it is the numbers of the
+/// account before it. A switch the clock puts ahead of now says nothing of that.
+fn before_switch(at: &Value, used_at: &Value, now: f64) -> bool {
+    matches!(used_at, Value::Int(_))
+        && pyval::less_or_equal(used_at, &Value::Float(now)).unwrap_or(false)
+        && pyval::less(at, used_at).unwrap_or(false)
+}
+
 /// `meters(runtime, store, reading, now, usage=)`: the card's rows with their meters, the next candidate and Read
 /// usage's state.
 pub fn meters(
@@ -391,6 +401,7 @@ pub fn meters(
             // `isinstance(read_at, (int, float))` holds for a bool too
             if matches!(live, Value::Object(_))
                 && matches!(at, Value::Int(_) | Value::Float(_) | Value::Bool(_))
+                && !before_switch(&at, &get("used_at"), now)
             {
                 for (key, value) in windows_of(&field(&live, "windows"))? {
                     entry.insert(key, value);
@@ -479,192 +490,9 @@ pub fn meters(
     Ok(found)
 }
 
-/// `read(runtime, ...)`: advanced-accounts-read, Read usage.
-pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
-    if !kept_standing(runtime) {
-        return Ok(refusal(Refusal::NotOn));
-    }
-    let store = saved(runtime.paths());
-    let home = home_of(runtime);
-    let now = now.unwrap_or_else(wall).trunc() as i64;
-    {
-        let mut held = hold();
-        if held
-            .reading
-            .get(&home)
-            .is_some_and(|reading| reading.state.as_deref() == Some(READING))
-        {
-            return Ok(object(vec![
-                ("done", Value::Bool(true)),
-                ("refusal", Value::Null),
-                ("started", Value::Bool(false)),
-                ("read_state", text(READING)),
-            ]));
-        }
-        let last = store.read_now_at().map_err(profile_error)?;
-        if let Value::Int(at) = &last
-            && let Some(at) = at.as_i64()
-            && 0 <= now - at
-            && now - at < READ_EVERY
-        {
-            return Ok(object(vec![
-                ("done", Value::Bool(true)),
-                ("refusal", Value::Null),
-                ("started", Value::Bool(false)),
-                ("read_next_at", int(at + READ_EVERY)),
-            ]));
-        }
-        match store.note_read_now(now as f64) {
-            Ok(()) => {}
-            Err(error) if error.class == "OSError" => {
-                return Ok(refusal(Refusal::StateUnavailable));
-            }
-            Err(error) => return Err(profile_error(error)),
-        }
-        held.reading.insert(
-            home.clone(),
-            Reading {
-                state: Some(READING.to_owned()),
-                ..Reading::default()
-            },
-        );
-    }
-    let paths = runtime.paths().clone();
-    let world = crate::surfaces::world();
-    let reading_home = home.clone();
-    let handed = READ_ALL_OF.get().and_then(|hook| hook(&paths));
-    let job = Box::new(move || {
-        let ended = match handed {
-            Some(ended) => ended,
-            None => {
-                let store = saved(&paths);
-                let read_real = || (world.account_read)(&paths);
-                let run = |store: &Profiles, profile_id: &str, now: i64| {
-                    (world.accounts_read_one)(&paths, store, profile_id, now)
-                };
-                // D15: `try: ended = read_all(...) except Exception: ended = UNKNOWN` - a panic is that raise.
-                let ended = car_machine::caught::catch(|| {
-                    read_all(&store, &reading_home, &run, &read_real, &wall)
-                });
-                Some(
-                    ended
-                        .ok()
-                        .and_then(std::result::Result::ok)
-                        .unwrap_or(UNKNOWN)
-                        .to_owned(),
-                )
-            }
-        };
-        if let Some(reading) = hold().reading.get_mut(&reading_home) {
-            reading.state = ended;
-        }
-    });
-    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
-    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
-        if let Some(reading) = hold().reading.get_mut(&home) {
-            reading.state = Some(UNKNOWN.to_owned());
-        }
-        return Ok(refusal(Refusal::StateUnavailable));
-    }
-    Ok(object(vec![
-        ("done", Value::Bool(true)),
-        ("refusal", Value::Null),
-        ("started", Value::Bool(true)),
-        ("read_state", text(READING)),
-        ("read_next_at", int(now + READ_EVERY)),
-    ]))
-}
-
-/// A saved account's usage read on a scratch home (`swap.read_profile`'s shape): its found, `present` None where it
-/// could not be read.
-pub type ReadOne<'a> = dyn Fn(&Profiles, &str, i64) -> std::result::Result<Map, Fault> + 'a;
-
-/// One saved account's turn under the lock.
-enum Step {
-    Held,
-    Found(bool),
-    Raised(Fault),
-}
-
-/// `read_all(paths, store, home, run=, read_real=, clock=)`: Read usage's thread - READ, HELD or UNKNOWN; an `Err` is a
-/// raise (the caller's UNKNOWN).
-pub fn read_all(
-    store: &Profiles,
-    home: &Path,
-    run: &ReadOne<'_>,
-    read_real: &dyn Fn() -> Value,
-    clock: &dyn Fn() -> f64,
-) -> std::result::Result<&'static str, Fault> {
-    // D15: `try: current = identity(read_real()) except Exception: current = None`.
-    let current = match car_machine::caught::catch(|| crate::codex::account::identity(&read_real()))
-    {
-        Ok(Ok(Some(current))) => current,
-        _ => return Ok(UNKNOWN),
-    };
-    let profile = |error: profiles::ProfileError| Fault::new(error.class, &error.message);
-    let switched = store.last_switch_at().map_err(profile)?;
-    let mut targets = Vec::new();
-    for profile_id in store.ids() {
-        let found = match store.get(&text(&profile_id)) {
-            Ok(found) => found,
-            Err(error) if !matches!(error.class, "RecursionError" | "TypeError") => continue,
-            Err(error) => return Err(profile(error)),
-        };
-        let email = match found.get("email") {
-            Some(Value::Str(email)) if !email.is_empty() => {
-                Str::from_code_points(car_policy::classify::text::lower(email))
-                    .map_or(Value::Null, Value::Str)
-            }
-            Some(other) if pyval::truthy(other) => {
-                return Err(Fault::new(
-                    "AttributeError",
-                    "object has no attribute 'lower'",
-                ));
-            }
-            _ => text(""),
-        };
-        if pyval::eq(&email, &current) && matches!(email, Value::Str(_)) {
-            seen(store, &text(&profile_id), clock());
-        } else if store.state(&found, None) != NEEDS_SIGN_IN {
-            targets.push(profile_id);
-        }
-    }
-    if let Some(reading) = hold().reading.get_mut(home) {
-        reading.of = Some(targets.len() as i64);
-    }
-    for (done, profile_id) in targets.iter().enumerate() {
-        let mut broke = true;
-        let outcome = store.locked(KEEP_SECONDS, || {
-            if !matches!(store.intent()?, Value::Null)
-                || !pyval::eq(&store.last_switch_at()?, &switched)
-            {
-                return Ok(Step::Held);
-            }
-            Ok(match run(store, profile_id, clock().trunc() as i64) {
-                Ok(found) => Step::Found(matches!(found.get("present"), None | Some(Value::Null))),
-                Err(raised) => Step::Raised(raised),
-            })
-        });
-        match outcome {
-            Ok(Step::Held) => return Ok(HELD),
-            Ok(Step::Found(unread)) => broke = unread,
-            Ok(Step::Raised(raised)) => return Err(raised),
-            Err(error) if error.class == "Locked" => {}
-            Err(error) => return Err(profile(error)),
-        }
-        if let Some(reading) = hold().reading.get_mut(home) {
-            reading.done = done as i64 + 1;
-            if broke {
-                reading.failed.push(profile_id.clone());
-            }
-        }
-    }
-    Ok(READ)
-}
-
 #[cfg(test)]
 mod d15f {
-    //! Seat d15f: the request-thread excepts no seam of the card's reaches (the saved accounts' lock and sweep, the
+    //! The request-thread excepts no seam of the card's reaches (the saved accounts' lock and sweep, the
     //! state's stamp, core's store, the sign-in file's reader), each through the body its site hands over.
     use super::*;
 

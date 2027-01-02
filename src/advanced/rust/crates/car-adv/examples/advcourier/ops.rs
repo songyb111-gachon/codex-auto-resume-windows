@@ -148,6 +148,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
         "channels.drain" => channels_drain(args),
         "channels.pair" => channels_pair(args),
         "channels.mail_timed" => crate::mailtime::mail_timed(args),
+        "channels.mail_greeting" => crate::mailtime::mail_greeting(args),
         "api.serve" => api_serve(args),
         "api.addresses" => api_addresses(args),
         _ => Err(Failure::new("UnknownOp")),
@@ -579,9 +580,6 @@ impl channels::smtp::Wire for NoWire {
     ) -> Result<Box<dyn channels::smtp::Stream>, channels::smtp::Handshake> {
         Ok(stream)
     }
-    fn local_hostname(&self) -> String {
-        "pc.example.test".into()
-    }
 }
 
 fn catalogs(dir: &Value) -> Result<car_adv_policy::statement::Catalogs, Failure> {
@@ -874,8 +872,8 @@ pub fn api_serve(args: &[Value]) -> Out {
     ]))
 }
 
-/// [home, now, states, the service's lan] -> the addresses `start(runtime, 0, False, service=Service(..., lan))` records
-/// (seat proxy5b4): the LAN addresses where it binds every network alone - its own `lan`, not the service's.
+/// [home, now, states, the service's lan] -> the addresses `start(runtime, 0, False, service=Service(..., lan))`
+/// records: the LAN addresses where it binds every network alone - its own `lan`, not the service's.
 pub fn api_addresses(args: &[Value]) -> Out {
     let probe = Arc::new(probe(arg(args, 0)?, float(arg(args, 1)?)?, arg(args, 2)?)?);
     let clock = probe.clock.clone();
@@ -914,8 +912,8 @@ fn masked(raw: &[u8], port: i64) -> String {
     let mut out = Vec::new();
     for line in text.split("\r\n") {
         if let Some(value) = line.strip_prefix("Date: ") {
-            // seat portfixa (REVIEW-adv N4): the tag's Date is the wall clock when the answer goes out, whatever the
-            // service's clock says: "DATE" for a value of the last two minutes, "Date: NOT NOW" for any other.
+            // The tag's Date is the wall clock when the answer goes out, whatever the service's clock says: "DATE" for
+            // a value of the last two minutes, "Date: NOT NOW" for any other.
             let now = car_adv_store::state::session::wall_clock();
             let recent = (0..=120).any(|back| {
                 car_adv_courier::courier::api::http_date(now - f64::from(back)) == value

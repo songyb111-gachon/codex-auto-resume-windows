@@ -61,6 +61,27 @@ pub fn check(home: &Path, engine: &str) {
     let app = same.recovery_identity(None).unwrap();
     assert_eq!(same.loaded(THREAD, &app).unwrap(), "notLoaded");
     assert_eq!(same.loaded(THREAD, &app).unwrap(), "notLoaded");
+    // Nobody holds the lock, said too late: nobody may have asked for the conversation meanwhile, or somebody.
+    for (cost, open, closed) in [(1000, "notLoaded", "none"), (31000, "unknown", "unknown")] {
+        for running in [true, false] {
+            let mut slow = Stand::new(stand.rows.clone(), &[20]);
+            slow.signed_engines.push(engine.into());
+            slow.cost_ms = cost;
+            let slow = Arc::new(slow);
+            let mut late = Backend::new(slow.clone(), &home.to_string_lossy(), engine, true, "1");
+            let app = late.recovery_identity(None).unwrap();
+            if running {
+                assert_eq!(late.loaded(THREAD, &app).unwrap(), open, "{cost} ms");
+            } else {
+                *slow.live_rows.lock().unwrap() = Some(Vec::new());
+                car_codex::pairing::forget_inventory();
+                late.app_identity().unwrap();
+                assert_eq!(late.holder(THREAD).unwrap(), closed, "{cost} ms");
+            }
+            assert_eq!(slow.lock_times.lock().unwrap().len(), 1, "{cost} ms");
+            car_codex::pairing::forget_inventory();
+        }
+    }
     touch(&other, fresh);
     let recheck = same.loaded(THREAD, &app).unwrap();
     touch(&other, old);

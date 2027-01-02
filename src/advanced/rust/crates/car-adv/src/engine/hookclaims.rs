@@ -17,13 +17,15 @@
 //! only and quiet hours from the settings file and the policy keys (`policy`: nothing is written, the hook passes), and, on
 //! core's record of the interruption where there is one, its consent and budget gates.
 //!
-//! SEAT S7.3c. `held` and `spent_on` are shared with the ledger in `state/seam/hooks.rs`; the administrator's
+//! `held` and `spent_on` are shared with the ledger in `state/seam/hooks.rs`; the administrator's
 //! policy keys are the seam [`World::managed`] (`control/policy.managed_policy`, read from the registry by car-control's host).
-//! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait of S7.2a and is not here; what it calls is
+//! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait and is not here; what it calls is
 //! [`blocked_at`] and `hookplugin::follow`.
 
+#[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+#[cfg(feature = "proxy-test")]
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -66,10 +68,11 @@ pub struct World<'a> {
     pub tokens: Arc<dyn Tokens>,
 }
 
-/// A test seam (seat proxy5j2, the advanced proxy; the product installs none): what a test replaced of what the claim
+/// A test seam (the advanced proxy; the product installs none): what a test replaced of what the claim
 /// calls by name in the reference - `quiet.quiet_until(now, source)` (`mock.patch.object(quiet, "quiet_until", ...)`)
 /// and `ledger.held_by_records(connection, thread_id, now, own)` (a recording function) - asked in car-adv's own
 /// place while `body` of [`with_replaced`] runs.
+#[cfg(feature = "proxy-test")]
 #[derive(Default)]
 pub struct Replaced {
     /// `quiet_until(now, source)`: its answer (None: not quiet), or Err where it raised.
@@ -80,11 +83,13 @@ pub struct Replaced {
     pub held_by_records: Option<Box<dyn Fn(&Connection, &Value, f64, &[&str]) -> Result<bool>>>,
 }
 
+#[cfg(feature = "proxy-test")]
 thread_local! {
     static REPLACED: RefCell<Option<Rc<Replaced>>> = const { RefCell::new(None) };
 }
 
 /// `body` with what `replaced` names asked in car-adv's own place (the test seam above).
+#[cfg(feature = "proxy-test")]
 pub fn with_replaced<R>(replaced: Replaced, body: impl FnOnce() -> R) -> R {
     struct Restore(Option<Rc<Replaced>>);
     impl Drop for Restore {
@@ -98,6 +103,7 @@ pub fn with_replaced<R>(replaced: Replaced, body: impl FnOnce() -> R) -> R {
     body()
 }
 
+#[cfg(feature = "proxy-test")]
 fn replaced() -> Option<Rc<Replaced>> {
     REPLACED.with(|held| held.borrow().clone())
 }
@@ -143,15 +149,16 @@ pub fn blocked_at(paths: &Paths, interruption_id: &Value) -> Option<f64> {
     }
 }
 
-/// `_core_holds(connection, thread_id, now, registry)`: core's own caps on one conversation, read on its file: a record of its
+/// `_core_holds(connection, thread_id, now, state)`: core's own caps on one conversation, read on its file: a record of its
 /// in flight there, a claim within its spacing, or five in the day once the hook's units and this edition's records are counted
 /// with them.
 fn core_holds(
     connection: &Connection,
     thread_id: &Value,
     now: f64,
-    registry: &Registry,
+    state: &AdvancedState,
 ) -> Result<bool> {
+    let registry: &Registry = &state.registry;
     let rows = sql::tuples(
         connection,
         "SELECT state, max(attempt_count, 1), coalesce(submitted_at, last_claim_at) FROM main.interruptions WHERE thread_id=?",
@@ -185,12 +192,17 @@ fn core_holds(
         return Ok(true);
     }
     let own = own_paced(registry);
+    #[cfg(feature = "proxy-test")]
     if let Some(asked) = replaced()
         && let Some(asked_held) = &asked.held_by_records
     {
         return asked_held(connection, thread_id, now, &own);
     }
-    held_by_records(connection, thread_id, now, &own, CORE_DAILY_CAP)
+    let at = crate::state::records::ClaimTime {
+        now,
+        home: crate::codex::home::codex_home(&state.paths).ok(),
+    };
+    held_by_records(connection, thread_id, at, &own, CORE_DAILY_CAP)
 }
 
 struct SettingsHome<'a>(&'a Paths);
@@ -225,8 +237,10 @@ pub fn policy(paths: &Paths, now: f64, world: &World<'_>) -> Option<Limits> {
         managed::quiet_sources(&own_value, &held)
     };
     let now_value = Value::Float(now);
+    #[cfg(feature = "proxy-test")]
     let asked = replaced();
     for source in &sources {
+        #[cfg(feature = "proxy-test")]
         if let Some(quiet_until) = asked.as_ref().and_then(|held| held.quiet_until.as_ref()) {
             match quiet_until(&now_value, source) {
                 Ok(Value::Null) => continue,
@@ -351,7 +365,7 @@ fn decide(
     if core_refuses(connection, key, limits, now)? {
         return Ok(Some(HookOutcome::Refused));
     }
-    if core_holds(connection, thread, now, &state.registry)? {
+    if core_holds(connection, thread, now, state)? {
         return Ok(Some(HookOutcome::Refused));
     }
     let hourly = sql::scalar(

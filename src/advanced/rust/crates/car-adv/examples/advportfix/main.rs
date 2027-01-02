@@ -1,11 +1,11 @@
-//! advportfix (seat portfixa): the Rust side of `tests/rustdiff/diffs_portfixa.py` - the port differences REVIEW-adv and
-//! the audit left open in car-adv, each a scenario the v0.6.26 tag runs the same way. Dev only, never shipped.
+//! advportfix: the Rust side of `tests/rustdiff/diffs_portfixa.py` - the port differences once left open in car-adv,
+//! each a scenario the v0.6.26 tag runs the same way. Dev only, never shipped.
 //!
 //! One request on stdin: `{"cases": [[op, arg, ...], ...]}`; one answer on stdout: `{"results": [{"ok": v} | {"error":
 //! "Class"}]}`, written by car-machine's writer. Every home a case names is a scratch folder of the caller's; nothing here
 //! reads a real home, the registry or the network, and no window is shown.
 
-mod gil;
+mod attach;
 mod runs;
 mod state;
 
@@ -23,7 +23,7 @@ fn text(value: Option<&Value>) -> String {
 
 fn dispatch(op: &str, args: &[Value]) -> Result<Value, String> {
     match op {
-        "gil" => Ok(gil::run(std::path::Path::new(&text(args.first())))),
+        "attach" => Ok(attach::run(std::path::Path::new(&text(args.first())))),
         "gh" => Ok(runs::gh(args.first().unwrap_or(&Value::Null))),
         "finish" => Ok(runs::finish(args.first().unwrap_or(&Value::Null))),
         "beside" => Ok(runs::beside(args.first().unwrap_or(&Value::Null))),

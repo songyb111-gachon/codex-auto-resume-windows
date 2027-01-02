@@ -1,4 +1,4 @@
-"""The soak's advanced edition (soak.py --edition advanced, seat advsoak): how its world is laid out, what is armed in it
+"""The soak's advanced edition (soak.py --edition advanced): how its world is laid out, what is armed in it
 and how, and the proof that the watcher really loaded it.
 
 The advanced watcher is another program than the standard one: its core is the advanced workspace's `car_core.dll`
@@ -140,6 +140,14 @@ def armed_ids() -> tuple:
 def reference_tree(tag: str, folder: Path) -> Path:
     """`tag`'s advanced edition as its archive lays it out, taken out of git into `folder`: `app\\src` with core and the
     advanced package beside it, the manifest in `app\\.codex-plugin`. Answers that `src`."""
+    import ref26
+    if tag == ref26.TAG:
+        source = ref26.published()
+        app = folder / "app"
+        shutil.copytree(source / "src", app / "src")
+        shutil.copytree(source / "advanced/src" / PACKAGE, app / "src" / PACKAGE)
+        shutil.copytree(source / ".codex-plugin", app / ".codex-plugin")
+        return app / "src"
     prefix = revision_path(ROOT, tag, "advanced/src")
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",
                               prefix + "/" + PACKAGE, ".codex-plugin/plugin.json"], capture_output=True,

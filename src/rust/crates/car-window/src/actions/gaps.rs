@@ -1,4 +1,4 @@
-//! What tests/test_gui_decisions.py held of the C# window's decisions about a record (ledger LED4).
+//! What tests/test_gui_decisions.py held of the C# window's decisions about a record.
 use super::{tests::*, *};
 use crate::{
     data::{Read, tests::good},
@@ -444,4 +444,35 @@ fn narrow_lists_give_readable_cells_priority_in_every_catalog() {
             }
         });
     }
+}
+
+#[test]
+fn what_is_still_taken_back_and_what_was_not_asked_are_counted_apart() {
+    let d = data("pending");
+    let w = Words {
+        locale: "en",
+        data: &d,
+    };
+    let all = |reply| {
+        let mut a = Actions::default();
+        a.note_reply(All, &Map::new(), &map(reply), &w);
+        a.note(&w, None, &[])
+    };
+    let said =
+        all(r#"{"requested":2,"cancelled":1,"already_finished":0,"failed":0,"withdrawing":1}"#);
+    assert!(
+        said.contains("Cancelled: 1") && said.contains("being taken back: 1"),
+        "{said}"
+    );
+    let mut a = Actions::default();
+    a.note_reply(
+        Rescan,
+        &Map::new(),
+        &map(r#"{"usage_check":"asked","usage_asked":2,"usage_not_written":1}"#),
+        &w,
+    );
+    let said = a.note(&w, None, &[]);
+    assert!(said.contains("(2)") && said.contains("Failed: 1"), "{said}");
+    let said = notes::not_checked(&w, "not_written");
+    assert_eq!(said, w.s("why.usage_unknown"));
 }

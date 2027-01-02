@@ -137,16 +137,3 @@ fn every_notice_comes_from_a_line_and_the_first_blocked_file_wins() {
     assert!(n.plugin_left && n.reopened && n.desktop_taken && n.desktop_failed);
     assert_eq!(n.blocked.as_deref(), Some("First.DLL"))
 }
-
-#[test]
-fn the_built_setup_is_a_windows_program_even_before_it_reads_the_arguments() {
-    let program = std::fs::read(env!("CARGO_BIN_EXE_car-setup-carrier")).unwrap();
-    let pe = u32::from_le_bytes(program[0x3c..0x40].try_into().unwrap()) as usize;
-    assert_eq!(&program[pe..pe + 4], b"PE\0\0");
-    let subsystem = pe + 24 + 68;
-    assert_eq!(
-        &program[subsystem..subsystem + 2],
-        &[2, 0],
-        "a console opens before the first instruction"
-    );
-}

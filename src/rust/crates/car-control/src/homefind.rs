@@ -55,7 +55,7 @@ pub fn dismissed_with(os: &dyn Os, stored: &Value, path: &Str) -> Value {
 /// `text.strip()` over code points: half of a surrogate pair is never white space and is kept.
 fn strip_str(text: &Str) -> Str {
     let points: Vec<u32> = text.code_points().collect();
-    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::pytext::is_space);
+    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::chars::is_space);
     let start = points
         .iter()
         .position(|point| !space(point))
@@ -228,9 +228,11 @@ impl Control {
     /// `home_suggestion()`: the Codex home Settings > Advanced offers to watch too, and whether it looks at all and
     /// every home is added. Read only: nothing is added here.
     pub fn home_suggestion(&self) -> Res<Value> {
-        let values = self.get_settings()?;
+        // A switch that cannot be read may be off, so nothing is looked for until it can be.
+        let values = self.editor_settings().ok();
         let os = self.host.os();
-        let looked = !matches!(values.get(SWITCH), Some(Value::Bool(false)));
+        let values =
+            values.filter(|values| !matches!(values.get(SWITCH), Some(Value::Bool(false))));
         let reply = |on: bool, path: Value, full: bool| {
             let mut map = Map::new();
             map.insert(Str::from("on"), Value::Bool(on));
@@ -238,9 +240,9 @@ impl Control {
             map.insert(Str::from("full"), Value::Bool(full));
             Value::Object(map)
         };
-        if !looked {
+        let Some(values) = values else {
             return Ok(reply(false, Value::Null, false));
-        }
+        };
         let named = found(&*os, &*self.host);
         let offered = candidates(&*os, &values, &Str::from(self.host.codex_home()), &named);
         let null = Value::Null;
@@ -261,12 +263,13 @@ impl Control {
         ))
     }
 
-    /// `dismiss_home_suggestion(path)`: Not now - `path` is never offered again - and what is offered next.
+    /// `dismiss_home_suggestion(path)`: Not now - `path` is set aside, until DISMISSED_MAX later ones
+    /// were - and what is offered next.
     pub fn dismiss_home_suggestion(&self, path: &Value) -> Res<Value> {
         let named = match path {
             Value::Str(text) => text
                 .as_str()
-                .map(car_machine::pytext::strip)
+                .map(car_machine::chars::strip)
                 .filter(|plain| !plain.is_empty())
                 .map(Str::from),
             _ => None,

@@ -22,18 +22,22 @@ fn failure_class_and_message_are_preserved() {
     );
     assert_eq!(
         guarded::<()>(|| panic!("OSError: gone")).unwrap_err(),
-        Fault::named("OSError", "OSError: gone")
+        Fault::named("Exception", "OSError: gone")
     );
 }
 
 #[test]
-fn panic_origin_does_not_hide_a_store_refusal() {
+fn the_words_of_a_panic_are_never_read_for_a_kind_the_loop_decides_by() {
     assert!(matches!(
         guarded::<()>(|| panic!("OSError: gone")),
         Err(Fault::Panic { .. })
     ));
     assert!(matches!(
         guarded::<()>(|| panic!("StoreError: later")),
+        Err(Fault::Panic { .. })
+    ));
+    assert!(matches!(
+        guarded::<()>(|| Err(Fault::named("StoreError", "later"))),
         Err(Fault::Store { .. })
     ));
 }

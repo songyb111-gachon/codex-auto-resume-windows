@@ -7,13 +7,17 @@
 use std::io::Write;
 use std::path::Path;
 
-use car_machine::domain::{public, states, usage};
+use car_machine::domain::usage::{StoredWindows, UsageError, UsageReading};
+use car_machine::domain::{public, states};
+use car_machine::files::FileFault;
+use car_machine::json::Value::{Array, Float, Null, Object};
 use car_machine::json::{self, Map, Options, Str, Value};
-use car_machine::pytext;
+use car_machine::lax::Fault;
 use car_machine::pyval::{self, Num, Py};
+use car_machine::scalar;
+use car_machine::vocab_gen::domain_usage::KEYS as WINDOW_KEYS;
 
 use super::os::Os;
-use super::os_error_class;
 use super::unicode_gen::ALNUM;
 use super::vocab_gen::statusfile as words;
 
@@ -41,8 +45,34 @@ fn time(value: &Value) -> Py<Option<f64>> {
     }
 }
 
-fn get<'a>(value: &'a Value, key: &str) -> Py<&'a Value> {
-    pyval::get(value, key)
+/// Borrow only storable windows. The time is still checked when the windows are absent.
+pub fn usage_projection(reading: &Value) -> Result<Option<(f64, StoredWindows<'_>)>, Fault> {
+    if !matches!(reading, Object(_)) {
+        return Ok(None);
+    }
+    let windows = StoredWindows::read(pyval::get(reading, "windows")?)?;
+    let at = time(pyval::get(reading, "read_at")?)?;
+    Ok(at.zip(windows))
+}
+
+// Rebuild in public key order only at the output boundary.
+fn status_windows(windows: StoredWindows<'_>) -> Value {
+    Array(
+        windows
+            .windows()
+            .map(|item| {
+                let Object(row) = item.as_value() else {
+                    unreachable!("checked window")
+                };
+                Object(
+                    WINDOW_KEYS
+                        .iter()
+                        .map(|&key| (Str::lit(key), row[key].clone()))
+                        .collect(),
+                )
+            })
+            .collect(),
+    )
 }
 
 /// `content(...)`: the file's content, from what the watcher already has; ValueError where `clean` refuses it.
@@ -84,19 +114,17 @@ pub fn content(
             });
         }
     }
-    let mut used = Value::Null;
-    if let Value::Object(_) = reading {
-        let mut reply = Map::new();
-        reply.insert(Str::lit("windows"), get(reading, "windows")?.clone());
-        let windows = usage::windows_of(&Value::Object(reply))?;
-        let read_at = time(get(reading, "read_at")?)?;
-        if let (Some(windows), Some(read_at)) = (windows, read_at) {
-            let mut kept = Map::new();
-            kept.insert(Str::lit("read_at"), Value::Float(read_at));
-            kept.insert(Str::lit("windows"), Value::Array(windows));
-            used = Value::Object(kept);
-        }
-    }
+    let used = match usage_projection(reading).map_err(|fault| fault.class())? {
+        Some((at, windows)) => Object(
+            [
+                (Str::lit("read_at"), Float(at)),
+                (Str::lit("windows"), status_windows(windows)),
+            ]
+            .into_iter()
+            .collect(),
+        ),
+        None => Null,
+    };
     counted.sort_by(|a, b| a.0.cmp(b.0));
     let pending: i64 = counted.iter().map(|(_, count)| count).sum();
     let mut by_code = Map::new();
@@ -116,8 +144,14 @@ pub fn content(
     };
     let mut out = Map::new();
     out.insert(Str::lit("format"), Value::from(FORMAT));
-    out.insert(Str::lit("written_at"), Value::Float(pytext::to_float(now)?));
-    out.insert(Str::lit("version"), Value::from(pytext::py_str(version)));
+    out.insert(
+        Str::lit("written_at"),
+        Value::Float(scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)?),
+    );
+    out.insert(
+        Str::lit("version"),
+        Value::from(scalar::scalar_text(version)),
+    );
     out.insert(
         Str::lit("watcher"),
         Value::from(if pyval::truthy(running) {
@@ -218,25 +252,11 @@ pub fn clean(value: &Value) -> Py<Value> {
                 .is_some_and(|pending| i128::from(pending) == total) => {}
         _ => return Err("ValueError"),
     }
-    match field("usage") {
-        Value::Null => {}
-        Value::Object(used) => {
-            let ordered = used.len() == 2
-                && used
-                    .keys()
-                    .map(|key| key.as_str())
-                    .eq([Some("read_at"), Some("windows")]);
-            if !ordered || time(&used["read_at"])?.is_none() {
-                return Err("ValueError");
-            }
-            let mut reply = Map::new();
-            reply.insert(Str::lit("windows"), used["windows"].clone());
-            let kept = usage::windows_of(&Value::Object(reply))?;
-            if !kept.is_some_and(|kept| pyval::eq(&Value::Array(kept), &used["windows"])) {
-                return Err("ValueError");
-            }
-        }
-        _ => return Err("ValueError"),
+    if !matches!(field("usage"), Null) {
+        UsageReading::status(field("usage")).map_err(|error| match error {
+            UsageError::Malformed(_) => "ValueError",
+            UsageError::Fault(fault) => fault.class(),
+        })?;
     }
     Ok(value.clone())
 }
@@ -252,7 +272,7 @@ pub fn ours(os: &dyn Os, target: &Path) -> Py<bool> {
     if !found.is_file() || found.len() > MAX_BYTES {
         return Ok(false);
     }
-    let Ok(bytes) = car_machine::pyfile::read(target) else {
+    let Ok(bytes) = car_machine::files::read(target) else {
         return Ok(false);
     };
     let Ok(text) = std::str::from_utf8(&bytes) else {
@@ -263,7 +283,7 @@ pub fn ours(os: &dyn Os, target: &Path) -> Py<bool> {
             .get("format")
             .is_some_and(|format| pyval::is(format, FORMAT))),
         Ok(_) => Ok(false),
-        // F4 (AUDIT-v0628): a file nested past the JSON depth is not this product's status file, as any other that
+        // A file nested past the JSON depth is not this product's status file, as any other that
         // cannot be read as one - v0.6.26 let a RecursionError out, so `write` and `remove` raised it.
         Err(_) => Ok(false),
     }
@@ -283,7 +303,7 @@ pub fn write(os: &dyn Os, target: &Path, value: &Value) -> Py<()> {
     let data = text.replace('\n', "\r\n").into_bytes();
     let folder = target.parent().unwrap_or(Path::new("."));
     let (temporary, mut file) =
-        temporary_beside(folder, "status.").map_err(|error| os_error_class(&error))?;
+        super::temporary_named(folder, "status.").map_err(|error| FileFault::of(&error).class())?;
     let written = file
         .write_all(&data)
         .and_then(|_| file.flush())
@@ -291,7 +311,7 @@ pub fn write(os: &dyn Os, target: &Path, value: &Value) -> Py<()> {
     drop(file);
     if let Err(error) = written.and_then(|_| os.replace(&temporary, target)) {
         let _ = std::fs::remove_file(&temporary);
-        return Err(os_error_class(&error));
+        return Err(FileFault::of(&error).class());
     }
     Ok(())
 }
@@ -306,12 +326,4 @@ pub fn remove(os: &dyn Os, target: &Path) -> Py<bool> {
         return Ok(false);
     }
     Ok(std::fs::remove_file(target).is_ok())
-}
-
-/// A new file in `folder` named `<prefix><random>.json.tmp`, made exclusively (`tempfile.mkstemp`).
-pub(crate) fn temporary_beside(
-    folder: &Path,
-    prefix: &str,
-) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {
-    super::temporary_named(folder, prefix)
 }

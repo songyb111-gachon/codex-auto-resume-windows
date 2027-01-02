@@ -30,7 +30,7 @@ fn every_order() {
         Child,
         Return,
     ];
-    for bits in 0..64 {
+    for bits in 0..128 {
         let (visible, hidden, child, ended) =
             (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
         for &a in &events {
@@ -40,6 +40,8 @@ fn every_order() {
                         visible,
                         hidden,
                         child,
+                        dirty: bits & 64 != 0,
+                        close_requested: false,
                         ended,
                         bare: bits & 16 != 0,
                         deferred: bits & 32 != 0,
@@ -62,7 +64,7 @@ fn every_order() {
                                 Shutdown | OwnerClosed | Lost | ReceiverGone => {
                                     Some(Outcome::Cancel)
                                 }
-                                Close if !prior.child => Some(Outcome::Cancel),
+                                Close if !prior.child && !prior.dirty => Some(Outcome::Cancel),
                                 Accept if !prior.child => Some(Outcome::Accept),
                                 _ => None,
                             }
@@ -86,6 +88,7 @@ fn every_order() {
                                 assert_eq!(state.visible, prior.visible)
                             }
                             VeilFailed => assert!(state.bare),
+                            Close if prior.dirty && !prior.child => assert!(state.close_requested),
                             Child => assert!(state.child),
                             Return => assert!(!state.child),
                             Open => assert!(state.visible),

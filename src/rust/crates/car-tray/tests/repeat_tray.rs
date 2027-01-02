@@ -29,7 +29,7 @@ use world::World;
 #[global_allocator]
 static RECORDING: meter::Recording = meter::Recording;
 
-/// What Windows holds on its own heaps for each repetition of an action (STEP-REPWIN.md); Rust's own blocks do not move by
+/// What Windows holds on its own heaps for each repetition of an action; Rust's own blocks do not move by
 /// one in any. `asked`: 8 to 84 KB over the 12 judged, in nine readings of a process that has just begun, and 720 bytes a
 /// repetition over 480 - 180 for each window another process reads, for as long as was looked. `refused`: 1,300 to 1,840 for a
 /// thread with a menu of Windows' own in it, once for each time ours did not get the keyboard; the same calls from a

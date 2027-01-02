@@ -8,9 +8,10 @@
 use std::collections::HashMap;
 
 use crate::{RecordState, UNSENT};
+use car_machine::domain::record::Timestamp;
 use car_machine::domain::usage::windows_of;
 use car_machine::json::{Map, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_machine::vocab_gen::domain_public::REASONS;
 use car_policy::classify::failures::{self, ADMISSIBLE, USAGE_LIMIT};
 use car_policy::classify::gates::{
@@ -19,8 +20,10 @@ use car_policy::classify::gates::{
 use car_policy::classify::power;
 use car_policy::plug::ReadFailed;
 
-use crate::py::{self, field, get, row, s, text, text_of, truthy};
-use crate::{Engine, Rec, Row};
+use crate::lags::available;
+use crate::py::{self, field, get, row, text, truthy};
+use crate::rec::columns;
+use crate::{Detection, Engine, Rec, Res, Row};
 
 /// v0.6.19: a person's request to read usage is served at the watcher's next look, or not at all: one older than
 /// this at that look is not read, and the row says so.
@@ -32,11 +35,6 @@ fn same_request(one: &Value, other: &Value) -> bool {
         (Value::Float(a), Value::Float(b)) => a.to_bits() == b.to_bits(),
         _ => one == other,
     }
-}
-
-/// A time of `row`, 0 where it has none.
-fn time_in(row: &Row, name: &str) -> f64 {
-    py::arithmetic(get(row, name)).unwrap_or(0.0)
 }
 
 enum Asked {
@@ -94,11 +92,11 @@ impl Engine {
     }
 
     /// `usage()`: the backend's usage reading, reused for 30 seconds (C9). v0.6.18: a clock set back ends a reading.
-    pub fn usage(&mut self) -> Py<Value> {
+    pub fn usage(&mut self) -> Res<Value> {
         self.usage_releasing(|| {})
     }
 
-    pub(crate) fn usage_releasing(&mut self, unlock: impl FnOnce()) -> Py<Value> {
+    pub(crate) fn usage_releasing(&mut self, unlock: impl FnOnce()) -> Res<Value> {
         let now = self.now();
         let elapsed = (self.monotonic)();
         if !self.usage_fresh(now, elapsed) {
@@ -140,15 +138,18 @@ impl Engine {
         vector: &Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<((String, String), Option<Rec>)> {
+    ) -> Res<((String, String), Option<Rec>)> {
         let row = rec.row();
+        let record = rec.as_ref();
         // A12: a reading for another conversation cannot lift a limit reached since it was taken.
-        // Do this before both Retry now and the ordinary due-time gate.
-        if text_of(row, "category") == Some(USAGE_LIMIT) {
-            self.usage_after(time_in(row, "completed_at"), time_in(row, "usage_probe_at"));
+        // Do this before both Retry now and the ordinary due-time gate. A time that is no number is 0 here.
+        if record.category_text().as_str() == Some(USAGE_LIMIT) {
+            let time = |which| record.timestamp(which).arithmetic().unwrap_or(0.0);
+            self.usage_after(time(Timestamp::Completed), time(Timestamp::UsageProbe));
         }
         let found = gate_schedule(row, now, quiet_until, false, false);
-        let ahead = py::or_number(get(row, "reset_at"), 0.0).unwrap_or(0.0) > now;
+        // A reset that is missing, null, zero, "" or no number is not ahead.
+        let ahead = record.timestamp(Timestamp::Reset).or_zero() > now;
         if !(found.1 == "waiting_reset" || (found.1 == "not_due" && ahead)) {
             return Ok((found, None));
         }
@@ -169,7 +170,7 @@ impl Engine {
         vector: &Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<Asked> {
+    ) -> Res<Asked> {
         let key = rec.key();
         // A request can arrive after the tick's initial listing.
         let asked = self
@@ -193,20 +194,19 @@ impl Engine {
             return self
                 .store
                 .usage_not_checked(key, now, &why)
-                .map(|()| Asked::Same);
+                .map(|()| Asked::Same)
+                .map_err(Into::into);
         }
         // A reading of the last 30 seconds answers it (C9): a Rescan's requests, one per recovery, are one reading.
-        let available = match self.usage() {
-            Ok(read) => field(&read, "available").cloned().unwrap_or(Value::Null),
-            Err(_) => Value::Null,
-        };
-        let read = match available {
-            Value::Bool(true) => "usage_available",
-            Value::Bool(false) => "usage_unavailable",
-            _ => "usage_unknown",
+        // A read that failed, one of no object and one that says neither are all told as unknown.
+        let read = self.usage().ok();
+        let read = match read.and_then(|read| available(field(&read, "available").ok()?)) {
+            Some(true) => "usage_available",
+            Some(false) => "usage_unavailable",
+            None => "usage_unknown",
         };
         let answered = self.store.usage_answered(key, asked_at, now, read);
-        answered.map(|row| Asked::Read(row.map(Rec::from_row)))
+        Ok(Asked::Read(answered?.map(Rec::from_row)))
     }
 
     /// `_not_served(row, now, quiet_until, vector, asked)`: why a person's request to read usage cannot be served.
@@ -217,12 +217,13 @@ impl Engine {
         quiet_until: Option<f64>,
         vector: Option<&Vector>,
         asked: &Value,
-    ) -> Py<Option<String>> {
-        let settings = self.store.session()?;
+    ) -> Res<Option<String>> {
+        let settings = self.store.try_session().map_err(|error| error.class())?;
+        let record = columns(row);
         let stopped = usage_read_stopped(
-            settings.enabled && !self.managed.disable_auto_resume,
-            self.store.thread_enabled(&s(row, "thread_id"))?,
-            self.observing_of(&settings),
+            settings.enabled().coerced() && !self.managed.disable_auto_resume,
+            self.store.thread_enabled(record.thread_id().or_empty())?,
+            self.observing_now(&settings),
             quiet_until.is_some(),
         );
         if let Some(stopped) = stopped {
@@ -230,7 +231,7 @@ impl Engine {
         }
         let consent = vector.map(|vector| vector.or_unknown("consent"));
         if consent.is_none_or(|consent| consent.0 != PASS)
-            || text_of(row, "category") != Some(USAGE_LIMIT)
+            || record.category_text().as_str() != Some(USAGE_LIMIT)
             || gate_schedule(row, now, None, true, false).0 != PASS
         {
             return Ok(Some("held".into()));
@@ -257,34 +258,38 @@ impl Engine {
         if before.is_empty() {
             return;
         }
-        let _ = (|| -> Py<()> {
+        let _ = (|| -> Res<()> {
             let now = self.now();
             let standing = self.store.usage_snapshot(now);
             for (name, token) in before {
                 let Some(key) = name.as_str() else { continue };
-                if unwritten.contains(key)
-                    || !standing
-                        .get(name)
-                        .is_some_and(|now| same_request(now, token))
-                {
+                let pending = standing
+                    .get(name)
+                    .is_some_and(|now| same_request(now, token));
+                if unwritten.contains(key) || !pending {
                     continue;
                 }
-                let Some(row) = self.store.get(key)? else {
-                    self.store
-                        .usage_left(key, token, now, None)
-                        .map_err(|err| err.class())?;
-                    continue;
+                // A damaged record keeps its click. A database failure still ends this sweep.
+                use car_machine::lax::FaultKind::{self, Store, WrongKind};
+                let row = match self.store.get(key) {
+                    Err(e) if matches!(FaultKind::from_class(e), Some(Store | WrongKind)) => {
+                        continue;
+                    }
+                    Err(e) => return Err(e.into()),
+                    Ok(Some(row)) => row,
+                    Ok(None) => {
+                        self.store.usage_left(key, token, now, None)?;
+                        continue;
+                    }
                 };
-                if text_of(&row, "home_key") != Some(self.home_key.as_str()) {
+                if columns(&row).home_key().as_str() != Some(self.home_key.as_str()) {
                     continue;
                 }
                 let quiet = self.quiet_until(now)?;
                 let why = self
                     .not_served(&row, now, quiet, None, &Value::Null)?
                     .unwrap_or_else(|| "held".into());
-                self.store
-                    .usage_left(key, token, now, Some(&why))
-                    .map_err(|err| err.class())?;
+                self.store.usage_left(key, token, now, Some(&why))?;
             }
             Ok(())
         })();
@@ -303,7 +308,7 @@ impl Engine {
     }
 
     /// `loaded(thread_id)`: the loaded state of one thread, re-read at most every few seconds.
-    pub fn loaded(&mut self, thread_id: &str) -> Py<Value> {
+    pub fn loaded(&mut self, thread_id: &str) -> Res<Value> {
         let now = self.now();
         if let Some((at, value)) = self.loaded_cache.get(thread_id)
             && (0.0..self.options.loaded_check_seconds).contains(&(now - at))
@@ -343,7 +348,7 @@ impl Engine {
         vector: &mut Vector,
         fresh: bool,
         poll: f64,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         vector.set(
             "identity",
             if fresh {
@@ -384,26 +389,32 @@ impl Engine {
     }
 
     /// `valid_interruption(row)`: whether the record is still its conversation's latest failure.
-    pub fn valid_interruption(&self, row: &Row) -> Py<bool> {
-        let Some(latest) = self.source.latest(&s(row, "thread_id"))? else {
+    pub fn valid_interruption(&self, row: &Row) -> Res<bool> {
+        let thread = columns(row).thread_id().or_empty();
+        let Some(latest) = self.source.latest(thread)? else {
             return Ok(false);
         };
-        self.valid_latest(row, latest).map_err(|err| err.0)
+        self.valid_latest(row, latest).map_err(|err| err.0.into())
     }
 
     pub(crate) fn valid_latest(&self, row: &Row, latest: Map) -> Result<bool, ReadFailed> {
         if latest.is_empty() {
             return Ok(false);
         }
-        if self.compacted_since(row, &latest).map_err(ReadFailed)? {
+        if self
+            .compacted_since(row, &latest)
+            .map_err(|fault| ReadFailed(fault.class()))?
+        {
             // v0.6.16-beta.4: still the one (engine/compaction.rs).
             return Ok(true);
         }
         let whole = Value::Object(latest);
-        let found = if text_of(row, "category").is_some_and(|c| ADMISSIBLE.contains(&c)) {
+        let record = columns(row);
+        let category = record.category_text().as_str();
+        let found = if category.is_some_and(|c| ADMISSIBLE.contains(&c)) {
             self.source.admissible(&whole).map_err(ReadFailed)?
         } else if failures::is_corroborated(row) {
-            // NU6: a usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
+            // A usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
             match self.source.detect(&whole).map_err(ReadFailed)? {
                 Some(found) => Some(found),
                 None => self
@@ -414,13 +425,16 @@ impl Engine {
         } else {
             self.source.detect(&whole).map_err(ReadFailed)?
         };
-        let Some(found) = found else { return Ok(false) };
-        let same = |found: &Map| py::eq(get(found, "interruption_id"), get(row, "interruption_id"));
+        let Some(found) = found.map(Detection::from_row) else {
+            return Ok(false);
+        };
+        // Two records without an id count as the same one, as two nulls do.
+        let same = |found: &Detection| found.as_ref().id().same(record.id());
         // A role change routes the original record to its folder. Its id,
         // proof in Codex and key in the person's words file never change.
         if same(&found)
             && (self.home_key.is_empty()
-                || text_of(row, "home_key") == Some(self.home_key.as_str()))
+                || record.home_key().as_str() == Some(self.home_key.as_str()))
         {
             return Ok(true);
         }
@@ -429,23 +443,20 @@ impl Engine {
         } else {
             &self.home_key
         };
-        Ok(!folder.is_empty()
-            && Self::in_home(Some(found), folder)?
-                .as_ref()
-                .is_some_and(same))
+        Ok(!folder.is_empty() && same(&found.in_home(folder)?))
     }
 
     /// Why this failure may not be continued now - the state it goes to, the reason and the delay, none for an end - or
     /// None where it may. A history that is behind or being rebuilt does not close a failure it does not show: it waits
     /// as any lag does (A18). One that is current is believed, and a conversation that is archived or gone has no history
     /// to wait for: both end as they always did.
-    pub(crate) fn unsendable(&mut self, row: &Row) -> Py<Option<crate::delivery::Problem>> {
+    pub(crate) fn unsendable(&mut self, row: &Row) -> Res<Option<crate::delivery::Problem>> {
         if self.valid_interruption(row)? {
             return Ok(None);
         }
-        let thread = s(row, "thread_id");
-        if !self.source.gone(&thread).ok_or("SourceError")? {
-            if self.projection_now(&thread) != Some(true) {
+        let thread = columns(row).thread_id().or_empty();
+        if !self.source.gone(thread).ok_or("SourceError")? {
+            if self.projection_now(thread) != Some(true) {
                 let poll = self.options.state_poll_seconds;
                 let (state, reason) = ("waiting_for_loaded_thread", "projection_stale");
                 return Ok(Some((state.into(), reason.into(), poll)));
@@ -460,7 +471,7 @@ impl Engine {
     }
 
     /// The same for a record that falls due: None where it ended here, else whether the history shows its failure.
-    pub(crate) fn shown_still(&mut self, row: &Row) -> Py<Option<bool>> {
+    pub(crate) fn shown_still(&mut self, row: &Row) -> Res<Option<bool>> {
         match self.unsendable(row)? {
             None => Ok(Some(true)),
             Some((_, _, delay)) if delay > 0.0 => Ok(Some(false)),
@@ -496,22 +507,17 @@ impl Engine {
             Ok(Some(status)) => get(&status, "booted_at").clone(),
             _ => Value::Null,
         };
-        match self.source.activity(threads, self.now(), &booted) {
-            Ok(found) => row(vec![
-                ("history", get(&found, "history").clone()),
-                ("running", get(&found, "running").clone()),
-                ("queued", get(&found, "queued").clone()),
-            ]),
-            Err(_) => row(vec![
-                ("history", Value::Null),
-                ("running", Value::Null),
-                ("queued", Value::Null),
-            ]),
-        }
+        let found = self.source.try_activity(threads, self.now(), &booted).ok();
+        // Each is told as the source said it. A read that failed says nothing of any of the three.
+        let said = |name| match &found {
+            Some(found) => (name, get(found.as_ref().to_row(), name).clone()),
+            None => (name, Value::Null),
+        };
+        row(vec![said("history"), said("running"), said("queued")])
     }
 
     /// `observe_projections()`: look at the history of every thread with something pending.
-    pub fn observe_projections(&mut self) -> Py<()> {
+    pub fn observe_projections(&mut self) -> Res<()> {
         let mut states = UNSENT.to_vec();
         states.extend([
             RecordState::Queued,
@@ -538,16 +544,17 @@ impl Engine {
         // observation on each releasable withdrawal before another look.
         let mut withdrawals: HashMap<&str, Vec<&str>> = HashMap::new();
         for rec in &rows {
+            // Any value that reads as true says the message was deleted. Missing, null, false, 0 and "" do not.
             if rec.state() == Some(RecordState::WithdrawnUnconfirmed)
-                && truthy(get(rec.row(), "withdraw_deleted"))
-                && text_of(rec.row(), "withdraw_reason").is_some_and(|why| {
+                && rec.as_ref().withdraw_deleted().coerced()
+                && rec.as_ref().withdraw_reason().as_str().is_some_and(|why| {
                     car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS.contains(&why)
                 })
             {
                 withdrawals.entry(rec.thread()).or_default().push(rec.key());
             }
         }
-        let remember = |id: &str, current: Option<bool>| -> Py<()> {
+        let remember = |id: &str, current: Option<bool>| -> Res<()> {
             if current != Some(true) {
                 for key in withdrawals.get(id).into_iter().flatten() {
                     self.store.update(
@@ -594,14 +601,14 @@ impl Engine {
     }
 
     /// `_offline(row, vector, now)`: just before usage would be read for a due record, True if it waits offline.
-    pub(crate) fn offline_wait(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<bool> {
+    pub(crate) fn offline_wait(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Res<bool> {
         if !self.offline() {
             return Ok(false);
         }
         vector.set("usage", gate(WAIT, power::OFFLINE));
         if !self.parked(row, vector)? {
             self.store
-                .record_gates(&s(row, "interruption_id"), vector, now)?;
+                .record_gates(columns(row).id().or_empty(), vector, now)?;
             let poll = self.options.state_poll_seconds;
             self.transition(
                 row,
@@ -624,49 +631,48 @@ impl Engine {
     /// `after_sleep(since, slept)`: this PC has woken (v0.6.11). Returns how many were held. It is told once, by one
     /// engine, and the PC slept for every home: the recoveries of all of them are looked at, and one notice counts them.
     /// `woke` is when it woke: what falls due from there on, the PC awake again, waits for nobody.
-    pub fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Py<i64> {
+    pub fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<i64> {
         self.woken();
-        let Some(threshold) = power::sleep_threshold(&self.policy()) else {
-            return Ok(0);
-        };
-        if !past_sleep_limit(slept, threshold) {
+        if !power::sleep_threshold(&self.policy()).is_some_and(|t| past_sleep_limit(slept, t)) {
             return Ok(0);
         }
         let now = self.now();
         let mut due = Vec::new();
-        for record in self
-            .store
-            .records_with(UNSENT, None)
-            .map_err(|err| err.class())?
-        {
-            let rec = Rec::of(record);
-            let row = rec.row();
+        for record in self.swept(UNSENT, None, None, &mut |_| true)? {
+            // Let fell_due see the same missing times as the retry check, on this copy only.
+            let mut row = record.into_row();
+            for name in ["reset_at", "not_before", "next_retry_at"] {
+                if py::arithmetic(get(&row, name)).is_none() {
+                    row.shift_remove(name);
+                }
+            }
+            let rec = Rec::from_row(row);
             let whole = rec.whole();
+            let time = |which| rec.as_ref().timestamp(which).arithmetic().unwrap_or(0.0);
             let asleep = if power::fell_due(whole, &Value::Float(since), &Value::Float(woke))? {
                 true
             } else {
                 // Retry now, pressed since the wake, wrote its own time over the one the task had, which may have come
                 // while the PC slept - not where its reset or a person's postponement was still to come then.
                 power::fell_due(whole, &Value::Float(woke), &Value::Float(now))?
-                    && time_in(row, "not_before") <= woke
-                    && match time_in(row, "reset_at") {
+                    && time(Timestamp::NotBefore) <= woke
+                    && match time(Timestamp::Reset) {
                         0.0 => true,
                         reset => reset + self.options.reset_grace_seconds <= woke,
                     }
                     && self
                         .store
-                        .retried_at(rec.key(), time_in(row, "next_retry_at"))
+                        .retried_at(rec.key(), time(Timestamp::NextRetry))
                         .map_err(|error| error.class())?
             };
             if asleep {
-                due.push(s(row, "interruption_id"));
+                due.push(rec.key().to_owned());
             }
         }
-        let held = if due.is_empty() {
-            0
-        } else {
-            self.store.hold_waiting(&due, power::HOLD, now)?
-        };
+        if due.is_empty() {
+            return Ok(0);
+        }
+        let held = self.store.hold_waiting(&due, power::HOLD, now)?;
         if held != 0 {
             self.log(None, "held_after_sleep", Value::from(held));
             let payload = row(vec![

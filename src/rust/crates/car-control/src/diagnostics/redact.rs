@@ -3,9 +3,11 @@
 //!
 //! Find redactions on the original text so replacing a name, address or id cannot hide part of another match.
 
+use std::borrow::Cow;
+
 use car_codex::refold;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::py_str;
+use car_machine::scalar::scalar_text;
 use car_policy::classify::text::is_word;
 
 use super::{literals, mail, paths};
@@ -22,6 +24,28 @@ pub(super) type Span = (usize, usize, String);
 pub struct Redactor {
     pub(super) key: Vec<u8>,
     pub(super) user: Option<String>,
+}
+
+pub(super) fn plug_text(text: &Str) -> Cow<'_, str> {
+    String::from_utf8_lossy(text.as_bytes())
+}
+
+pub(super) fn distinct_key(
+    said: String,
+    used: impl Fn(&str) -> bool,
+    taken: &mut std::collections::HashMap<String, usize>,
+) -> String {
+    if !used(&said) {
+        return said;
+    }
+    let count = taken.entry(said.clone()).or_insert(1);
+    loop {
+        *count += 1;
+        let candidate = format!("{said} ({count})");
+        if !used(&candidate) {
+            return candidate;
+        }
+    }
 }
 
 fn user_name(control: &Control) -> Option<String> {
@@ -132,7 +156,7 @@ impl Redactor {
     /// `alias(value, prefix)`.
     pub fn alias(&self, value: &Value, prefix: &str) -> String {
         let mut data = self.key.clone();
-        data.extend_from_slice(py_str(value).to_lowercase().as_bytes());
+        data.extend_from_slice(scalar_text(value).to_lowercase().as_bytes());
         let digest = car_machine::hash::hex(&car_machine::hash::sha256(&data));
         format!("{prefix}-{}", &digest[..8])
     }
@@ -185,17 +209,24 @@ impl Redactor {
 
     /// `text(value)`: a log line or any other text, redacted.
     pub fn text(&self, value: &str) -> String {
-        self.mask(value, false)
+        self.mask(Cow::Borrowed(value), false)
     }
 
     /// Exported logs and fields also hide ambiguous slash-separated names.
     pub(super) fn report_text(&self, value: &str) -> String {
-        self.mask(value, true)
+        self.mask(Cow::Borrowed(value), true)
     }
 
-    fn mask(&self, value: &str, export: bool) -> String {
+    pub(super) fn report_line(&self, line: String) -> String {
+        self.mask(Cow::Owned(line), true)
+    }
+
+    fn mask(&self, value: Cow<'_, str>, export: bool) -> String {
         let chars: Vec<char> = value.chars().collect();
         let mut spans = self.spans(&chars, export);
+        if spans.is_empty() {
+            return value.into_owned();
+        }
 
         // Keep the outer replacement and suppress the union of overlapping matches.
         spans.sort_by_key(|&(start, end, _)| (start, std::cmp::Reverse(end)));
@@ -215,10 +246,7 @@ impl Redactor {
     /// `_redacted(value, redact)`: a plug's fields with every word in them - keys too - redacted.
     pub fn redacted(&self, value: &Value) -> Value {
         match value {
-            Value::Str(text) => Value::from(self.report_text(&text.as_str().map_or_else(
-                || String::from_utf8_lossy(text.as_bytes()).into_owned(),
-                str::to_owned,
-            ))),
+            Value::Str(text) => Value::from(self.mask(plug_text(text), true)),
             Value::Array(items) => {
                 Value::Array(items.iter().map(|item| self.redacted(item)).collect())
             }
@@ -227,16 +255,8 @@ impl Redactor {
                 let mut taken = std::collections::HashMap::new();
                 for (key, item) in map {
                     // Two keys can be the same once hidden, and each has its own value.
-                    let said = self.report_text(&key.as_str().map_or_else(
-                        || String::from_utf8_lossy(key.as_bytes()).into_owned(),
-                        str::to_owned,
-                    ));
-                    let mut key = said.clone();
-                    while out.contains_key(&Str::from(key.clone())) {
-                        let count = taken.entry(said.clone()).or_insert(1);
-                        *count += 1;
-                        key = format!("{said} ({count})");
-                    }
+                    let said = self.mask(plug_text(key), true);
+                    let key = distinct_key(said, |key| out.contains_key(key), &mut taken);
                     out.insert(Str::from(key), self.redacted(item));
                 }
                 Value::Object(out)

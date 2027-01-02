@@ -8,6 +8,31 @@ use car_ui::{
     theme::{Appearance, Design},
 };
 #[test]
+fn dialog_failure_reports_once_and_cancel_stays_quiet() {
+    struct Quiet;
+    impl Page for Quiet {
+        fn build(&mut self, _: &mut View<'_>) {}
+    }
+    let mut book = Book::default();
+    let mut d = Data::default();
+    book.pages.insert("tools", Box::new(Quiet));
+    let cancel = ResultOf::Dialog(Outcome::Cancel, None);
+    book.deliver("tools", Message::Answered("question", cancel), &d);
+    book.flush(&mut d, 0);
+    assert!(!book.asks());
+    book.dialog_failed("tools", "question", &d, "ko");
+    book.flush(&mut d, 1);
+    let (page, key, ask) = book.over.pop_front().expect("failure notice");
+    assert_eq!(
+        crate::prompts::body(Effect::Ask(key, ask)),
+        d.word("ko", "action.failed")
+    );
+    book.dialog_failed(page, key, &d, "ko");
+    book.flush(&mut d, 2);
+    assert!(!book.asks());
+}
+
+#[test]
 fn lifecycle_close_waits_for_the_stop_behind_a_read() {
     for command in [
         "enabled",

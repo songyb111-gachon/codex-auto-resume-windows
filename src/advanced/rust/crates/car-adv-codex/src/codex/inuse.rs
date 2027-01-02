@@ -1,11 +1,11 @@
 //! `codex/inuse.py` as the v0.6.26 final has it: the Codex an installation drives, for the capabilities' own sessions and
-//! reads (seat S7.2c).
+//! reads.
 //!
 //! The watcher tells its plug the Codex it found and checked ([`tell`], core's `Plug.codex`), and that is the one used
 //! here; a process that holds no watcher (the Dashboard's bridge) finds Codex as the watcher does with no arguments
 //! ([`backend`]). The final added what a capability's own pairing look saw the app main run instead of the told engine
 //! ([`saw`]) - kept only where the look was made on the told codex.exe, forgotten whenever the watcher tells a Codex - and
-//! core reads it back through the plug ([`elsewhere`], `AdvancedPlug.served_elsewhere`, S7.2a's) to decide alone whether
+//! core reads it back through the plug ([`elsewhere`], `AdvancedPlug.served_elsewhere`) to decide alone whether
 //! one is taken up.
 //!
 //! Module state is per process, as the reference's: `{an installation's home: (codex.exe, Codex home)}` and `{home: the
@@ -38,11 +38,6 @@ fn with<T>(act: impl FnOnce(&mut Held) -> T) -> T {
 /// `_key(paths)`: `Path(paths.home)`, as a dict compares it.
 fn key(home: &str) -> String {
     path_str(home).to_lowercase()
-}
-
-/// `os.path.normcase(str(path))`.
-fn normcase(path: &str) -> String {
-    car_platform::paths::normcase(path)
 }
 
 /// `tell(paths, codex_exe, codex_home)`: what the watcher of the installation at `home` drives; what was seen elsewhere
@@ -96,7 +91,7 @@ pub fn saw(home: Option<&str>, backend: &dyn Looked) {
     let Some(exe) = backend.codex_exe() else {
         return;
     };
-    if normcase(&exe) != normcase(&found.0) {
+    if car_platform::paths::normcase(&exe) != car_platform::paths::normcase(&found.0) {
         return;
     }
     let seen: BTreeSet<String> = backend.served_elsewhere().into_iter().collect();
@@ -191,7 +186,7 @@ pub fn backend(
                 );
                 made.compatible().map_err(adapter)
             };
-            // Decision 16: the app is asked which engine it runs whenever it runs, as the watcher asks it.
+            // The app is asked which engine it runs whenever it runs, as the watcher asks it.
             let (exe, _asked) = car_codex::compat::probes::discover_asking_app(
                 (world.system.as_ref(), &where_),
                 pinned.as_deref(),

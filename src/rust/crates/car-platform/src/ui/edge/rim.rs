@@ -19,7 +19,7 @@ pub const PEAK: f64 = 0.17;
 const SAMPLES: usize = 16;
 
 /// The shape every box of the design has, in pixels: car-ui's `paint::shape` over car-brand's. Kept as the C# window
-/// asks it (the maintainer, 2026-12-23: what is seen stays as it is), so its picture and this one are the same bytes.
+/// asks it (2026-12-23: what is seen stays as it is), so its picture and this one are the same bytes.
 pub trait Shape {
     /// A box with corners of `radius`, as the painter fills it.
     fn outline(&self, rect: Rect, radius: f32) -> Outline;

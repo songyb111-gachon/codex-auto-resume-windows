@@ -7,20 +7,23 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use car_machine::domain::public::hold_for_tier;
+use car_machine::domain::record::Field;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::Py;
+use car_machine::lax::Decode;
 use car_policy::classify::gates::{Limits, OBSERVE_ONLY};
 use car_policy::classify::{ladder, projects, quiet};
+use car_policy::settings::keys::{self, SettingKey};
 use car_policy::settings::{self as policy, managed};
 
 use crate::py::{self, get, truthy};
-use crate::{Engine, Row, Session};
+use crate::rec::columns;
+use crate::{Engine, Res, Row, Session, SessionSettings};
 
 /// Bounded exponential backoff for proven "queue process never started" failures.
 pub const BACKOFF_LADDER: [i64; 4] = [30, 60, 120, 300];
 /// A transient failure waits on a bounded ladder, never on a usage reset.
 pub const TRANSIENT_BACKOFF: [i64; 5] = [5, 15, 30, 60, 120];
-/// How long the watcher waits to see a queued continuation delivered (the maintainer, 2026-11-10). What the watcher's
+/// How long the watcher waits to see a queued continuation delivered (2026-11-10). What the watcher's
 /// engines are built with; a bare Engine keeps 180.
 pub const DELIVERY_TIMEOUT: i64 = 300;
 
@@ -359,13 +362,13 @@ impl Engine {
     }
 
     /// `_more_quiet`: each window an administrator's QuietHours key holds beside the person's own (empty with none) -
-    /// what `apply_policy` adopted, read by a harness that mirrors the engine's fields (seat core5).
+    /// what `apply_policy` adopted, read by a harness that mirrors the engine's fields.
     pub fn more_quiet(&self) -> &[Value] {
         &self.more_quiet
     }
 
     /// `quiet_until(now)`: the end of the quiet hours `now` falls in, or None.
-    pub fn quiet_until(&self, now: f64) -> Py<Option<f64>> {
+    pub fn quiet_until(&self, now: f64) -> Res<Option<f64>> {
         let now = Value::Float(now);
         let mut until = quiet::quiet_until(&now, &self.policy(), self.local.as_ref())?;
         for source in &self.more_quiet {
@@ -378,7 +381,7 @@ impl Engine {
 
     /// The last look at quiet hours before a launch, taken inside the store's write lock beside the consent read there
     /// (`permitted`): the look before it (`presend_problem`) can be minutes old by then - a busy store, a clock set
-    /// ahead, a PC that slept (FLOW-4). What cannot be told is not a launch.
+    /// ahead, a PC that slept. What cannot be told is not a launch.
     pub(crate) fn launch_now(&self, permitted: bool) -> bool {
         permitted && self.launch_at(self.now())
     }
@@ -397,7 +400,7 @@ impl Engine {
     /// The seconds between `from` and `to` that lie outside quiet hours, as the quiet hours are set now, counted no
     /// further than `most`. A window starts and ends on a minute, so the time outside one is walked a minute at a time
     /// and the time inside one in a single step: a day outside is 1,440 looks at most, however long ago `from` is.
-    pub(crate) fn open_seconds(&self, from: f64, to: f64, most: f64) -> Py<f64> {
+    pub(crate) fn open_seconds(&self, from: f64, to: f64, most: f64) -> Res<f64> {
         let values = self.policy();
         let sources: Vec<&Value> = std::iter::once(values.as_ref())
             .chain(&self.more_quiet)
@@ -426,40 +429,40 @@ impl Engine {
     }
 
     /// `errand_held()`: what holds back the one write of P8's errand beyond the store's guard.
-    pub fn errand_held(&self) -> Py<bool> {
+    pub fn errand_held(&self) -> Res<bool> {
         Ok(self.managed.disable_auto_resume
-            || truthy(get(self.policy_map(), "observe_only"))
+            || self.observes_only()
             || self.quiet_until(self.now())?.is_some())
     }
 
     /// `tier(thread_id)`: the tier a conversation has: its own, or the default's.
-    pub fn tier(&self, thread_id: &str) -> Py<Value> {
+    pub fn tier(&self, thread_id: &str) -> Res<Value> {
         let own = self.store.thread_tier(thread_id)?;
         Ok(policy::tier_of(&self.policy(), &own))
     }
 
     /// `allowed(row)`: consent, as the last look before a send asks it again.
-    pub fn allowed(&self, row: &Row) -> Py<bool> {
+    pub fn allowed(&self, row: &Row) -> Res<bool> {
         let folder = if self.home_key.is_empty() {
             &self.default_home_key
         } else {
             &self.home_key
         };
         if !folder.is_empty()
-            && (py::text_of(row, "home_key") != Some(self.home_key.as_str())
+            && (columns(row).home_key().as_str() != Some(self.home_key.as_str())
                 || !self
                     .store
-                    .owns_record(&py::s(row, "interruption_id"), folder)
-                    .map_err(|error| error.class())?)
+                    .owns_record(columns(row).id().or_empty(), folder)?)
         {
             return Ok(false);
         }
-        let settings = self.store.session()?;
-        Ok(settings.enabled
-            && self.store.thread_enabled(&py::s(row, "thread_id"))?
-            && !truthy(get(row, "cancel_requested"))
-            && !self.observing_of(&settings)
-            && matches!(get(row, "hold"), Value::Null))
+        let settings = self.store.try_session()?;
+        let record = columns(row);
+        Ok(settings.enabled().coerced()
+            && self.store.thread_enabled(record.thread_id().or_empty())?
+            && !record.cancel_requested().coerced()
+            && !self.observing_now(&settings)
+            && record.hold().absent())
     }
 
     /// `observing(settings)`: Observe only - the state's switch, or the setting it is written from.
@@ -471,19 +474,43 @@ impl Engine {
         self.observing_with(settings.observe_only)
     }
 
+    pub(crate) fn observing_now(&self, settings: &SessionSettings) -> bool {
+        self.observing_with(settings.observe_only().coerced())
+    }
+
     fn observing_with(&self, observe_only: bool) -> bool {
-        observe_only || truthy(get(self.policy_map(), "observe_only"))
+        observe_only || self.observes_only()
+    }
+
+    /// The setting of that name: a replaced policy can hold any value, and only what reads as true observes.
+    fn observes_only(&self) -> bool {
+        self.setting(keys::observe_only()).coerced()
+    }
+
+    /// Only a true puts jitter on: one, "yes" and every other value leave a wait as it is.
+    pub(crate) fn jitters(&self) -> bool {
+        self.setting(keys::retry_jitter()).literal_true()
+    }
+
+    /// One field of the policy in force, unread values kept as they are.
+    pub(crate) fn setting<T: Decode>(&self, key: SettingKey<T>) -> Field<'_, T> {
+        match key.lookup(self.policy_map()) {
+            None => Field::Missing,
+            Some(Value::Null) => Field::Null,
+            Some(value) => T::decode(value).map_or(Field::Odd(value), Field::Present),
+        }
     }
 
     /// `observes(row, vector)`: a record whose consent was refused only for Observe only.
     pub fn observes(row: &Row, consent: &(String, String)) -> bool {
-        consent.1 == OBSERVE_ONLY && matches!(get(row, "hold"), Value::Null)
+        consent.1 == OBSERVE_ONLY && columns(row).hold().absent()
     }
 
     /// `admission(thread_id, now)`: the hold an interruption of this conversation is detected with (v0.6.11).
-    pub fn admission(&mut self, thread_id: &str, now: f64) -> Py<Value> {
+    pub fn admission(&mut self, thread_id: &str, now: f64) -> Res<Value> {
         let values = self.policy();
-        if py::text(get(self.policy_map(), "new_conversation_policy")) == Some("notify_only") {
+        let taken_up = keys::new_conversation_policy().lookup(self.policy_map());
+        if taken_up.and_then(py::text) == Some(keys::NewConversation::NotifyOnly.as_str()) {
             self.store
                 .enrol_conversation(thread_id, "notify_only", now)?;
         }

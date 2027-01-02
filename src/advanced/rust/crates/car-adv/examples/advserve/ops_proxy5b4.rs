@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5b4 (proxy completion part 5, the REST, fourth sitting): call `p5b4`, `method` the
-//! function's dotted name, `asker` the forwarder that asks back (advproxy `proxy5b4_*.py`).
+//! advserve's calls (the REST, the last of them): call `p5b4`, `method` the function's dotted name, `asker` the
+//! forwarder that asks back (advproxy `proxy5b4_*.py`).
 //!
 //! **The Telegram poller** (`poller.*`): courier/telegram.py's `Poller` a test makes itself is car-adv's
 //! `courier::telegram::Poller`, one per forwarder, its state (the list last answered, the bot's name, a read alone)
@@ -165,8 +165,7 @@ fn poller_new(line: &Value) -> Result<Value, Fault> {
         offered: None,
         ignored_at: None,
         name: None,
-        alone: false,
-        cut: 0,
+        mailbox: car_adv_courier::courier::mailbox::Mailbox::new(telegram::UPDATES),
     };
     POLLERS.with(|all| all.borrow_mut().insert(integer(&asker), poller));
     Ok(Value::Null)

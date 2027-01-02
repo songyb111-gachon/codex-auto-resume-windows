@@ -1,4 +1,4 @@
-//! `steer_send`'s code (seat S7.2e1b; `engine/steer.py`): a line a person wrote, added at once to the turn running in a
+//! `steer_send`'s code (`engine/steer.py`): a line a person wrote, added at once to the turn running in a
 //! conversation the Codex app holds, through the app's own IPC pipe - at P8, as an errand with core's guards.
 //!
 //! For each steer still requested, oldest first: refused `turned_off`, `expired` (asked more than EXPIRES ago),
@@ -7,18 +7,18 @@
 //! (`requested -> sending`) and written once: accepted, unconfirmed, or refused with the pipe's word.
 //!
 //! Its seams ([`SteerWorld`]): the write (`codex/ipc.steer_turn` with core's guard - the live bridge from car-policy's
-//! `Guards` to `ipc::Gate` is the entry points', S7.3d), the latest turn's status and start (`codex/turns.py`), the
+//! `Guards` to `ipc::Gate` is the entry points'), the latest turn's status and start (`codex/turns.py`), the
 //! writer lock's holders (core's `windows.resource_users`) and core's loaded check.
 
 use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::emptyreply::{enabled, rebind, word};
 use super::opentarget::ThreadLook;
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::ipc::{STEERED, Stop};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
@@ -150,15 +150,18 @@ impl Look {
         if let Some(reason) = self.refusal(scoped, view, row)? {
             return settle(scoped, &steer_id, SteerState::Refused, Some(reason));
         }
-        scoped.handle().table_writing().map_err(|_| ())?;
+        scoped.handle().writing().map_err(|_| ())?;
         // A test's replacement of the reference's `AdvancedState.claim_steer` answers first (crate::asked; never in
         // the product): its truth, or its raise.
+        #[cfg(feature = "proxy-test")]
         let claimed = match crate::asked::ask("state.claim_steer", std::slice::from_ref(&steer_id))
         {
             Some(Ok(found)) => car_machine::pyval::truthy(&found),
             Some(Err(_)) => return Err(()),
             None => scoped.state.claim_steer(&steer_id).map_err(|_| ())?,
         };
+        #[cfg(not(feature = "proxy-test"))]
+        let claimed = scoped.state.claim_steer(&steer_id).map_err(|_| ())?;
         if !claimed {
             return Ok(());
         }
@@ -265,9 +268,9 @@ impl Code for SteerSend {
     }
 
     /// P8: the errand, while a steer waits.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let waits = binding.with(|scoped| {
             scoped
@@ -276,9 +279,9 @@ impl Code for SteerSend {
                 .is_ok_and(|rows| !rows.is_empty())
         });
         if waits != Some(true) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
         })))

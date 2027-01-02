@@ -18,7 +18,7 @@ The Python side runs behind refguard.py (a reference run never reaches this PC's
 tag's modules to every Python number: `boot` is that cost, stated. Every run is on a scratch home with the engine named where
 no codex.exe is; `--exe` may be any program that takes the same words after its name (the harness's `car-core-stub`).
 
-The goal (RUSTIFY-DESIGN 5): at most a tenth of v0.6.26's and at most 50 ms median.
+The goal: at most a tenth of v0.6.26's and at most 50 ms median.
 """
 from __future__ import annotations
 
@@ -51,9 +51,8 @@ def rust_commands(exe: Path, home: Path) -> dict:
 
 def python_commands(home: Path, tag: str) -> tuple:
     """(the argv of each measurement of v0.6.26's Python, the environment): the bundled runtime behind refguard."""
-    import released
     from rustdiff import reference
-    source = released.package(tag)
+    source = reference.raw(tag)
     commands = {"bridge": reference.command(reference.BRIDGE, "--home", str(home), "status", paths=[source]),
                 "mcp": reference.command(MCP_SCRIPT, "--home", str(home), paths=[source]),
                 "boot": reference.command(BOOT_SCRIPT, paths=[source])}

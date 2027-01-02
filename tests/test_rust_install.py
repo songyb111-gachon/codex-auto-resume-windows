@@ -1,14 +1,14 @@
-"""The Rust payload's installer (seat S8.2): install, update from v0.6.26, repair, uninstall, purge, and back to v0.6.26.
+"""The Rust payload's installer: install, update from v0.6.26, repair, uninstall, purge, and back to v0.6.26.
 
 Each proof runs the installers whole - src/setup/rust/install.ps1 as rust_release.py ships it, v0.6.26's own
-src/setup/python/install.ps1 from the tag, and the bootstrap's PLAN 6.10 step from scripts/bootstrap.ps1 - on a scratch
+src/setup/python/install.ps1 from the tag, and the bootstrap's downgrade step from scripts/bootstrap.ps1 - on a scratch
 home, in Windows PowerShell 5.1 under Set-StrictMode 2.0 as the bootstrap runs an installer, with the real
 car-legacy, the real stub core and the real setup program from `src/rust/target/release` (and `src/advanced/rust/target/release`
 for the advanced edition). What cannot be real yet, or must never be, is stood in:
 
 * the core's answers: the stub core hands every command to tests/install_double.py (CODEX_AUTO_RESUME_TEST_CORE), which
   answers plugin_setup.py's codes and lines, decides ownership with v0.6.26's own config.Paths and startup.belongs_to,
-  and registers the Rust programs as PLAN 6.4 says; v0.6.26's engine is the same double in its `engine` role, run by a
+  and registers the Rust programs; v0.6.26's engine is the same double in its `engine` role, run by a
   real Python copied into the scratch runtime\\ (PYTHONHOME pointing at this Python's own library);
 * the watchers: the double's `watch` role, as runtime\\pythonw.exe <home>\\watcher-launcher.py run (Python) and as
   app\\bin\\CodexAutoResume.exe (a copy of pythonw.exe in place of P6's host), each holding one test-only mutex name;
@@ -24,7 +24,6 @@ Nothing here shows a window, touches the real install, its registry values or it
 from __future__ import annotations
 
 import calendar
-import io
 import json
 import os
 from pathlib import Path
@@ -33,7 +32,6 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import unittest
@@ -49,6 +47,7 @@ if _TESTS not in sys.path:
 
 import install_double  # noqa: E402
 import released  # noqa: E402
+from rustdiff import reference  # noqa: E402
 import rust_release  # noqa: E402
 
 REFERENCE = "v0.6.26"
@@ -57,6 +56,8 @@ POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "W
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RELEASE = {"standard": ROOT / "src" / "rust" / "target" / "release", "advanced": ROOT / "src" / "advanced" / "rust" / "target" / "release"}
 DOUBLE = ROOT / "tests" / "install_double.py"
+# The double, and the stand-in codex.exe the setup program starts.
+CORE = ROOT / "tests" / "native_install_core.py"
 # car-platform's probe (a dev-only example, never shipped): the Rust watcher's object names, by car-platform's own rule.
 PROBE = RELEASE["standard"] / "examples" / "probe.exe"
 BASE = Path(sys.base_prefix)
@@ -102,6 +103,19 @@ STAND_INS = {
 }
 
 
+# The archive's script starts its setup program, and the product's own takes this PC's lock and reads this person's registry
+# whatever the home is. So a composed script goes no further where the program beside it is not the proofs' build of it.
+ONLY_A_PROOF = r"""
+foreach ($folder in 'payload\app\bin', 'app\bin') {
+    $beside = Join-Path (Split-Path -Parent $PSScriptRoot) ($folder + '\codex-auto-resume-setup.exe')
+    if ((Test-Path -LiteralPath $beside) -and
+        -not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($beside)).Contains('CAR_PROOF_LOCK')) {
+        throw ($beside + ' is not the setup program of the proofs')
+    }
+}
+"""
+
+
 def compose(text: str, lock: str) -> str:
     """An installer's text with STAND_INS in place of those of its functions it has, and the install lock renamed."""
     text = text.replace("\r\n", "\n")
@@ -112,7 +126,18 @@ def compose(text: str, lock: str) -> str:
             raise AssertionError("the installer has no function %s to stand in for" % name)
     if text.count(INSTALL_LOCK) != 1:
         raise AssertionError("the installer names the install lock %d times" % text.count(INSTALL_LOCK))
-    return text.replace(INSTALL_LOCK, "'" + lock + "'").replace("\n", "\r\n")
+    text = text.replace(INSTALL_LOCK, "'" + lock + "'")
+    start = "$ErrorActionPreference = 'Stop'\n"
+    if start not in text:
+        raise AssertionError("the guards have no place in this script")
+    # Where a proof leaves the script its own look for Codex, this PC's app is not to be found.
+    text = text.replace(start, start + "function Get-AppxPackage { }\n", 1)
+    if "function Invoke-SetupProgram {" in text:
+        # What installs is the setup program, which these proofs' build of takes its lock from here; and a proof may itself
+        # run inside an app installed as a package, which is not what it is about.
+        text = text.replace(start, start + ONLY_A_PROOF +
+                            "$env:CAR_PROOF_LOCK = '%s'\n$env:CODEX_AUTO_RESUME_OUTSIDE = '1'\n" % lock, 1)
+    return text.replace("\n", "\r\n")
 
 
 def function_text(text: str, name: str) -> str:
@@ -124,13 +149,15 @@ def function_text(text: str, name: str) -> str:
 
 # car-bin's stub core (src/bin/proof.rs), built in the standard workspace only.
 PROOF_CORE = "car-core-proof.exe"
+# The setup program under a lock of the test's own and without this person's registry (src/bin/setup_proof.rs).
+PROOF_SETUP = "car-setup-proof.exe"
 
 
 def missing_build() -> str | None:
     for edition, folder in RELEASE.items():
         names = ["codex-auto-resume.exe", "codex-auto-resume-setup.exe", "car_core.dll"]
         if edition == "standard":
-            names += ["python.exe", "pythonw.exe", PROOF_CORE]
+            names += ["python.exe", "pythonw.exe", PROOF_CORE, PROOF_SETUP]
         for name in names:
             if not (folder / name).is_file():
                 return "not built: %s (cargo build --release in both workspaces)" % (folder / name)
@@ -174,35 +201,70 @@ class Scratch:
         tag = uuid.uuid4().hex[:12]
         self.names = "Local\\car-double-" + tag
         self.lock = "Local\\car-double-" + tag + "-Install"
-        self.reference = released.package(REFERENCE)
+        self.reference = reference.raw(REFERENCE)
+        # The setup program finds Codex and starts it its own way; the scripts' two functions for it are stood in.
+        self.engine = folder / "local" / "OpenAI" / "Codex" / "bin" / "0123456789abcdef" / "codex.exe"
+        self.engine.parent.mkdir(parents=True)
+        shutil.copyfile(RELEASE["standard"] / PROOF_CORE, self.engine)
 
     def env(self, **extra) -> dict:
         environment = {name: value for name, value in os.environ.items()
-                       if not name.upper().startswith(("PYTHON", "CODEX_", "CAR_DOUBLE"))}
+                       if not name.upper().startswith(("PYTHON", "CODEX_", "CAR_DOUBLE", "CAR_NO_REAL_"))}
         environment.update({
             "USERPROFILE": str(self.profile), "LOCALAPPDATA": str(self.folder / "local"),
             "APPDATA": str(self.folder / "local"), "TEMP": str(self.folder / "temp"), "TMP": str(self.folder / "temp"),
             "CODEX_HOME": str(self.folder / "codex"), "CODEX_AUTO_RESUME_PLUGIN_HOME": str(self.home),
-            "PYTHONHOME": str(BASE), "PYTHONDONTWRITEBYTECODE": "1", "CAR_NO_POWER_ACTION": "1",
-            "CODEX_AUTO_RESUME_TEST_CORE": sys.executable, "CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(DOUBLE),
+            "PYTHONHOME": str(BASE), "PYTHONDONTWRITEBYTECODE": "1", "CAR_NO_POWER_ACTION": "1", "CAR_NO_REAL_ENGINE": "1",
+            "CODEX_AUTO_RESUME_TEST_CORE": sys.executable, "CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(CORE),
             "CAR_DOUBLE_SCRATCH": str(self.folder), "CAR_DOUBLE_REGISTRY": str(self.registry),
             "CAR_DOUBLE_NAMES": self.names, "CAR_DOUBLE_REFERENCE": str(self.reference),
             "CAR_DOUBLE_LOG": str(self.log), "CAR_DOUBLE_CODEX_LOG": str(self.codex_log),
-            "CAR_DOUBLE_LIFETIME": "900", "CAR_DOUBLE_PROBE": str(PROBE)})
+            "CAR_DOUBLE_LIFETIME": "900", "CAR_DOUBLE_OWNER": str(os.getpid()), "CAR_DOUBLE_PROBE": str(PROBE)})
         environment.update(extra)
         return environment
 
-    def powershell(self, command: str, **extra) -> subprocess.CompletedProcess:
+    def installing(self, **extra) -> dict:
+        """What an installer is run with. It starts the programs of its archive and of this scratch home and asks Windows
+        which of them run, so the two guards that keep the rest of a test from both are not for it."""
+        environment = self.env(**extra)
+        for guard in ("CAR_NO_REAL_LAUNCH", "CAR_NO_REAL_PROCESSES"):
+            environment.pop(guard, None)
+        return environment
+
+    def powershell(self, command: str, environment: dict | None = None, **extra) -> subprocess.CompletedProcess:
         return subprocess.run([str(POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                               "-Command", command], cwd=str(self.folder), env=self.env(**extra), capture_output=True,
-                              encoding="utf-8", errors="replace", timeout=600, creationflags=NO_WINDOW,
+                               "-Command", command], cwd=str(self.folder), env=environment or self.env(**extra),
+                              capture_output=True, encoding="utf-8", errors="replace", timeout=600, creationflags=NO_WINDOW,
                               stdin=subprocess.DEVNULL)
 
     def install(self, stage: Path, *switches: str, **extra) -> subprocess.CompletedProcess:
         """The stage's install\\install.ps1, under Set-StrictMode 2.0 as the bootstrap runs it."""
         script = str(stage / "install" / "install.ps1").replace("'", "''")
         return self.powershell("Set-StrictMode -Version 2.0; & '%s' %s; exit $LASTEXITCODE"
-                               % (script, " ".join(switches)), **extra)
+                               % (script, " ".join(switches)), self.installing(**extra))
+
+    def cut(self, stage: Path, at: str, *switches: str, **extra) -> str:
+        """The same run, ended without a word before or after its core's first `at` (`setup:before`): the power goes."""
+        mark, said = self.folder / "cut.txt", self.folder / "cut-said.txt"
+        mark.unlink(missing_ok=True)
+        script = str(stage / "install" / "install.ps1").replace("'", "''")
+        # A file, not a pipe: a watcher that starts under a run that is cut keeps nobody waiting for its end.
+        with open(said, "wb") as output:
+            running = subprocess.Popen(
+                [str(POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+                 "Set-StrictMode -Version 2.0; & '%s' %s; exit $LASTEXITCODE" % (script, " ".join(switches))],
+                cwd=str(self.folder), env=self.installing(CAR_PROOF_CUT=at, CAR_PROOF_MARK=str(mark), **extra),
+                stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+            try:
+                deadline = time.monotonic() + 300
+                while not mark.exists() and running.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+            finally:
+                end(running)
+        text = said.read_text(encoding="utf-8", errors="replace")
+        if not mark.exists():
+            raise AssertionError("the run never came to %s\n%s" % (at, text))
+        return text
 
     def records(self) -> list:
         if not self.log.is_file():
@@ -267,6 +329,14 @@ class Scratch:
         return found
 
 
+def end(installer: subprocess.Popen) -> None:
+    """The PowerShell a test started, with the setup program and the core under it: a restart leaves none of them."""
+    if installer.poll() is None:
+        subprocess.run([str(POWERSHELL.parents[2] / "taskkill.exe"), "/PID", str(installer.pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=60)
+    installer.wait(30)
+
+
 def rust_stage(folder: Path, edition: str, lock: str) -> Path:
     """The Rust archive as rust_release.py stages it from the cargo build, with P6's host stand-in added to app\\bin and
     the installer's reach outside the home stood in."""
@@ -278,9 +348,11 @@ def rust_stage(folder: Path, edition: str, lock: str) -> Path:
                                        legacy=RELEASE["standard"], window=work / "window.exe",
                                        launcher=work / "launcher.exe", host=RELEASE["standard"] / "pythonw.exe")
     copy_python(stage / "payload" / "app" / "bin", host=True)
-    # The stub core in the real core's place (S6.2b): the double answers the installer's commands through it, and the
+    # The stub core in the real core's place: the double answers the installer's commands through it, and the
     # real core's `setup`, which writes the real HKCU, never runs in a proof.
     shutil.copyfile(RELEASE["standard"] / PROOF_CORE, stage / "payload" / "app" / "bin" / "codex-auto-resume.exe")
+    # Which edition it was built for says nothing about what it installs: that is the archive around it.
+    shutil.copyfile(RELEASE["standard"] / PROOF_SETUP, stage / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe")
     installer = stage / "install" / "install.ps1"
     installer.write_bytes(compose(installer.read_bytes().decode("utf-8"), lock).encode("utf-8"))
     return stage
@@ -324,7 +396,7 @@ def write_store(path: Path, schema: int, *statements: str) -> None:
 
 def add_state(scratch: Scratch, edition: str) -> None:
     """What a person's installation holds: settings, a schema-5 state with a pending row, logs; advanced: its state
-    (schema 9), a saved account and a chosen Python (D8)."""
+    (schema 9), a saved account and a chosen Python."""
     config = scratch.home / "config"
     (config / "settings.json").write_text(json.dumps({"interface_language": "ko", "max_retries": 7}), encoding="utf-8")
     write_store(config / "state.sqlite", 5, "CREATE TABLE pending (thread TEXT, reason TEXT)",
@@ -346,7 +418,6 @@ def add_state(scratch: Scratch, edition: str) -> None:
 # as compatdata.adopt leaves it in core's state folder (config/compat-advanced.json) - is theirs, and its sequence is the
 # floor a later download must pass.
 ADOPTED = "config/compat-advanced.json"
-_ADVANCED_PACKAGE: list = []
 
 
 def adopted_document() -> bytes:
@@ -355,16 +426,7 @@ def adopted_document() -> bytes:
 
 
 def advanced_package() -> Path:
-    """v0.6.26's codex_auto_resume_advanced, taken out of git once (released.package takes core's only)."""
-    if not _ADVANCED_PACKAGE:
-        archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", REFERENCE,
-                                  "advanced/src/codex_auto_resume_advanced"], capture_output=True, check=True,
-                                 creationflags=NO_WINDOW).stdout
-        folder = Path(tempfile.mkdtemp(prefix="car-rust-install-advanced-"))
-        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-            tar.extractall(folder, filter="data")
-        _ADVANCED_PACKAGE.append(folder / "advanced" / "src")
-    return _ADVANCED_PACKAGE[0]
+    return reference.raw(REFERENCE).parent / "advanced/src"
 
 
 ADOPTED_FLOOR = r"""
@@ -396,7 +458,7 @@ def adopted_floor(home: Path) -> dict:
     same, an older and a newer sequence is adopted (only the newer passes the floor)."""
     document = json.loads(adopted_document())
     now = calendar.timegm(time.strptime(document["published_at"], "%Y-%m-%dT%H:%M:%SZ")) + 86400
-    paths = [released.package(REFERENCE), advanced_package()]
+    paths = [reference.raw(REFERENCE), advanced_package()]
     with tempfile.TemporaryDirectory(prefix="car-rust-install-floor-") as scratch:
         environment = released.refguard.environment(dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, paths)), **{
             name: scratch for name in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME",
@@ -411,8 +473,12 @@ def adopted_floor(home: Path) -> dict:
 
 def belongs(value: str, home: Path) -> bool:
     """v0.6.26's own startup.belongs_to, in a process of its own."""
-    return released.run(REFERENCE, "import json, sys\nfrom pathlib import Path\nfrom codex_auto_resume import startup\n"
-                        "print(json.dumps(startup.belongs_to(sys.argv[1], Path(sys.argv[2]))))", value, str(home))
+    done = reference.run("import json, sys\nfrom pathlib import Path\nfrom codex_auto_resume import startup\n"
+                        "print(json.dumps(startup.belongs_to(sys.argv[1], Path(sys.argv[2]))))", value, str(home),
+                        tag=REFERENCE, own_words=True, which="system")
+    if done.returncode:
+        raise AssertionError(done.stderr[-3000:])
+    return json.loads(done.stdout)
 
 
 SKIP = missing_build() if sys.platform == "win32" else "the installers are Windows PowerShell"
@@ -483,7 +549,7 @@ class InstallerProofs(unittest.TestCase):
         kept = self.scratch.snapshot()
         rust = rust_stage(self.scratch.folder, edition, self.scratch.lock)
 
-        # The update from v0.6.26 (PLAN 6.2-6.5).
+        # The update from v0.6.26.
         done = self.scratch.install(rust, "-Silent")
         self.assertEqual(done.returncode, 0, self.said(done))
         self.assertIn("edition: " + edition, done.stdout)
@@ -510,7 +576,7 @@ class InstallerProofs(unittest.TestCase):
         self.assert_rust_installed(edition, rust)
         self.assertEqual(self.scratch.snapshot(), kept)
 
-        # Back to v0.6.26 (PLAN 6.10): the bootstrap's step stops the Rust watcher, then v0.6.26's own installer runs.
+        # Back to v0.6.26: the bootstrap's step stops the Rust watcher, then v0.6.26's own installer runs.
         bootstrap = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
         step = self.scratch.powershell(
             "$ErrorActionPreference = 'Stop'\nSet-StrictMode -Version 2.0\n"
@@ -550,7 +616,7 @@ class InstallerProofs(unittest.TestCase):
             "newer": {"adopted": True, "download_left": False}})
 
     def test_both_watchers_name_their_objects_by_their_own_rules_and_the_names_agree(self):
-        """PLAN 6.2's handover (review 9, S5): the Python watcher's mutex and stop event by the tag's win/sync.py, the
+        """Handover: the Python watcher's mutex and stop event by the tag's win/sync.py, the
         Rust one's by car-platform's names, each made test-only by the prefix alone - the same two names, so the two
         watchers exclude each other. Every handover proof below rests on this."""
         names = self.scratch.object_names()
@@ -588,7 +654,7 @@ class InstallerProofs(unittest.TestCase):
         self.assertEqual(self.scratch.running_as(), "python")
         self.assertFalse((home / ".codex-auto-resume-installing").exists())
         self.assertFalse((home / "app/.codex-auto-resume-installing").exists())
-        self.assertEqual(self.scratch.calls("engine")[-1], "setup --keep-state")
+        self.assertEqual([said for said in self.scratch.calls("engine") if said.startswith("setup")][-1], "setup --keep-state")
         self.assertIn("watcher-launcher.py", self.scratch.registered()["run"])
         self.assertEqual(self.scratch.snapshot(), kept)
         del python
@@ -612,7 +678,8 @@ class InstallerProofs(unittest.TestCase):
         self.assertEqual(rust_release.subsystem(setup.read_bytes()), 2)
 
         def run(*words):
-            return subprocess.run([str(setup)] + list(words), cwd=str(setup.parent), env=self.scratch.env(),
+            return subprocess.run([str(setup)] + list(words), cwd=str(setup.parent),
+                                  env=self.scratch.env(CAR_PROOF_LOCK=self.scratch.lock),
                                   timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
                                   capture_output=True).returncode
 
@@ -631,7 +698,8 @@ class InstallerProofs(unittest.TestCase):
         done = self.scratch.install(rust, "-Silent")
         self.assertEqual(done.returncode, 0, self.said(done))
         self.assertIn("Installed and running.", done.stdout)
-        self.assertEqual(self.scratch.calls("core")[:2], ["claim-home", "setup"])
+        # The core is started once at its place between the two, before anything is set up.
+        self.assertEqual(self.scratch.calls("core")[:3], ["claim-home", "verify-home", "setup"])
         self.assertEqual(self.scratch.running_as(), "rust")
         add_state(self.scratch, "standard")
         kept = self.scratch.snapshot()
@@ -663,7 +731,7 @@ class InstallerProofs(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32", "v0.6.26's startup is Windows'")
 class RunValueContractTests(unittest.TestCase):
-    """PLAN 6.4 as the downgrade needs it: v0.6.26's `setup --keep-state` re-registers the start at sign-in only where
+    """Downgrade registrations: v0.6.26's `setup --keep-state` re-registers the start at sign-in only where
     startup.belongs_to knows the value as this installation's, so the Rust Run value carries `--home <home>`. Without
     it, going back to v0.6.26 would leave the start at sign-in on a host that is gone."""
 
@@ -677,9 +745,28 @@ class RunValueContractTests(unittest.TestCase):
         self.assertFalse(belongs('"%s" --home "%s" run' % (host, home.parent / "other"), home))
 
 
+# What v0.6.26's installer did in a function of its own and the setup program does now: the file it is in, and its name there.
+DEPLOY = ROOT / "src" / "rust" / "crates" / "car-deploy" / "src"
+IN_THE_PROGRAM = {
+    "Get-EditionStatement": ("output.rs", "ToAdvanced =>"),
+    "Get-PayloadTree": ("home.rs", "pub fn payload("),
+    "Install-KeptUninstaller": ("forward/replace.rs", "pub(super) fn replace_root("),
+    "Open-ClosedDashboard": ("windows/dashboard.rs", "pub fn reopen("),
+    "Protect-RelocatedHome": ("home.rs", "pub fn protect_moved("),
+    "Remove-SavedAccounts": ("forward/setup.rs", "fn remove_accounts("),
+    "Restore-InterruptedCopy": ("forward/recover/historical.rs", "pub(super) fn recover("),
+    "Set-DesktopShortcut": ("forward/setup.rs", "fn shortcut("),
+    "Start-StoppedWatcher": ("windows/watcher.rs", "pub fn on_failure("),
+    "Test-DefaultHome": ("home.rs", "pub fn location("),
+    "Write-CopyJournal": ("records/journal.rs", "pub struct Journal"),
+    "Write-PluginNotUpdated": ("output.rs", "PluginStale =>"),
+}
+
+
 class InstallerShapeTests(unittest.TestCase):
-    """The Rust installer is v0.6.26's, function by function, but for what S8.2 changed: nothing of v0.6.26's is lost
-    unseen, and nothing Python is left in it."""
+    """The script keeps v0.6.26's functions for what it still does itself - to answer, to get out of an app, to remove an
+    installation - and each of the others is in the setup program: nothing of v0.6.26's is lost unseen, and nothing Python
+    is left in it."""
 
     @classmethod
     def setUpClass(cls):
@@ -695,55 +782,48 @@ class InstallerShapeTests(unittest.TestCase):
         return {match.group(1): match.group(0) for match in
                 re.finditer(r"^function ([A-Za-z-]+) \{.*?^\}$", text, re.M | re.S)}
 
-    def test_every_function_of_v0626_is_kept_but_the_compile(self):
+    def test_every_function_of_v0626_is_kept_or_is_the_setup_programs(self):
         ours, theirs = self.functions(self.rust), self.functions(self.reference)
-        self.assertEqual(set(theirs) - set(ours), {"Get-ChosenPython", "Get-CompilePythons", "Invoke-Precompile"})
+        self.assertEqual(set(theirs) - set(ours),
+                         {"Get-ChosenPython", "Get-CompilePythons", "Invoke-Precompile",
+                          # Which process is part of an app installed as a package: car-platform's kernel says it.
+                          "Find-PackagedAncestor", "Get-ProcessTable", *IN_THE_PROGRAM})
         self.assertEqual(set(ours) - set(theirs),
-                         {"Get-PendingInstall", "Save-PendingInstall", "Set-InstallTag", "Complete-InstallRecord",
-                          # A version that is in place whose watcher was not seen starting (tests/test_install_boundaries.py).
-                          "Test-OwedStart",
-                          "Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
-                          "Test-KnowsWatcherWasStopped", "Wait-WatcherEnded", "Resolve-MigratingCopies",
-                          # A failed migration's put-back of the state and the advanced settings (seat migundo), with
-                          # the bootstrap's three version functions (tests/test_rust_install_undo_state.py).
-                          "Get-VersionParts", "Compare-ProductVersion", "Get-SinceValue", "Convert-StateForPutBack",
-                          "Save-AdvancedSettings", "Restore-AdvancedSettings",
-                          # v0.5.x lacks --keep-state (tests/test_rust_oldup.py).
-                          "Get-KeepStateSetup",
-                          # Remove the old launcher after setup (tests/test_installer_left_launcher.py).
-                          "Remove-LeftLauncher",
+                         {"Invoke-SetupProgram", "Write-NotStarted", "Write-Title",
+                          "Invoke-InstalledEngine",
+                          # The state an interrupted pick set aside, before an uninstall.
+                          "Get-StateForm", "Restore-PickedState",
                           # Keep the sign-in choice until setup runs (tests/test_installer_signin_kept.py).
-                          "Save-SignInLeft", "Remove-SignInLeft",
+                          "Save-SignInLeft",
                           # Explain refused starts (issue #80, tests/test_installer_blocked_program.py).
                           "Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal", "Write-EngineRefusal",
-                          # The setup program's answer about the home, believed where this script sees the same
-                          # (v0.6.28-beta.2, tests/test_setup_answers.py).
-                          "Get-SetupClaim",
-                          # AppData overrides and purge retries (F3, F5, test_setup_hunt.Removal).
-                          "Test-InstallationLocation", "Remove-PurgeRemainder",
-                          # A missing host or DLL is a broken payload even if the console can still answer setup.
-                          "Get-MissingWatcherFile", "Write-MissingWatcherFile",
-                          # Whose a folder is before anything there is moved or removed, an uninstall that can be
-                          # finished, an interrupted pick's state put back, and the sign-in choice read again (the
-                          # installer's review for v0.6.29, tests/test_rev_install.py).
-                          "Test-InstalledHere", "Get-NotOurs", "Write-NotOurs", "Test-OrdinaryFile", "Write-RemovalFile",
-                          "Get-StateForm", "Restore-PickedState", "Get-SignInLeft"})
-        # B16 changes only the explanation in the reopen step. Keep its code pinned.
-        theirs["Open-ClosedDashboard"] = theirs["Open-ClosedDashboard"].replace(
-            "page its command line named, else the Overview", "selected tab, else the Overview")
+                          # Purge retries, and an uninstall that can be finished (test_setup_hunt.Removal).
+                          "Remove-PurgeRemainder", "Test-OrdinaryFile", "Write-RemovalFile"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
-        self.assertEqual(changed, {"Resolve-Canonical", "Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
-                                   "Get-OwnedMcpProcess", "Get-OwnedDashboardProcess", "Get-InstallationHolder", "Close-OwnedDashboard",
-                                   "Get-DashboardPage", "Invoke-Codex", "Get-InstalledPluginSource",
+        self.assertEqual(changed, {"Step", "Resolve-Canonical", "Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup",
+                                   "Get-OwnedMcpProcess", "Get-OwnedDashboardProcess", "Get-InstallationHolder",
+                                   "Close-OwnedDashboard", "Get-DashboardPage", "Invoke-Codex", "Get-InstalledPluginSource",
                                    # Distinguish failed queries and registry deletion from actual absence.
                                    "Get-MarketplaceRoot", "Remove-OwnUninstallEntry",
-                                   # Only an empty unused file below the absolute lock root (F5).
-                                   "Remove-HomeLocks"})
+                                   # Only an empty unused file below the absolute lock root.
+                                   "Remove-HomeLocks",
+                                   # The setup program says whether this runs inside an app.
+                                   "Resolve-OutsideRun"})
 
-    def test_the_outside_gate_is_v0626s_byte_for_byte(self):
-        def gate(text):
-            return text[text.index("# >>> the outside gate"):text.index("# <<< the outside gate")]
-        self.assertEqual(gate(self.rust), gate(self.reference))
+    def test_what_left_the_script_is_in_the_setup_program(self):
+        theirs = self.functions(self.reference)
+        for name, (path, there) in IN_THE_PROGRAM.items():
+            with self.subTest(name):
+                self.assertIn(name, theirs)
+                self.assertNotIn(name, self.rust)
+                self.assertIn(there, (DEPLOY / path).read_text(encoding="utf-8"))
+
+    def test_nothing_is_compiled_and_the_way_out_of_an_app_is_v0626s(self):
+        ours, theirs = self.functions(self.rust), self.functions(self.reference)
+        for name in ("Invoke-Outside", "Get-OutsideSource", "Get-OutsideVariables", "Send-OutsideLines", "Quote-Argument"):
+            self.assertEqual(ours[name], theirs[name], name)
+        for word in ("Add-Type -TypeDefinition", "Add-Type $", "TypeDefinition", "DllImport", "csc.exe"):
+            self.assertNotIn(word, self.rust)
 
     def test_only_the_installed_engine_of_a_python_version_is_run_as_python(self):
         engine = self.functions(self.rust)["Invoke-InstalledEngine"]
@@ -751,7 +831,8 @@ class InstallerShapeTests(unittest.TestCase):
         self.assertNotIn("& $Python", rest)
         self.assertNotIn("disable-remote-debug $setup", rest)
         self.assertIn("& $Core @Arguments", self.functions(self.rust)["Invoke-Setup"])
-        self.assertIn("& $PayloadCore 'claim-home'", self.rust)
+        # Whose a new home is, is the program's question now; an installation that is removed is asked about here.
+        self.assertNotIn("'claim-home'", self.rust)
         self.assertIn("& $verifier 'verify-home'", self.rust)
 
 

@@ -1,4 +1,4 @@
-//! `watcher.batch`'s checkup and rescan cases (S6.1): the Diagnostics check's words and verdicts, and Rescan's judge
+//! `watcher.batch`'s checkup and rescan cases: the Diagnostics check's words and verdicts, and Rescan's judge
 //! over a scripted engine.
 //!
 //! * `["check_lines", result, now, locale]`, `["check_summary", rows, running, cloud]`, `["check_usage", status, now]`,
@@ -14,7 +14,7 @@ use super::AsStr;
 
 fn number(value: Option<&Value>) -> f64 {
     value.map_or(0.0, |found| {
-        car_machine::pytext::to_float(found).unwrap_or(0.0)
+        car_machine::scalar::number_of(found).unwrap_or(0.0)
     })
 }
 

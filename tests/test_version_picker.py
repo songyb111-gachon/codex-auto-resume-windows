@@ -567,7 +567,7 @@ def advanced_schema_version(tree, ref=None):
     """The advanced state's SCHEMA_VERSION in `tree`'s checkout, or at tag `ref` of it; None where it has none."""
     name = "advanced/src/codex_auto_resume_advanced/state/schema.py"
     if ref is None:
-        path = Path(tree) / ("src/" + name if (Path(tree) / ("src/" + name)).is_file() else name)
+        path = Path(tree) / "src/advanced/rust/crates/car-adv-store/src/state/schema_gen.rs"
         if not path.is_file():
             return None
         text = path.read_text(encoding="utf-8")
@@ -579,7 +579,7 @@ def advanced_schema_version(tree, ref=None):
         if shown.returncode != 0:
             return None
         text = shown.stdout
-    found = re.search(r"^SCHEMA_VERSION = (\d+)$", text, re.M)
+    found = re.search(r"^(?:SCHEMA_VERSION|pub const SCHEMA_VERSION: i64) = (\d+);?$", text, re.M)
     return int(found.group(1)) if found else None
 
 

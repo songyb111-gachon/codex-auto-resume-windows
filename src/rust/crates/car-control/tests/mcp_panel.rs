@@ -1,4 +1,4 @@
-//! The panel's pieces build (S5.2): each `@TOKEN@` of the stylesheet is filled from car-brand without an error.
+//! The panel's pieces build: each `@TOKEN@` of the stylesheet is filled from car-brand without an error.
 
 use car_control::mcp::panel;
 

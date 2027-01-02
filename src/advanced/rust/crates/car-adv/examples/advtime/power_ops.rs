@@ -2,9 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use car_adv::capabilities::{Code, Raised};
+use car_adv::capabilities::Raised;
+use car_adv::capabilities::anycode::Asked;
 use car_adv::engine::powertasks::{self, PowerAfterTasks, TurnHistory};
 use car_machine::json::{Map, Value};
+use car_machine::scalar::scalar_text;
 
 use crate::common::{error, get, list, lock, object, paths_of, text};
 
@@ -82,7 +84,7 @@ pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
                     Ok(Box::new(History::new(&made, turning.clone())) as Box<dyn TurnHistory>)
                 }),
             );
-            let answer = match code.power(get(case, "facts")) {
+            let answer = match Asked(&mut code).power(get(case, "facts")) {
                 Ok(said) => said.to_value().unwrap_or(Value::Null),
                 Err(raised) => error(&raised),
             };
@@ -135,11 +137,7 @@ impl TurnHistory for History {
         ]));
         self.found(
             "status",
-            &format!(
-                "{}|{}",
-                car_adv_store::state::py::py_str(thread),
-                car_adv_store::state::py::py_str(turn)
-            ),
+            &format!("{}|{}", scalar_text(thread), scalar_text(turn)),
         )
     }
     fn has_latest(&self) -> bool {
@@ -150,6 +148,6 @@ impl TurnHistory for History {
             Value::Str("latest".into()),
             thread.clone(),
         ]));
-        self.found("latest", &car_adv_store::state::py::py_str(thread))
+        self.found("latest", &scalar_text(thread))
     }
 }

@@ -1,3 +1,4 @@
+use crate::display::text;
 use crate::reopen::Request;
 use car_machine::json::{self, Map, Value};
 use car_platform::{
@@ -12,14 +13,6 @@ pub struct Preferences {
     pub egg_day: Option<car_ui::theme::Day>,
     pub reduced: bool,
     pub text: TextSize,
-}
-
-pub(super) fn string<'a>(map: &'a Map, key: &str) -> Option<&'a str> {
-    if let Value::Str(s) = map.get(key)? {
-        s.as_str()
-    } else {
-        None
-    }
 }
 
 fn stored(file: std::path::PathBuf) -> Map {
@@ -44,7 +37,7 @@ pub fn local_version(
 ) {
     let app = root.join("app");
     let manifest = stored(app.join(".codex-plugin/plugin.json"));
-    let Some(version) = string(&manifest, "version").filter(|v| !v.is_empty()) else {
+    let Some(version) = text(&manifest, "version").filter(|v| !v.is_empty()) else {
         return;
     };
     hero.version = crate::hero::release(version).to_owned();
@@ -98,8 +91,7 @@ impl Preferences {
         Self::resolve(map, request, monitor, registry, contrast)
     }
     pub(super) fn reduced(map: &Map) -> bool {
-        map.get("reduce_motion") == Some(&Value::Bool(true))
-            || string(map, "design") == Some("still")
+        map.get("reduce_motion") == Some(&Value::Bool(true)) || text(map, "design") == Some("still")
     }
     fn resolve(
         map: &Map,
@@ -108,9 +100,9 @@ impl Preferences {
         reg: &dyn Registry,
         contrast: Option<SystemColours>,
     ) -> Self {
-        let saved = string(map, "design");
+        let saved = text(map, "design");
         let reduced = Self::reduced(map);
-        let theme = r.theme.as_deref().or_else(|| string(map, "theme"));
+        let theme = r.theme.as_deref().or_else(|| text(map, "theme"));
         let design = r
             .design
             .as_deref()

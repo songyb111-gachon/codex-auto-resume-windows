@@ -1,4 +1,4 @@
-//! Seat fix72 (issue #72), the second site of the same class: usage_pause's reset message carried by the forced stop's
+//! #72, the second site of the same class: usage_pause's reset message carried by the forced stop's
 //! own turn (v0.6.26, engine/usagestop.rs `Launch`) writes its launch - the record in flight, the rule launching - with
 //! `carry_message` on the advanced state's OWN connection, inside core's errand guard, just before the one request.
 //! After any claim in the same process the guard's `BEGIN IMMEDIATE` holds advanced.sqlite reserved through the
@@ -11,9 +11,9 @@
 //!
 //! Run: `cargo test --locked -p car-adv --test fix72_carry` (in src/advanced/rust).
 
-#[path = "../examples/advportfix/gil.rs"]
+#[path = "../examples/advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -24,7 +24,7 @@ use car_adv_store::state::seam::Tokens;
 use car_machine::json::{Map, Value};
 use car_policy::plug::Guarded;
 
-const NOW: f64 = gil::NOW;
+const NOW: f64 = attach::NOW;
 const RECORD: &str = "c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72c72a";
 const OTHER: &str = "d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72d72a";
 const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";
@@ -47,14 +47,14 @@ fn scenario(name: &str, claim: bool) -> (Value, Result<bool, String>, Duration) 
         Some(&text),
         &text,
         &|_| None,
-        car_config::Os::here(false, Arc::new(gil::Links)),
+        car_config::Os::here(false, Arc::new(attach::Links)),
     )
     .expect("the home's paths");
     let state = AdvancedState::new(
         paths.clone(),
         Arc::new(registry::shipped(false).expect("the shipped registry")),
         Box::new(|| NOW),
-        Arc::new(gil::Counter(Mutex::new(0))) as Arc<dyn Tokens>,
+        Arc::new(attach::Counter(Mutex::new(0))) as Arc<dyn Tokens>,
     );
     let rule = state
         .add_reset_rule(
@@ -87,7 +87,7 @@ fn scenario(name: &str, claim: bool) -> (Value, Result<bool, String>, Duration) 
     .expect("core's store");
     store.set_enabled(true, NOW).expect("recovery on");
     let claimed = if claim {
-        let ledger = Guarded::new(Box::new(gil::plug(&home)));
+        let ledger = Guarded::new(Box::new(attach::plug(&home)));
         let mut record = Map::new();
         record.insert("record_id".into(), Value::from(OTHER));
         record.insert("thread_id".into(), Value::from(THREAD));

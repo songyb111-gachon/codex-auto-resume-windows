@@ -12,6 +12,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 name = "car-adv"
 version = "0.0.0"
 dependencies = [
+ "car-adv",
  "car-adv-codex",
  "car-adv-control",
  "car-adv-courier",
@@ -197,7 +198,9 @@ version = "0.0.0"
 dependencies = [
  "car-config",
  "car-control",
+ "car-deploy",
  "car-machine",
+ "car-place",
  "car-platform",
  "car-policy",
  "car-store",
@@ -247,6 +250,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-deploy"
+version = "0.0.0"
+dependencies = [
+ "car-machine",
+ "car-platform",
+]
+
+[[package]]
 name = "car-engine"
 version = "0.0.0"
 dependencies = [
@@ -276,7 +287,6 @@ dependencies = [
  "car-platform",
  "car-ui",
  "car-words",
- "serde_json",
 ]
 
 [[package]]
@@ -286,6 +296,16 @@ dependencies = [
  "indexmap",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "car-place"
+version = "0.0.0"
+dependencies = [
+ "car-deploy",
+ "car-machine",
+ "car-platform",
+ "car-store",
 ]
 
 [[package]]
@@ -371,6 +391,7 @@ dependencies = [
  "car-brand",
  "car-installer",
  "car-machine",
+ "car-place",
  "car-platform",
  "car-surface",
  "car-ui",

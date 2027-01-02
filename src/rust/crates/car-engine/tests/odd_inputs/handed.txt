@@ -1,0 +1,1843 @@
+
+== a person's message
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    SEND(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null, "turn_idle": true})
+    clock
+    clock
+    LAUNCH
+    plug.moved(sent)
+    clock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+    -- once more
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #6 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #10 map
+latest.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.status: #10 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #12 false
+app: #13 missing | #14 null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later inf huge word surrogate listed | #16 nan
+loaded: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #21 map
+usage.available: #21 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #22 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #23 listed
+presence: #24 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #26 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #27 7 -2
+answer: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge list listed map | #29 empty | #30 word | #31 surrogate
+
+#1
+@1 40
+@42 3
+
+#2
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@34 1
+e": "waiting", "words": <"hello"> <it>
+
+#3
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@31 10
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#4
+@17 1
+: false, "pause_keeps": <false> <it>
+@34 1
+: false, "pause_keeps": <false> <it>
+
+#5
+@3 38
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#6
+@3 38
+plug.moved(waiting)
+@42 3
+
+#7
+@4 37
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+@42 3
+
+#8
+@10 31
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#9
+@10 31
+plug.moved(waiting)
+@42 3
+
+#10
+@34 1
+id": null, "turn_idle": <true> false
+
+#11
+@34 4
+@42 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#12
+@34 1
+id": null, "turn_idle": <true> <it>
+
+#13
+@11 30
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#14
+@11 30
+app_look()
+plug.moved(waiting)
+@42 3
+
+#15
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 1
+-7000-8000-000000000001,<"app"> <it>
+
+#16
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 19
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@42 3
+
+#17
+@12 29
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#18
+@12 29
+plug.moved(waiting)
+@42 3
+
+#19
+@15 26
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#20
+@16 25
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#21
+@16 25
+plug.moved(waiting)
+@42 3
+
+#22
+@18 23
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#23
+@18 23
+plug.moved(waiting)
+@42 3
+
+#24
+@29 12
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@42 3
+
+#25
+@29 9
+@39 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@42 3
+
+#26
+@13 28
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@42 3
+
+#27
+@13 28
+plug.moved(waiting)
+@42 3
+
+#28
+@42 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#29
+@42 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222>
+
+#30
+@42 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222> odd
+
+#31
+@42 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== a person's message, looked at twice
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    SEND(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    home_lock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null, "turn_idle": true})
+    clock
+    clock
+    LAUNCH
+    plug.moved(sent)
+    clock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+    -- once more
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #6 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #10 map
+latest.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.status: #10 missing null true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #12 false | #11 nan
+app: #13 missing | #14 null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later inf huge word surrogate listed | #16 nan
+loaded: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #21 map
+usage.available: #21 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #22 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #23 listed
+presence: #24 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #26 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #27 7 -2
+answer: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge list listed map | #29 empty | #30 word | #31 surrogate
+
+#1
+@1 50
+@52 3
+
+#2
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@44 1
+e": "waiting", "words": <"hello"> <it>
+
+#3
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@31 20
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#4
+@17 1
+: false, "pause_keeps": <false> <it>
+@44 1
+: false, "pause_keeps": <false> <it>
+
+#5
+@3 48
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#6
+@3 48
+plug.moved(waiting)
+@52 3
+
+#7
+@4 47
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+@52 3
+
+#8
+@10 41
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#9
+@10 41
+plug.moved(waiting)
+@52 3
+
+#10
+@44 1
+id": null, "turn_idle": <true> false
+
+#11
+@36 15
+plug.moved(not_started)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_not_started null
+@52 3
+
+#12
+@44 1
+id": null, "turn_idle": <true> <it>
+
+#13
+@11 40
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#14
+@11 40
+app_look()
+plug.moved(waiting)
+@52 3
+
+#15
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 1
+-7000-8000-000000000001,<"app"> <it>
+@34 1
+-7000-8000-000000000001,<"app"> <it>
+
+#16
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 29
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@52 3
+
+#17
+@12 39
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#18
+@12 39
+plug.moved(waiting)
+@52 3
+
+#19
+@15 36
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#20
+@16 35
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#21
+@16 35
+plug.moved(waiting)
+@52 3
+
+#22
+@18 33
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#23
+@18 33
+plug.moved(waiting)
+@52 3
+
+#24
+@29 22
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@52 3
+
+#25
+@29 19
+@49 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@52 3
+
+#26
+@13 38
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@52 3
+
+#27
+@13 38
+plug.moved(waiting)
+@52 3
+
+#28
+@52 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#29
+@52 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222>
+
+#30
+@52 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222> odd
+
+#31
+@52 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== a message for the plug's channel
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    plug.delivery
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": "89dcbd0a-6e6c-5778-b683-6e25c177fb9c"},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    home_lock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": "89dcbd0a-6e6c-5778-b683-6e25c177fb9c", "opening": true, "turn_idle": true})
+    clock
+    clock
+    CHANNEL(0a1b2c3d-0001-7000-8000-000000000001,Some("hello"),Some("89dcbd0a-6e6c-5778-b683-6e25c177fb9c"))
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    home_lock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": "89dcbd0a-6e6c-5778-b683-6e25c177fb9c", "turn_idle": true})
+    clock
+    clock
+    LAUNCH
+    plug.moved(sent)
+    clock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+    -- once more
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #6 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #10 map
+latest.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.status: #10 missing null true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #12 false | #11 nan
+app: #13 missing | #14 null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later inf huge word surrogate listed | #16 nan
+loaded: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #21 map
+usage.available: #21 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #22 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #23 listed
+presence: #24 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #26 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #27 7 -2
+answer: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge list listed map | #29 empty | #30 word | #31 surrogate
+
+#1
+@1 67
+@69 3
+
+#2
+@18 1
+e": "waiting", "words": <"hello"> <it>
+@45 1
+e": "waiting", "words": <"hello"> <it>
+@48 1
+-8000-000000000001,Some(<"hello"> <it>
+@61 1
+e": "waiting", "words": <"hello"> <it>
+
+#3
+@18 1
+e": "waiting", "words": <"hello"> <it>
+@32 36
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#4
+@18 1
+: false, "pause_keeps": <false> <it>
+@45 1
+: false, "pause_keeps": <false> <it>
+@61 1
+: false, "pause_keeps": <false> <it>
+
+#5
+@3 65
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#6
+@3 65
+plug.moved(waiting)
+@69 3
+
+#7
+@4 64
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+@69 3
+
+#8
+@10 58
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#9
+@10 58
+plug.moved(waiting)
+@69 3
+
+#10
+@45 1
+ng": true, "turn_idle": <true> false
+@61 1
+c177fb9c", "turn_idle": <true> false
+
+#11
+@36 32
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@69 3
+
+#12
+@45 1
+ng": true, "turn_idle": <true> <it>
+@61 1
+c177fb9c", "turn_idle": <true> <it>
+
+#13
+@11 57
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#14
+@11 57
+app_look()
+plug.moved(waiting)
+@69 3
+
+#15
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@23 1
+-7000-8000-000000000001,<"app"> <it>
+@34 1
+-7000-8000-000000000001,<"app"> <it>
+@50 1
+-7000-8000-000000000001,<"app"> <it>
+
+#16
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@23 45
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@69 3
+
+#17
+@12 56
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#18
+@12 56
+plug.moved(waiting)
+@69 3
+
+#19
+@15 53
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#20
+@16 52
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#21
+@16 52
+plug.moved(waiting)
+@69 3
+
+#22
+@19 49
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#23
+@19 49
+plug.moved(waiting)
+@69 3
+
+#24
+@30 38
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@69 3
+
+#25
+@30 35
+@66 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@69 3
+
+#26
+@13 55
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@69 3
+
+#27
+@13 55
+plug.moved(waiting)
+@69 3
+
+#28
+@69 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#29
+@69 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222>
+
+#30
+@69 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222> odd
+
+#31
+@69 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== a channel for no message
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    later_turns(0a1b2c3d-0001-7000-8000-000000000001,4,None,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    plug.moved(waiting)
+    -- once more
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | = word surrogate
+record.purpose: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: #1 missing null false true -0.0 -2 1.5 later nan inf empty word surrogate list listed map | #2 0 7 huge
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #4 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #6 missing | #7 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #2 map
+latest.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+latest.ordinal: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+latest.status: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+app: #8 missing | #9 null false 0 -0.0 empty list map | #10 true 7 -2 1.5 later nan inf huge word surrogate listed
+loaded: #11 missing | #12 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #13 missing | #14 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | = map
+usage.available: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+claimed: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.queue: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+theirs: #15 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #16 7 -2
+answer: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 17
+
+#2
+@10 8
+plug.moved(superseded)
+
+#3
+@3 15
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#4
+@3 14
+
+#5
+@4 13
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+
+#6
+@10 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#7
+@10 7
+
+#8
+@12 6
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@12 5
+app_look()
+
+#10
+@12 1
+-7000-8000-000000000001,<"app"> <it>
+
+#11
+@13 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#12
+@13 4
+
+#13
+@16 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#14
+@17 1
+<plug.moved(waiting)> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#15
+@14 4
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#16
+@14 3
+
+== a continuation
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    later_turns(0a1b2c3d-0001-7000-8000-000000000001,4,None,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "continuation", "ordinal": 4, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    later_turns(0a1b2c3d-0001-7000-8000-000000000001,4,None,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    SEND(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "continuation", "ordinal": 4, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null, "turn_id": "turn"})
+    clock
+    clock
+    LAUNCH
+    plug.moved(sent)
+    clock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+    -- once more
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: #1 missing null false true -0.0 -2 1.5 later nan inf empty word surrogate list listed map | #4 0 7 huge
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #5 true
+session: #6 missing | #7 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #7 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #9 missing | #10 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #4 map
+latest.turn_id: #11 missing false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #12 null | #13 empty word
+latest.ordinal: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+latest.status: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+app: #14 missing | #15 null false 0 -0.0 empty list map | #16 true 7 -2 1.5 later inf huge word surrogate listed | #17 nan
+loaded: #18 missing | #19 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #20 missing | #21 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #22 map
+usage.available: #22 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #23 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #24 listed
+presence: #25 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #26 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #26 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #27 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #28 7 -2
+answer: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge list listed map | #30 empty | #31 word | #32 surrogate
+
+#1
+@1 41
+@43 3
+
+#2
+@18 1
+e": "waiting", "words": <"hello"> <it>
+@35 1
+e": "waiting", "words": <"hello"> <it>
+
+#3
+@18 1
+e": "waiting", "words": <"hello"> <it>
+@33 9
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#4
+@10 32
+plug.moved(superseded)
+@43 3
+
+#5
+@18 1
+: false, "pause_keeps": <false> <it>
+@35 1
+: false, "pause_keeps": <false> <it>
+
+#6
+@3 39
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#7
+@3 39
+plug.moved(waiting)
+@43 3
+
+#8
+@4 38
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+@43 3
+
+#9
+@10 32
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#10
+@10 32
+plug.moved(waiting)
+@43 3
+
+#11
+@35 1
+s": false, "client_id": <null, "turn_id": "turn"> null
+
+#12
+@35 1
+s": false, "client_id": <null, "turn_id": "turn"> <it>
+
+#13
+@35 1
+t_id": null, "turn_id": <"turn"> <it>
+
+#14
+@12 30
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#15
+@12 30
+app_look()
+plug.moved(waiting)
+@43 3
+
+#16
+@12 1
+-7000-8000-000000000001,<"app"> <it>
+@23 1
+-7000-8000-000000000001,<"app"> <it>
+
+#17
+@12 1
+-7000-8000-000000000001,<"app"> <it>
+@23 19
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@43 3
+
+#18
+@13 29
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#19
+@13 29
+plug.moved(waiting)
+@43 3
+
+#20
+@16 26
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#21
+@17 25
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#22
+@17 25
+plug.moved(waiting)
+@43 3
+
+#23
+@19 23
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#24
+@19 23
+plug.moved(waiting)
+@43 3
+
+#25
+@31 11
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@43 3
+
+#26
+@31 8
+@40 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@43 3
+
+#27
+@14 28
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#28
+@14 28
+plug.moved(waiting)
+@43 3
+
+#29
+@43 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#30
+@43 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222>
+
+#31
+@43 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222> odd
+
+#32
+@43 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== a wrap-up
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "wrap_up", "ordinal": 4, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    SEND(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "wrap_up", "ordinal": 4, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null, "turn_id": "turn"})
+    clock
+    clock
+    LAUNCH
+    plug.moved(sent)
+    clock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+    -- once more
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: #1 missing null false true -0.0 -2 1.5 later nan inf empty word surrogate list listed map | #4 0 7 huge
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #5 true
+session: #6 missing | #7 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #7 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #9 missing | #10 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #4 map
+latest.turn_id: #11 missing false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #12 null | #13 empty word
+latest.ordinal: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+latest.status: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+app: #14 missing | #15 null false 0 -0.0 empty list map | #16 true 7 -2 1.5 later inf huge word surrogate listed | #17 nan
+loaded: #18 missing | #19 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #20 missing | #21 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #22 map
+usage.available: #22 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #23 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #24 listed
+presence: #25 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #26 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #26 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #27 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #28 7 -2
+answer: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge list listed map | #30 empty | #31 word | #32 surrogate
+
+#1
+@1 39
+@41 3
+
+#2
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@33 1
+e": "waiting", "words": <"hello"> <it>
+
+#3
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@31 9
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#4
+@10 30
+plug.moved(superseded)
+@41 3
+
+#5
+@17 1
+: false, "pause_keeps": <false> <it>
+@33 1
+: false, "pause_keeps": <false> <it>
+
+#6
+@3 37
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#7
+@3 37
+plug.moved(waiting)
+@41 3
+
+#8
+@4 36
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+@41 3
+
+#9
+@10 30
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#10
+@10 30
+plug.moved(waiting)
+@41 3
+
+#11
+@33 1
+s": false, "client_id": <null, "turn_id": "turn"> null
+
+#12
+@33 1
+s": false, "client_id": <null, "turn_id": "turn"> <it>
+
+#13
+@33 1
+t_id": null, "turn_id": <"turn"> <it>
+
+#14
+@11 29
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#15
+@11 29
+app_look()
+plug.moved(waiting)
+@41 3
+
+#16
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 1
+-7000-8000-000000000001,<"app"> <it>
+
+#17
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 18
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@41 3
+
+#18
+@12 28
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#19
+@12 28
+plug.moved(waiting)
+@41 3
+
+#20
+@15 25
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#21
+@16 24
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#22
+@16 24
+plug.moved(waiting)
+@41 3
+
+#23
+@18 22
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#24
+@18 22
+plug.moved(waiting)
+@41 3
+
+#25
+@29 11
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@41 3
+
+#26
+@29 8
+@38 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@41 3
+
+#27
+@13 27
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@41 3
+
+#28
+@13 27
+plug.moved(waiting)
+@41 3
+
+#29
+@41 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#30
+@41 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222>
+
+#31
+@41 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222> odd
+
+#32
+@41 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== a message that never started
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    SEND(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null, "turn_idle": true})
+    clock
+    clock
+    LAUNCH
+    plug.moved(released)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+    -- once more
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #6 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #10 map
+latest.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.status: #10 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #12 false
+app: #13 missing | #14 null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later inf huge word surrogate listed | #16 nan
+loaded: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #21 map
+usage.available: #21 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #22 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #23 listed
+presence: #24 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #26 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #27 7 -2
+answer: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: #30 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 39
+
+#2
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@34 1
+e": "waiting", "words": <"hello"> <it>
+
+#3
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@31 9
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#4
+@17 1
+: false, "pause_keeps": <false> <it>
+@34 1
+: false, "pause_keeps": <false> <it>
+
+#5
+@3 37
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#6
+@3 37
+plug.moved(waiting)
+
+#7
+@4 36
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+
+#8
+@10 30
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@10 30
+plug.moved(waiting)
+
+#10
+@34 1
+id": null, "turn_idle": <true> false
+
+#11
+@34 2
+plug.moved(sent)
+@37 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+@41 0
+queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+clock
+
+#12
+@34 1
+id": null, "turn_idle": <true> <it>
+
+#13
+@11 29
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#14
+@11 29
+app_look()
+plug.moved(waiting)
+
+#15
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 1
+-7000-8000-000000000001,<"app"> <it>
+
+#16
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 16
+
+#17
+@12 28
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#18
+@12 28
+plug.moved(waiting)
+
+#19
+@15 25
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#20
+@16 24
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#21
+@16 24
+plug.moved(waiting)
+
+#22
+@18 22
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#23
+@18 22
+plug.moved(waiting)
+
+#24
+@29 9
+
+#25
+@29 10
+plug.moved(sent)
+
+#26
+@13 27
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#27
+@13 27
+plug.moved(waiting)
+
+#28
+@38 2
+plug.moved(sent)
+clock
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+@41 0
+queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+clock
+
+#29
+@38 2
+plug.moved(sent)
+clock
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+@41 0
+queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+clock
+
+#30
+@38 2
+plug.moved(<released> not_started
+000-8000-000000000001") <plug_record_released> plug_record_not_started
+
+== a message whose words are kept
+done
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    engine_state
+    home_lock
+    others_in_flight(0a1b2c3d-0001-7000-8000-000000000001,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    usage()
+    clock
+    clock
+    CLAIM_RECORD({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null},1790000000 None)
+    clock
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    app_identity()
+    loaded(0a1b2c3d-0001-7000-8000-000000000001,"app")
+    clock
+    projection(0a1b2c3d-0001-7000-8000-000000000001)
+    clock
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    foreign_queued(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_presence(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    home_lock
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_send_started null
+    clock
+    SEND(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    latest(0a1b2c3d-0001-7000-8000-000000000001)
+    record_guard({"record_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "marker": "[codex-auto-resume:bbbbbbbbbbbbbbbb]", "state": "waiting", "words": "hello", "sent_at": null, "purpose": "message", "ordinal": null, "queue_id": null, "withdraw": false, "pause_keeps": false, "client_id": null, "turn_idle": true})
+    clock
+    clock
+    LAUNCH
+    plug.moved(sent)
+    clock
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,Some("d619ea8e425cd87106cfe592a3823003f774846c9f7561597a927bf1732f3205"))
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_sent null
+    -- once more
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list listed map | #2 word | #3 surrogate
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.withdraw: = missing false | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #6 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+latest: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #10 map
+latest.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #11 nan
+latest.status: #10 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #12 false
+app: #13 missing | #14 null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later inf huge word surrogate listed | #16 nan
+loaded: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+usage: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #21 map
+usage.available: #21 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+claimed: #22 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #23 listed
+presence: #24 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+presence.history: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+presence.queue: = missing null false 0 -0.0 empty list map | #25 true 7 -2 1.5 later nan inf huge word surrogate listed
+theirs: #26 missing | = null false true 0 -0.0 1.5 later nan inf huge empty word surrogate list listed map | #27 7 -2
+answer: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.outcome: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.error_code: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answer.queue_id: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge list listed map | #29 empty | #30 word | #31 surrogate
+
+#1
+@1 41
+@43 3
+
+#2
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@34 1
+e": "waiting", "words": <"hello"> <it>
+@40 1
+bbbbbbbbbbbbbbbbbb,Some(<"d619ea8e425cd87106cfe592a3823003f774846c9f7561597a927bf1732f3205"> "50cce70e65a4a3c2fce585c254aca2c721b3d31a8e27108a98bf6bbef046e6b2"
+
+#3
+@17 1
+e": "waiting", "words": <"hello"> <it>
+@31 11
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#4
+@17 1
+: false, "pause_keeps": <false> <it>
+@34 1
+: false, "pause_keeps": <false> <it>
+
+#5
+@3 39
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#6
+@3 39
+plug.moved(waiting)
+@43 3
+
+#7
+@4 38
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_would_send null
+plug.moved(waiting)
+@43 3
+
+#8
+@10 32
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#9
+@10 32
+plug.moved(waiting)
+@43 3
+
+#10
+@34 1
+id": null, "turn_idle": <true> false
+
+#11
+@34 4
+@43 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#12
+@34 1
+id": null, "turn_idle": <true> <it>
+
+#13
+@11 31
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#14
+@11 31
+app_look()
+plug.moved(waiting)
+@43 3
+
+#15
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 1
+-7000-8000-000000000001,<"app"> <it>
+
+#16
+@11 1
+-7000-8000-000000000001,<"app"> <it>
+@22 20
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@43 3
+
+#17
+@12 30
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#18
+@12 30
+plug.moved(waiting)
+@43 3
+
+#19
+@15 27
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#20
+@16 26
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#21
+@16 26
+plug.moved(waiting)
+@43 3
+
+#22
+@18 24
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#23
+@18 24
+plug.moved(waiting)
+@43 3
+
+#24
+@29 13
+plug.moved(released)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@43 3
+
+#25
+@29 9
+@39 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_released null
+@43 3
+
+#26
+@13 29
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@43 3
+
+#27
+@13 29
+plug.moved(waiting)
+@43 3
+
+#28
+@43 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#29
+@43 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222>
+
+#30
+@43 1
+-7000-8000-000000000001,<22222222-2222-4222-8222-222222222222> odd
+
+#31
+@43 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null

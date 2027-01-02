@@ -1,0 +1,41 @@
+notifications missing true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => true false false toasts 1
+notifications null false 0 0.0 "" [] {} => false false false toasts 0
+notify_result missing true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => true false false toasts 1
+notify_result null false 0 0.0 "" [] {} => false false false toasts 0
+notify_needs_you missing null false 0 0.0 "" [] {} => true false false toasts 1
+notify_needs_you true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => true true false toasts 2
+needs_you_sound missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1
+notification_card missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1
+notice_click missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1
+notices_stay missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1
+nothing => true false false toasts 1
+show_tray missing null true 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => locale "ja"
+show_tray false => locale -
+interface_language missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "\ud800" [] ["word",3,null] {} {"word":1} => locale "ja"
+interface_language "word" "12" => locale "en"
+interface_language ko => locale "ko"
+interface_language KO => locale "ko"
+interface_language en => locale "en"
+interface_language xx => locale "en"
+interface_language system => locale "ja"
+started on  => Some("Unreadable: not read yet") then Some("Unreadable: not read yet")
+started on { => Some("Unreadable: not read yet") then Some("Unreadable: not read yet")
+started on [] => Some("Unreadable: not read yet") then Some("Unreadable: not read yet")
+started on {"config_version":2} => Some("AdapterError: home_unavailable") then Some("EngineNotJoined: ")
+file missing => Some("EngineNotJoined: ") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said (nothing)
+file  => Some("EngineNotJoined: ") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said the settings file could not be read (JSONDecodeError); the settings in force are kept, nothing is done on the defaults, and it is read again at the next tick ; observe-only switch failed (OSError); no submission was made
+file { => Some("EngineNotJoined: ") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said observe-only switch failed (OSError); no submission was made
+file [] => Some("EngineNotJoined: ") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said observe-only switch failed (OSError); no submission was made
+file null => Some("EngineNotJoined: ") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said observe-only switch failed (OSError); no submission was made
+file {} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said the settings file was read again ; settings reloaded
+file {"config_version":2,"observe_only":true} => Some("EngineNotJoined: ") observing true observe_only=true/true codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":2,"observe_only":1} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":2,"observe_only":null,"codex_exe":""} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said (nothing)
+file {"config_version":2,"codex_exe":"D:\\nowhere\\codex.exe","show_tray":"no"} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe="D:\\nowhere\\codex.exe"/"D:\\nowhere\\codex.exe" show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":2,"codex_exe":7,"interface_language":"ko"} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="ko"/"ko" said settings reloaded
+file {"config_version":2,"interface_language":["ko"]} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":99999999999999999999} => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said the settings file could not be read (ValueError); the settings in force are kept, nothing is done on the defaults, and it is read again at the next tick ; observe-only switch failed (OSError); no submission was made
+file not text => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said observe-only switch failed (OSError); no submission was made
+file huge => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said the settings file was read again
+file good again => Some("EngineNotJoined: ") observing true observe_only=true/true codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file missing again => Some("EngineNotJoined: ") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded

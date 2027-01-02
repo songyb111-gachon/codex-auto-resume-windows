@@ -1,4 +1,4 @@
-//! The six exports over a real watcher, as the C# host drives them (P6-DESIGN 1.2, 1.5), on a scratch home: start,
+//! The six exports over a real watcher, as the C# host drives them, on a scratch home: start,
 //! the `surfaces` event with the catalog's locale and letters, a snapshot carrying the popup's view and the icon's
 //! three answers, the in-process bridge, a popup call and a seen failure through `car_post_action`, a second start
 //! refused, the stop, `close` and `ended` last.
@@ -13,7 +13,7 @@ use common::*;
 const GUARD_CHILD: &str = "CAR_HOST_POWER_GUARD_CHILD";
 const GUARD_TEST: &str = "this_harness_refuses_every_power_action";
 
-/// REVIEW-std F3: the harness's own setup holds the power-action guard, whatever the runner's environment says. Asked
+/// The harness's own setup holds the power-action guard, whatever the runner's environment says. Asked
 /// of the guard's own query (`powerdown::refuses`); no power action is armed or taken. The check runs in a child of
 /// this test binary with the variable removed, so neither the outer runner nor the other test of this file sets it.
 #[test]

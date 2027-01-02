@@ -4,7 +4,7 @@ use super::*;
 
 /// `" ".join(text.split())`.
 pub(super) fn words_joined(text: &str) -> String {
-    text.split(car_machine::pytext::is_space)
+    text.split(car_machine::chars::is_space)
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
@@ -13,31 +13,37 @@ pub(super) fn words_joined(text: &str) -> String {
 pub(super) fn cmd_compat(
     machine: &Machine,
     global: &Global,
-    args: &Namespace,
+    import: Option<&str>,
+    live: bool,
+    json: bool,
     io: &mut Io,
 ) -> Done {
     let app = app_of(machine, global)?;
-    if let Some(file) = args.get("import_file").text() {
+    if let Some(file) = import {
         let result = app
             .host()
             .compat_import(&app.state_dir(), &Str::from(file), &Value::from("file"))
             .map_err(|raised| CliError(raised.message))?;
-        if pyval::truthy(&view_field(&result, "imported")) {
-            let _ = app.host().signal(Event::Wake, &app.state_dir());
-            io.say(&format!(
-                "imported registry data #{} (cache {})",
-                text_of(Some(&view_field(&result, "sequence"))),
-                text_of(Some(&view_field(&result, "cache")))
-            ));
-            return Ok(EXIT_OK);
-        }
-        io.say(&format!(
-            "refused: {}; the existing cache was left as it was",
-            text_of(Some(&view_field(&result, "reason")))
-        ));
-        return Ok(EXIT_ERROR);
+        return match report::Import::read(&result) {
+            report::Import::Accepted { sequence, cache } => {
+                let _ = app.host().signal(Event::Wake, &app.state_dir());
+                io.say(&format!(
+                    "imported registry data #{} (cache {})",
+                    text_of(Some(sequence)),
+                    text_of(Some(cache))
+                ));
+                Ok(EXIT_OK)
+            }
+            report::Import::Refused(reason) => {
+                io.say(&format!(
+                    "refused: {}; the existing cache was left as it was",
+                    text_of(Some(reason))
+                ));
+                Ok(EXIT_ERROR)
+            }
+        };
     }
-    let view = if args.get("live").on() {
+    let view = if live {
         app.require_settings()?;
         let explicit = app.codex_exe_override.clone().or_else(|| {
             machine
@@ -54,7 +60,7 @@ pub(super) fn cmd_compat(
     } else {
         compat_view(&app)
     };
-    if args.get("json").on() {
+    if json {
         let text = to_string(&view, &Options::wire().indent(2))
             .map_err(|_| CliError("Out of range float values are not JSON compliant".to_owned()))?;
         for line in text.split('\n') {
@@ -62,44 +68,22 @@ pub(super) fn cmd_compat(
         }
         return Ok(EXIT_OK);
     }
-    let overall = index(&view, "overall")?;
+    let report = Report::read(&view)?;
     io.say(&format!(
         "compatibility    : {} ({})",
-        text_of(Some(&overall)),
-        if pyval::truthy(&view_field(&view, "live")) {
+        report.overall(),
+        if report.live() {
             "checked now".to_owned()
         } else {
-            view_status(&app, &view)
+            report.status(&app)
         }
     ));
-    let engine = index(&view, "engine")?;
-    let version = index(&engine, "version")?;
-    io.say(&format!(
-        "engine version   : {}",
-        if pyval::truthy(&version) {
-            text_of(Some(&version))
-        } else {
-            "not found".to_owned()
-        }
-    ));
-    io.say(&format!("reported         : {}", reported_words(&view)));
-    let data = view_field(&view, "data");
-    if pyval::truthy(&data) {
-        let sequence = view_field(&data, "cache_sequence");
-        io.say(&format!(
-            "registry data    : {} (bundled {} #{}, cache {}{})",
-            text_of(Some(&index(&data, "source")?)),
-            text_of(Some(&index(&data, "bundled")?)),
-            text_of(Some(&index(&data, "bundled_sequence")?)),
-            text_of(Some(&index(&data, "cache")?)),
-            if matches!(sequence, Value::Null) {
-                String::new()
-            } else {
-                format!(" #{}", text_of(Some(&sequence)))
-            }
-        ));
+    io.say(&format!("engine version   : {}", report.version()?));
+    io.say(&format!("reported         : {}", report.reported()));
+    if let Some(data) = report.registry()? {
+        io.say(&format!("registry data    : {data}"));
     }
-    for line in capability_lines(&view, false)? {
+    for line in report.capabilities(false)? {
         io.say(&line);
     }
     Ok(EXIT_OK)

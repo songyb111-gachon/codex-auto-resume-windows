@@ -176,29 +176,17 @@ impl Default for Move {
 impl AdvancedState {
     /// `meta()`: the generation and the global ceiling; with no file, what a new one starts with.
     pub fn meta(&self) -> Result<Row> {
-        let found = self.read(|connection| match connection {
-            None => Ok(None),
-            Some(connection) => sql::one(
-                connection,
-                "SELECT generation, global_hourly FROM meta",
-                &[],
-            ),
-        })?;
-        let mut meta = Row::new();
-        match found {
-            None => {
-                meta.insert(sql::key("generation"), int(0));
-                meta.insert(sql::key("global_hourly"), int(GLOBAL_HOURLY));
+        self.read(|connection| {
+            if let Some(db) = connection
+                && let Some(row) = sql::one(db, "SELECT generation, global_hourly FROM meta", &[])?
+            {
+                return Ok(row);
             }
-            Some(row) => {
-                meta.insert(sql::key("generation"), sql::get(&row, "generation").clone());
-                meta.insert(
-                    sql::key("global_hourly"),
-                    sql::get(&row, "global_hourly").clone(),
-                );
-            }
-        }
-        Ok(meta)
+            let mut meta = Row::new();
+            meta.insert(sql::key("generation"), int(0));
+            meta.insert(sql::key("global_hourly"), int(GLOBAL_HOURLY));
+            Ok(meta)
+        })
     }
 
     /// `arming()`: every capability of the registry that has a row, by id.
@@ -272,7 +260,9 @@ impl AdvancedState {
         let actor_word = py::closed(&options.actor, Actor::ALL, "actor")?;
         let reason = py::closed_or_none(&options.reason, OffReason::ALL, "reason")?;
         let warnings = joined(&options.warnings)?;
-        if self.registry.get_value(capability).is_none() {
+        let cloud = car_machine::pyval::text(capability) == Some(car_adv_policy::cloud::ID);
+        let cloud_off = cloud && state == ArmingState::Off.as_str();
+        if !cloud_off && self.registry.get_value(capability).is_none() {
             return Err(Error::state("unknown capability"));
         }
         let now = self.now(&options.at)?;
@@ -285,6 +275,9 @@ impl AdvancedState {
                 return Err(Error::stale());
             }
             let before = row_of(connection, capability)?;
+            if cloud_off {
+                super::cloud::end_pending(connection, now)?;
+            }
             if state != ArmingState::Armed.as_str() {
                 sql::exec(
                     connection,
@@ -305,6 +298,9 @@ impl AdvancedState {
                 }
                 (options.revision.clone(), options.engine_version.clone(), warnings.clone())
             };
+            if cloud && state != ArmingState::Off.as_str() {
+                super::cloud::end_pending(connection, now)?;
+            }
             sql::exec(
                 connection,
                 "INSERT OR REPLACE INTO arming (capability, state, since, actor, reason, statement_revision, \
@@ -424,6 +420,9 @@ impl AdvancedState {
                 {
                     continue;
                 }
+                if car_machine::pyval::text(capability) == Some(car_adv_policy::cloud::ID) {
+                    super::cloud::end_pending(connection, now)?;
+                }
                 sql::exec(
                     connection,
                     "INSERT OR REPLACE INTO arming (capability, state, since, actor, reason, statement_revision, \
@@ -502,6 +501,7 @@ impl AdvancedState {
             let current = generation(connection)?;
             sql::exec(connection, &format!("DELETE FROM options WHERE {}", kept_clause()), &[])?;
             super::agent_host::clear(connection)?;
+            super::cloud::end_pending(connection, now)?;
             if on == 0 {
                 return Ok((0, current));
             }
@@ -552,17 +552,13 @@ impl AdvancedState {
         let (Value::Bool(on), Value::Bool(send_again)) = (on, send_again) else {
             return Err(Error::state("invalid keep on"));
         };
-        if self.registry.get_value(capability).is_none() || (*send_again && !*on) {
+        if self.registry.get_value(capability).is_none()
+            || (*send_again && (!*on || capability == &string(car_adv_policy::cloud::ID)))
+        {
             return Err(Error::state("invalid keep on"));
         }
         let (on, send_again) = (*on, *send_again);
-        let mut wanted: Vec<&str> = Vec::new();
-        if on {
-            wanted.push(KeepOn::KeepOn.as_str());
-        }
-        if send_again {
-            wanted.push(KeepOn::SendAgain.as_str());
-        }
+        let mut wanted = car_adv_policy::arming::kept_words(on, send_again);
         wanted.sort_unstable();
         let now = self.now(at)?;
         self.transaction(false, |connection| {
@@ -585,7 +581,7 @@ impl AdvancedState {
                 std::slice::from_ref(capability),
             )?
             .into_iter()
-            .map(|row| py::py_str(&row[0]))
+            .map(|row| car_machine::scalar::scalar_text(&row[0]))
             .collect();
             let wanted_set: std::collections::BTreeSet<String> =
                 wanted.iter().map(|word| (*word).to_string()).collect();

@@ -83,7 +83,7 @@ MANIFEST = "payload/app/.codex-plugin/plugin.json"
 # Our own executables, which (d) reads. The runtime's are python.org's, and not ours to judge.
 LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 EXECUTABLES = (WINDOW, LAUNCHER)
-# v0.6.27 (D18): the MCP launcher is car-bin's, built by cargo and linked with Rust's standard library, whose own
+# v0.6.27: the MCP launcher is car-bin's, built by cargo and linked with Rust's standard library, whose own
 # messages carry plain lowercase words ("capacity overflow", "operation interrupted", "address in use"); (d) leaves
 # those literals of the advanced window out of it (`plain_word`), as scripts/build/rust_edition_audit.py does for every Rust
 # binary of the Rust payload. Reference archive fixtures check every window literal.
@@ -93,8 +93,6 @@ RUST_BUILT_EXECUTABLES = (LAUNCHER,)
 # allowance for one is no allowance for another; tests/test_edition_audit.py holds this to the
 # files the standard build actually ships, so an allowance nothing uses does not linger.
 ALLOWED = {
-    ("payload/app/src/codex_auto_resume/edition.py", PACKAGE):
-        "the one module of core that looks for the package, by its name (tests/test_edition.py)",
     ("payload/app/scripts/bootstrap.ps1", PACKAGE):
         "tells which edition a tree is by whether the package is in it, as edition.py does, and "
         "which edition an archive is before it unpacks it (Test-Archive)",
@@ -116,7 +114,6 @@ SETUP_ALLOWED = {PACKAGE: INSTALLER_WINDOW}
 # (`one_word`).
 MIN_LENGTH = 6
 _WORD = rb"[A-Za-z0-9_]"
-
 
 # --------------------------------------------------------------------------- the advanced tree
 @dataclass(frozen=True)
@@ -181,7 +178,6 @@ class Inventory:
         return cls(frozenset(digests), frozenset(names), frozenset(words), frozenset(window),
                    frozenset(literals))
 
-
 def distinctive(name: str) -> bool:
     """A name only code has: joined words - CamelCase, an underscore, a digit.
 
@@ -196,7 +192,6 @@ def distinctive(name: str) -> bool:
     joined = any(c.isupper() for c in name[1:]) and any(c.islower() for c in name)
     return joined or "_" in name or any(c.isdigit() for c in name)
 
-
 def one_word(name: str) -> bool:
     """A name that is one word, capitalised or in capitals - `Verdict`, `FAMILIES`, `TABLES`.
 
@@ -207,7 +202,6 @@ def one_word(name: str) -> bool:
     not in a comment, a docstring, a string or a document. Plain lowercase words are left out
     even there: `create` and `records` are every program's."""
     return len(name) >= MIN_LENGTH and not distinctive(name) and not name.islower()
-
 
 def python_words(text: str) -> set:
     """Every identifier a Python module binds or uses."""
@@ -231,7 +225,6 @@ def python_words(text: str) -> set:
             words.update(node.module.split("."))
     return words
 
-
 def python_declared(text: str) -> set:
     """What a Python module declares: every function and class, and every name assigned in
     the module's body or a class's."""
@@ -251,7 +244,6 @@ def python_declared(text: str) -> set:
                 names |= {item.id for item in ast.walk(target) if isinstance(item, ast.Name)}
     return names
 
-
 _CSHARP = re.compile(r"""
       (?P<comment>//[^\n]*|/\*.*?\*/)
     | (?P<verbatim>@"(?:[^"]|"")*")
@@ -260,7 +252,6 @@ _CSHARP = re.compile(r"""
     | (?P<word>[A-Za-z_][A-Za-z0-9_]*)
 """, re.S | re.X)
 _ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "0": "\0", "\\": "\\", '"': '"', "'": "'"}
-
 
 def csharp(text: str) -> tuple[set, set]:
     """A C# source's identifiers and string literals. Comments are neither, and what a string
@@ -276,7 +267,6 @@ def csharp(text: str) -> tuple[set, set]:
             literals.add(token[2:-1].replace('""', '"'))
     return words, literals
 
-
 _POWERSHELL = re.compile(r"""
       (?P<comment><\#.*?\#>|\#[^\n]*)
     | (?P<here>@"[ \t]*\r?\n.*?\r?\n"@|@'[ \t]*\r?\n.*?\r?\n'@)
@@ -286,17 +276,14 @@ _POWERSHELL = re.compile(r"""
 _CODE = {".py": "python", ".pyw": "python", ".cs": "csharp", ".ps1": "powershell",
          ".psm1": "powershell", ".psd1": "powershell"}
 
-
 def powershell(text: str) -> set:
     """A PowerShell script's identifiers - its variables, properties, commands and types - and
     none of what its comments and strings say."""
     return {match.group() for match in _POWERSHELL.finditer(text) if match.lastgroup == "word"}
 
-
 def language(entry: str) -> str | None:
     """The language a code entry is written in, by its extension, or None for one that is not."""
     return _CODE.get(Path(entry).suffix.lower())
-
 
 def identifiers(kind: str | None, content: str) -> set:
     """The identifiers a code entry in language `kind` uses - none of what its comments,
@@ -314,7 +301,6 @@ def identifiers(kind: str | None, content: str) -> set:
             return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", content))
     return set()
 
-
 def _git(root: Path, *arguments: str) -> bytes:
     done = subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, timeout=300,
                           creationflags=NO_WINDOW)
@@ -322,28 +308,37 @@ def _git(root: Path, *arguments: str) -> bytes:
         raise SystemExit("git %s failed: %s" % (arguments[0], done.stderr.decode("utf-8", "replace").strip()))
     return done.stdout
 
+def source(root, name, tree=None):
+    if root == ROOT and name.endswith(".py"):
+        import ref26
+        return ref26.source(name, tree=tree)
+    return root / name
 
 def tracked(root: Path, *trees: str) -> list:
     """Every tracked file under the trees, as git spells it. Loud: an audit of nothing proves
     nothing, and a listing that came back empty is not an advanced tree with nothing in it."""
     names = sorted(name for name in _git(root, "ls-files", "-z", "--", *trees).decode("utf-8").split("\0")
                    if name)
+    if root == ROOT:
+        import ref26
+        names = ref26.with_python(names, standard="src/codex_auto_resume" in trees, advanced="src/advanced/src" in trees)
     for tree in trees:
         if not any(name == tree or name.startswith(tree.rstrip("/") + "/") for name in names):
             raise SystemExit("git lists nothing under %s" % tree)
     return names
-
 
 def inventory(root: Path = ROOT, without=None) -> Inventory:
     """Use the complete native inventory unless called for its non-Rust inputs."""
     if without is None:
         import rust_edition_audit
         return rust_edition_audit.inventory(root)
-    advanced = {name: (root / name).read_bytes()
+    import ref26
+    tree = ref26.published() if root == ROOT else None
+    advanced = {name: source(root, name, tree).read_bytes()
                 for name in tracked(root, *("src/advanced/" + tree for tree in SHIPPED if "src/advanced/" + tree not in without))}
     ours = [name for name in tracked(root, "src/codex_auto_resume", "src/auto_resume.py", "scripts", "src/setup/python")
             if not name.startswith("scripts/build/")]
-    python = [(root / name).read_text(encoding="utf-8") for name in ours if name.endswith(".py")]
+    python = [source(root, name, tree).read_text(encoding="utf-8") for name in ours if name.endswith(".py")]
     scripts = [(root / name).read_text(encoding="utf-8-sig") for name in ours if name.endswith(".ps1")]
     return Inventory.build(advanced, python, [], scripts)
 
@@ -693,7 +688,7 @@ def audit(standard: Path, advanced: Path, root: Path = ROOT, rebuild=rebuild_sta
     return found
 
 
-# v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
+# v0.6.27: this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the audit (a)-(h) over the
 # Rust-shaped archives and setup programs, handed the rest of the line as it is (scripts/build/rust_edition_audit.py). Without
 # --rust nothing here changed.

@@ -1,6 +1,6 @@
-//! car-codex: Codex's own files, read (PLAN 1.2 row 8).
+//! car-codex: Codex's own files, read.
 //!
-//! This is the readers' half (seat S3.2) - `codex/` but its transport, app server, pairing and layout, and none of
+//! This is the readers' half - `codex/` but its transport, app server, pairing and layout, and none of
 //! `compat/` - which replaces the implementation, not the behaviour, of the reference tag's:
 //!
 //! | here | the reference |
@@ -37,6 +37,7 @@ pub mod source;
 pub mod sql;
 pub mod system;
 pub mod transport;
+pub mod turn;
 pub mod unknown;
 pub mod usage;
 pub mod values;

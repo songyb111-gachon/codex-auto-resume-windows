@@ -1,12 +1,16 @@
 //! The report's writes: its title and body, the base64 of its file, and publish's pull request.
 
 use super::*;
+use car_machine::scalar::scalar_text;
 
 // ------------------------------------------------------------------------------ the writes
 /// `title(report, login)`.
 pub fn title(report: &Value, login: &str) -> String {
     let version = match report {
-        Value::Object(map) => map.get("codex_version").map(py_str).unwrap_or_default(),
+        Value::Object(map) => map
+            .get("codex_version")
+            .map(scalar_text)
+            .unwrap_or_default(),
         _ => String::new(),
     };
     format!("Compatibility report: {version} ({login})")
@@ -58,7 +62,7 @@ pub fn publish(
 }
 
 /// `publish` with `before` told what was written so far (`ready.written` as the reference's `before()` could read it).
-/// TEST SEAM (seat proxy5e): the product's `publish` hands a `before` that does not look; the advanced proxy shows a
+/// TEST SEAM: the product's `publish` hands a `before` that does not look; the advanced proxy shows a
 /// test's `Ready.written` what car-adv's holds at each ask.
 pub fn publish_told(
     ready: &mut Ready,
@@ -82,6 +86,11 @@ pub fn publish_told(
     );
     if !ready.has_fork {
         before(&ready.written)?;
+        // GitHub makes the fork in whatever account gh is signed in to by now.
+        let user = github.api("GET", "user", &["--jq", ".login"], None)?;
+        if GhSession::must(&user)? != login {
+            return Err(GhError::refused(ReportRefusal::Changed));
+        }
         let forked = github.api(
             "POST",
             &format!("repos/{REPOSITORY}/forks"),
@@ -90,6 +99,12 @@ pub fn publish_told(
         )?;
         let made = GhSession::must(&forked)?;
         if made != fork {
+            // It is there all the same, and the person is told under which name.
+            let mut other = ready.clone();
+            if !made.is_empty() {
+                other.fork = made.to_owned();
+            }
+            ready.written.extend(other.writes().into_iter().take(1));
             return Err(GhError::refused(ReportRefusal::ForkNamedOtherwise));
         }
         ready.written.push(writes[0].clone());
@@ -139,7 +154,10 @@ pub fn publish_told(
     ready.written.push(writes[1].clone());
     before(&ready.written)?;
     let version = match report {
-        Value::Object(map) => map.get("codex_version").map(py_str).unwrap_or_default(),
+        Value::Object(map) => map
+            .get("codex_version")
+            .map(scalar_text)
+            .unwrap_or_default(),
         _ => String::new(),
     };
     let mut upload = Map::new();
@@ -163,9 +181,10 @@ pub fn publish_told(
     before(&ready.written)?;
     let tool_version = match report {
         Value::Object(map) => match map.get("reporter") {
-            Some(Value::Object(reporter)) => {
-                reporter.get("tool_version").map(py_str).unwrap_or_default()
-            }
+            Some(Value::Object(reporter)) => reporter
+                .get("tool_version")
+                .map(scalar_text)
+                .unwrap_or_default(),
             _ => String::new(),
         },
         _ => String::new(),

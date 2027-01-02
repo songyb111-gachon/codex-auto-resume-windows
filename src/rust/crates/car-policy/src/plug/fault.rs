@@ -7,3 +7,9 @@ impl From<ReadFailed> for car_machine::lax::Fault {
         Self::from_class(error.0)
     }
 }
+
+impl From<car_machine::lax::Fault> for ReadFailed {
+    fn from(fault: car_machine::lax::Fault) -> Self {
+        Self(fault.class())
+    }
+}

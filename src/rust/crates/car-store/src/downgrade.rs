@@ -580,7 +580,7 @@ pub fn outgoing(state: &Path, links: &dyn Links, older: bool) -> Result<Outgoing
         Ok(true) => {}
     }
     let db = Connection::open_with_flags(
-        car_machine::pyfile::extended(&path),
+        car_machine::files::extended(&path),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     )?;
     db.busy_timeout(std::time::Duration::ZERO)?;
@@ -642,38 +642,5 @@ impl crate::Store {
                 )?
                 .is_none())
         })
-    }
-
-    /// A bounded receipt for the words sent, never the words. This is outside
-    /// the versioned state so older readers can still open it unchanged.
-    pub fn queue_digest(&self, id: &str, save: Option<&str>) -> Result<Option<String>> {
-        use rusqlite::{OpenFlags, OptionalExtension};
-        let path = self.receipts()?;
-        let mut db = if save.is_some() {
-            connect(&path)?
-        } else {
-            Connection::open_with_flags(
-                car_machine::pyfile::extended(&path),
-                OpenFlags::SQLITE_OPEN_READ_ONLY,
-            )?
-        };
-        db.busy_timeout(std::time::Duration::ZERO)?;
-        db.execute_batch("PRAGMA trusted_schema=OFF")?;
-        if let Some(hash) = save {
-            let tx = db.transaction()?;
-            tx.execute_batch("CREATE TABLE IF NOT EXISTS queued_words (id TEXT PRIMARY KEY, digest TEXT NOT NULL)")?;
-            tx.execute(
-                "INSERT OR REPLACE INTO queued_words VALUES (?,?)",
-                [id, hash],
-            )?;
-            tx.execute_batch("DELETE FROM queued_words WHERE rowid <= (SELECT max(rowid)-1024 FROM queued_words)")?;
-            tx.commit()?;
-            return Ok(None);
-        }
-        Ok(db
-            .query_row("SELECT digest FROM queued_words WHERE id=?", [id], |r| {
-                r.get(0)
-            })
-            .optional()?)
     }
 }

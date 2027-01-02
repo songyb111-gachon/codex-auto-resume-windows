@@ -1,10 +1,10 @@
-r"""Seat fixa (stage 2, the audit): the FIX groups of AUDIT-CLASSIFY-draft.md whose difference from v0.6.26 no other family
+r"""Changes from v0.6.26 that no other family
 shows - each as a case an entry of intended.json names, with the reference's old answer and Rust's new one.
 
 * F9Diff - the shipped installer script: v0.6.26's src/setup/python/install.ps1 carries a BEL byte (0x07) in a comment (an
   `\a` read as an escape when the line was written); the Rust installer's comment is written as meant.
 
-Every other group of seat fixa is shown in the family that already diffs its code (diffs_watcher_loop, diffs_watcher_launcher,
+Every other change is shown in the family that already diffs its code (diffs_watcher_loop, diffs_watcher_launcher,
 diffs_bridge_acting, diffs_classify_*, diffs_settings_*, diffs_codex_*), through `intended.held`.
 """
 from __future__ import annotations

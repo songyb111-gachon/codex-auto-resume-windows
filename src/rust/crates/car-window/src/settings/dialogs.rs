@@ -1,4 +1,4 @@
-//! Page bodies inside W1's modal shell. No HWND is needed to lay one out.
+//! Page bodies inside car-ui's modal shell. No HWND is needed to lay one out.
 use super::*;
 use car_ui::{
     controls::{
@@ -329,7 +329,7 @@ fn spin(tree: &mut Tree, p: Id, name: String, value: i64, max: i64, step: i64, w
                 step,
             },
         )
-        .validate_on_save(car_machine::pytext::decimal_value),
+        .validate_on_save(car_machine::chars::decimal_value),
     )
 }
 #[derive(Default)]

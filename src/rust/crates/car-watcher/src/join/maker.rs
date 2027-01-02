@@ -107,7 +107,7 @@ impl Joined {
     fn bound(&self) -> Res<&Bound> {
         self.bound
             .as_ref()
-            .ok_or_else(|| Fault::named("EngineNotJoined", "not bound"))
+            .ok_or_else(|| Fault::new(car_machine::lax::FaultKind::EngineNotJoined, "not bound"))
     }
 
     fn system(&mut self) -> Arc<dyn System> {
@@ -132,7 +132,10 @@ impl Joined {
             return Ok(Arc::clone(found));
         }
         let Some(bound) = self.bound.take() else {
-            return Err(Fault::named("EngineNotJoined", "not bound"));
+            return Err(Fault::new(
+                car_machine::lax::FaultKind::EngineNotJoined,
+                "not bound",
+            ));
         };
         let system = self.system();
         let found = self.discover(&system, &bound);
@@ -173,15 +176,19 @@ impl Joined {
             bound.log.info("the ChatGPT app was asked which Codex server it runs; where more than one official Codex engine passes the engine checks, the one it runs is the one driven");
         }
         let exe = chosen.map_err(|error| match error {
-            car_config::codex::DiscoverError::Config(error) => Fault::named("ConfigError", error.0),
-            car_config::codex::DiscoverError::Check(msg) => Fault::named("AdapterError", msg),
+            car_config::codex::DiscoverError::Config(error) => {
+                Fault::new(car_machine::lax::FaultKind::Configuration, error.0)
+            }
+            car_config::codex::DiscoverError::Check(msg) => {
+                Fault::new(car_machine::lax::FaultKind::Adapter, msg)
+            }
         })?;
         self.last_exe = Some(exe.clone());
         let mut backend = Codex::new(Arc::clone(system), &bound.codex_home, &exe, false, &version);
         backend.named_engine = Self::named(bound);
         backend.compatible().map_err(|error| codex_failed(&error))?;
         let engine_version = backend.engine_version.clone();
-        // NU11: acting_for caps the second route at COMPATIBLE.
+        // acting_for caps the second route at COMPATIBLE.
         let app_server = backend.last_route() == Some(car_codex::transport::Route::AppServer);
         let word = crate::cliengine::word_on(
             &registry_of(bound, Arc::clone(system)).bundled,
@@ -310,7 +317,7 @@ impl Joined {
             draw: Box::new(draw),
             local: bound.host.local_clock(),
             environ: Box::new(|name| std::env::var(name).ok()),
-            // `l10n._windows_preferred()`: the continuation's language where the setting is `system` (D12).
+            // `l10n._windows_preferred()`: the continuation's language where the setting is `system` (standard D12).
             windows_languages: Box::new(car_platform::languages::preferred_ui_languages),
             os: Arc::new(car_control::host::PlatformOs),
         })
@@ -589,7 +596,7 @@ fn recovery_facts(
         engine.reset_grace(),
         |thread, reason| waiting.push((Some(thread.to_owned()), Some(reason.to_owned()))),
     )?;
-    // Review V6: and every record the running edition's plug handed over that waits now (sorted by conversation).
+    // And every record the running edition's plug handed over that waits now (sorted by conversation).
     for (thread, reason) in engine.handed_waits() {
         if let (Some(thread), Value::Str(reason)) = (thread.as_str(), &reason)
             && let Some(reason) = reason.as_str()

@@ -54,8 +54,8 @@ A lane runs in one of two shapes (the maintainer, 2026-12-08): whole, as above, 
 tests/data/window_modules.json, every test of which needs the settings window compiled (tests/windowscan.py says which;
 tests/test_window_modules.py holds the list to it). The window is C#, the same bytes whichever Python compiles it, so
 test.yml ran each edition's window modules on Python 3.13 alone (`--window-modules with`, the default: the whole lane)
-and dealt 3.14's and 3.15's parts from the rest (`--window-modules without`); since gate 2 came to dev (seat gate2int,
-2026-12-12) every job that runs the suite runs it on the release's Python alone, whole, and `without` is a run by hand's.
+and dealt 3.14's and 3.15's parts from the rest (`--window-modules without`); since
+2026-12-12 every job that runs the suite runs it on the release's Python alone, whole, and `without` is a run by hand's.
 `--check` proves both shapes: for every
 count, the whole lane's parts are exactly the discovered suite, and the parts without the window modules exactly the
 suite less their tests; so every test id still runs at least once per edition. A tree with no list (the release archive
@@ -139,10 +139,8 @@ OUTCOMES = ("pass", "skip", "expected-failure", "unexpected-success", "fail", "e
 RANK = {word: rank for rank, word in enumerate(OUTCOMES)}
 SEPARATOR = "=" * 70
 
-
 class Refused(SystemExit):
     pass
-
 
 # --- which files, and which part each is in ---------------------------------------------------------
 
@@ -160,7 +158,6 @@ def suite_files(suite: str) -> list[str]:
         if VALID_MODULE_NAME.match(name) and fnmatch.fnmatch(name, PATTERN):
             names.append(name)
     return names
-
 
 def window_modules(path: Path | None = None) -> frozenset:
     """The window modules, as `<suite>/<name>`: tests/data/window_modules.json's `modules`, or none when there is no such
@@ -180,7 +177,6 @@ def window_modules(path: Path | None = None) -> frozenset:
                                                  and name.rsplit("/", 1)[0] in SUITES for name in modules):
         raise Refused("%s is not a list of test files of %s" % (path, " and ".join(SUITES)))
     return frozenset(modules)
-
 
 def shaped_files(lane: str, window: bool) -> list[str]:
     """lane_files in a shape: the whole lane (`window` True, asked as lane_files(lane) always was), or the lane less its
@@ -271,7 +267,7 @@ class Recorder(unittest.TextTestResult):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.outcomes, self.modules = {}, {}
+        self.outcomes, self.modules, self.skips = {}, {}, {}
         self.clock = time.perf_counter()
 
     def startTestRun(self):
@@ -304,6 +300,7 @@ class Recorder(unittest.TextTestResult):
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         self._put(test, "skip")
+        self.skips[test.id()] = str(reason)
 
     def addExpectedFailure(self, test, err):
         super().addExpectedFailure(test, err)
@@ -366,8 +363,7 @@ def rust_core() -> bool:
 
 
 def document_watch(suite: str):
-    """The check that a push of documents alone would run every module that reads one (tests/rustdiff/documents.py): an
-    audit hook over this worker's opens. None in a tree without it - the release archive, an old tag."""
+    """Audit document reads when the checkout includes the hook."""
     import importlib.util
     path = ROOT / "tests" / "rustdiff" / "documents.py"
     if not path.is_file():
@@ -378,23 +374,25 @@ def document_watch(suite: str):
     return documents.watch(suite)
 
 
+def suite_path():
+    sys.path[0] = os.getcwd()
+    if (ROOT / "src").is_dir():  # Standalone worker fixtures have no product tree.
+        sys.path.insert(0, str(ROOT / "scripts/build"))
+        import ref26
+        sys.path.pop(0)
+        ref26.reference_path()
+
+
 def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
-    """What `python -m unittest discover -s <suite>` does - all of it when `names` is empty, else for
-    `names` only - and the record of it."""
     no_real_toast()
     rust_core()
     watch = document_watch(suite)
-    # `python -m` puts the working directory first on the path, where running this file put scripts/.
-    sys.path[0] = os.getcwd()
+    suite_path()
     sys.argv = ["python -m unittest", "discover", "-s", suite] + (["-v"] if verbose else [])
     if not names:
-        # The whole suite: what `python -m unittest` runs - unittest.main(module=None) - with a result
-        # that only listens.
         result = unittest.main(module=None, argv=list(sys.argv), testRunner=Runner, exit=False).result
     else:
         loader = unittest.TestLoader()
-        # discover itself, with each file's own name as the pattern: the same import, the same handling
-        # of a file that cannot be imported, the same tests in the same order as a whole discover.
         files = [loader.discover(suite, pattern=name) for name in names]
         runner = Runner(verbosity=2 if verbose else 1, warnings=None if sys.warnoptions else "default")
         result = runner.run(unittest.TestSuite(files))
@@ -404,6 +402,7 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
         print("::error title=a module that reads a document::" + line, flush=True)
     record = {
         "outcomes": result.outcomes,
+        "skips": result.skips,
         "seconds": {"%s/%s.py" % (suite, module): round(value, 3) for module, value in result.modules.items()
                     if module + ".py" in mine},
         "counts": counts_of(result),
@@ -500,7 +499,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
     mine = set(files if part is None else deal(files, count, load_durations(lane))[part - 1])
     where = ("the whole suite" if part is None else "part %d of %d" % (part, count)) + (
         "" if window else " without the window modules")
-    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
+    merged = {"outcomes": {}, "skips": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
               "files": [name for name in files if name in mine]}
     if part is not None:
         merged["part"] = "%d/%d" % (part, count)
@@ -523,6 +522,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
             if key in merged["outcomes"]:
                 raise Refused("%s ran in two suites of one part" % key)
             merged["outcomes"][key] = word
+        merged["skips"].update(record.get("skips", {}))
         merged["seconds"].update(record.get("seconds", {}))
         for name, value in record.get("counts", {}).items():
             merged["counts"][name] = merged["counts"].get(name, 0) + value
@@ -628,7 +628,7 @@ def check_suite(suite: str, counts: list[int]) -> dict:
     them, and every lane's parts for every count in both shapes, compared test id by test id - the whole lane's
     parts with the whole suite, the parts without the window modules with the suite less those modules' tests,
     and those tests and the rest with the whole suite."""
-    sys.path[0] = os.getcwd()
+    suite_path()
     whole = test_ids(unittest.TestLoader().discover(suite, pattern=PATTERN))
     loader = unittest.TestLoader()
     by_file = {name: test_ids(loader.discover(suite, pattern=name)) for name in suite_files(suite)}
@@ -685,9 +685,9 @@ def check(counts: list[int]) -> tuple[bool, list]:
 
 def write_outcomes(path: str, lane: str, parts, merged: dict) -> None:
     """Every test id's outcome, and the files the run ran: the lane's, or one part's (`part`, `files`); a run
-    of parts at once also keeps which part ran which file (`deal`)."""
+    of parts at once also keeps which part ran which file (`deal`), and one part why each test it skipped was (`skips`)."""
     document = {"lane": lane, "parts": parts, "python": sys.version.split()[0]}
-    document.update({key: merged[key] for key in ("part", "files", "deal", "window") if key in merged})
+    document.update({key: merged[key] for key in ("part", "files", "deal", "window", "skips") if key in merged})
     document.update({"counts": merged["counts"], "outcomes": dict(sorted(merged["outcomes"].items())),
                      "seconds": dict(sorted(merged["seconds"].items()))})
     Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
@@ -757,10 +757,10 @@ def compare(first: str, second: str) -> int:
 
 # --- the tooling job: the tools and the runner on the newest Python -----------------------------------
 #
-# From v0.6.27-beta.3 (Stage 1 of plans/v0627-rust/TESTS-RUST-DESIGN.md; the maintainer's T2 of 2026-12-06) the suite runs on
+# From v0.6.27-beta.3 the suite runs on
 # the Python the release bundles, to the patch, and on the Rust core; one job of test.yml keeps the newest Python, so a
-# Python that breaks this runner or the repository's tools is seen when it comes out (the maintainer's "CI newest",
-# 2026-10-31). Not a lane: a lane is dealt by a durations table, and these files are one job of about a minute and a
+# Python that breaks this runner or the repository's tools is seen when it comes out.
+# Not a lane: a lane is dealt by a durations table, and these files are one job of about a minute and a
 # half. They also run in every lane, so nothing here is held only here.
 TOOLING = ("test_build_tooling_audit.py", "test_durations_refresh.py", "test_private_release.py",
            "test_python_support.py", "test_rust_ci_deal.py", "test_rust_lanes.py", "test_rustdiff_*.py",
@@ -788,8 +788,8 @@ def run_tooling(verbose: bool, annotate: bool) -> dict:
 
 # --- the gate's proof that no test id is lost (--held) ------------------------------------------------
 #
-# Stage 1 takes test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job: the maintainer's
-# rule (TESTS-RUST-DESIGN section 6, "all gains, no loss"). Commit A of the gate seat runs both in one run; this reads
+# Remove test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job.
+# Run both sets of jobs together. This reads
 # that run's artifacts (`gh run download <run> -D DIR`, a folder per artifact) and answers, for every test id each old
 # lane ran - with its edition and the tree it ran on (dev's, or main's with the Korean taken off) - where a kept job ran
 # it with the same edition on the same tree, and how it came out there.
@@ -797,11 +797,11 @@ def run_tooling(verbose: bool, annotate: bool) -> dict:
 # Each artifact's folder says what it holds. An outcomes file in a folder of no name here refuses the proof, so no
 # file is left unread; a folder that holds no outcomes (seconds, the Rust build) is passed over.
 HELD_ARTIFACTS = (
-    # the Python-core lanes Stage 1 removes
+    # The Python-core lanes being removed
     (r"outcomes-(?:standard|advanced)-3\.\d+-\d+", "old", "dev", "python"),
     (r"outcomes-release-main-tree-\d+", "old", "main", "python"),
-    # the same standard and advanced lanes as python-lanes.yml runs them weekly on dev since beta.3 (the maintainer's answer
-    # of 2026-12-07): scripts/test_parts.py's parts on the Python core and the release's Python, so no version in the name.
+    # The same standard and advanced lanes as python-lanes.yml runs them weekly on dev since beta.3:
+    # scripts/test_parts.py's parts on the Python core and the release's Python, so no version in the name.
     # It has no main-tree lane: beside a tests run it shows dev's tree only, and the main view's old ids come from a
     # side-by-side run that kept outcomes-release-main-tree (the proof says which trees the old lanes ran).
     (r"outcomes-(?:standard|advanced)-\d+", "old", "dev", "python"),
@@ -1312,7 +1312,7 @@ def parse_parts(text: str) -> int | dict[str, int]:
 
 def parse_parts_without_window(text: str) -> dict[str, int]:
     """--parts-without-window: each lane's part count without its window modules, for lanes run in that shape:
-    `standard=3,advanced=5`. A lane it does not name has no such shape (no workflow runs one since seat gate2int)."""
+    `standard=3,advanced=5`. A lane it does not name has no such shape (no workflow runs one)."""
     return named_counts(text, "--parts-without-window")
 
 
@@ -1339,7 +1339,7 @@ def refresh_seconds(paths, count, path: Path | None = None, without: dict | None
     written. Returns whether the durations were written, and a line for each lane saying what its longest
     part would be, then a `refused:` line for each lane the fresh table leaves uneven. `count` is every
     lane's part count, or each lane's own: test.yml deals the standard lane into 3 and the others into 4.
-    `without` is each lane's part count without its window modules (none in CI since seat gate2int): those deals are
+    `without` is each lane's part count without its window modules (none in CI): those deals are
     weighed and held even too, a line each (`lane X without the window modules: ...`)."""
     counts = lane_counts(count)
     without = dict(without or {})

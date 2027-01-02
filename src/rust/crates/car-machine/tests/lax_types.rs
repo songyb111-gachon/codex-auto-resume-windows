@@ -1,18 +1,16 @@
-//! Seat R1's properties of `Lax`, `Fault` and the id newtypes (RUSTIFY-DESIGN 3.3, car-machine row):
+//! Properties of `Lax`, `Fault` and the id newtypes:
 //!
 //! * `Lax::<T>::decode(v).to_value()` is `v`, bit for bit and kind for kind, for every value of the float corpus and of
 //!   the generated value corpus, for every kind a field can be decoded as;
 //! * `Typed` exactly when the value is that kind (a `bool` is not an `int`, an `int` not a `float`, a lone surrogate
 //!   not a `String`, a near-miss word not a state);
-//! * a `Fault` keeps the class it was given, shows Python's last traceback line, and goes through `Raised` and the
-//!   D15 catcher (`caught::class_of`) with its class.
+//! * a `Fault` keeps the class it was given, and shows Python's last traceback line.
 
 #[path = "support/float_corpus.rs"]
 mod float_corpus;
 #[path = "support/value_corpus.rs"]
 mod value_corpus;
 
-use car_machine::caught::{self, Raised};
 use car_machine::domain::newtypes::{HomeKey, InterruptionId, Pid, ThreadId, TurnId, UnixSeconds};
 use car_machine::domain::states::RecordState;
 use car_machine::json::{Int, Str, Value};
@@ -189,7 +187,7 @@ fn an_odd_value_raises_the_fault_its_reader_names_and_a_typed_one_none() {
 }
 
 #[test]
-fn a_fault_keeps_its_class_through_raised_and_the_catcher() {
+fn a_fault_keeps_its_class_and_its_text() {
     let classes = [
         "TypeError",
         "ValueError",
@@ -213,17 +211,6 @@ fn a_fault_keeps_its_class_through_raised_and_the_catcher() {
         assert_eq!(Fault::from_class(class).class(), class);
         assert_eq!(Fault::from_class(class).to_string(), class);
         assert_eq!(fault.to_string(), format!("{class}: the text"));
-        // What a port panics with until its seat carries the fault in a Result: the catcher reads the same class.
-        let raised = Raised {
-            class: fault.class(),
-            message: fault.message().to_owned(),
-        };
-        let payload = caught::catch(|| std::panic::panic_any(raised)).expect_err("panics");
-        assert_eq!(caught::class_of(&*payload), class);
-        assert_eq!(
-            caught::raised(&*payload).map(|each| each.message.as_str()),
-            Some("the text")
-        );
     }
     assert_ne!(Fault::of("TypeError", "x"), Fault::of("ValueError", "x"));
     assert_ne!(Fault::of("TypeError", "x"), Fault::of("TypeError", "y"));

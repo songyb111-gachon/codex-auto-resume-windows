@@ -1,4 +1,4 @@
-"""Twin tests (seat covcases): v0.6.26's own engine scenarios made a diff - each named test run twice, once on the
+"""Twin tests: v0.6.26's own engine scenarios made a diff - each named test run twice, once on the
 reference's Engine and once on car-engine through the scenario proxy, and everything the product would use recorded after
 every step of every harness on both sides.
 

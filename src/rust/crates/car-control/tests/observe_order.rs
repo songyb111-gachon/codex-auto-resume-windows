@@ -1,5 +1,5 @@
 //! Observe only is one switch kept in two places, the settings file and the state every send asks. Another save is let in
-//! only once both say what this one said (PLAT-5): otherwise a save that stops between the two could write the state last,
+//! only once both say what this one said: otherwise a save that stops between the two could write the state last,
 //! and Observe only would stand in the file while the state let sends through.
 
 mod twin_common;
@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
+use car_machine::files;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyfile;
 use car_store::session::Links;
 use car_store::{Options, Store};
 
@@ -40,6 +40,16 @@ fn observe_only(on: bool) -> Value {
     Value::Object(map)
 }
 
+/// The length and the time of `file` as its folder lists them, which opens no handle on it.
+fn listed(file: &std::path::Path) -> Option<(u64, std::time::SystemTime)> {
+    let entry = std::fs::read_dir(file.parent()?)
+        .ok()?
+        .flatten()
+        .find(|entry| Some(entry.file_name().as_os_str()) == file.file_name())?;
+    let facts = entry.metadata().ok()?;
+    Some((facts.len(), facts.modified().ok()?))
+}
+
 #[test]
 fn the_file_is_held_until_the_state_says_the_same() {
     let made = twin_common::made("observe-order");
@@ -48,6 +58,7 @@ fn the_file_is_held_until_the_state_says_the_same() {
     made.control.update_settings(&observe_only(true)).unwrap();
     let file = made.control.settings_path();
     let lock = file.with_file_name("settings.json.lock");
+    let before = listed(&file);
     // Another program writes into the state: the save below stops between the file and the state, as one that is put
     // aside there would.
     let (busy, begun) = channel();
@@ -58,15 +69,19 @@ fn the_file_is_held_until_the_state_says_the_same() {
                 .submission_guard("none", |_| {
                     busy.send(()).unwrap();
                     for _ in 0..500 {
-                        let said = std::fs::read_to_string(&file).unwrap_or_default();
-                        if said.contains("\"observe_only\": false") {
+                        // Read only once it is another file: a file somebody has open cannot be replaced, so a look
+                        // that opened it could refuse the very save it waits for.
+                        if listed(&file) != before
+                            && std::fs::read_to_string(&file)
+                                .is_ok_and(|said| said.contains("\"observe_only\": false"))
+                        {
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(10));
                     }
                     // The save is written and on its way to the state.
                     std::thread::sleep(Duration::from_millis(200));
-                    pyfile::sole(&lock).map_err(|error| error.raw_os_error())
+                    files::sole(&lock).map_err(|error| error.raw_os_error())
                 })
                 .unwrap()
         })
@@ -74,7 +89,7 @@ fn the_file_is_held_until_the_state_says_the_same() {
     begun.recv().unwrap();
     made.control.update_settings(&observe_only(false)).unwrap();
     let held = writer.join().unwrap();
-    assert_eq!(held.unwrap_err(), Some(pyfile::IN_USE), "let go too early");
+    assert_eq!(held.unwrap_err(), Some(files::IN_USE), "let go too early");
     let on = store(&state)
         .settings()
         .unwrap()

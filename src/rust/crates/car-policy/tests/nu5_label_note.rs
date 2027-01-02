@@ -1,6 +1,6 @@
-//! v0.6.27 beta.2 (seat nu-a2; NO-UPKEEP-PLAN NU5): the self-check note's `unknown_label` - the newest label of Codex's
-//! this version does not know - as the two readers show it. With none (or a damaged one) the readers answer v0.6.26's,
-//! four cells and nothing else; with a good one a fifth, `unknown_label`, of `{kind, word, count, engine, pointer}`.
+//! v0.6.27 beta.2: the self-check note's `unknown_label` - the newest label of Codex's this version does not know - as
+//! the two readers show it. With none (or a damaged one) the readers answer v0.6.26's, four cells and nothing else;
+//! with a good one a fifth, `unknown_label`, of `{kind, word, count, engine, pointer}`.
 
 use car_machine::json::{Map, Value, from_str};
 use car_machine::vocab_gen::domain_public::SELF_CHECK_FORMAT;

@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import advancedcase as ac  # noqa: E402
 from test_advanced_state import StateCase  # noqa: E402
 from codex_auto_resume.domain import plughands  # noqa: E402
+from codex_auto_resume.store import Store  # noqa: E402
 from codex_auto_resume_advanced.engine.resetmessage import handed  # noqa: E402
 from codex_auto_resume_advanced.state import Refused  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import RecordState, Refusal, RuleReason, RuleState  # noqa: E402
@@ -30,6 +31,17 @@ class MovesTests(StateCase):
     def message(self, state, thread=ac.THREAD):
         key = "%064x" % (len(state.reset_rules(pending=None)) + 7)
         return state.add_reset_rule("reset_message", "codex", 300, 1, thread_id=thread, words=self.WORDS, record_id=key)
+
+    def claimed(self, state, thread):
+        """A message this very state claimed and has not launched: where the look before a launch says SUPERSEDED."""
+        rule = self.message(state, thread)
+        key = state.reset_rule(rule)["record_id"]
+        with contextlib.closing(sqlite3.connect(state.path)) as connection:
+            connection.execute("UPDATE reset_rules SET state=? WHERE rule_id=?", (RuleState.READY, rule))
+            connection.commit()
+        with Store(self.paths.state_dir) as core, core._transaction() as connection:
+            self.assertTrue(state.claim_record(connection, key, self.now))
+        return state, rule, key
 
     def sent(self, state=None, thread=ac.THREAD):
         """A message claimed, launched and sent: what P14 SENT leaves, with the queue item Codex took it as."""
@@ -76,7 +88,8 @@ class MovesTests(StateCase):
         for n, (move, reason) in enumerate((("handed_over", RuleReason.HANDED_OVER),
                                             ("superseded", RuleReason.SUPERSEDED))):
             with self.subTest(move):
-                state, rule, key = self.sent(state, thread="0a1b2c3d-0001-7000-8000-%012d" % (100 + n))
+                of = self.claimed if move == "superseded" else self.sent
+                state, rule, key = of(state, thread="0a1b2c3d-0001-7000-8000-%012d" % (100 + n))
                 moved = state.record_moved(key, move, at=self.now)
                 self.assertFalse(moved["trip"])
                 found = state.reset_rule(rule)

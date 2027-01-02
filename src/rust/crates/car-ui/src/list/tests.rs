@@ -174,3 +174,60 @@ fn column_floors_and_a_whole_timestamp() {
     assert_eq!(fit(&cols, 100, 1.), [110, 48]);
     assert_eq!(fit(&cols, 460, 1.), [120, 340]);
 }
+
+#[test]
+fn switch_changed_under_press_does_not_toggle_back() {
+    let clock = Clock::new(Motion::All);
+    let at = place(&clock);
+    for update in [false, true] {
+        let mut c = Column::new("Auto", 1, 80., 80.);
+        c.switch = true;
+        let mut l = List::new("Pending", vec![c], 20., 16.);
+        let mut r = Row::new("key", vec!["a".into()]);
+        r.switch = Some(false);
+        l.replace(at, vec![r.clone()]);
+        let p = Point::new(10., 25.);
+        l.handle(at, Input::Move(p));
+        for changed in [false, true] {
+            l.handle(at, Input::Down(p));
+            r.switch = Some(changed);
+            if update {
+                l.update_row(at, r.clone());
+            } else {
+                l.replace(at, vec![r.clone()]);
+            }
+            assert_eq!(
+                l.handle(at, Input::Up(p)).event,
+                (!changed).then(|| Event::Toggle("key".into())),
+                "wrong direction"
+            );
+        }
+    }
+}
+
+#[test]
+fn secondary_press_keeps_the_partial_row_after_reveal() {
+    let clock = Clock::new(Motion::Nothing);
+    let mut at = place(&clock);
+    at.rect.h = 145.;
+    let mut l = List::new("Pending", vec![Column::new("Title", 1, 48., 96.)], 20., 16.);
+    let rows = || {
+        (0..5)
+            .map(|i| Row::new(i.to_string(), vec![format!("Item {i}")]))
+            .collect()
+    };
+    l.replace(at, rows());
+    let p = Point::new(18., 135.);
+    l.secondary_down(at, p);
+    assert_eq!(l.selected().unwrap().key, "3");
+    assert_eq!(
+        l.context(at, Context::Right(p)),
+        Some(Event::Menu("3".into())),
+        "wrong record"
+    );
+    l.secondary_down(at, p);
+    let mut less: Vec<Row> = rows();
+    less.pop();
+    l.replace(at, less);
+    assert_eq!(l.context(at, Context::Right(p)), None);
+}

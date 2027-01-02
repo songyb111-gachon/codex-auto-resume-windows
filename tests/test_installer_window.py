@@ -13,14 +13,17 @@ import struct
 import tempfile
 import unittest
 
+import current_words
+
 from codex_auto_resume import l10n
-from setup_native import CRATES, ROOT, milestones, source
+from setup_native import CRATES, ROOT, installs, milestones, source
 import test_setup as setup
 
 INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
-# The Rust installer (v0.6.27 on), which the window reads as it reads an earlier version's own.
-RUST_INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
+# The installer of the archive: the script, which removes, and the setup program, which installs. The window reads both as
+# it reads an earlier version's own.
+RUST_INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8") + "\n".join(installs())
 
 
 class ScriptTests(unittest.TestCase):
@@ -49,7 +52,7 @@ class CatalogTests(unittest.TestCase):
                 if key.startswith("installer.")}
 
     def test_every_word_it_says_is_in_every_catalog_with_its_english_beside_it(self):
-        english = l10n.catalog("en")
+        english = current_words.read("en")
         said = self.said()
         self.assertGreater(len(said), 50)
         for key, fallback in said.items():
@@ -57,7 +60,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(english.get(key), fallback.replace('\\"', '"'))
         for locale in l10n.LOCALES:
             # The file itself: l10n.catalog fills a missing key in with English.
-            own = json.loads((l10n.DIRECTORY / ("%s.json" % locale)).read_text(encoding="utf-8"))
+            own = json.loads((current_words.DIRECTORY / ("%s.json" % locale)).read_text(encoding="utf-8"))
             with self.subTest(locale=locale):
                 self.assertEqual(sorted(key for key in said if key not in own), [])
 
@@ -66,7 +69,7 @@ class CatalogTests(unittest.TestCase):
         both ways, because what comes before it is a value. A sentence is worded so its particle follows a word of
         its own ("0.6.16 버전이"), in every catalog - the advanced edition's too - and in the form a message takes."""
         both = re.compile(r"이\(가\)|가\(이\)|을\(를\)|를\(을\)|은\(는\)|는\(은\)|\(으\)로|와\(과\)|과\(와\)|\(이\)라|\(이\)나")
-        folders = [l10n.DIRECTORY]
+        folders = [current_words.DIRECTORY]
         advanced = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
         if advanced.is_dir():
             folders.append(advanced)
@@ -84,10 +87,10 @@ class SourceTests(unittest.TestCase):
         self.assertIn('car-installer = { path = "../car-installer" }',
                       (CRATES / "car-window" / "Cargo.toml").read_text(encoding="utf-8"))
         self.assertIn("car_installer::handover::run", source("app/opening", "window"))
-        self.assertIn("car_installer::carrier::entry(", source("bin/car-setup-carrier"))
+        self.assertIn("car_installer::carrier::entry(", source("bin/car-setup-carrier", "setup"))
 
     def test_no_console_window_appears_in_the_windows_mode(self):
-        self.assertIn('#![windows_subsystem = "windows"]', source("bin/car-setup-carrier"))
+        self.assertIn('#![windows_subsystem = "windows"]', source("bin/car-setup-carrier", "setup"))
 
     @unittest.skipUnless(setup.CARGO, "the Rust toolchain is not available")
     def test_the_built_window_understands_the_installers_progress_lines(self):

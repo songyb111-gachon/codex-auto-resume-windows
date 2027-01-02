@@ -1,4 +1,4 @@
-//! `Path.is_symlink()` as the bundled Python reads it on Windows: the one link probe of the core (D3).
+//! `Path.is_symlink()` as the bundled Python reads it on Windows: the one link probe of the core.
 //!
 //! A link is a reparse point whose tag is `IO_REPARSE_TAG_SYMLINK`, and nothing else. A junction
 //! (`IO_REPARSE_TAG_MOUNT_POINT`) - a moved profile, a folder linked elsewhere - is a folder to Python 3.12 and later,
@@ -12,7 +12,7 @@
 //! What the reference's `config.is_link` asks - any reparse point at all - is a different question and is car-config's
 //! own (`paths::is_link`, attributes only); it needs no tag.
 //!
-//! car-store and car-config do not depend on this crate (PLAN 1.3): each defines the trait it takes (`Links`), and the
+//! car-store and car-config do not depend on this crate: each defines the trait it takes (`Links`), and the
 //! harness and the entry points implement both over [`is_symlink`].
 
 use std::path::Path;
@@ -20,8 +20,7 @@ use std::path::Path;
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FileAttributeTagInfo, FindClose, FindFirstFileW,
-    GetFileInformationByHandleEx, WIN32_FIND_DATAW,
+    FILE_FLAG_OPEN_REPARSE_POINT, FindClose, FindFirstFileW, WIN32_FIND_DATAW,
 };
 use windows::core::{HRESULT, PCWSTR};
 
@@ -44,7 +43,7 @@ pub const NAME_SURROGATE_BIT: u32 = 0x2000_0000;
 
 /// Whether `path` is a symbolic link or a junction - any reparse point that is a name surrogate - and not another
 /// kind of reparse point (a cloud placeholder is a file of its own). What a state or log folder must not be, where
-/// `is_symlink` alone lets a junction through (F1, AUDIT-v0628).
+/// `is_symlink` alone lets a junction through.
 pub fn is_name_surrogate(path: &Path) -> bool {
     reparse_tag(path).is_some_and(|tag| tag & NAME_SURROGATE_BIT != 0)
 }
@@ -74,18 +73,10 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
             return found_tag(&name);
         }
     };
-    let mut information = FILE_ATTRIBUTE_TAG_INFO::default();
-    // SAFETY: `handle` is open and `information` is a FILE_ATTRIBUTE_TAG_INFO of the size given.
-    let read = unsafe {
-        GetFileInformationByHandleEx(
-            handle.raw(),
-            FileAttributeTagInfo,
-            (&mut information as *mut FILE_ATTRIBUTE_TAG_INFO).cast(),
-            std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
-        )
-    };
+    let read = crate::files::told::<FILE_ATTRIBUTE_TAG_INFO>(handle.raw());
     drop(handle);
-    (read.is_ok() && information.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
+    let information = read?;
+    (information.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
         .then_some(information.ReparseTag)
 }
 

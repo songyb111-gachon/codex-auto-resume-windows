@@ -29,8 +29,19 @@ class NativeTests(unittest.TestCase):
         front = peer.split("fn stands_before(", 1)[1].split("#[cfg(test)]", 1)[0]
         for guard in ("front.visible", "!front.ours", "!front.minimised", "!front.topmost",
                       "front.is_invalid() || front == window", "process == std::process::id()",
-                      "IsWindowVisible(front)", "IsIconic(front)", "WS_EX_TOPMOST"):
+                      "visible: native::visible(front)", "minimised: native::minimised(front)",
+                      "native::extended_style(front) as u32 & WS_EX_TOPMOST.0 != 0", "&& order_after(window, front)"):
             self.assertIn(guard, front)
-        call = " ".join(front.split())
-        self.assertIn("SetWindowPos( window, Some(front), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,", call)
+        order = " ".join(peer.split("fn order_after(", 1)[1].split("\n}", 1)[0].split())
+        self.assertIn("native::position( window, Some(order), [0; 4], SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,", order)
+        # What each of those asks of Windows.
+        self.assertIn("use crate::win::window as native;", peer)
+        calls = (ROOT / "car-platform/src/win.rs").read_text(encoding="utf-8").split("mod window {", 1)[1].split("\n}", 1)[0]
+        for name, asked in {
+            "visible": "IsWindowVisible(window)", "minimised": "IsIconic(window)",
+            "extended_style": "GetWindowLongPtrW(window, GWL_EXSTYLE)",
+            "position": "SetWindowPos(window, after, x, y, w, h, flags)",
+        }.items():
+            with self.subTest(name=name):
+                self.assertIn(asked, calls.split("fn %s(" % name, 1)[1].split("\n    }", 1)[0])
         self.assertNotIn("HWND_TOPMOST", front)

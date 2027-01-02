@@ -1,5 +1,5 @@
-//! Seat goalback (v0.6.27 beta.3; beta.2's live check L2, finding A): m2b-try's release looks at the throwaway's
-//! history as core's does. Over seat GF5's scratch fake Codex only (its `history` the latest turn the home keeps).
+//! v0.6.27 beta.3: m2b-try's release looks at the throwaway's history as core's does. Over the scratch fake Codex only
+//! (its `history` the latest turn the home keeps).
 
 #![cfg(test)]
 

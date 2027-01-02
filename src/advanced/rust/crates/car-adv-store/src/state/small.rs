@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use super::errors::{Error, Result};
 use super::py;
-use super::schema::STEER_WORDS;
+use super::schema::{self, STEER_WORDS};
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, string};
 use crate::vocabulary::{OpenOutcome, PlanWord, SteerReason, SteerState};
@@ -70,13 +70,14 @@ fn client(value: &Value) -> Result<Value> {
 /// `not words.strip()` of a text: nothing but white space.
 pub(crate) fn blank(text: &car_machine::json::Str) -> bool {
     text.code_points()
-        .all(|point| char::from_u32(point).is_some_and(car_machine::pytext::is_space))
+        .all(|point| char::from_u32(point).is_some_and(car_machine::chars::is_space))
 }
 
 impl AdvancedState {
     // ------------------------------------------------------------------ restarts
     /// `restart_noted(exit_code, restarted, at=None)`: one abnormal end decided on.
     pub fn restart_noted(&self, exit_code: &Value, restarted: &Value, at: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if crate::state::faults::class_raises("restart_noted") {
             return Err(Error::state("patched to raise"));
         }
@@ -100,6 +101,7 @@ impl AdvancedState {
 
     /// `restarts_since(since)`: the rows since `since`, oldest first.
     pub fn restarts_since(&self, since: &Value) -> Result<Vec<Row>> {
+        #[cfg(feature = "proxy-test")]
         if crate::state::faults::class_raises("restarts_since") {
             return Err(Error::state("patched to raise"));
         }
@@ -190,6 +192,16 @@ impl AdvancedState {
         plan: &Value,
         at: &Value,
     ) -> Result<()> {
+        self.save_account_in(None, identity_digest, plan, at)
+    }
+
+    pub fn save_account_in(
+        &self,
+        home: Option<&str>,
+        identity_digest: &Value,
+        plan: &Value,
+        at: &Value,
+    ) -> Result<()> {
         if !digest16(identity_digest) {
             return Err(Error::state("invalid digest"));
         }
@@ -205,6 +217,10 @@ impl AdvancedState {
                  plan=excluded.plan, read_at=excluded.read_at",
                 &[identity_digest.clone(), plan.clone(), float(now)],
             )?;
+            finish_holds(connection)?;
+            if let Some(home) = home {
+                remember(connection, home)?;
+            }
             Ok(())
         })
     }
@@ -213,7 +229,11 @@ impl AdvancedState {
     pub fn end_account_seen(&self) -> Result<bool> {
         self.transaction(false, |connection| match connection {
             None => Ok(false),
-            Some(connection) => Ok(sql::exec(connection, "DELETE FROM account_seen", &[])? > 0),
+            Some(connection) => {
+                finish_holds(connection)?;
+                connection.execute("DELETE FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*'", [])?;
+                Ok(sql::exec(connection, "DELETE FROM account_seen", &[])? > 0)
+            }
         })
     }
 
@@ -452,4 +472,125 @@ pub(super) fn finish_requested(connection: &Connection, reason: &str, now: f64) 
             string(SteerState::Requested.as_str()),
         ],
     )? as i64)
+}
+
+const PENDING: &str = "capability='account_switch' AND choice='holds_pending'";
+
+pub(crate) fn holds_pending(db: &rusqlite::Connection, schema: &str) -> Result<bool> {
+    sql::exists(
+        db,
+        &format!("SELECT 1 FROM {schema}.options WHERE {PENDING}"),
+        &[],
+    )
+}
+
+// Clear the fence in the same transaction as the identity it protects.
+fn finish_holds(db: &rusqlite::Connection) -> Result<()> {
+    if !holds_pending(db, "main")? {
+        return Ok(());
+    }
+    db.execute_batch("UPDATE reset_rules AS r SET state='held', reason='count_gap', base=NULL, adopted_at=NULL,
+        ordinal=h.value FROM options AS h WHERE r.state='counting' AND h.capability='account_switch'
+        AND h.choice='hold_rule:'||r.rule_id;
+        DELETE FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*'
+        AND substr(choice,6,64) IN (SELECT substr(choice,11,64) FROM options WHERE capability='account_switch' AND choice GLOB 'hold_seen:*');
+        INSERT OR REPLACE INTO options SELECT 'account_switch','seen:'||substr(choice,11),1 FROM options
+          WHERE capability='account_switch' AND choice GLOB 'hold_seen:*';
+        DELETE FROM options WHERE capability='account_switch' AND (choice GLOB 'hold_rule:*' OR choice GLOB 'hold_seen:*');")?;
+    db.execute(&format!("DELETE FROM options WHERE {PENDING}"), [])?;
+    Ok(())
+}
+
+// The singleton remains the last successful observation for an older watcher.
+// Its salt belongs to the installation, but each comparison belongs to one home.
+fn remember(db: &Connection, home: &str) -> Result<()> {
+    let prefix = format!("seen:{}:", super::prompt_save::digest(home));
+    db.execute(
+        "DELETE FROM options WHERE capability='account_switch' AND choice GLOB ?||'*'",
+        [&prefix],
+    )?;
+    db.execute("INSERT INTO options SELECT 'account_switch',?||json_array(identity_digest, plan, read_at),1 FROM account_seen", [&prefix])?;
+    Ok(())
+}
+
+impl AdvancedState {
+    /// Whether a change of account still waits for its holds, asked on the claim's own connection: the claim never waits
+    /// for what another thread does with this state.
+    pub fn claim_meets_hold(&self, connection: &Connection) -> Result<bool> {
+        Ok(self.attach(connection)? && holds_pending(connection, schema::ATTACHED)?)
+    }
+
+    pub fn previous_account(&self, home: &str) -> Result<Option<Row>> {
+        let legacy = "SELECT 1 FROM account_seen WHERE NOT EXISTS
+            (SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*')";
+        if self.read(|db| db.map_or(Ok(false), |db| sql::exists(db, legacy, &[])))? {
+            self.writing(|db| {
+                if sql::exists(db, legacy, &[])? {
+                    remember(db, home)?;
+                }
+                Ok(())
+            })?;
+        }
+        let prefix = format!("seen:{}:", super::prompt_save::digest(home));
+        self.read(|db| match db {
+            None => Ok(None),
+            Some(db) => sql::one(db, "SELECT j->>0 AS identity_digest,j->>1 AS plan,j->>2 AS read_at
+                FROM (SELECT substr(choice,length(?1)+1) j FROM options WHERE capability='account_switch'
+                      AND choice GLOB ?1||'*') WHERE EXISTS (SELECT 1 FROM account_seen)", &[string(&prefix)]),
+        })
+    }
+
+    /// Save the decision before the core hold. Neither a later rule nor another
+    /// home's active windows can change it while a write is being retried.
+    pub fn begin_holds(
+        &self,
+        home: &str,
+        identity: &str,
+        now: f64,
+        rules: &[(i64, i64)],
+    ) -> Result<()> {
+        let owner = super::prompt_save::digest(home);
+        self.writing(|db| {
+            db.execute("INSERT OR IGNORE INTO options VALUES('account_switch','holds_pending',1)", [])?;
+            db.execute("INSERT INTO options SELECT 'account_switch','hold_seen:'||?1||':'||json_array(?2,NULL,?3),1",
+                rusqlite::params![owner,identity,now])?;
+            for (rule, remaining) in rules {
+                db.execute("INSERT OR IGNORE INTO options VALUES('account_switch','hold_rule:'||?1,?2)",[rule,remaining])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn retrying_holds(&self, home: &str) -> Result<bool> {
+        let pattern = format!("hold_seen:{}:*", super::prompt_save::digest(home));
+        self.read(|db| {
+            db.map_or(Ok(false), |db| {
+                sql::exists(
+                    db,
+                    "SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB ?",
+                    &[string(&pattern)],
+                )
+            })
+        })
+    }
+
+    /// Watch has no reading errand. Off can outlive the singleton after a downgrade.
+    pub fn complete_holds(&self) -> Result<()> {
+        if self.mark(ACCOUNT, "holds_pending")?.is_some() {
+            self.writing(finish_holds)?;
+        }
+        Ok(())
+    }
+
+    pub fn has_account_history(&self) -> Result<bool> {
+        let query =
+            "SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*'";
+        self.read(|db| db.map_or(Ok(false), |db| sql::exists(db, query, &[])))
+    }
+
+    pub fn counting_holds(&self) -> Result<i64> {
+        let query = "SELECT count(*) FROM reset_rules r JOIN options h
+            ON h.capability='account_switch' AND h.choice='hold_rule:'||r.rule_id WHERE r.state='counting'";
+        self.read(|db| db.map_or(Ok(0), |db| sql::number(db, query, &[])))
+    }
 }

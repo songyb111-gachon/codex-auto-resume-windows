@@ -1,5 +1,5 @@
 //! `autocheck.py`: the automatic compatibility check - what a machine can tell of a new Codex with no measurement and no
-//! sitting (seat S7.2c; it replaces S7.1b's `seam_autocheck`).
+//! sitting.
 //!
 //! When the Codex in force changes, the watcher asks it - once, on a thread of its own - for its version, its own list of
 //! calls (`app-server generate-json-schema`) and its feature list (`features list`), every child on a scratch Codex home
@@ -20,7 +20,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
 
 use car_codex::system::System;
 use car_codex::transport::Backend;
@@ -28,7 +27,6 @@ use car_machine::compat::model::safe_version;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
-use car_platform::spawn::{Spawn, Stream};
 
 use crate::vocabulary::{AutoResult, CheckReach, Measurement, parse};
 
@@ -375,7 +373,7 @@ pub fn reach(measurement: Measurement) -> CheckReach {
 }
 
 // ------------------------------------------------------------------------------------------- judging a schema (pure)
-// NU11: the pure judging lives in car-codex's `schema` (core's second send route reads a schema with the same code);
+// The pure judging lives in car-codex's `schema` (core's second send route reads a schema with the same code);
 // this module asks it through `judge_row`, its Row the asks.
 
 pub use car_codex::schema::feature_words;
@@ -516,7 +514,7 @@ pub fn read_record(advanced_dir: &Path) -> Py<Option<Value>> {
     if found.len() > MAX_BYTES {
         return Ok(None);
     }
-    let Ok(raw) = car_machine::pyfile::read(&path) else {
+    let Ok(raw) = car_machine::files::read(&path) else {
         return Ok(None);
     };
     let Ok(text) = std::str::from_utf8(&raw) else {
@@ -643,11 +641,6 @@ pub fn due(record: Option<&Value>, key: Option<&Value>, now: f64) -> Py<bool> {
     Ok(since >= AT_MOST_EVERY)
 }
 
-/// `_schema_of(folder)`: car-codex's (NU11), the same code.
-fn schema_of(folder: &Path) -> Py<Option<Value>> {
-    car_codex::schema::schema_of(folder)
-}
-
 /// Bytes as a text-mode pipe decodes them: UTF-8 with replacement, universal newlines.
 fn decode_text(bytes: &[u8]) -> String {
     let mut text = String::new();
@@ -661,99 +654,14 @@ fn decode_text(bytes: &[u8]) -> String {
     text
 }
 
-/// A test seam of the advanced proxy (advserve `ops_proxy5d2`): the probe's engine as a test stands in for it - the
-/// signature's answer, core's engine check and the children. The product stands none in: car-codex's own and
-/// car-platform's starter answer ([`stand_in`] is never called outside advserve).
-pub trait Hands {
-    /// `pairing.official_engine(exe)[0] is True`; None: car-codex's own answer.
-    fn official(&self, exe: &str) -> Option<bool>;
-    /// `backend._compatible()` on the backend made for the scratch home: the `engine_version` it left (a value, as the
-    /// reference's `safe_version` reads it), or the class it raised.
-    fn compatible(&self, backend: &Backend) -> Result<Value, &'static str>;
-    /// `subprocess.run(argv, ...)` for one child (`keep`: its output piped as text, as `_child`'s; else
-    /// `_bare_schema`'s): (whether its `returncode == 0`, the `stdout` text it answered), None where it could not
-    /// start (OSError, SubprocessError, ValueError) or answered no text where it was kept, or the class of any other
-    /// raise.
-    fn child(
-        &self,
-        argv: &[String],
-        cwd: &Path,
-        env: &[(std::ffi::OsString, std::ffi::OsString)],
-        keep: bool,
-    ) -> Result<Option<(bool, String)>, &'static str>;
-}
+#[cfg(feature = "proxy-test")]
+#[path = "../tests/proxy/autocheck.rs"]
+mod proxy;
+#[cfg(feature = "proxy-test")]
+pub use proxy::{Hands, Standing, stand_in};
 
-thread_local! {
-    /// The hands a test stands in for the probe's engine with, on this thread ([`stand_in`]).
-    static HANDS: std::cell::RefCell<Option<std::rc::Rc<dyn Hands>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// The hands stand while this lives; the ones before come back after.
-pub struct Standing(Option<std::rc::Rc<dyn Hands>>);
-
-impl Drop for Standing {
-    fn drop(&mut self) {
-        let before = self.0.take();
-        HANDS.with(|hands| *hands.borrow_mut() = before);
-    }
-}
-
-/// Stand `hands` in for the probe's engine on this thread (advserve's test seam).
-pub fn stand_in(hands: std::rc::Rc<dyn Hands>) -> Standing {
-    Standing(HANDS.with(|held| held.borrow_mut().replace(hands)))
-}
-
-fn hands() -> Option<std::rc::Rc<dyn Hands>> {
-    HANDS.with(|hands| hands.borrow().clone())
-}
-
-/// A child's output read to its end on a thread of its own (`communicate`'s reader): what was read before a panic, the
-/// panic caught (D15).
-fn read_out(mut stdout: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _ = car_machine::caught::catch(|| std::io::Read::read_to_end(&mut stdout, &mut bytes));
-        bytes
-    })
-}
-
-/// `subprocess.run(argv, stdin=DEVNULL, stdout=PIPE or DEVNULL, stderr=DEVNULL, cwd=..., env=..., timeout=60,
-/// creationflags=NO_WINDOW)`: the exit code and what it printed, or none where it could not start or ran out of time.
-fn run_child(
-    argv: Vec<String>,
-    cwd: &Path,
-    env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
-    keep: bool,
-) -> Option<(i64, Vec<u8>)> {
-    let spawn = Spawn::new(argv).with_env(env).with_cwd(cwd).with_streams(
-        Stream::Null,
-        if keep { Stream::Piped } else { Stream::Null },
-        Stream::Null,
-    );
-    let mut child = car_codex::pairing::start_engine_here(&spawn, cfg!(test)).ok()?;
-    let reading = child.stdout.take().map(read_out);
-    let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(_) => return None,
-        }
-        if Instant::now() >= until {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    };
-    let bytes = reading
-        .and_then(|thread| thread.join().ok())
-        .unwrap_or_default();
-    Some((
-        status.code().map_or(-1, |code| i64::from(code as u32)),
-        bytes,
-    ))
-}
+mod engine_run;
+use engine_run::{LIMIT, run_child};
 
 /// `_child(backend, arguments, scratch)`: what the engine printed to one set of arguments, or none (Err: what a test's
 /// stand-in raised that `_child` does not catch).
@@ -764,11 +672,12 @@ fn child(
 ) -> Result<Option<String>, &'static str> {
     let mut argv = backend.argv();
     argv.extend(arguments.iter().cloned());
-    if let Some(hands) = hands() {
+    #[cfg(feature = "proxy-test")]
+    if let Some(hands) = proxy::hands() {
         let answered = hands.child(&argv, scratch, &backend.environment(), true)?;
         return Ok(answered.and_then(|(passed, printed)| passed.then_some(printed)));
     }
-    let Some((code, bytes)) = run_child(argv, scratch, backend.environment(), true) else {
+    let Some((code, bytes)) = run_child(argv, scratch, backend.environment(), true, LIMIT) else {
         return Ok(None);
     };
     Ok((code == 0).then(|| decode_text(&bytes)))
@@ -780,6 +689,26 @@ pub struct World {
     pub system: Arc<dyn System>,
     /// `config.version()`: what the backend tells the engine it is.
     pub product_version: String,
+}
+
+fn compatible(backend: &mut Backend) -> Result<Value, AskError> {
+    #[cfg(feature = "proxy-test")]
+    if let Some(hands) = proxy::hands() {
+        let engine = hands.compatible(backend).map_err(AskError::Raised)?;
+        backend.engine_version = match &engine {
+            Value::Str(text) => text.as_str().map(str::to_owned),
+            _ => None,
+        };
+        return Ok(engine);
+    }
+    backend.compatible().map_err(|error| match error {
+        car_codex::errors::Error::Adapter(code) => AskError::Adapter(code.to_owned()),
+        other => AskError::Adapter(format!("{other:?}")),
+    })?;
+    Ok(backend
+        .engine_version
+        .as_ref()
+        .map_or(Value::Null, |version| Value::from(version.as_str())))
 }
 
 /// `ask_engine(exe, scratch)`'s answer.
@@ -816,26 +745,7 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         false,
         &world.product_version,
     );
-    let engine = match hands() {
-        Some(hands) => {
-            let engine = hands.compatible(&backend).map_err(AskError::Raised)?;
-            backend.engine_version = match &engine {
-                Value::Str(text) => text.as_str().map(str::to_owned),
-                _ => None,
-            };
-            engine
-        }
-        None => {
-            backend.compatible().map_err(|error| match error {
-                car_codex::errors::Error::Adapter(code) => AskError::Adapter(code.to_owned()),
-                other => AskError::Adapter(format!("{other:?}")),
-            })?;
-            backend
-                .engine_version
-                .as_ref()
-                .map_or(Value::Null, |version| Value::from(version.as_str()))
-        }
-    };
+    let engine = compatible(&mut backend)?;
     let version = safe_version(&engine).map(str::to_owned);
     let mut asked = Asked {
         backend,
@@ -859,7 +769,7 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         .map_err(AskError::Raised)?
         .is_some();
     let document = if asked.schema_answered {
-        schema_of(&asked.out).map_err(AskError::Raised)?
+        car_codex::schema::schema_of(&asked.out).map_err(AskError::Raised)?
     } else {
         None
     };
@@ -892,7 +802,7 @@ pub fn run_engine(
     })
 }
 
-/// `tempfile.mkdtemp(prefix=prefix)`: car-codex's (NU11), the same code.
+/// `tempfile.mkdtemp(prefix=prefix)`: car-codex's, the same code.
 pub use car_codex::schema::mkdtemp;
 
 /// `_bare_schema(backend, arguments, scratch)`: whether one form of the schema's command runs at all (Err: what a
@@ -909,11 +819,15 @@ fn bare_schema(
     }
     let mut argv = arguments;
     argv.push(out.to_string_lossy().into_owned());
-    if let Some(hands) = hands() {
+    #[cfg(feature = "proxy-test")]
+    if let Some(hands) = proxy::hands() {
         let answered = hands.child(&argv, scratch, &backend.environment(), false)?;
         return Ok(answered.is_some_and(|(passed, _)| passed));
     }
-    Ok(run_child(argv, scratch, backend.environment(), false).is_some_and(|(code, _)| code == 0))
+    Ok(
+        run_child(argv, scratch, backend.environment(), false, LIMIT)
+            .is_some_and(|(code, _)| code == 0),
+    )
 }
 
 /// Every file under `folder`, as `Path.rglob("*")` and `is_file()` find them.
@@ -940,9 +854,12 @@ fn files_under(folder: &Path) -> usize {
 
 /// `probe_engine(exe)`: the check's own commands on the real engine, for MAUTO, on a scratch home removed after.
 pub fn probe_engine(world: &World, exe: &str) -> Value {
-    let official = hands()
+    #[cfg(feature = "proxy-test")]
+    let official = proxy::hands()
         .and_then(|hands| hands.official(exe))
         .unwrap_or_else(|| car_codex::pairing::official_engine(world.system.as_ref(), exe).0);
+    #[cfg(not(feature = "proxy-test"))]
+    let official = car_codex::pairing::official_engine(world.system.as_ref(), exe).0;
     let mut found: Vec<(&str, Value)> = vec![
         ("official", Value::Bool(official)),
         ("engine_accepted", Value::Bool(false)),
@@ -1080,7 +997,7 @@ pub fn run_once(
 ) -> Result<(), String> {
     let mut found = None;
     if let Ok(scratch) = mkdtemp("car-autocheck-") {
-        // `except Exception: found = None` (D15: a panic too), and the scratch folder removed in the `finally`
+        // `except Exception: found = None` (a panic too), and the scratch folder removed in the `finally`
         found = car_machine::caught::catch(|| run_engine(world, exe, &scratch))
             .ok()
             .and_then(Result::ok)
@@ -1195,7 +1112,7 @@ pub fn tend(world: &World, paths: &car_config::Paths, clock: Clock) -> Result<bo
     write(paths, &attempt).map_err(TendError::Write)?;
     let (world, paths) = (world.clone(), paths.clone());
     let thread = car_machine::stack::try_spawn_deep("codex-auto-resume-autocheck", move || {
-        // D15: nothing escapes `run_once` in the reference; a panic here ends the thread quietly, the attempt waiting
+        // Nothing escapes `run_once` in the reference; a panic here ends the thread quietly, the attempt waiting
         let _ = car_machine::caught::catch(|| run_once(&world, &paths, &exe, &attempt, &clock));
     })
     .map_err(|_| TendError::Write(WriteError::Os))?;
@@ -1252,26 +1169,5 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// Two bytes, then a panic, as a reader's own bug would.
-    struct Panicking(bool);
-
-    impl std::io::Read for Panicking {
-        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-            if std::mem::replace(&mut self.0, true) {
-                panic!("a reader's bug")
-            }
-            buffer[..2].copy_from_slice(b"ok");
-            Ok(2)
-        }
-    }
-
-    #[test]
-    fn a_reader_that_panics_answers_what_it_had_read() {
-        assert_eq!(
-            super::read_out(Panicking(false)).join().ok(),
-            Some(b"ok".to_vec())
-        );
     }
 }

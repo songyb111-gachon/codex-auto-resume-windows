@@ -7,12 +7,12 @@
 use std::collections::BTreeSet;
 
 use car_machine::json::Value;
-use car_machine::pytext;
 use car_machine::pyval::{self, Py};
+use car_machine::scalar;
 
 use super::clock::LocalClock;
 use super::value::{dict_or_empty, get};
-pub use super::vocab_gen::quiet::{DAYS as DAY_CHOICES, MORNING, OFF, PRESETS, STARTS, TIMES};
+pub use super::vocab_gen::quiet::{DAYS, MORNING, OFF, PRESETS, STARTS, TIMES};
 use crate::settings::ownvalues::{Measured, Own, OwnKind, amount};
 
 pub const DEFAULT_START: &str = OFF;
@@ -67,7 +67,9 @@ fn local(clock: &dyn LocalClock, day: (i64, i64, i64), minute: i64) -> Py<f64> {
 /// `float(now)` of a number Python's `time` functions take.
 fn seconds(now: &Value) -> Py<f64> {
     match now {
-        Value::Bool(_) | Value::Int(_) | Value::Float(_) => pytext::to_float(now),
+        Value::Bool(_) | Value::Int(_) | Value::Float(_) => {
+            scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)
+        }
         _ => Err("TypeError"),
     }
 }
@@ -97,7 +99,7 @@ fn reads_until(
 /// Quiet hours are the clock's: they run from the moment the clock reads their start to the moment it reads their end
 /// (as mktime makes the two), and `now` is in them too whenever the clock reads a time between the two - so both times
 /// round where the hour comes twice in autumn, of which mktime names only one, and from the first minute after the hour
-/// that is left out in spring where they start in it (FLOW-5).
+/// that is left out in spring where they start in it.
 pub fn quiet_until(now: &Value, values: &Value, clock: &dyn LocalClock) -> Py<Option<f64>> {
     let Some((start, end, weekdays)) = window(values) else {
         return Ok(None);
@@ -138,7 +140,9 @@ pub fn postpone_time(now: &Value, preset: &Value, clock: &dyn LocalClock) -> Py<
     pyval::hashable(preset)?;
     let word = pyval::text(preset);
     if let Some((_, ahead)) = AHEAD.iter().find(|(each, _)| Some(*each) == word) {
-        return Ok(Some(pytext::to_float(now)? + *ahead as f64));
+        return Ok(Some(
+            scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)? + *ahead as f64,
+        ));
     }
     if word == Some("tomorrow_morning") {
         // `localtime(now)`: None is the time now, as `time.localtime(None)` reads it.
@@ -157,7 +161,7 @@ pub fn postponement_problem(
     now: &Value,
     not_before: &Value,
 ) -> Py<Option<&'static str>> {
-    // F3 (AUDIT-v0628): an int a float cannot hold is no time either - `invalid_time`, where v0.6.26's `math.isfinite`
+    // An int a float cannot hold is no time either - `invalid_time`, where v0.6.26's `math.isfinite`
     // raised OverflowError out of the call, so a postpone with such a time ended in an error and not a refusal.
     if !matches!(until, Value::Int(_) | Value::Float(_)) {
         return Ok(Some("invalid_time"));

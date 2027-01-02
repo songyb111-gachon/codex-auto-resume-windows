@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5e for report.github: gh as the report runs it, car-adv's (advserve `p5e`,
+"""The forwarders for report.github: gh as the report runs it, car-adv's (advserve `p5e`,
 examples/advserve/ops_proxy5e_github.rs), each with the reference's signature.
 
     find_gh, environment, blob_sha, inspect, publish, run_process    (car_adv::report::github)

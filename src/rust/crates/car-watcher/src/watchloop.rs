@@ -1,12 +1,13 @@
 //! What the watcher does every few seconds, and how long it waits before doing it again.
 //!
-//! D15: the span each `try:` of the reference covers is also where a panic is caught (`fail::guarded`), so a panic
+//! The span each `try:` of the reference covers is also where a panic is caught (`fail::guarded`), so a panic
 //! in one tick costs that tick and nothing more; the newer-version errors stay typed (`Fault::is_newer`).
 
 use std::collections::BTreeMap;
 
 use car_engine::impossible;
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use std::rc::Rc;
 
 use car_store::Store;
@@ -80,6 +81,8 @@ pub trait World: crate::homes::HomesApp {
     fn exit_wake(&mut self);
     fn enter_home_lock(&mut self) -> Result<(), Adapter>;
     fn exit_home_lock(&mut self);
+    /// What the watcher before this one left half done, settled before anything is looked at.
+    fn settle_interrupted(&mut self) {}
     /// `_wait_for(stop, wake, seconds)`, with or without the wake event.
     fn wait_for(&mut self, wake: bool, seconds: f64) -> Fired;
     fn sleep(&mut self, seconds: f64);
@@ -92,7 +95,7 @@ pub trait World: crate::homes::HomesApp {
     fn state_dir(&self) -> String;
     /// The edition's badge, for a plug that is not NULL (None for the standard edition, which writes no line).
     fn edition_badge(&self) -> Option<String>;
-    /// O4: CAR_NO_POWER_ACTION is set for this watcher (car-platform `powerdown::turned_off`); a stand-in world says no.
+    /// CAR_NO_POWER_ACTION is set for this watcher (car-platform `powerdown::turned_off`); a stand-in world says no.
     fn power_turned_off(&self) -> bool {
         false
     }
@@ -177,7 +180,7 @@ pub struct Loop {
     reading_kept: Option<Value>,
     judge: Option<impossible::Judge>,
     judged_at: f64,
-    unknown_error: Value,
+    unknown_error: Option<UnknownCode>,
     labels: Labels,
     told_labels: Vec<String>,
     retry: selfcheck::Retry,
@@ -198,7 +201,7 @@ impl Loop {
             reading_kept: None,
             judge: None,
             judged_at: 0.0,
-            unknown_error: Value::Null,
+            unknown_error: None,
             labels: Labels::default(),
             told_labels: Vec::new(),
             retry: Default::default(),
@@ -288,6 +291,7 @@ fn with_wake(
             EXIT_BUSY
         }
         Ok(()) => {
+            world.settle_interrupted();
             let code = run_loop(world, state, abandoned, wake, once, poll);
             world.exit_home_lock();
             code
@@ -299,21 +303,9 @@ fn with_wake(
     code
 }
 
-/// `_poll_interval(store, poll)`: a transient store read here must NOT end the watcher.
-pub fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64 {
-    let interval = poll
-        .filter(|poll| *poll != 0)
-        .map_or_else(|| guarded(|| Ok(store.settings_facts()?.poll_seconds)), Ok)
-        .unwrap_or_else(|failed| {
-            world.record_failure("poll interval read", &failed);
-            DEFAULT_POLL
-        });
-    interval.clamp(MIN_POLL, MAX_POLL)
-}
-
 /// `_open_for_watcher(stop)`: the watcher's store, upgraded under the mutex it holds, retried with backoff. A Store,
 /// or an exit code.
-fn open_for_watcher(world: &mut dyn World) -> Result<Rc<Store>, i32> {
+fn open_for_watcher(world: &mut dyn World, once: bool) -> Result<Rc<Store>, i32> {
     let mut delay: f64 = 1.0;
     loop {
         match guarded(|| world.open_store()) {
@@ -335,6 +327,9 @@ fn open_for_watcher(world: &mut dyn World) -> Result<Rc<Store>, i32> {
             }
             Err(failed) => world.record_failure("opening state", &failed),
         }
+        if once && delay >= 4.0 {
+            return Err(EXIT_ERROR);
+        }
         if world.wait_for(false, delay) == Fired::Stop {
             return Err(EXIT_OK);
         }
@@ -355,7 +350,7 @@ fn heartbeat(
     awake: Option<f64>,
     health: Option<&Health>,
 ) {
-    let usage = new_reading(state, engine);
+    let usage = state.new_reading(engine);
     let now = world.now();
     let beat = car_store::watcher::Beat {
         pid: i64::from(world.pid()),
@@ -377,7 +372,8 @@ fn heartbeat(
             .map_or(Value::Null, Value::Float),
         homes: state.homes.heartbeat(world),
     };
-    let _ = guarded(|| Ok(store.heartbeat(now, &beat)?));
+    let written = guarded(|| Ok(store.heartbeat(now, &beat)?)).is_ok();
+    state.handed_over(&beat, written);
 }
 
 /// `_predecessor(store, health)`: one line for the watcher before this one where it ended without stopping, in this
@@ -390,13 +386,13 @@ fn predecessor(world: &mut dyn World, store: &Store, health: Option<&Health>) {
             health.and_then(|health| health.sign_in.as_deref()),
             health.and_then(|health| health.booted_at),
         );
-        if car_machine::pyval::is(&ended, "unexpected") {
+        if car_machine::pyval::text(&ended) == Some("unexpected") {
             let pid = status
                 .as_ref()
                 .and_then(|status| status.get("pid"))
                 .map_or("None".to_owned(), car_machine::pytext::py_str);
-            let seen =
-                car_machine::pytext::to_float(&seen).map_err(|class| Fault::named(class, ""))?;
+            let seen = car_machine::scalar::number_of(&seen)
+                .map_err(|kind| Fault::named(kind.class(), ""))?;
             world.info(&format!(
                 "the watcher before this one (pid {pid}, last seen {}) ended without stopping, in this start of Windows",
                 world.clock_text(seen)
@@ -540,28 +536,9 @@ impl car_config::logbook::Clock for LinesClock<'_> {
     }
 }
 
-/// `_new_reading(engine)`: the engine's last usage reading, the first time the heartbeat is handed it.
-fn new_reading(
-    state: &mut Loop,
-    engine: Option<&mut Box<dyn TickEngine>>,
-) -> Option<(Value, Value)> {
-    let reading = match engine {
-        Some(engine) => guarded(|| engine.last_usage()).ok().flatten(),
-        None => None,
-    }?;
-    if state
-        .reading_kept
-        .as_ref()
-        .is_some_and(|kept| car_machine::pyval::eq(kept, &reading.0))
-    {
-        return None;
-    }
-    state.reading_kept = Some(reading.0.clone());
-    Some(reading)
-}
-
 mod wait;
 use wait::between_ticks;
+pub use wait::poll_interval;
 
 /// The tick's own body: what the reference's one `try:` covers.
 fn tick_body(
@@ -575,7 +552,7 @@ fn tick_body(
     if store.schema_version()? > car_store::SCHEMA_VERSION
         && store.readable_from()? > car_store::SCHEMA_VERSION
     {
-        return Err(Fault::named("StateFromNewerVersion", "newer schema"));
+        return Err(Fault::new(FaultKind::NewerState, "newer schema"));
     }
     let building = engine.is_none() || world.engine_moved();
     if building && let Err(error) = state.rebuild(world, store, engine) {
@@ -611,7 +588,7 @@ fn tick_body(
     })
 }
 
-/// O4: the one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).
+/// The one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).
 pub const POWER_TURNED_OFF_LINE: &str = "power action turned off: CAR_NO_POWER_ACTION is set for this watcher, so it never puts this PC to sleep, hibernates it or shuts it down";
 
 /// `_loop(mutex, stop, wake, once=, poll=)`.
@@ -637,7 +614,7 @@ fn run_loop(
             "previous watcher exited without releasing the mutex; reconciling before any send",
         );
     }
-    let store = match open_for_watcher(world) {
+    let store = match open_for_watcher(world, once) {
         Ok(store) => store,
         Err(code) => return code,
     };
@@ -669,13 +646,9 @@ fn run_loop(
     let mut afterwork = if once {
         None
     } else {
-        match guarded(|| world.new_afterwork()) {
-            Ok(found) => Some(found),
-            Err(failed) => {
-                world.record_failure("the power action", &failed);
-                None
-            }
-        }
+        guarded(|| world.new_afterwork())
+            .inspect_err(|failed| world.record_failure("the power action", failed))
+            .ok()
     };
     state.homes = Homes::new();
     loop {
@@ -764,9 +737,8 @@ fn run_loop(
             break;
         }
         let mut interval = poll_interval(world, &store, poll) as f64;
-        if let Some(afterwork) = &afterwork {
-            interval = afterwork.cap(interval);
-        }
+        interval = afterwork.as_ref().map_or(interval, |a| a.cap(interval));
+        interval = waking.as_ref().map_or(interval, |w| w.cap_wait(interval));
         let fired = between_ticks(world, state, wake, engine.as_mut(), interval, last_tick);
         state.build_retry.wake = fired == Fired::Wake;
         if fired == Fired::Stop {

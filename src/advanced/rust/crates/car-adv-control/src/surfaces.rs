@@ -1,4 +1,4 @@
-//! `surfaces.py` (seat S7.3a): P10 - what this edition adds to the status, the tray, the diagnostics bundle, the bridge
+//! `surfaces.py`: P10 - what this edition adds to the status, the tray, the diagnostics bundle, the bridge
 //! and MCP. The module's docstring at the tag is the specification; every function below names the part it ports.
 //!
 //! * The badge (`edition`, `on`) on the status, the tray and the diagnostics bundle, codes only; the status adds the
@@ -8,7 +8,7 @@
 //! * MCP is a model's: three tools that list or only ever turn something off ([`tools`]).
 //!
 //! What the courier's, the remote's and the saved accounts' cards reach of Windows - the Credential Manager, the
-//! courier's launcher, a pairing code - is the entry points' [`World`] ([`install_world`], S7.3d); until one is
+//! courier's launcher, a pairing code - is the entry points' [`World`] ([`install_world`]); until one is
 //! installed every card works over [`World::bare`], which reaches nothing real.
 
 use std::cmp::Ordering;
@@ -23,8 +23,8 @@ use car_policy::classify::gates::{HELD, WAIT, decode_gates};
 use car_policy::plug::Surface;
 
 use crate::arming::{ArmRequest, KeepRequest};
-use crate::control::kit::{field, get, int, is, list, object, text, with};
-use crate::control::resets::{self as kit, Result, arg, call, refusal};
+use crate::control::kit::{field, get, int, is, object, text, with};
+use crate::control::resets::{self as kit, Result, arg, refusal};
 use crate::control::{context::Live, meter};
 use crate::state::Error;
 use crate::vocabulary::{
@@ -194,13 +194,13 @@ pub type StartFn = Arc<dyn Fn(&[&str]) -> bool + Send + Sync>;
 /// A job started on a thread of its own.
 pub type SpawnFn = Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> bool + Send + Sync>;
 
-/// What the courier's, the remote's and the accounts' cards reach of Windows; the entry points' to hand (S7.3d).
+/// What the courier's, the remote's and the accounts' cards reach of Windows; the entry points' to hand.
 #[derive(Clone)]
 pub struct World {
     /// The Credential Manager (`credentials.Secrets`' backend).
     pub backend: Arc<dyn car_platform::credman::Backend>,
     /// Telegram's pairing code (`courier.telegram.pairing_code`).
-    pub code: Arc<dyn Fn() -> String + Send + Sync>,
+    pub code: Arc<dyn Fn() -> Result<String> + Send + Sync>,
     /// The courier started with these arguments (`courier.launch.start`).
     pub start: StartFn,
     /// The courier run with these arguments and waited for (`courier.launch.run`).
@@ -212,10 +212,10 @@ pub struct World {
     /// This PC's own addresses, where the entry points know them.
     pub addresses: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
     /// A new local API token.
-    pub token: Arc<dyn Fn() -> String + Send + Sync>,
+    pub token: Arc<dyn Fn() -> Result<String> + Send + Sync>,
     /// `codex/account.read(paths)`: the account signed in, as Codex says it (an app-server session of its own).
     pub account_read: PathsFn<Value>,
-    /// Seat v23w2 (V26): what the account card's read comes from, written out - the Codex home and the stamps of its
+    /// What the account card's read comes from, written out - the Codex home and the stamps of its
     /// sign-in file and config - or None where it cannot be told; the card shows a read Codex answered again while this
     /// stays the same (`control::account::card_read`). None in a world that cannot say it: every read asks Codex.
     pub account_stamp: Option<PathsFn<Option<String>>>,
@@ -241,7 +241,7 @@ pub struct World {
     pub accounts_busy: PathsFn<bool>,
     /// `swap.other_engines(swap._inventory(), app_open=True)`: another Codex engine runs that may use this home.
     pub other_engine: Arc<dyn Fn() -> bool + Send + Sync>,
-    /// The runtime's measurement seams for one run (`Runtime(paths)` with no `measure_*=`: the live builders, S7.3d2).
+    /// The runtime's measurement seams for one run (`Runtime(paths)` with no `measure_*=`: the live builders).
     /// None: no entry point handed them, so `live_backend` cannot be reached - the run raises, as the reference's does
     /// where the live builders are refused, and the surface says STATE_UNAVAILABLE.
     pub measuring: Option<MeasuringFn>,
@@ -288,20 +288,20 @@ impl World {
     pub fn bare() -> World {
         World {
             backend: Arc::new(car_platform::credman::Memory::default()),
-            code: Arc::new(String::new),
+            code: Arc::new(|| Ok(String::new())),
             start: Arc::new(|_| false),
             run: Arc::new(|_, _| None),
             running: Arc::new(|| false),
             watcher: Arc::new(|| false),
             addresses: None,
-            token: Arc::new(String::new),
+            token: Arc::new(|| Ok(String::new())),
             account_read: Arc::new(|_| crate::codex::account::parse(&Value::Null)),
             account_stamp: None,
             account_switch: Arc::new(|_| crate::codex::account::FAILED),
             restart_busy: Arc::new(|_| vec![crate::codex::restart::UNKNOWN]),
             restart_run: Arc::new(|_| (crate::codex::restart::FAILED, None)),
             spawn: Arc::new(|job| {
-                // D15: what escapes the job ends its thread quietly, as an escaped exception ended the reference's
+                // What escapes the job ends its thread quietly, as an escaped exception ended the reference's
                 car_machine::stack::try_spawn_deep("account-switch", move || {
                     let _ = car_machine::caught::catch(job);
                 })
@@ -324,7 +324,7 @@ impl World {
 
 static WORLD: OnceLock<World> = OnceLock::new();
 
-/// The entry points' world, once (S7.3d).
+/// The entry points' world, once.
 pub fn install_world(world: World) -> bool {
     WORLD.set(world).is_ok()
 }
@@ -340,16 +340,18 @@ pub fn world() -> World {
 /// reference lets out (the plug's hook then fails, as a Python hook that raised).
 pub fn answer(runtime: &dyn Live, name: Surface, facts: &Value) -> Result<Option<Value>> {
     match name {
-        Surface::Diagnostics => return Ok(Some(Value::Object(diagnostics(runtime)))),
+        Surface::Diagnostics => {
+            return diagnostics(runtime).map(|shown| Some(Value::Object(shown)));
+        }
         Surface::Status => return status(runtime).map(|shown| Some(Value::Object(shown))),
         Surface::Tray => {
-            let mut shown = badge(runtime);
+            let mut shown = badge(runtime)?;
             for part in [
                 meter_view(runtime)?,
-                notice_view(runtime),
-                update_view(runtime),
-                account_view(runtime),
-                autoswitch_view(runtime),
+                notice_view(runtime)?,
+                update_view(runtime)?,
+                account_view(runtime)?,
+                autoswitch_view(runtime)?,
             ] {
                 shown.extend(part);
             }
@@ -370,9 +372,9 @@ pub fn answer(runtime: &dyn Live, name: Surface, facts: &Value) -> Result<Option
 // ------------------------------------------------------------------ the badge and the views
 
 /// `badge(runtime)`: which edition this is, and how many capabilities are armed. Codes only.
-pub fn badge(runtime: &dyn Live) -> Map {
+pub fn badge(runtime: &dyn Live) -> Result<Map> {
     let on = runtime
-        .states(false, &[])
+        .states(false, &[])?
         .0
         .iter()
         .filter(|(_, state)| *state == ArmingState::Armed)
@@ -380,29 +382,29 @@ pub fn badge(runtime: &dyn Live) -> Map {
     let mut shown = Map::new();
     shown.insert(Str::new("edition"), text("advanced"));
     shown.insert(Str::new("on"), int(on as i64));
-    shown
+    Ok(shown)
 }
 
-fn armed(runtime: &dyn Live, capability: &str) -> bool {
-    runtime.states(false, &[]).get(capability) == Some(ArmingState::Armed)
+fn armed(runtime: &dyn Live, capability: &str) -> Result<bool> {
+    Ok(runtime.states(false, &[])?.get(capability) == Some(ArmingState::Armed))
 }
 
 /// `status(runtime)`.
 pub fn status(runtime: &dyn Live) -> Result<Map> {
-    let mut shown = badge(runtime);
+    let mut shown = badge(runtime)?;
     shown.extend(crate::control::resets::counts(runtime));
     shown.extend(crate::control::prompts::counts(runtime));
     shown.extend(meter_view(runtime)?);
-    shown.extend(feed_view(runtime));
-    shown.extend(fleet_view(runtime));
+    shown.extend(feed_view(runtime)?);
+    shown.extend(fleet_view(runtime)?);
     let found = runs(runtime);
     if !found.is_empty() {
         shown.insert(Str::new("runs"), Value::Array(found));
     }
-    shown.extend(rows(runtime));
-    shown.extend(crate::control::earlycheck::view(runtime));
+    shown.extend(rows(runtime)?);
+    shown.extend(crate::control::earlycheck::view(runtime)?);
     // `anchor.view(runtime)`: the stamps read only while it stands on.
-    let anchored = armed(runtime, anchor_view::CAPABILITY);
+    let anchored = armed(runtime, anchor_view::CAPABILITY)?;
     let now = if anchored { runtime.now() } else { 0.0 };
     let stamped = |key: crate::vocabulary::OptionKey| -> Option<Value> {
         runtime
@@ -411,7 +413,7 @@ pub fn status(runtime: &dyn Live) -> Result<Map> {
             .ok()
     };
     shown.extend(anchor_shown(runtime, anchored, &stamped, now));
-    let supervised = armed(runtime, supervised::CAPABILITY);
+    let supervised = armed(runtime, supervised::CAPABILITY)?;
     let there = |pid: i64| {
         u32::try_from(pid).is_ok_and(|pid| car_platform::kernel::process_identity(pid).is_ok())
     };
@@ -424,8 +426,8 @@ pub fn status(runtime: &dyn Live) -> Result<Map> {
     {
         shown.extend(found);
     }
-    // v0.6.27 betas: the Goal channel's tries per engine (#70, seat goaldiag) and what this PC proved of each narrowed
-    // capability (seat localproof), the rows Diagnostics' export carries, so the Diagnostics page shows them.
+    // v0.6.27 betas: the Goal channel's tries per engine (#70) and what this PC proved of each narrowed
+    // capability, the rows Diagnostics' export carries, so the Diagnostics page shows them.
     shown.extend(localproof_diag::beta_rows(runtime));
     Ok(shown)
 }
@@ -434,7 +436,7 @@ pub fn status(runtime: &dyn Live) -> Result<Map> {
 pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
     use meter::{METER, NOTICE_FOR, PAUSE, WRAP_UP};
     let mut answer = Map::new();
-    let states = runtime.states(false, &[]);
+    let states = runtime.states(false, &[])?;
     if states.get(METER) != Some(ArmingState::Armed) {
         return Ok(answer);
     }
@@ -500,9 +502,9 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
                 .is_some_and(|minutes| acting_of(capability).contains(&minutes));
             if acts && in_on && states.get(capability) == Some(ArmingState::Armed) {
                 let threshold = meter::percent(option_of(capability), capability, minutes);
-                // The audit's F20 (seat fixb): a damaged meter row (a percentage that is no number) leaves the meter
-                // out, as an unreadable state does; the reference asked `usage.reached` outside its try and the
-                // status's and the tray's surface raised.
+                // A damaged meter row (a percentage that is no number) leaves the meter out, as an unreadable state
+                // does; the reference asked `usage.reached` outside its try and the status's and the tray's surface
+                // raised.
                 let Ok(reached) = meter::reached(row, threshold.as_ref(), now) else {
                     return Ok(Map::new());
                 };
@@ -530,7 +532,7 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
         {
             let key = format!(
                 "{}:{}:{}",
-                crate::state::py::py_str(bucket),
+                car_machine::scalar::scalar_text(bucket),
                 crate::state::freshness::number_of(minutes).map_or(0, |at| at.trunc() as i64),
                 crate::state::freshness::number_of(&reset).map_or(0, |at| at.trunc() as i64)
             );
@@ -567,35 +569,35 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
 }
 
 /// `notice_view(runtime)`: {"notice": {"open_codex": true, "chat": true}}, each only while it holds; {} otherwise.
-pub fn notice_view(runtime: &dyn Live) -> Map {
+pub fn notice_view(runtime: &dyn Live) -> Result<Map> {
     let mut found = Map::new();
     let open = crate::control::opencodex::CAPABILITY;
     if runtime.registry().get(open).is_some()
-        && armed(runtime, open)
+        && armed(runtime, open)?
         && runtime.opens_codex() == Some(true)
     {
         found.insert(Str::new("open_codex"), Value::Bool(true));
     }
     let chat = crate::control::chat::CAPABILITY;
-    if runtime.registry().get(chat).is_some() && armed(runtime, chat) {
+    if runtime.registry().get(chat).is_some() && armed(runtime, chat)? {
         found.insert(Str::new("chat"), Value::Bool(true));
     }
     let mut answer = Map::new();
     if !found.is_empty() {
         answer.insert(Str::new("notice"), Value::Object(found));
     }
-    answer
+    Ok(answer)
 }
 
 /// `update_view(runtime)`: what the weekly update check offers, while it stands on and offered one.
-pub fn update_view(runtime: &dyn Live) -> Map {
+pub fn update_view(runtime: &dyn Live) -> Result<Map> {
     let capability = UPDATE_CHECK;
     let mut answer = Map::new();
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
-        return answer;
+    if runtime.registry().get(capability).is_none() || !armed(runtime, capability)? {
+        return Ok(answer);
     }
     let Some((version, prerelease)) = runtime.update_offered() else {
-        return answer;
+        return Ok(answer);
     };
     let notice = object(vec![
         ("key", text(&format!("update:{version}"))),
@@ -606,16 +608,20 @@ pub fn update_view(runtime: &dyn Live) -> Map {
         Str::new("update"),
         object(vec![("notices", Value::Array(vec![notice]))]),
     );
-    answer
+    Ok(answer)
 }
 
-/// `{name: {"notices": [dict(found)]}}` for a code's notice, while its capability stands on.
-fn notices_of(runtime: &dyn Live, capability: &str, name: &str, found: Option<Value>) -> Map {
+/// `{name: {"notices": [dict(found)]}}` for a code's notice, read only while its capability stands on.
+fn notices_of(
+    runtime: &dyn Live,
+    capability: &str,
+    name: &str,
+    read: impl Fn(&dyn Live) -> Option<Value>,
+) -> Result<Map> {
     let mut answer = Map::new();
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
-        return answer;
-    }
-    if let Some(found @ Value::Object(_)) = found
+    if runtime.registry().get(capability).is_some()
+        && armed(runtime, capability)?
+        && let Some(found @ Value::Object(_)) = read(runtime)
         && pyval::truthy(&found)
     {
         answer.insert(
@@ -623,34 +629,26 @@ fn notices_of(runtime: &dyn Live, capability: &str, name: &str, found: Option<Va
             object(vec![("notices", Value::Array(vec![found]))]),
         );
     }
-    answer
+    Ok(answer)
 }
 
 /// `autoswitch_view(runtime)`.
-pub fn autoswitch_view(runtime: &dyn Live) -> Map {
+pub fn autoswitch_view(runtime: &dyn Live) -> Result<Map> {
     let capability = crate::control::autoswitch::CAPABILITY;
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
-        return Map::new();
-    }
-    let found = runtime.autoswitch_notice();
-    notices_of(runtime, capability, "autoswitch", found)
+    notices_of(runtime, capability, "autoswitch", |r| r.autoswitch_notice())
 }
 
 /// `account_view(runtime)`.
-pub fn account_view(runtime: &dyn Live) -> Map {
+pub fn account_view(runtime: &dyn Live) -> Result<Map> {
     let capability = crate::control::account::CAPABILITY;
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
-        return Map::new();
-    }
-    let found = runtime.account_notice();
-    notices_of(runtime, capability, "account", found)
+    notices_of(runtime, capability, "account", |r| r.account_notice())
 }
 
 /// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
 /// in the v0.6.27 betas, the Goal channel's tries and what this PC proved (`localproof_diag::beta_rows`).
-pub fn diagnostics(runtime: &dyn Live) -> Map {
-    let mut shown = badge(runtime);
-    let found = runtime.arming().samples_view();
+pub fn diagnostics(runtime: &dyn Live) -> Result<Map> {
+    let mut shown = badge(runtime)?;
+    let found = runtime.arming().samples_view()?;
     let samples = field(&found, "samples");
     if pyval::truthy(&samples) {
         shown.insert(Str::new("samples"), samples);
@@ -670,24 +668,24 @@ pub fn diagnostics(runtime: &dyn Live) -> Map {
     {
         shown.insert(Str::new("auto_check"), check);
     }
-    // v0.6.27 betas (#70; seat localproof): the Goal channel's tries and the narrowed capabilities' counts, where seen.
+    // v0.6.27 betas (#70): the Goal channel's tries and the narrowed capabilities' counts, where seen.
     shown.extend(localproof_diag::beta_rows(runtime));
-    // v0.6.27 beta.2 (seat nu-b, NU7): the advanced compatibility data kept as old, only where such a document is kept.
+    // v0.6.27 beta.2: the advanced compatibility data kept as old, only where such a document is kept.
     if let Some(old) = runtime.arming().compat_data_view() {
         shown.insert(Str::new("compat_data"), old);
     }
-    shown
+    Ok(shown)
 }
 
 /// `feed_view(runtime)`: what OpenAI's status page last said, only while something is wrong or it could not be read.
-pub fn feed_view(runtime: &dyn Live) -> Map {
+pub fn feed_view(runtime: &dyn Live) -> Result<Map> {
     use crate::courier::feed;
     let mut answer = Map::new();
-    if runtime.registry().get(feed::CAPABILITY).is_none() || !armed(runtime, feed::CAPABILITY) {
-        return answer;
+    if runtime.registry().get(feed::CAPABILITY).is_none() || !armed(runtime, feed::CAPABILITY)? {
+        return Ok(answer);
     }
     let Ok(row) = kit::state(runtime, "feed").and_then(feed::read) else {
-        return answer;
+        return Ok(answer);
     };
     let row = row.map_or(Value::Null, Value::Object);
     if feed::unreached(&row) {
@@ -701,12 +699,12 @@ pub fn feed_view(runtime: &dyn Live) -> Map {
                 ("reached", Value::Bool(false)),
             ]),
         );
-        return answer;
+        return Ok(answer);
     }
     let wrong =
         |name: &str| crate::control::kit::among(&field(&row, name), &["degraded", "outage"]);
     if !pyval::truthy(&row) || !(wrong("word") || wrong("codex_word")) {
-        return answer;
+        return Ok(answer);
     }
     answer.insert(
         Str::new("feed"),
@@ -718,17 +716,17 @@ pub fn feed_view(runtime: &dyn Live) -> Map {
             ("reached", Value::Bool(true)),
         ]),
     );
-    answer
+    Ok(answer)
 }
 
 /// `fleet_view(runtime)`: {"fleet_on": True} while See your other PCs is on.
-pub fn fleet_view(runtime: &dyn Live) -> Map {
+pub fn fleet_view(runtime: &dyn Live) -> Result<Map> {
     let mut answer = Map::new();
     let capability = crate::control::fleet::CAPABILITY;
-    if runtime.registry().get(capability).is_some() && armed(runtime, capability) {
+    if runtime.registry().get(capability).is_some() && armed(runtime, capability)? {
         answer.insert(Str::new("fleet_on"), Value::Bool(true));
     }
-    answer
+    Ok(answer)
 }
 
 /// `headless_stop(runtime, interruption_id)`: advanced-headless-stop.
@@ -737,17 +735,13 @@ pub fn headless_stop(runtime: &dyn Live, interruption_id: &Value) -> Result<Valu
         return Ok(refusal(Refusal::InvalidRequest));
     }
     let at = Value::Float(runtime.now());
-    let stopped = match call(
-        runtime,
-        "run_stop",
-        std::slice::from_ref(interruption_id),
-        &[("at", at)],
-    ) {
-        Ok(stopped) => stopped,
-        Err(error) if error.is_state() => return Ok(refusal(Refusal::StateUnavailable)),
-        Err(error) => return Err(error),
-    };
-    if !pyval::truthy(&stopped) {
+    let stopped =
+        match kit::state(runtime, "run_stop").and_then(|s| s.run_stop(interruption_id, &at)) {
+            Ok(stopped) => stopped,
+            Err(error) if error.is_state() => return Ok(refusal(Refusal::StateUnavailable)),
+            Err(error) => return Err(error),
+        };
+    if !stopped {
         return Ok(refusal(Refusal::NotOn));
     }
     kit::wake(runtime);
@@ -759,10 +753,11 @@ pub fn headless_stop(runtime: &dyn Live, interruption_id: &Value) -> Result<Valu
 
 /// `runs(runtime)`: the turns run here now, as Pending shows them.
 pub fn runs(runtime: &dyn Live) -> Vec<Value> {
-    let Ok(found) = call(runtime, "runs", &[], &[("live", Value::Bool(true))]) else {
+    let Ok(found) = kit::state(runtime, "runs").and_then(|s| s.runs(&Value::Bool(true), &int(20)))
+    else {
         return Vec::new();
     };
-    list(&found)
+    found
         .iter()
         .map(|row| {
             object(vec![
@@ -797,7 +792,7 @@ fn monotonic() -> f64 {
 }
 
 /// `rows(runtime)`: what Pending and History say beside a row this edition had a hand in, keyed by interruption id.
-pub fn rows(runtime: &dyn Live) -> Map {
+pub fn rows(runtime: &dyn Live) -> Result<Map> {
     /// `registry.MODEL_FALLBACK.id`, `OTHER_SESSIONS.id`, `COMPACT_CONTINUE.id`.
     mod capability {
         pub const MODEL_FALLBACK: &str = "model_fallback";
@@ -805,21 +800,17 @@ pub fn rows(runtime: &dyn Live) -> Map {
         pub const COMPACT_CONTINUE: &str = "compact_continue";
     }
     let mut shown = Map::new();
-    let states = runtime.states(false, &[]);
-    let owed: Vec<Value> = call(
-        runtime,
-        "runs_owed",
-        &[text(capability::MODEL_FALLBACK)],
-        &[],
-    )
-    .map(|found| {
-        list(&found)
-            .iter()
-            .filter(|row| !matches!(get(row, "ended_at"), Value::Null))
-            .map(|row| get(row, "interruption_id"))
-            .collect()
-    })
-    .unwrap_or_default();
+    let states = runtime.states(false, &[])?;
+    let owed: Vec<Value> = kit::state(runtime, "runs_owed")
+        .and_then(|s| s.runs_owed(&text(capability::MODEL_FALLBACK)))
+        .map(|found| {
+            found
+                .iter()
+                .filter(|row| !matches!(get(row, "ended_at"), Value::Null))
+                .map(|row| get(row, "interruption_id"))
+                .collect()
+        })
+        .unwrap_or_default();
     if !owed.is_empty() {
         shown.insert(Str::new("model_not_restored"), Value::Array(owed));
     }
@@ -838,10 +829,10 @@ pub fn rows(runtime: &dyn Live) -> Map {
     .iter()
     .any(|id| states.state_of(id) == ArmingState::Armed);
     if !(kinds_wanted || compact_wanted || background) {
-        return shown;
+        return Ok(shown);
     }
     let Ok(listed) = listed(runtime) else {
-        return shown;
+        return Ok(shown);
     };
     session_rows::add(runtime, &listed, &mut shown, kinds_wanted, background);
     if compact_wanted {
@@ -854,20 +845,17 @@ pub fn rows(runtime: &dyn Live) -> Map {
             shown.insert(Str::new("compacting"), Value::Array(compacting));
         }
     }
-    shown
+    Ok(shown)
 }
 
 /// `_silent(runtime, store)`: the interruptions a turn run here continued with no words, proved by id.
 fn silent(runtime: &dyn Live) -> Vec<Value> {
-    let Ok(found) = call(
-        runtime,
-        "runs",
-        &[],
-        &[("live", Value::Bool(false)), ("limit", int(ROWS_READ))],
-    ) else {
+    let Ok(found) =
+        kit::state(runtime, "runs").and_then(|s| s.runs(&Value::Bool(false), &int(ROWS_READ)))
+    else {
         return Vec::new();
     };
-    let keys: Vec<Value> = list(&found)
+    let keys: Vec<Value> = found
         .iter()
         .filter(|row| {
             crate::control::kit::among(
@@ -927,6 +915,7 @@ fn compacting(row: &Map) -> bool {
 /// `_listed(runtime, store)`: the records Pending and History list, each once.
 fn listed(runtime: &dyn Live) -> Result<Vec<Map>> {
     // A test's patch of the reference's `surfaces._listed` answers first (crate::asked; never in the product).
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = crate::asked::ask("surfaces._listed", &[]) {
         return match found.map(Value::into_array) {
             Ok(Ok(rows)) => Ok(rows
@@ -964,33 +953,37 @@ fn listed(runtime: &dyn Live) -> Result<Vec<Map>> {
 /// replaced the reference's `surfaces._source` (crate::asked; never in the product) the test's reader, asked by number.
 enum Reader {
     Local(car_codex::source::LocalSource),
-    Asked { home: String, object: Value },
+    #[cfg(feature = "proxy-test")]
+    Asked {
+        home: String,
+        object: Value,
+    },
 }
 
 impl Reader {
     /// None where it cannot be made (the reference's raise, which says no kinds).
     fn of(runtime: &dyn Live) -> Option<Reader> {
-        match crate::asked::ask("surfaces._source", &[]) {
-            Some(Ok(found)) => Some(Reader::Asked {
+        #[cfg(feature = "proxy-test")]
+        if let Some(found) = crate::asked::ask("surfaces._source", &[]) {
+            let found = found.ok()?;
+            return Some(Reader::Asked {
                 home: match pyval::get(&found, "home") {
                     Ok(Value::Str(home)) => home.as_str().unwrap_or_default().to_owned(),
                     _ => String::new(),
                 },
                 object: pyval::get(&found, "object").ok()?.clone(),
-            }),
-            Some(Err(_)) => None,
-            None => {
-                let home = kit::codex_home(runtime).ok()?;
-                car_codex::source::LocalSource::new(crate::codex::home::codex_os(), &home, None)
-                    .ok()
-                    .map(Reader::Local)
-            }
+            });
         }
+        let home = kit::codex_home(runtime).ok()?;
+        car_codex::source::LocalSource::new(crate::codex::home::codex_os(), &home, None)
+            .ok()
+            .map(Reader::Local)
     }
 
     fn home(&self) -> String {
         match self {
             Reader::Local(source) => source.home.clone(),
+            #[cfg(feature = "proxy-test")]
             Reader::Asked { home, .. } => home.clone(),
         }
     }
@@ -999,6 +992,7 @@ impl Reader {
     fn taken(&self, thread: &str, kinds: &BTreeSet<String>) -> Option<bool> {
         match self {
             Reader::Local(source) => source.taken(thread, kinds, None).ok(),
+            #[cfg(feature = "proxy-test")]
             Reader::Asked { object, .. } => {
                 let kinds = Value::Array(kinds.iter().map(|kind| text(kind)).collect());
                 match crate::asked::ask(
@@ -1050,33 +1044,25 @@ fn kind_of(source: &Reader, thread: &Value) -> Option<Option<&'static str>> {
 
 // ------------------------------------------------------------------ the Dashboard
 
-thread_local! {
-    /// A test seam (seat proxy5j2, the advanced proxy; the product sets none): the environment of the process that asked
-    /// - the variables `l10n` reads - where it is another process than this one ([`with_environ`]).
-    static ENVIRON: std::cell::RefCell<Option<HashMap<String, String>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// `body` with [`locale`] reading the language variables of `environ` (a name absent is unset), not this process's own.
-pub fn with_environ<R>(environ: Option<HashMap<String, String>>, body: impl FnOnce() -> R) -> R {
-    struct Restore(Option<HashMap<String, String>>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let before = self.0.take();
-            ENVIRON.with(|held| *held.borrow_mut() = before);
-        }
-    }
-    let before = ENVIRON.with(|held| std::mem::replace(&mut *held.borrow_mut(), environ));
-    let _restore = Restore(before);
-    body()
-}
+#[path = "../tests/proxy/environ.rs"]
+#[cfg(any(test, feature = "proxy-test"))]
+mod proxy_environ;
+#[cfg(any(test, feature = "proxy-test"))]
+use proxy_environ::ENVIRON;
+#[cfg(any(test, feature = "proxy-test"))]
+pub use proxy_environ::with_environ;
 
 /// `_locale(asked)`: the Interface language the window names, else the one this process resolves to.
 fn locale(asked: &Value) -> &'static str {
+    #[cfg(any(test, feature = "proxy-test"))]
     let said = ENVIRON.with(|held| held.borrow().clone());
+    #[cfg(any(test, feature = "proxy-test"))]
     let environ = |name: &str| match &said {
         Some(variables) => variables.get(name).cloned(),
         None => std::env::var(name).ok(),
     };
+    #[cfg(not(any(test, feature = "proxy-test")))]
+    let environ = |name: &str| std::env::var(name).ok();
     let languages = world().windows_languages;
     let windows = || languages();
     match asked {
@@ -1139,8 +1125,8 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
         | B::AdvancedReportSave
         | B::AdvancedReportCheck
         | B::AdvancedReportSend
-        | B::AdvancedReportJob => report(runtime, command, &Value::Object(argument.clone())),
-        B::AdvancedList => with(arming.listing(), vec![("done", Value::Bool(true))]),
+        | B::AdvancedReportJob => report(runtime, command, &Value::Object(argument.clone()))?,
+        B::AdvancedList => with(arming.listing()?, vec![("done", Value::Bool(true))]),
         B::AdvancedWords => {
             let locale = locale(&a("locale"));
             let words = runtime
@@ -1186,18 +1172,18 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
                 also: a("also"),
                 keep_on: flag("keep_on"),
                 actor: dashboard(),
-            })
+            })?
             .map_err(|_| Error::python("UnicodeDecodeError", "a catalog could not be read"))?,
-        B::AdvancedDisarm => arming.disarm(&a("capability"), &dashboard()),
-        B::AdvancedWordings => arming.wordings_view(&a("capability")),
+        B::AdvancedDisarm => arming.disarm(&a("capability"), &dashboard())?,
+        B::AdvancedWordings => arming.wordings_view(&a("capability"))?,
         B::AdvancedWording => arming.set_wording(
             &a("capability"),
             &a("key"),
             &a("words"),
             &a("generation"),
             &dashboard(),
-        ),
-        B::AdvancedDisarmAll => arming.all_off(&dashboard()),
+        )?,
+        B::AdvancedDisarmAll => arming.all_off(&dashboard())?,
         B::Measure => measure(runtime, &a("measurement"), &a("thread"), flag("may_spend")),
         B::MeasureVerdict => measure_verdict(runtime, &a("measurement"), &a("verdict"), &a("note")),
         B::AdvancedOption => arming.set_option(
@@ -1206,8 +1192,8 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &a("value"),
             &a("generation"),
             &dashboard(),
-        ),
-        B::AdvancedRules => arming.rules_view(),
+        )?,
+        B::AdvancedRules => arming.rules_view()?,
         B::AdvancedRuleAdd => arming.add_rule(
             &a("tag"),
             &a("status_from"),
@@ -1215,12 +1201,12 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &a("category"),
             &a("generation"),
             &dashboard(),
-        ),
-        B::AdvancedRuleRemove => arming.remove_rule(&a("rule"), &a("generation"), &dashboard()),
-        B::AdvancedSamples => arming.samples_view(),
+        )?,
+        B::AdvancedRuleRemove => arming.remove_rule(&a("rule"), &a("generation"), &dashboard())?,
+        B::AdvancedSamples => arming.samples_view()?,
         B::AdvancedSendNow => card::sendnow::request(runtime, &a("interruption_id"))?,
         B::AdvancedHeadlessStop => headless_stop(runtime, &a("interruption_id"))?,
-        B::AdvancedEarlyCheck => card::earlycheck::check(runtime),
+        B::AdvancedEarlyCheck => card::earlycheck::check(runtime)?,
         B::AdvancedChatRead => card::chat::view(runtime, &a("thread_id"))?,
         B::AdvancedChatSend => card::chat::add(runtime, argument)?,
         B::AdvancedChatCancel => card::chat::cancel(runtime, argument)?,
@@ -1231,13 +1217,13 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &a("capability"),
             runtime.now(),
         )?),
-        B::AdvancedResets => card::resets::view(runtime),
+        B::AdvancedResets => card::resets::view(runtime)?,
         B::AdvancedResetAdd => card::resets::add(runtime, argument)?,
         B::AdvancedResetCancel => card::resets::cancel(runtime, &a("rule"), &a("generation"))?,
         B::AdvancedResetGoOn => card::resets::go_on(runtime, &a("rule"), &a("generation"))?,
         B::AdvancedCreditNow => card::resets::credit_now(runtime, argument)?,
         B::AdvancedSteer => card::steer::request(runtime, argument)?,
-        B::AdvancedPrompts => card::prompts::view(runtime),
+        B::AdvancedPrompts => card::prompts::view(runtime)?,
         B::AdvancedPromptAdd => card::prompts::add(runtime, argument)?,
         B::AdvancedPromptCancel => card::prompts::cancel(runtime, &a("prompt"), &a("generation"))?,
         B::AdvancedPromptsClearDone => card::prompts::clear_done(runtime, argument)?,
@@ -1250,7 +1236,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &Value::Object(argument.clone()),
             &secrets,
             &seams,
-        ),
+        )?,
         B::AdvancedCourierForget => {
             card::courier::forget(runtime.courier(), &a("channel"), &secrets)
         }
@@ -1264,7 +1250,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
         B::AdvancedAccount => card::account::view(runtime)?,
         B::AdvancedAccountSwitch => card::account::switch(runtime)?,
         B::AdvancedAccountRestart => card::account::restart(runtime, argument)?,
-        // python_choice (D8, Q1 (a)): never offered and no choice ever recorded, so each answers as the tag's does
+        // python_choice: never offered and no choice ever recorded, so each answers as the tag's does
         // for a capability that does not stand: not_on.
         B::AdvancedPython
         | B::AdvancedPythonCheck
@@ -1279,7 +1265,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &secrets,
             world.code.as_ref(),
             world.start.as_ref(),
-        ),
+        )?,
         B::AdvancedRemotePairState => {
             card::remote::pair_state(runtime.courier(), &secrets, &card_seams)
         }
@@ -1296,7 +1282,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &secrets,
             &card_seams,
             a("replace") != Value::Bool(false),
-        ),
+        )?,
         B::AdvancedPowerTasks => card::powertasks::view(runtime, None)?,
         B::AdvancedPowerTasksArm => card::powertasks::arm(
             runtime,
@@ -1317,9 +1303,9 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             generation: a("generation"),
             confirmed: a("confirmed"),
             actor: dashboard(),
-        }),
+        })?,
         B::AdvancedCeiling => {
-            arming.set_global_hourly(&a("global_hourly"), &a("generation"), &dashboard())
+            arming.set_global_hourly(&a("global_hourly"), &a("generation"), &dashboard())?
         }
         B::AdvancedAccounts => card::autoswitch::view(runtime, None, None, None)?,
         B::AdvancedAccountsAdd => card::autoswitch::add(runtime)?,
@@ -1337,9 +1323,9 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
 }
 
 /// `report(runtime, command, argument)`: one of the compatibility report's commands, put to the action's own code.
-fn report(runtime: &dyn Live, command: BridgeCommand, argument: &Value) -> Value {
+fn report(runtime: &dyn Live, command: BridgeCommand, argument: &Value) -> Result<Value> {
     let Some(definition) = runtime.registry().get(REPORT) else {
-        return refusal(Refusal::UnknownCapability);
+        return Ok(refusal(Refusal::UnknownCapability));
     };
     let answered = (|| -> std::result::Result<Value, ()> {
         let (flow, shared) = runtime.report()?;
@@ -1347,16 +1333,16 @@ fn report(runtime: &dyn Live, command: BridgeCommand, argument: &Value) -> Value
         flow.answer(&shared, &definition, command.as_str(), argument)
             .map_err(|_| ())
     })();
-    match answered {
+    Ok(match answered {
         Ok(found) => found,
         Err(()) => {
-            let _ = runtime.arming().trip(REPORT, OffReason::HookException);
+            let _ = runtime.arming().trip(REPORT, OffReason::HookException)?;
             refusal(Refusal::StateUnavailable)
         }
-    }
+    })
 }
 
-/// `dict(summary, done=True)`, or STATE_UNAVAILABLE where the run raised (or panicked, D15).
+/// `dict(summary, done=True)`, or STATE_UNAVAILABLE where the run raised (or panicked).
 fn summarised(answer: std::thread::Result<std::result::Result<Map, ()>>) -> Value {
     match answer {
         Ok(Ok(mut summary)) => {

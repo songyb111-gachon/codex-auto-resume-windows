@@ -1,8 +1,8 @@
-//! NU11's second route: `Route`, `SECOND_ROUTE`, the schema verdicts, the start inside the guard and the add's receipt.
+//! The second send route: `Route`, `SECOND_ROUTE`, the schema verdicts, the start inside the guard and the receipt.
 
 use super::*;
 
-pub(super) fn preflight_error(error: Error) -> Map {
+pub(super) fn preflight_error(error: Error) -> Receipt {
     match error {
         Error::Adapter(
             "engine_incompatible"
@@ -10,8 +10,8 @@ pub(super) fn preflight_error(error: Error) -> Map {
             | "unsupported_codex_location"
             | "codex_binary_unavailable"
             | "unsupported_codex_version",
-        ) => not_started("engine_incompatible"),
-        _ => not_started("queue_preflight_failed"),
+        ) => Receipt::NotStarted("engine_incompatible"),
+        _ => Receipt::NotStarted("queue_preflight_failed"),
     }
 }
 
@@ -26,20 +26,20 @@ fn compatibility_refusals_after_reservation_are_refundable() {
     ] {
         assert_eq!(
             preflight_error(Error::Adapter(why)),
-            not_started("engine_incompatible"),
+            Receipt::NotStarted("engine_incompatible"),
             "{why}"
         );
     }
     assert_eq!(
         preflight_error(Error::Python("ValueError")),
-        not_started("queue_preflight_failed")
+        Receipt::NotStarted("queue_preflight_failed")
     );
 }
 
-/// NU11 (NU11-13-DESIGN 1.2): whether the second send route is built in - an engine whose `codex queue --help` runs and
+/// Whether the second send route is built in - an engine whose `codex queue --help` runs and
 /// no longer offers the flags is accepted where its own generated schema offers `thread/queue/add` (and the delete), its
-/// continuations then one `thread/queue/add` through core's own helper. OFF in beta.3 (DECISIONS "NU11-NU13's design
-/// questions", 2026-12-04: on only after MQR passes and the maintainer's yes); while off the schema is never asked and every
+/// continuations then one `thread/queue/add` through core's own helper. OFF since v0.6.27-beta.3
+/// (2026-12-04: on only after it is measured against a real Codex); while off the schema is never asked and every
 /// answer is v0.6.26's. Tests and the harness turn it on through [`set_second_route`] or a Backend's `second_route`.
 pub const SECOND_ROUTE: bool = false;
 /// How long a schema that could not be read or produced is believed before it is asked again (autocheck's
@@ -59,7 +59,7 @@ pub fn set_second_route(on: bool) {
     SECOND_ROUTE_ON.store(on, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// How continuations reach Codex on the engine in force (NU11-13-DESIGN 1.2).
+/// How continuations reach Codex on the engine in force.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
     /// `codex queue --thread <id> --message=<text>`, exactly v0.6.26.
@@ -139,58 +139,55 @@ pub const ADD_REFUSALS: [i64; 2] = [-32601, -32602];
 
 /// `markerfree._queue_id(result)`: the queued item's id in what thread/queue/add answered, in a shape this knows.
 pub fn added_queue_id(result: &Value) -> Option<String> {
+    let id_of = |map: &Map, name: &str| {
+        map.get(name)
+            .filter(|id| is_uuid(id))
+            .and_then(pyval::text)
+            .map(str::to_owned)
+    };
     let Value::Object(map) = result else {
         return None;
     };
-    let mut found: Vec<Value> = vec![
-        map.get("queuedSubmissionId")
-            .cloned()
-            .unwrap_or(Value::Null),
-        map.get("id").cloned().unwrap_or(Value::Null),
-    ];
-    for name in ["queuedSubmission", "item"] {
-        if let Some(Value::Object(nested)) = map.get(name) {
-            found.push(nested.get("id").cloned().unwrap_or(Value::Null));
-        }
-    }
-    found.into_iter().find(is_uuid).and_then(|id| match &id {
-        Value::Str(text) => text.as_str().map(str::to_owned),
-        _ => None,
-    })
+    id_of(map, "queuedSubmissionId")
+        .or_else(|| id_of(map, "id"))
+        .or_else(|| {
+            ["queuedSubmission", "item"]
+                .into_iter()
+                .find_map(|name| match map.get(name) {
+                    Some(Value::Object(nested)) => id_of(nested, "id"),
+                    _ => None,
+                })
+        })
 }
 
-/// The add's receipt (NU11-13-DESIGN 1.3): a canonical queued id is `accepted`; a refusal before acting is
+/// The add's receipt: a canonical queued id is `accepted`; a refusal before acting is
 /// `not_started`; everything else is `unknown` (A6: never sent again).
 pub fn add_receipt(answered: AddAnswer) -> Map {
+    added(answered).to_map()
+}
+
+pub fn added(answered: AddAnswer) -> Receipt {
+    let whole = |answer: &Value| !matches!(answer, Value::Object(map) if map.contains_key(crate::appserver::OVERSIZE));
     match answered {
-        AddAnswer::Result(result) => {
-            let oversize = matches!(&result, Value::Object(map)
-                if map.contains_key(crate::appserver::OVERSIZE));
-            match added_queue_id(&result).filter(|_| !oversize) {
-                Some(queue_id) => answer(vec![
-                    ("outcome", Value::from("accepted")),
-                    ("queue_id", Value::from(queue_id.as_str())),
-                ]),
-                None => answer(vec![
-                    ("outcome", Value::from("unknown")),
-                    ("error_code", Value::from("queue_response_unconfirmed")),
-                    ("receipt_detail", Value::from("unrecognized_result")),
-                ]),
-            }
-        }
+        AddAnswer::Result(result) => match added_queue_id(&result).filter(|_| whole(&result)) {
+            Some(queue_id) => Receipt::Accepted { queue_id },
+            None => Receipt::unconfirmed("unrecognized_result", None),
+        },
         AddAnswer::Error(error) => {
-            let refused = matches!(&error, Value::Object(map)
-                if !map.contains_key(crate::appserver::OVERSIZE)
-                    && matches!(map.get("code"), Some(Value::Int(code))
-                        if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code))));
-            if refused {
-                not_started(car_machine::vocab_beta::QUEUE_ADD_REFUSED)
+            let code = match &error {
+                Value::Object(map) => map.get("code"),
+                _ => None,
+            };
+            let refused = matches!(code, Some(Value::Int(code))
+                if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code)));
+            if refused && whole(&error) {
+                Receipt::NotStarted(car_machine::vocab_beta::QUEUE_ADD_REFUSED)
             } else {
-                unknown("queue_result_unknown")
+                Receipt::unknown("queue_result_unknown")
             }
         }
-        AddAnswer::Timeout => unknown("queue_timeout"),
-        AddAnswer::Ended => unknown("queue_result_unknown"),
+        AddAnswer::Timeout => Receipt::unknown("queue_timeout"),
+        AddAnswer::Ended => Receipt::unknown("queue_result_unknown"),
     }
 }
 
@@ -206,7 +203,7 @@ impl Backend {
         verdict
     }
 
-    /// Seat bridge43 (beta.3 live acceptance V15): a new Backend on the same codex.exe - on `codex_home` where given,
+    /// A new Backend on the same codex.exe - on `codex_home` where given,
     /// else on this one's - that holds this one's engine checks: the version and the route found for the engine file's
     /// stamp, and whether its `codex queue` takes `--remote`. Its `engine_checks()` then asks the official location
     /// again and, while the file keeps that stamp, starts no `codex --version` and no `codex queue --help` (the answer
@@ -279,12 +276,12 @@ impl Backend {
         Ok(running)
     }
 
-    /// NU11: the route the last `engine_checks()` accepted (None where it accepted none).
+    /// The route the last `engine_checks()` accepted (None where it accepted none).
     pub fn last_route(&self) -> Option<Route> {
         self.last_route
     }
 
-    /// NU11: the `protocol_queue_add_method` check the last `engine_checks()` made, where it made one (only on an
+    /// The `protocol_queue_add_method` check the last `engine_checks()` made, where it made one (only on an
     /// engine whose `codex queue --help` ran and no longer offers the flags, with the second route on).
     pub fn queue_add_check(&self) -> Option<&'static str> {
         self.queue_add_check
@@ -292,7 +289,7 @@ impl Backend {
 
     /// The start inside the guard made ready before it: `codex queue`'s command line, environment and folder, or the helper
     /// already opened and the add's words. Calling the answer starts the process or writes the one add and needs no
-    /// backend, so `send_shared` lets the shared backend go before the guard (REVRACE F2).
+    /// backend, so `send_shared` lets the shared backend go before the guard.
     pub(super) fn ready_start(&self, thread_id: &str, prepared: Prepared) -> ReadyStart {
         match prepared {
             Prepared::Cli { text, remote } => {

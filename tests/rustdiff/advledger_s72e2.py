@@ -1,10 +1,10 @@
-"""Seat S7.2e2's ledger (P7-DESIGN 3.1, maintainer Q3 (c)): every `advanced/tests` file whose subject is one of this seat's
+"""Every `advanced/tests` file whose subject is one of the following
 modules, what holds that subject equal now, and what the file waits for before it runs unedited on Rust.
 
 The subjects are ported (car-adv `engine::{supervise, powertasks, wake, analytics, updatecheck, fleet, anchor}`) and
 held to the v0.6.26 tag by `diffs_advtime_*.py`; the files themselves drive the Python classes directly (a test's own
 fakes bound to `state.scoped(...)`, or a `Runtime` over `advancedcase`), so they run on Rust only through the advanced
-proxy S7.2a3 builds (forwarders for these classes' constructors and seams). This ledger only shrinks.
+proxy (forwarders for these classes' constructors and seams). This ledger only shrinks.
 
     python -X utf8 tests/rustdiff/advledger_s72e2.py            # the table
     python -X utf8 tests/rustdiff/advledger_s72e2.py --check    # every file named is in the tag's advanced/tests

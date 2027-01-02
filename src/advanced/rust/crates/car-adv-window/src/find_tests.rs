@@ -1,5 +1,7 @@
 //! Find a conversation and Follow through as they stand: one card (AdvancedFind.cs BuildFind, SoftDialog.Gather).
 use super::*;
+#[path = "find_sort_tests.rs"]
+mod sorting;
 use crate::tests::{english, map};
 use car_platform::ui::{
     Drawing, Point,

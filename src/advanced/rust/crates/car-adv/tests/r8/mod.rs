@@ -1,19 +1,25 @@
 //! Private calls, waits and claim bookkeeping under the same turn as the public plug.
 //! These tests live outside the shipped tree and compile as children of runtime.
 mod arming_r8_tests;
+#[path = "../../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
+mod hook_faults;
+mod questions;
 mod r8_claim;
 mod r8_codes;
 mod r8_latency;
 mod r8_turn;
+mod usage_holds;
 
 use super::Options;
-use crate::capabilities::{Binding, Code, Maker, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Maker, Raised, Reply};
 use crate::measured::Table;
 use crate::plug::AdvancedPlug;
 use crate::registry;
 use crate::seam::{Edges, Unavailable};
 use crate::statement::Catalogs;
 use crate::vocabulary::{AutoResult, Measurement, OptionKey};
+use byvalue::ByValue;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Ledger, Plug, Point, View};
 use std::sync::{Arc, Mutex, PoisonError};

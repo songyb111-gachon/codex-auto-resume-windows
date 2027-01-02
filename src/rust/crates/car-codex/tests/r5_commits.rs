@@ -1,4 +1,4 @@
-//! Seat r5rev2: a writer beside the batches in every journal mode SQLite has. A batch may give only what single reads made
+//! A writer beside the batches in every journal mode SQLite has. A batch may give only what single reads made
 //! one after the other could: for each conversation the rows of one commit, none older than the last commit finished before
 //! that observation began, none newer than the last one begun before it ended, and never going back.
 use car_codex::{LocalSource, system::PolicyOs};

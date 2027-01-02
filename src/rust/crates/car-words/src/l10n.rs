@@ -12,8 +12,9 @@
 
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use car_machine::chars::strip;
 use car_machine::json::Value;
-use car_machine::pytext::{py_str, strip};
+use car_machine::scalar::scalar_text;
 
 use crate::bidi_tables::{ARABIC_LETTER, LEFT_TO_RIGHT, RIGHT_TO_LEFT as RIGHT_TO_LEFT_CLASS};
 use crate::vocab_gen::l10n as table;
@@ -323,20 +324,24 @@ pub fn strong(each: char) -> Option<char> {
     }
 }
 
-/// `first_strong(value)`: "L" or "R" by the first character of `str(value)` with a direction of its own (Unicode's
-/// rule P2), none when it has none.
+/// "L" or "R" by the first character of `value`, as a sentence shows it, with a direction of its own (Unicode's rule P2);
+/// none when it has none.
 pub fn first_strong(value: &Value) -> Option<char> {
-    py_str(value).chars().find_map(strong)
+    scalar_text(value).chars().find_map(strong)
 }
 
-/// `embedded(value, locale)`: `value` kept one run inside a sentence of `locale`: in a right-to-left language embedded
-/// in its own first strong direction (left to right when it has none); otherwise itself.
+/// [`embedded_text`] of a stored value, as a sentence shows it.
 pub fn embedded(value: &Value, locale: &str) -> String {
-    let text = py_str(value);
+    embedded_text(&scalar_text(value), locale)
+}
+
+/// `text` kept one run inside a sentence of `locale`: in a right-to-left language embedded in its own first strong
+/// direction (left to right when it has none); otherwise itself.
+pub fn embedded_text(text: &str, locale: &str) -> String {
     if !right_to_left(locale) || text.is_empty() {
-        return text;
+        return text.to_owned();
     }
-    let mark = if first_strong(value) == Some('R') {
+    let mark = if text.chars().find_map(strong) == Some('R') {
         RIGHT_TO_LEFT_EMBEDDING
     } else {
         LEFT_TO_RIGHT_EMBEDDING
@@ -443,7 +448,7 @@ mod tests {
 
     #[test]
     fn a_panic_while_a_process_lock_is_held_leaves_the_words_readable() {
-        // D15: a boundary may poison the preference lock. Compiled catalogs remain readable,
+        // A boundary may poison the preference lock. Compiled catalogs remain readable,
         // and the next preference read must recover from the poisoned lock.
         let poisoned = std::panic::catch_unwind(|| {
             let _preference = preference_cell().lock();

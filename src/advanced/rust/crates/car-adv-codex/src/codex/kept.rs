@@ -1,10 +1,10 @@
-//! Seat bridge43 (v0.6.27-beta.3 live acceptance, V15 note 6): the Codex an installation drives, found and checked
-//! once and handed out again for a short while - in the process that asks it, as [`super::inuse::backend`] answers.
+//! v0.6.27-beta.3: the Codex an installation drives, found and checked once and handed out again for a short while - in
+//! the process that asks it, as [`super::inuse::backend`] answers.
 //!
 //! The Dashboard's bridge holds no watcher to be told the Codex, so every read the account cards made found Codex
 //! again ([`super::inuse::backend`]: `codex --version` and `codex queue --help` for each engine it weighs, then the
 //! two again for the one it picked) before it started the App Server for the one answer it wanted: five or more
-//! short codex.exe for each account read, 43 in the 40 seconds the cards were opened on the maintainer's PC.
+//! short codex.exe for each account read, 43 in the 40 seconds the cards were opened on one PC.
 //!
 //! Here the Backend [`super::inuse::backend`] made is kept for [`KEPT_FOR`] with what it was found from (the
 //! installation, its `codex_exe` setting, CODEX_AR_CODEX_EXE, the Codex home, the Codex the watcher told, the product's
@@ -111,9 +111,9 @@ pub fn backend(
     Ok(made)
 }
 
-/// `act` with the live discovery (seat usagecache, moved from `engine::usage::system_backend`): this machine, this
+/// `act` with the live discovery (moved from `engine::usage::system_backend`): this machine, this
 /// process's environment, the version of the product this executable belongs to (`config.version()`: the manifest at
-/// `app`, never `app\bin`, where none is - seat smallbeh).
+/// `app`, never `app\bin`, where none is).
 pub fn live<T>(act: impl FnOnce(&Discovery) -> T) -> T {
     #[derive(Debug)]
     struct Links;

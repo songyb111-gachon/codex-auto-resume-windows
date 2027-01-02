@@ -1,9 +1,8 @@
-//! Seat auditbugs (REVRACE-FINDINGS, inherited 1; v0.6.26 `hook/handler.py:213`): the Stop hook's handler gives its
-//! worker a budget, and once the budget is over with no claim begun it passes and the process ends. The worker checked
-//! the budget, then said it was claiming: a worker that stalled between the two (a busy PC) found the handler already gone
-//! past its budget and still began the claim. The claim could commit - the shared claim taken for that turn - while the
-//! handler had written nothing and ended, so Codex ended the turn and the watcher, finding the turn claimed, did not
-//! continue it either.
+//! As v0.6.26's `hook/handler.py:213`: the Stop hook's handler gives its worker a budget, and once the budget is over
+//! with no claim begun it passes and the process ends. The worker checked the budget, then said it was claiming: a
+//! worker that stalled between the two (a busy PC) found the handler already gone past its budget and still began the
+//! claim. The claim could commit - the shared claim taken for that turn - while the handler had written nothing and
+//! ended, so Codex ended the turn and the watcher, finding the turn claimed, did not continue it either.
 //!
 //! The proof is ordered: the stand-in's clock reads a time inside the budget and then waits for the test, which lets it go
 //! only after `main_within` has passed and returned. The claim must not begin after that.

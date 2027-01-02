@@ -7,6 +7,7 @@ use car_platform::ui::{
 };
 use car_ui::{edit::Field, list::List};
 use car_window::{display::Words, page::Ask};
+mod sorting;
 
 const PCS: &str = r#"{"done":true,"stand":"","ignored":2,"peers":[{"alias":"Fresh","seen":"fresh","written_at":1799999000,"pending":3,"next_check_at":1800003600},{"alias":"Clock","seen":"clock","written_at":1799999000,"pending":1},{"alias":"Quiet","seen":"quiet","written_at":1799990000,"pending":2},{"alias":"Old","seen":"old","written_at":1799000000,"pending":9},{"alias":"Stopped","seen":"fresh","watcher":"stopped","written_at":1799999000},{"alias":"Paused","seen":"fresh","recovery":"paused","written_at":1799999000},{"alias":"Observing","seen":"fresh","recovery":"observe_only","written_at":1799999000}]}"#;
 
@@ -155,7 +156,8 @@ fn each_pc_is_said_as_it_was_last_seen() {
     }
 }
 
-/// The other PCs are only looked at: no press, double click, menu or key on one does anything.
+/// The other PCs are only looked at: no press, double click, menu or key on one does anything. The keyboard comes to the
+/// list for its headings alone.
 #[test]
 fn nothing_can_be_done_to_another_pc() {
     stands(PCS, &at(ON, 1.8e9, 2), |p, v| {
@@ -181,7 +183,7 @@ fn nothing_can_be_done_to_another_pc() {
         }
         let list = v.nodes.id("other.pcs").unwrap();
         assert!(out.is_empty() && v.tree.get::<List>(list).unwrap().selected().is_none());
-        assert!(!v.nodes.stops.contains(&list));
+        assert!(v.nodes.stops.contains(&list));
     });
 }
 

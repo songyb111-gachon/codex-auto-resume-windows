@@ -1,4 +1,4 @@
-//! `codex/swap.py` (seat S7.2b): account_auto_switch's two acts on Codex - read a saved account's usage, and switch the
+//! `codex/swap.py`: account_auto_switch's two acts on Codex - read a saved account's usage, and switch the
 //! Codex app to it.
 //!
 //! [`read_profile`] reads one saved account on a scratch Codex home made from its sealed copy (`authfile::Scratch`):
@@ -22,13 +22,28 @@ use std::path::Path;
 
 use car_codex::system::System;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval;
 
 use super::account::{self, Opener, Runner};
-use super::authfile::{self, Fault, Scratch};
+use super::authfile::{self, Fault, Kind, Scratch};
 use super::restart as restarts;
 use crate::profiles::{self, Profiles, bytes_value, value_bytes};
 use crate::state::seam::Tokens;
+
+mod copy;
+mod current;
+mod engines;
+mod recover;
+mod save;
+#[cfg(test)]
+mod tests;
+
+pub use copy::Copy;
+pub use current::*;
+pub use engines::*;
+pub use recover::*;
+pub use save::*;
 
 pub const CAPABILITY: &str = "account_auto_switch";
 pub const ACCOUNT_READ: &str = "account/read";
@@ -108,6 +123,19 @@ fn field(map: &Map, key: &str) -> Value {
     map.get(key).cloned().unwrap_or(Value::Null)
 }
 
+/// What an object keeps under `key`; null where it keeps nothing.
+fn part(value: &Value, key: &str) -> Value {
+    get(value, key).cloned().unwrap_or(Value::Null)
+}
+
+fn is_null(value: &Value) -> bool {
+    matches!(value, Value::Null)
+}
+
+fn is_text(value: &Value) -> bool {
+    matches!(value, Value::Str(_))
+}
+
 fn is_true(value: Option<&Value>) -> bool {
     matches!(value, Some(Value::Bool(true)))
 }
@@ -118,10 +146,6 @@ fn is_false(value: Option<&Value>) -> bool {
 
 fn truthy(value: Option<&Value>) -> bool {
     value.is_some_and(pyval::truthy)
-}
-
-fn word(value: &Value, wanted: &str) -> bool {
-    pyval::is(value, wanted)
 }
 
 /// `with store.locked(seconds): body()` - a Locked (or anything the lock raised) as the reference's Locked; what the
@@ -138,7 +162,7 @@ pub fn locked<T>(
             Ok(())
         })
         .map_err(Fault::from)?;
-    answer.unwrap_or_else(|| Err(Fault::new("Locked", "the saved accounts are held")))
+    answer.unwrap_or_else(|| Err(Fault::of(Kind::Locked, "the saved accounts are held")))
 }
 
 fn clock(store: &Profiles) -> f64 {
@@ -196,7 +220,12 @@ fn younger(parent: &Value, child: &Value) -> bool {
 }
 
 fn unhashable() -> Fault {
-    Fault::new("TypeError", "unhashable type")
+    Fault::of(FaultKind::WrongKind, "unhashable type")
+}
+
+fn no_attribute(name: &str) -> Fault {
+    let said = format!("object has no attribute '{name}'");
+    Fault::of(FaultKind::MissingAttribute, &said)
 }
 
 fn hashed(value: &Value) -> Result<(), Fault> {
@@ -246,7 +275,7 @@ pub fn other_engines_with(
     }
     let mut listed: Vec<(Value, Option<&Value>)> = Vec::new();
     for each in rows.iter().filter(|each| matches!(each, Value::Object(_))) {
-        let pid = get(each, "pid").cloned().unwrap_or(Value::Null);
+        let pid = part(each, "pid");
         hashed(&pid)?;
         match listed.iter_mut().find(|(key, _)| pyval::eq(key, &pid)) {
             Some(slot) => slot.1 = None,
@@ -256,9 +285,9 @@ pub fn other_engines_with(
     let under_main = |row: &Value| -> Result<bool, Fault> {
         let mut seen: Vec<Value> = Vec::new();
         let mut child = row;
-        let mut at = get(row, "parent").cloned().unwrap_or(Value::Null);
+        let mut at = part(row, "parent");
         loop {
-            if matches!(at, Value::Null) {
+            if is_null(&at) {
                 return Ok(false);
             }
             hashed(&at)?;
@@ -280,39 +309,23 @@ pub fn other_engines_with(
             }
             seen.push(at.clone());
             child = up;
-            at = get(up, "parent").cloned().unwrap_or(Value::Null);
+            at = part(up, "parent");
         }
     };
     for row in rows {
         if !matches!(row, Value::Object(_)) || !matches!(get(row, "path"), Some(Value::Str(_))) {
             return Ok(true);
         }
-        let pid = get(row, "pid").cloned().unwrap_or(Value::Null);
+        let pid = part(row, "pid");
         if !engine_row(row)? || own.iter().any(|each| pyval::eq(each, &pid)) {
             continue;
         }
-        if !matches!(main, Value::Null) && !pyval::eq(&pid, &main) && under_main(row)? {
+        if !is_null(&main) && !pyval::eq(&pid, &main) && under_main(row)? {
             continue;
         }
         return Ok(true);
     }
     Ok(false)
-}
-
-/// `engines_gone(seconds)`: whether no other engine runs (the app closed), looking again every ENGINES_LOOK seconds
-/// for at most `seconds`. It ends no process.
-pub fn engines_gone(world: &World, seconds: f64) -> Result<bool, Fault> {
-    let deadline = (world.clock)() + seconds;
-    loop {
-        let rows = (world.inventory)();
-        if !other_engines(rows.as_deref(), false, &(world.own)(), world.system)? {
-            return Ok(true);
-        }
-        if (world.clock)() >= deadline {
-            return Ok(false);
-        }
-        (world.sleep)(ENGINES_LOOK);
-    }
 }
 
 // ------------------------------------------------------------------------------------------------ usage
@@ -337,7 +350,7 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
     let codex: Vec<&Value> = rows
         .iter()
         .copied()
-        .filter(|window| get(window, "bucket").is_some_and(|bucket| word(bucket, "codex")))
+        .filter(|window| get(window, "bucket").is_some_and(|bucket| pyval::is(bucket, "codex")))
         .collect();
     let rows = if codex.is_empty() { rows } else { codex };
     let mut found = Map::new();
@@ -353,11 +366,11 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
                 },
             ),
             _ => {
-                let which = get(window, "window").cloned().unwrap_or(Value::Null);
+                let which = part(window, "window");
                 hashed(&which)?;
-                if word(&which, "primary") {
+                if pyval::is(&which, "primary") {
                     Some("five_hour")
-                } else if word(&which, "secondary") {
+                } else if pyval::is(&which, "secondary") {
                     Some("weekly")
                 } else {
                     None
@@ -371,8 +384,8 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
             continue;
         }
         let used =
-            car_machine::pytext::to_float(get(window, "used_percent").unwrap_or(&Value::Null))
-                .map_err(|class| Fault::new(class, "float()"))?;
+            car_machine::scalar::number_of(get(window, "used_percent").unwrap_or(&Value::Null))
+                .map_err(|why| Fault::new(why.class(), "float()"))?;
         let reset = match get(window, "reset_at") {
             Some(reset @ Value::Int(_)) => reset.clone(),
             _ => Value::Null,
@@ -399,7 +412,7 @@ pub fn usage_of(reply: &Value) -> Result<Map, Fault> {
     let item = |window: &Value, key: &str| -> Result<Value, Fault> {
         get(window, key)
             .cloned()
-            .ok_or_else(|| Fault::new("KeyError", key))
+            .ok_or_else(|| Fault::of(FaultKind::MissingField, key))
     };
     let mut used = Vec::new();
     let mut full = Vec::new();
@@ -458,94 +471,6 @@ pub fn has_room(found: &Value) -> bool {
         )
 }
 
-// ------------------------------------------------------------------------------------------------ adding and saving
-/// `default_backend_for(paths)`'s and `session_for`'s hands: a backend on a Codex home, or why it could not be made.
-pub trait BackendFor {
-    fn backend(&self, home: &Path) -> Result<Box<dyn account::Backend + '_>, Fault>;
-}
-
-/// `add_by_login(paths, store, ...)`: Codex's own `codex login` on a scratch home, then that home's sign-in file sealed
-/// as a profile with the address and plan account/read answers there; the scratch home removed whatever happened. The
-/// profile's id, or None.
-pub fn add_by_login(
-    world: &World,
-    store: &Profiles,
-    backend_for: &dyn BackendFor,
-    session_for: &dyn Opener,
-    runner: &dyn Runner,
-    seconds: Option<f64>,
-) -> Result<Option<String>, Fault> {
-    let mut scratch = Scratch::new(&store.directory, None);
-    let read = scratch.with(world.tokens, world.private, world.pause, |home| {
-        let backend = backend_for.backend(home)?;
-        let mut argv = backend.argv()?;
-        argv.push("login".to_owned());
-        let seconds = seconds
-            .filter(|seconds| *seconds != 0.0)
-            .unwrap_or(account::LOGIN_SECONDS);
-        let code = account::run_codex(runner, &argv, backend.as_ref(), seconds)?;
-        if !matches!(&code, account::Exit::Code(code) if pyval::eq(code, &Value::from(0))) {
-            return Ok(None);
-        }
-        let mut session = session_for.open(Some(home))?;
-        let found = account::parse(&session.call(ACCOUNT_READ, Value::Object(Map::new()))?);
-        drop(session);
-        let data = authfile::read(home)?;
-        Ok(Some((found, data)))
-    });
-    let Ok(Some((found, data))) = read else {
-        return Ok(None);
-    };
-    if !is_true(get(&found, "present")) || !truthy(get(&found, "email")) {
-        return Ok(None);
-    }
-    let email = get(&found, "email").cloned().unwrap_or(Value::Null);
-    let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
-    match locked(store, profiles::LOCK_SECONDS, || {
-        Ok(store.save(&data, &email, &plan)?)
-    }) {
-        Ok(saved) => Ok(Some(saved)),
-        Err(fault) if fault.is_os() => Ok(None),
-        Err(fault) => Err(fault),
-    }
-}
-
-/// `save_current(paths, store, codex_home, read_real=)`: the account in use saved - the real sign-in file sealed as
-/// its profile. Its id, or None where the sign-in is not a file or the account cannot be told apart.
-pub fn save_current(
-    store: &Profiles,
-    codex_home: &Path,
-    read_real: &dyn Fn() -> Value,
-) -> Result<Option<String>, Fault> {
-    if authfile::usable(codex_home)? != authfile::USABLE {
-        return Ok(None);
-    }
-    let found = read_real();
-    let Value::Object(_) = &found else {
-        return Err(Fault::new(
-            "AttributeError",
-            "object has no attribute 'get'",
-        ));
-    };
-    if !is_true(get(&found, "present")) || !truthy(get(&found, "email")) {
-        return Ok(None);
-    }
-    let email = get(&found, "email").cloned().unwrap_or(Value::Null);
-    let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
-    let saved = locked(store, profiles::LOCK_SECONDS, || {
-        let data = authfile::read(codex_home)?;
-        let saved = store.save(&data, &email, &plan)?;
-        let seen = Value::from(clock(store).trunc() as i64);
-        store.update(&text(&saved), &pairs(vec![("seen_at", seen)]))?;
-        Ok(saved)
-    });
-    match saved {
-        Ok(saved) => Ok(Some(saved)),
-        Err(fault) if fault.is_os() => Ok(None),
-        Err(fault) => Err(fault),
-    }
-}
-
 // ------------------------------------------------------------------------------------------------ reading
 fn unread() -> Map {
     let mut found = Map::new();
@@ -577,7 +502,7 @@ pub fn read_profile(
     match locked(store, profiles::KEEP_SECONDS, || {
         read_one(world, store, profile_id, found.clone(), session_for, now)
     }) {
-        Err(fault) if fault.class == "Locked" => Ok(found),
+        Err(fault) if fault.is(Kind::Locked) => Ok(found),
         other => other,
     }
 }
@@ -633,21 +558,17 @@ fn read_one(
             return Ok(found);
         }
     };
-    let present = get(&account, "present").cloned().unwrap_or(Value::Null);
+    let present = part(&account, "present");
     found.insert(Str::new("present"), present.clone());
     let own = match profile.get("email") {
         Some(Value::Str(saved)) if pyval::truthy(&present) => {
-            let lowered = car_policy::classify::text::lower(saved);
-            let saved = Str::from_code_points(lowered).map_or(Value::Null, Value::Str);
+            let saved = lowered(saved);
             Value::Bool(account::identity(&account)?.is_some_and(|text| pyval::eq(&text, &saved)))
         }
         _ => Value::Null,
     };
     found.insert(Str::new("own"), own);
-    found.insert(
-        Str::new("plan"),
-        get(&account, "plan_word").cloned().unwrap_or(Value::Null),
-    );
+    found.insert(Str::new("plan"), part(&account, "plan_word"));
     if let Some(usage) = &usage {
         for (key, value) in usage_of(usage)? {
             found.insert(key, value);
@@ -680,7 +601,8 @@ fn note_read(
     found: &Map,
     now: Option<f64>,
 ) -> Result<(), Fault> {
-    if is_false(found.get("present")) || is_false(found.get("own")) {
+    let has = |key: &str| found.get(key);
+    if is_false(has("present")) || is_false(has("own")) {
         store.update(
             profile_id,
             &pairs(vec![("failed_at", stamp_of(store, now))]),
@@ -691,18 +613,19 @@ fn note_read(
     if let Some(after) = after.filter(|after| *after != auth) {
         changes.push(("auth", bytes_value(after)));
     }
-    if truthy(found.get("full_until")) {
+    if truthy(has("full_until")) {
         let until = field(found, "full_until");
         let until = match &until {
             Value::Float(x) if x.is_finite() => Value::from(x.trunc() as i64),
-            Value::Float(_) => return Err(Fault::new("ValueError", "cannot convert float")),
+            Value::Float(_) => {
+                return Err(Fault::of(FaultKind::InvalidValue, "cannot convert float"));
+            }
             Value::Bool(on) => Value::from(i64::from(*on)),
             other => other.clone(),
         };
         changes.push(("exhausted_until", until));
     }
-    if is_true(found.get("present")) && !matches!(found.get("available"), None | Some(Value::Null))
-    {
+    if is_true(has("present")) && !is_null(&field(found, "available")) {
         let mut usage = Map::new();
         usage.insert(Str::new("read_at"), stamp_of(store, now));
         for key in ["available", "most_used", "five_hour", "weekly"] {
@@ -757,115 +680,6 @@ pub fn read_answer_reading(
     Ok(found)
 }
 
-/// What a put-in is known by: the bytes a switch put there, the intent's digest of them, or anything else an intent
-/// file held (which no file in place ever is).
-#[derive(Clone, Debug, PartialEq)]
-pub enum Copy {
-    Bytes(Vec<u8>),
-    Digest(Value),
-    Other(Value),
-}
-
-impl Copy {
-    /// A profile's `auth` (bytes, carried as a list of numbers).
-    fn auth(value: &Value) -> Copy {
-        Copy::Bytes(value_bytes(value).unwrap_or_default())
-    }
-
-    /// The intent's `put_in`: None where it has none.
-    fn kept(value: &Value) -> Option<Copy> {
-        match value {
-            Value::Null => None,
-            Value::Str(_) => Some(Copy::Digest(value.clone())),
-            other => Some(Copy::Other(other.clone())),
-        }
-    }
-
-    fn value(&self) -> Value {
-        match self {
-            Copy::Bytes(data) => bytes_value(data),
-            Copy::Digest(found) | Copy::Other(found) => found.clone(),
-        }
-    }
-}
-
-/// `_is_in_place(codex_home, data)`: whether the sign-in file at `codex_home` is, byte for byte, the copy (or a file of
-/// that digest).
-pub fn is_in_place(codex_home: &Path, data: &Copy) -> Result<bool, Fault> {
-    let found = match authfile::read(codex_home) {
-        Ok(found) => found,
-        Err(fault) if fault.class == "AuthFileError" => return Ok(false),
-        Err(fault) => return Err(fault),
-    };
-    Ok(match data {
-        Copy::Bytes(data) => found == *data,
-        Copy::Digest(digest) => pyval::eq(&text(&profiles::digest(&found)), digest),
-        Copy::Other(_) => false,
-    })
-}
-
-/// `_put_back(codex_home, put_in, previous, restart)`: the previous sign-in file back in place of `put_in` (only over
-/// it), through `restart` or directly where Codex does not run. Whether the file in place is the previous one now.
-pub fn put_back(
-    world: &World,
-    codex_home: &Path,
-    put_in: &Copy,
-    previous: &[u8],
-    restart: Option<&mut Restart>,
-) -> Result<bool, Fault> {
-    let back = || -> Result<(), Fault> {
-        if is_in_place(codex_home, put_in)? {
-            authfile::replace(codex_home, previous, world.tokens)?;
-        }
-        Ok(())
-    };
-    let outcome = match restart {
-        Some(restart) => {
-            let mut hand = back;
-            restart(&mut hand)?
-        }
-        None => {
-            if (world.app_running)() != Some(false) {
-                None
-            } else {
-                Some((text(restarts::NOT_RUNNING), Value::Null))
-            }
-        }
-    };
-    if let Some((outcome, _)) = &outcome
-        && word(outcome, restarts::NOT_RUNNING)
-    {
-        match back() {
-            Ok(()) => {}
-            Err(fault) if fault.is_os() => {}
-            Err(fault) => return Err(fault),
-        }
-    }
-    is_in_place(codex_home, &Copy::Bytes(previous.to_vec()))
-}
-
-/// `_previous(store, intent)`: the copy a put-back puts in - the intent's own, else the previous profile's.
-pub fn previous_of(store: &Profiles, intent: &Value) -> Result<Vec<u8>, Fault> {
-    if let Some(Value::Str(kept)) = get(intent, "previous") {
-        let opened = kept
-            .as_str()
-            .and_then(profiles::base64_decode)
-            .ok_or_else(|| Fault::new("ProfileError", "the intent's copy cannot be opened"))?;
-        return match authfile::check(&opened) {
-            Ok(data) => Ok(data),
-            Err(fault) if fault.is_os() => Err(Fault::new(
-                "ProfileError",
-                "the intent's copy cannot be opened",
-            )),
-            Err(fault) => Err(fault),
-        };
-    }
-    let from = get(intent, "from")
-        .cloned()
-        .ok_or_else(|| Fault::new("KeyError", "from"))?;
-    Ok(auth_of(&store.get(&from)?))
-}
-
 /// What one switch knew as it went (`done`).
 #[derive(Default)]
 struct Done {
@@ -912,7 +726,7 @@ pub fn switch_reading(
     match locked(store, 0.0, || {
         switch_held(world, store, codex_home, target_id, restart, read_real, now)
     }) {
-        Err(fault) if fault.class == "Locked" => Ok(LOCKED),
+        Err(fault) if fault.is(Kind::Locked) => Ok(LOCKED),
         other => other,
     }
 }
@@ -926,6 +740,9 @@ fn switch_held(
     read_real: &Reading,
     now: Option<f64>,
 ) -> Result<&'static str, Fault> {
+    if !is_null(&store.intent()?) {
+        return Ok(LOCKED); // another switch left something to settle: it is not written over
+    }
     if authfile::usable(codex_home)? != authfile::USABLE {
         return Ok(NOT_USABLE);
     }
@@ -940,24 +757,17 @@ fn switch_held(
     let stamp = stamp_of(store, now);
     let before = read_real()?;
     if !matches!(before, Value::Object(_)) {
-        return Err(Fault::new(
-            "AttributeError",
-            "object has no attribute 'get'",
-        ));
+        return Err(no_attribute("get"));
     }
     if !is_true(get(&before, "present")) || !truthy(get(&before, "email")) {
         return Ok(NOT_USABLE); // an account that cannot be told apart is never swapped out
     }
-    let email = get(&before, "email").cloned().unwrap_or(Value::Null);
+    let email = part(&before, "email");
     let source_id = match (|| -> Result<String, Fault> {
         // The account in use is kept first - saved now if it never was - so its sign-in is never lost by the swap.
         match store.find(&email)? {
             Some(found) => Ok(found),
-            None => Ok(store.save(
-                &current,
-                &email,
-                &get(&before, "plan_word").cloned().unwrap_or(Value::Null),
-            )?),
+            None => Ok(store.save(&current, &email, &part(&before, "plan_word"))?),
         }
     })() {
         Ok(found) => found,
@@ -969,6 +779,19 @@ fn switch_held(
         return Ok(FAILED);
     }
     let target_auth = auth_of(&target);
+    // The switch written down with its own copies: what is saved or deleted meanwhile takes nothing from a put-back.
+    let to_email = field(&target, "email");
+    let begin = |step: &str, previous: &[u8]| {
+        store.begin(
+            &source,
+            target_id,
+            &text(step),
+            &Value::from(0),
+            &bytes_value(&target_auth),
+            &bytes_value(previous),
+            &to_email,
+        )
+    };
     let mut done = Done::default();
     let between = |done: &mut Done| -> Result<(), Fault> {
         // The app is gone: the file in use goes back into its own profile, then the target's copy takes its place -
@@ -993,19 +816,14 @@ fn switch_held(
                 ("used_at", stamp.clone()),
             ]),
         )?;
+        if latest != current {
+            begin(SWAP, &latest)?;
+        }
         authfile::replace(codex_home, &target_auth, world.tokens)?;
         done.swapped = true;
         Ok(())
     };
-    store.begin(
-        &source,
-        target_id,
-        &text(SWAP),
-        &Value::from(0),
-        &Value::Null,
-        &Value::Null,
-        &Value::Null,
-    )?;
+    begin(SWAP, &current)?;
     let outcome = (|| -> Result<&'static str, Fault> {
         let found = {
             let mut hand = || between(&mut done);
@@ -1014,9 +832,10 @@ fn switch_held(
         let Some((outcome, _how)) = found else {
             return Ok(HELD); // its hands said no at the last look: nothing was closed
         };
-        if word(&outcome, restarts::NOT_RUNNING) {
+        if pyval::is(&outcome, restarts::NOT_RUNNING) {
             between(&mut done)?; // Codex is closed: the next start reads the new file
-        } else if (word(&outcome, restarts::NOT_ENDED) || word(&outcome, restarts::FAILED))
+        } else if (pyval::is(&outcome, restarts::NOT_ENDED)
+            || pyval::is(&outcome, restarts::FAILED))
             && !done.swapped
         {
             return Ok(NOT_CLOSED);
@@ -1033,15 +852,9 @@ fn switch_held(
         let after = read_answer_reading(world, read_real, AFTER_TRIES)?;
         let wanted = match target.get("email") {
             Some(found) if pyval::truthy(found) => match found {
-                Value::Str(email) => {
-                    Str::from_code_points(car_policy::classify::text::lower(email))
-                        .map_or(Value::Null, Value::Str)
-                }
+                Value::Str(email) => lowered(email),
                 _ => {
-                    return Err(Fault::new(
-                        "AttributeError",
-                        "object has no attribute 'lower'",
-                    ));
+                    return Err(no_attribute("lower"));
                 }
             },
             _ => text(""),
@@ -1055,55 +868,37 @@ fn switch_held(
                 target_id,
                 &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp.clone())]),
             )?;
+            let _ = in_use(store, Some(target_id), &stamp);
             let email = pyval::text(&field(&target, "email"))
                 .unwrap_or_default()
                 .to_owned();
             store.mark_switched(&email)?;
             // The app that did not come back is said as such: nothing is released early into a closed app.
-            return Ok(if word(&outcome, restarts::NOT_STARTED) {
+            return Ok(if pyval::is(&outcome, restarts::NOT_STARTED) {
                 NOT_STARTED
             } else {
                 SWITCHED
             });
         }
-        let to_email = field(&target, "email");
+        let previous = || -> Result<_, Fault> { Ok(auth_of(&store.get(&source)?)) };
         if !known(&after)? {
-            // R1: no answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
-            let previous = auth_of(&store.get(&source)?);
-            store.begin(
-                &source,
-                target_id,
-                &text(VERIFY),
-                &Value::from(0),
-                &bytes_value(&target_auth),
-                &bytes_value(&previous),
-                &to_email,
-            )?;
+            // No answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
+            begin(VERIFY, &previous()?)?;
             done.kept = true;
             return Ok(UNVERIFIED);
         }
         // Not the target: the previous file back, Codex started on it once more, and the target set aside.
         store.update(target_id, &pairs(vec![("failed_at", stamp.clone())]))?;
-        let previous = auth_of(&store.get(&source)?);
         if put_back(
             world,
             codex_home,
             &Copy::Bytes(target_auth.clone()),
-            &previous,
+            &previous()?,
             Some(&mut *restart),
         )? {
             return Ok(NOT_SIGNED_IN);
         }
-        let previous = auth_of(&store.get(&source)?);
-        store.begin(
-            &source,
-            target_id,
-            &text(BACK),
-            &Value::from(0),
-            &bytes_value(&target_auth),
-            &bytes_value(&previous),
-            &to_email,
-        )?;
+        begin(BACK, &previous()?)?;
         done.kept = true;
         Ok(NOT_PUT_BACK)
     })();
@@ -1116,210 +911,10 @@ fn switch_held(
     }
 }
 
-/// `recover(paths, store, codex_home, read_real=, restart=)`: a switch the watcher did not see finish, settled once,
-/// holding the saved accounts - LOCKED where another process's switch is under way; None where none was.
-pub fn recover(
-    world: &World,
-    store: &Profiles,
-    codex_home: &Path,
-    read_real: &dyn Fn() -> Value,
-    restart: Option<&mut Restart>,
-) -> Result<Option<&'static str>, Fault> {
-    if matches!(store.intent()?, Value::Null) {
-        return Ok(None);
-    }
-    match locked(store, 0.0, || {
-        recover_held(world, store, codex_home, read_real, restart)
-    }) {
-        Err(fault) if fault.class == "Locked" => Ok(Some(LOCKED)),
-        other => other,
-    }
-}
-
-fn recover_held(
-    world: &World,
-    store: &Profiles,
-    codex_home: &Path,
-    read_real: &dyn Fn() -> Value,
-    restart: Option<&mut Restart>,
-) -> Result<Option<&'static str>, Fault> {
-    let intent = store.intent()?;
-    if matches!(intent, Value::Null) {
-        return Ok(None);
-    }
-    let mut kept = false;
-    let outcome = (|| -> Result<&'static str, Fault> {
-        let to = get(&intent, "to").cloned().unwrap_or(Value::Null);
-        let target = if matches!(to, Value::Str(_)) {
-            match store.get(&to) {
-                Ok(target) => Some(target),
-                Err(error) => {
-                    let fault = Fault::from(error);
-                    if !fault.is_profile() {
-                        return Err(fault);
-                    }
-                    None // deleted since: the intent's own record serves
-                }
-            }
-        } else {
-            None
-        };
-        let to_email = match &target {
-            Some(target) => field(target, "email"),
-            None => get(&intent, "to_email").cloned().unwrap_or(Value::Null),
-        };
-        let put_in = match &target {
-            Some(target) => Some(Copy::auth(&field(target, "auth"))),
-            None => Copy::kept(get(&intent, "put_in").unwrap_or(&Value::Null)),
-        };
-        let step = get(&intent, "step").cloned().unwrap_or(Value::Null);
-        let from = get(&intent, "from").cloned().unwrap_or(Value::Null);
-        let found = read_real();
-        let now = account::identity(&found)?;
-        if let (Value::Str(email), Some(now)) = (&to_email, &now) {
-            let lowered = Str::from_code_points(car_policy::classify::text::lower(email))
-                .map_or(Value::Null, Value::Str);
-            if pyval::eq(now, &lowered) {
-                if target.is_some() {
-                    let stamp = Value::from(clock(store).trunc() as i64);
-                    store.update(
-                        &to,
-                        &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp)]),
-                    )?;
-                }
-                store.mark_switched(email.as_str().unwrap_or_default())?;
-                return Ok(SWITCHED);
-            }
-        }
-        if !word(&step, BACK)
-            && !known(&found)?
-            && put_in.is_some()
-            && matches!(from, Value::Str(_))
-        {
-            kept = true; // R1: no answer, nothing undone - read again next look
-            return Ok(UNVERIFIED);
-        }
-        let Some(put_in) = put_in else {
-            return Ok(LEFT);
-        };
-        if !matches!(from, Value::Str(_)) || !is_in_place(codex_home, &put_in)? {
-            return Ok(LEFT);
-        }
-        if word(&step, VERIFY) && target.is_some() {
-            let stamp = Value::from(clock(store).trunc() as i64);
-            let _ = store.update(&to, &pairs(vec![("failed_at", stamp)])); // unwritten, the put-back still goes on
-        }
-        let previous = previous_of(store, &intent)?;
-        let tries = match get(&intent, "tries") {
-            Some(Value::Int(_)) => get(&intent, "tries").cloned().unwrap_or(Value::from(0)),
-            Some(Value::Bool(on)) => Value::from(i64::from(*on)),
-            _ => Value::from(0),
-        };
-        let mut made = 0i64;
-        let put = match restart {
-            Some(restart) if pyval::less(&tries, &Value::from(BACK_TRIES)).unwrap_or(false) => {
-                let mut counted = |between: &mut dyn FnMut() -> Result<(), Fault>| {
-                    let found = restart(between)?;
-                    if found.is_some() {
-                        made += 1;
-                    }
-                    Ok(found)
-                };
-                put_back(
-                    world,
-                    codex_home,
-                    &put_in,
-                    &previous,
-                    Some(&mut counted as &mut Restart),
-                )?
-            }
-            _ => put_back(world, codex_home, &put_in, &previous, None)?,
-        };
-        if put {
-            return Ok(NOT_SIGNED_IN);
-        }
-        let tries = if made == 0 {
-            tries
-        } else {
-            tries_plus(&tries, made).unwrap_or(tries)
-        };
-        store.begin(
-            &from,
-            &to,
-            &text(BACK),
-            &tries,
-            &put_in.value(),
-            &bytes_value(&previous),
-            &to_email,
-        )?;
-        kept = true;
-        Ok(NOT_PUT_BACK)
-    })();
-    if !kept && outcome.is_ok() {
-        store.end();
-    }
-    match outcome {
-        Ok(word) => Ok(Some(word)),
-        Err(fault) if fault.is_os() => Ok(Some(FAILED)),
-        Err(fault) => Err(fault),
-    }
-}
-
-fn tries_plus(tries: &Value, made: i64) -> Option<Value> {
-    match tries {
-        Value::Int(number) => number
-            .as_i64()
-            .and_then(|tries| tries.checked_add(made))
-            .map(Value::from),
-        _ => None,
-    }
-}
-
-/// `unwind(store, codex_home)`: before Delete all - whether nothing a switch left waits on the saved accounts any more.
-pub fn unwind(world: &World, store: &Profiles, codex_home: Option<&Path>) -> Result<bool, Fault> {
-    let intent = store.intent()?;
-    let Some(codex_home) = codex_home else {
-        return Ok(true);
-    };
-    if matches!(intent, Value::Null) || truthy(get(&intent, "damaged")) {
-        return Ok(true);
-    }
-    let found = (|| -> Result<Option<(Copy, Vec<u8>)>, Fault> {
-        let mut put_in = Copy::kept(get(&intent, "put_in").unwrap_or(&Value::Null));
-        if put_in.is_none()
-            && let Some(to @ Value::Str(_)) = get(&intent, "to")
-        {
-            put_in = Some(Copy::auth(&field(&store.get(to)?, "auth")));
-        }
-        let Some(put_in) = put_in else {
-            return Ok(None);
-        };
-        Ok(Some((put_in, previous_of(store, &intent)?)))
-    })();
-    let (put_in, previous) = match found {
-        Ok(Some(found)) => found,
-        Ok(None) => return Ok(true),
-        Err(fault)
-            if fault.is_profile() || ["KeyError", "TypeError"].contains(&fault.class.as_str()) =>
-        {
-            return Ok(true); // nothing kept to put back: deleting loses nothing more
-        }
-        Err(fault) => return Err(fault),
-    };
-    if !is_in_place(codex_home, &put_in)? {
-        return Ok(true);
-    }
-    if put_back(world, codex_home, &put_in, &previous, None)? {
-        store.end();
-        return Ok(true);
-    }
-    Ok(false)
-}
-
 // ------------------------------------------------------------------------------------------------ the product's world
 /// The product's own world for the switch: random names from the system, the private access list, real pauses, core's
 /// process list read afresh, Windows through car-codex's Platform, the monotonic clock, and `pairing._OWN`'s pids
-/// (car-codex `pairing::own_pids`, Integration 10): an app server this process holds is not another engine.
+/// (car-codex `pairing::own_pids`): an app server this process holds is not another engine.
 pub struct Live {
     pub system: std::sync::Arc<car_codex::system::Platform>,
     inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,
@@ -1335,10 +930,6 @@ impl Default for Live {
 
 fn pause(seconds: f64) {
     std::thread::sleep(std::time::Duration::from_secs_f64(seconds.max(0.0)));
-}
-
-fn private(directory: &Path) -> bool {
-    authfile::private_dacl(directory)
 }
 
 impl Live {
@@ -1364,7 +955,7 @@ impl Live {
     pub fn world(&self) -> World<'_> {
         World {
             tokens: &crate::credentials::SystemTokens,
-            private: &private,
+            private: &authfile::private_dacl,
             pause: &pause,
             inventory: self.inventory.as_ref(),
             own: &car_codex::pairing::own_pids,

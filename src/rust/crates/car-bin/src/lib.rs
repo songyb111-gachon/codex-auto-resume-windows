@@ -1,46 +1,52 @@
-//! car-bin: the shared half of the binaries, so the other edition's build can reuse it (seat S5.2).
+//! car-bin: the shared half of the binaries, so the other edition's build can reuse it.
 //!
 //! The core's library: [`roles::main_with`] is `codex-auto-resume.exe`'s dispatcher once it is the core - the bridge
 //! (`bridge`), the MCP server (`mcp`), `plugin_setup.py`'s commands ([`setup`]) and the command line ([`cli`]), every
 //! word parsed as the reference's argparse parses it ([`argparse`] over the tag's own tables, `parsers_gen.rs`). The
-//! advanced edition's binary passes its own [`Role`]s to [`main_with`]: the role registry seam (P7-DESIGN). car-harness's
+//! advanced edition's binary passes its own [`Role`]s to [`main_with`]: the role registry seam. car-harness's
 //! `car-core-stub` (the CODEX_AR_CORE=rust shim) and `car-core-world` (the legacy shapes' diff) run it today.
 //!
-//! `codex-auto-resume.exe` is the real core, [`main_with`]`(&[])` (S6.2b). The **stub core** ([`core_main`]) is a binary
+//! `codex-auto-resume.exe` is the real core, [`main_with`]`(&[])`. The **stub core** ([`core_main`]) is a binary
 //! of its own, `car-core-proof.exe`, for the release's proofs alone: every command is refused with [`NOT_PORTED`], and
 //! where [`TEST_CORE`] names a program the stub hands every command to it (the test double of `tests/install_double.py`)
 //! and ends with its code. The proofs - the installer proofs and `rust_legacy_bootstraps.check_entry` - put the stub at
 //! `app\bin\codex-auto-resume.exe` of their scratch installations, never the real core: the real core's `setup` writes
-//! the Run value, the AUMID and the link handler through car-platform, and no scratch home redirects HKCU (Integration
-//! 8 kept the stub as the core for that reason). The stub is never shipped (rust_release.py copies only the core, and
+//! the Run value, the AUMID and the link handler through car-platform, and no scratch home redirects HKCU.
+//! The stub is never shipped (rust_release.py copies only the core, and
 //! refuses a core that carries the test forward and is not the stub).
 //!
-//! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to (BRIDGE.md
-//! section 4, [`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), runs the
-//! archive's `install\install.ps1` - the installer every route ends in - with no window of any kind, waits for it, keeps
-//! what it printed in a log, and ends with its code.
+//! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to
+//! ([`setup_main`]): it answers what an installation asks of the archive's core ([`answers`], [`questions`]), installs the
+//! archive in its own process ([`deploy`]) as `install\install.ps1` would, keeps what that says in a log, and ends with its
+//! code.
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 pub mod answers;
 pub mod argparse;
 pub mod cli;
+pub mod deploy;
 pub mod edition;
 mod exclusive;
 pub mod handed;
 pub mod launcher;
 pub mod left;
+pub mod outside;
 #[rustfmt::skip]
 pub mod parsers_gen;
+pub mod questions;
 pub mod roles;
+pub mod script;
 pub mod seam;
 pub mod setup;
 pub mod uris;
+
+pub use car_place::{FAILED, SETUP_LOG, UPDATING_DASHBOARD};
+pub use outside::inside_an_app;
 
 pub use handed::{
     PROGRESS_END, PROGRESS_LINES, PROGRESS_SWITCH, WINDOW_CLOSES, WINDOW_PROGRAM, WINDOW_READ,
@@ -51,7 +57,7 @@ pub use roles::{Role, main_for, main_with};
 /// The code a command that is not ported yet ends with (as `car-core-stub` and the shim lane answer it).
 pub const NOT_PORTED: i32 = 3;
 
-/// The program the stub core hands every command to, where it is set: the installer proofs' test double (S8.2).
+/// The program the stub core hands every command to, where it is set: the installer proofs' test double.
 pub const TEST_CORE: &str = "CODEX_AUTO_RESUME_TEST_CORE";
 /// An argument put before the command's words (the double's script, when [`TEST_CORE`] is an interpreter).
 pub const TEST_CORE_SCRIPT: &str = "CODEX_AUTO_RESUME_TEST_CORE_SCRIPT";
@@ -71,7 +77,7 @@ pub fn core_stub(words: &[String]) -> i32 {
     NOT_PORTED
 }
 
-/// The whole of `codex-auto-resume.exe`'s `main`: a panic is caught (D15) and ends with 1.
+/// The whole of `codex-auto-resume.exe`'s `main`: a panic is caught and ends with 1.
 pub fn core_main() -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     // A thread with the stack for a deeply nested document (car_machine::stack): the panic it ends with is caught here.
@@ -122,17 +128,12 @@ fn test_double(words: &[String]) -> Option<i32> {
 }
 
 /// install.ps1's code for an edition change nobody asked for (`$EDITION_CHANGE_REFUSED`), which the setup program
-/// also ends with when it is handed an edition other than its own (BRIDGE.md section 4).
+/// also ends with when it is handed an edition other than its own.
 pub const EDITION_REFUSED: i32 = 14;
 /// Words the setup program does not take (argparse's code: "no such command" to whoever reads it).
 pub const USAGE: i32 = 2;
-/// Nothing could be run: no installer beside the program, no Windows PowerShell, a start Windows refused.
-pub const FAILED: i32 = 1;
-/// The log the setup program keeps of what the installer printed, in the user's temporary folder: the folder it runs
-/// from is deleted by the bootstrap once it ends (BRIDGE.md section 4).
-pub const SETUP_LOG: &str = "CodexAutoResume-Setup.log";
 
-/// What the setup program was handed (BRIDGE.md section 3), in install.ps1's own words.
+/// What the setup program was handed, in install.ps1's own words.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Handover {
     /// `update`, `another` or `install`; `None` where no `-Handover` was given.
@@ -148,7 +149,7 @@ pub struct Handover {
     pub answers: bool,
 }
 
-/// The words as BRIDGE.md section 3 gives them: `-Handover update|another|install -Edition standard|advanced
+/// Handover arguments: `-Handover update|another|install -Edition standard|advanced
 /// [-SkipStartup] [-AllowEditionChange] [-DeleteSavedAccounts]`, and `-Silent`; `-Answers`, which takes no `-Handover`.
 /// Names and values are read without regard to case, as PowerShell reads a script's parameters; anything else is refused.
 pub fn parse_setup(words: &[String]) -> Result<Handover, String> {
@@ -195,8 +196,7 @@ pub fn parse_setup(words: &[String]) -> Result<Handover, String> {
     Ok(handover)
 }
 
-/// install.ps1's arguments for `handover`, after `-File <install.ps1>`: install.ps1's own switches, as today's setup
-/// program passes them to Install.cmd, and `-Silent`, since nothing here can answer a question.
+/// install.ps1's own switches for `handover`, and `-Silent`, since nothing here can answer a question.
 pub fn installer_switches(handover: &Handover) -> Vec<String> {
     let mut switches = vec!["-Silent".to_string()];
     if handover.skip_startup {
@@ -221,15 +221,6 @@ pub fn archive_root(program: &Path) -> Option<PathBuf> {
         .then(|| root.to_path_buf())
 }
 
-/// Windows PowerShell 5.1, by the system folder: never a `powershell` found on PATH.
-fn powershell() -> Option<PathBuf> {
-    let system = std::env::var_os("SystemRoot")
-        .or_else(|| std::env::var_os("windir"))
-        .filter(|value| !value.is_empty())?;
-    let path = pwsh::under(PathBuf::from(system));
-    path.is_file().then_some(path)
-}
-
 /// The installation home, as install.ps1 reads it: CODEX_AUTO_RESUME_PLUGIN_HOME where it is set, else
 /// `.codex-auto-resume` in the profile.
 fn install_home() -> Option<PathBuf> {
@@ -243,29 +234,70 @@ fn install_home() -> Option<PathBuf> {
         .map(|profile| PathBuf::from(profile).join(".codex-auto-resume"))
 }
 
-/// `codex-auto-resume-setup.exe <words>` (BRIDGE.md section 4), for `edition`, the edition this program was built for.
+/// What installs: the archive's `install\install.ps1` as it would be called, and where each line goes; the code.
+pub type Installs = fn(&deploy::Call, &mut dyn FnMut(&str)) -> i32;
+
+/// What the setup program does itself: the installation, and the questions before it.
+#[derive(Clone, Copy)]
+pub struct Own {
+    pub install: Installs,
+    /// The same for the archive's script ([`script`]): the event it waits for, and every line with its stream.
+    pub script: script::Installs,
+    /// The same where this run is inside an app installed as a package ([`outside::by_script`]); `None` where that could
+    /// not be started.
+    pub outside: outside::Leaves,
+    /// Without one the archive's core is started and asked.
+    pub asks: Option<deploy::Asks>,
+}
+
+/// The installation in this process, on this thread, under the installer's lock ([`deploy::contained`]).
+fn installs(call: &deploy::Call, said: &mut dyn FnMut(&str)) -> i32 {
+    deploy::contained(&deploy::Installer::default(), call, &mut |line| {
+        said(&line.text)
+    })
+}
+
+/// `codex-auto-resume-setup.exe <words>`, for `edition`, the edition this program was built for.
 ///
-/// Handed over (`-Handover`), it takes the person's yes as given and runs the archive's own installer,
-/// `install\install.ps1`, with install.ps1's switches: the installer takes the install lock
-/// (`Local\CodexAutoResume.Install`) itself, stops the watcher, closes this installation's Dashboards but the one
-/// CODEX_AUTO_RESUME_UPDATING_DASHBOARD names, keeps the state, refuses an edition change without -AllowEditionChange
-/// (14), and ends with 0 only when it installed. This program waits for it - so nothing it leaves running runs from
-/// the folder the bootstrap deletes - and ends with its code; at the end of an install that succeeded it opens the
-/// new Dashboard, as today's setup window does. An `-Edition` other than its own ends with 14 before anything is run.
-/// Without `-Handover` nothing is run (the window that would ask first is P6's). While it installs, the archive's window
-/// program shows how far it is (v0.6.27-beta.4, decision 5: [`progress_argv`], [`run_handed`]); `-Silent` shows none.
+/// Handed over (`-Handover`), it takes the person's yes as given and installs the archive it came in, itself and with
+/// install.ps1's own switches: the installation takes the install lock (`Local\CodexAutoResume.Install`), stops the
+/// watcher, closes this installation's Dashboards but the one CODEX_AUTO_RESUME_UPDATING_DASHBOARD names, keeps the state,
+/// refuses an edition change without -AllowEditionChange (14), and ends with 0 only when it installed. No program is
+/// started for it: not a second setup program, and no PowerShell - but where this runs inside an app installed as a
+/// package, whose private view would keep what is registered ([`outside`]). What the installation leaves running does not run from
+/// the folder the bootstrap deletes. At the end of an install that succeeded this program opens the new Dashboard, as
+/// today's setup window does. An `-Edition` other than its own ends with 14 before anything is done. Without `-Handover`
+/// nothing is done. While it installs, the archive's window program shows how
+/// far it is (v0.6.27-beta.4, [`progress_argv`], [`run_handed`]); `-Silent` shows none.
 ///
-/// Before install.ps1 starts, the archive's own core is started once, by this program, for the home's claim
-/// ([`answers::ask`], v0.6.28-beta.2): a core a security program stops ends the run there, with nothing changed. With
-/// `-Answers` that is all it does: the one-file Setup asks, and runs Install.cmd itself.
+/// Before that, the home is claimed ([`answers::ask`]). With `-Answers` that is all it does. The archive's own core is
+/// not started for it: whether this PC lets it run is seen at its first start where it stays, once its files are there
+/// and before anything they replace is gone.
 pub fn setup_main(edition: &str, words: &[String]) -> i32 {
+    setup_by(
+        edition,
+        words,
+        Own {
+            install: installs,
+            script: script::installs,
+            outside: outside::by_script,
+            asks: Some(questions::answer),
+        },
+    )
+}
+
+/// [`setup_main`] with something else in the installation's place, for the proofs of what stands around it.
+pub fn setup_by(edition: &str, words: &[String], own: Own) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let (edition, words) = (edition.to_owned(), words.to_vec());
-    std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, &words)))
+    std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, &words, own)))
         .unwrap_or(FAILED)
 }
 
-fn setup(edition: &str, words: &[String]) -> i32 {
+fn setup(edition: &str, words: &[String], own: Own) -> i32 {
+    if let Some(switches) = script::asked(words) {
+        return script::run(switches, own);
+    }
     let handover = match parse_setup(words) {
         Ok(handover) => handover,
         Err(_) => return USAGE,
@@ -287,12 +319,8 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         return FAILED;
     };
     if handover.answers {
-        return answers::say_answers(&root, install_home().as_deref());
+        return answers::say_answers(&root, install_home().as_deref(), own.asks);
     }
-    let Some(powershell) = powershell() else {
-        return FAILED;
-    };
-    let installer = root.join("install").join("install.ps1");
     let log = std::env::temp_dir().join(SETUP_LOG);
     let window = progress_argv(&root, &handover);
     let code = run_handed_after(
@@ -301,15 +329,27 @@ fn setup(edition: &str, words: &[String]) -> i32 {
                 .mode
                 .as_deref()
                 .filter(|s| matches!(*s, "another" | "update"));
-            let mut answers =
-                answers::preflight(&root, install_home().as_deref(), replacement.is_some())
-                    .handed()?;
+            let mut answers = answers::ask(
+                &root,
+                install_home().as_deref(),
+                replacement.is_some(),
+                own.asks,
+            )
+            .handed()?;
             if let Some(mode) = replacement {
                 answers.push((handed::UPDATE.into(), mode.into()));
             }
             Ok(answers)
         },
-        installer_argv(&powershell, &installer, &handover),
+        &|mut environment, said| {
+            let app = inside_an_app(&mut environment);
+            let call = deploy::Call {
+                script: root.join("install").join("install.ps1"),
+                switches: installer_switches(&handover),
+                environment,
+            };
+            outside::installs(app, &call, own, said)
+        },
         &root,
         &log,
         window,
@@ -321,26 +361,11 @@ fn setup(edition: &str, words: &[String]) -> i32 {
     code
 }
 
-/// The installer's line: Windows PowerShell by its full path, `-File <install.ps1>` and install.ps1's switches.
-fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {
-    let switches = installer_switches(handover);
-    let arguments: Vec<&str> = switches.iter().map(String::as_str).collect();
-    let line = pwsh::Switches {
-        no_logo: true,
-        non_interactive: true,
-    };
-    pwsh::argv(
-        &powershell.to_string_lossy(),
-        line,
-        pwsh::Run::File(&installer.to_string_lossy(), &arguments),
-    )
-}
-
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
 /// The page the Dashboard that started the update stood on (src/gui/DashboardMaintenance.cs, PageArgument and
-/// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4, beta.3's live
-/// acceptance W5 note 12). An update started by v0.6.26 or older names none.
+/// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4).
+/// An update started by v0.6.26 or older names none.
 pub const UPDATING_PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 
 /// The Dashboard's pages a new window may be opened on - install.ps1's Open-ClosedDashboard words, the advanced
@@ -371,10 +396,6 @@ fn open_dashboard() {
     let _ = open_dashboard_in(&home, std::env::vars_os().collect());
 }
 
-/// The variable through which the bootstrap tells the installer which Dashboard waits for the update (its process
-/// id): the installer's close step spares that window, and it closes itself once this program has ended.
-pub const UPDATING_DASHBOARD: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
-
 /// What [`open_dashboard_in`] did with the installation's Dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DashboardOpen {
@@ -396,7 +417,7 @@ pub enum DashboardOpen {
 /// to show itself; only where neither is found is one started, on the page the Dashboard that started the update stood
 /// on ([`UPDATING_PAGE`]).
 ///
-/// v0.6.27 final (beta.6's live acceptance, result 2, R5): an update closed a Dashboard (install.ps1's close step) and
+/// v0.6.27 final (beta.6): an update closed a Dashboard (install.ps1's close step) and
 /// install.ps1 opened it again where it was (Open-ClosedDashboard: its page, section and bounds, `--after-update`) just
 /// before it ended; half a second later this program started one more, by its file and a page alone. Neither window was
 /// on screen yet, so neither start found the other to hand over to (a window takes an open request only once it is
@@ -445,8 +466,7 @@ pub fn open_dashboard_in(home: &Path, environment: Vec<(OsString, OsString)>) ->
     let mut argv = vec![exe];
     argv.extend(page);
     let spawn = Spawn::new(argv).with_env(env).with_cwd(home);
-    // Detached: the window outlives this program and inherits none of its caller's pipes (review install2 B1, the
-    // audit of every start that outlives its caller).
+    // Detached: the window outlives this program and inherits none of its caller's pipes.
     match SystemStarter.start_detached(&spawn, false) {
         Ok(_) => DashboardOpen::Started,
         Err(_) => DashboardOpen::NotStarted,
@@ -508,7 +528,7 @@ pub const LINK_PROGRAM: &str = "codex-auto-resume-link.exe";
 
 /// `codex-auto-resume-link.exe`'s whole run: `codex-auto-resume.exe` beside it, with `words`, its three streams on NUL
 /// and no window (`CREATE_NO_WINDOW`, which every start of ours carries), waited for; its exit code - or 1 where it is
-/// not there or cannot be started, as a missing program ends (car-legacy's rule). A panic ends with 1 (D15).
+/// not there or cannot be started, as a missing program ends (car-legacy's rule). A panic ends with 1.
 pub fn link_main(words: &[String]) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let words = words.to_vec();
@@ -548,6 +568,13 @@ pub fn arguments() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const OWN: Own = Own {
+        install: installs,
+        script: script::installs,
+        outside: outside::by_script,
+        asks: None,
+    };
 
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_string).collect()
@@ -594,59 +621,6 @@ mod tests {
         assert_eq!(installer_switches(&plain), words("-Silent"));
     }
 
-    /// Seat f6one (STANDARDS F6): the setup program's line, pinned as it was before the one builder took it over.
-    #[test]
-    fn the_installer_line_is_the_one_it_was() {
-        let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
-        let installer = Path::new(r"C:\Example Archive\install\install.ps1");
-        let handover = parse_setup(&words(
-            "-Handover update -Edition standard -SkipStartup -DeleteSavedAccounts",
-        ))
-        .unwrap();
-        assert_eq!(
-            installer_argv(shell, installer, &handover),
-            [
-                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                r"C:\Example Archive\install\install.ps1",
-                "-Silent",
-                "-SkipStartup",
-                "-DeleteSavedAccounts",
-            ]
-        );
-        let plain = parse_setup(&words("-Handover install")).unwrap();
-        assert_eq!(
-            installer_argv(shell, installer, &plain)[1..],
-            [
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                r"C:\Example Archive\install\install.ps1",
-                "-Silent",
-            ]
-        );
-    }
-
-    /// The setup program's PowerShell: under SystemRoot where it is set, and only a file that is there.
-    #[test]
-    fn the_setup_shell_is_under_the_system_folder() {
-        let root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
-        let want = PathBuf::from(root)
-            .join("System32")
-            .join("WindowsPowerShell")
-            .join("v1.0")
-            .join("powershell.exe");
-        assert_eq!(powershell(), want.is_file().then_some(want));
-    }
-
     #[test]
     fn anything_else_is_refused() {
         for given in [
@@ -665,11 +639,15 @@ mod tests {
     #[test]
     fn another_edition_ends_with_fourteen_and_no_handover_with_two_before_anything_runs() {
         assert_eq!(
-            setup("standard", &words("-Handover update -Edition advanced")),
+            setup(
+                "standard",
+                &words("-Handover update -Edition advanced"),
+                OWN
+            ),
             EDITION_REFUSED
         );
-        assert_eq!(setup("advanced", &words("-Edition advanced")), USAGE);
-        assert_eq!(setup("standard", &words("-Handover nope")), USAGE);
+        assert_eq!(setup("advanced", &words("-Edition advanced"), OWN), USAGE);
+        assert_eq!(setup("standard", &words("-Handover nope"), OWN), USAGE);
     }
 
     #[test]

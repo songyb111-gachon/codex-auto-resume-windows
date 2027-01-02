@@ -1,8 +1,8 @@
-"""Platform diffs, the rest (S3.1): no window, pure rules, live questions, and the named objects held across both.
+"""Platform diffs, the rest: no window, pure rules, live questions, and the named objects held across both.
 
 * NoWindow     - every process the Rust core starts has CREATE_NO_WINDOW: the creation flags the starter applied are read
                  back, the constants equal the reference's, and no source file of the Rust core but `spawn.rs` has a
-                 `Command::new` (PLAN 6.7; the reference's own test is tests/test_no_console_windows.py).
+                 `Command::new` (the reference's own test is tests/test_no_console_windows.py).
 * PureRules    - kernel (`decide_host`, `host_verdict`, `trusted_owner`), acl (`verdict`, `is_sandbox_group`, SDDL
                  descriptors that exist only in a process), authenticode (`reason`, `signer` of a few files), typeface.
 * LiveQuestions- the read-only questions Windows is asked (network, sign-in, power, sessions, processes, the Restart
@@ -56,7 +56,7 @@ class NoWindow(Base):
         RECORD.append("no window: every starter flag set read back = CREATE_NO_WINDOW (0x08000000), also with breakaway/detached added")
 
     def test_no_command_new_outside_the_one_starter(self):
-        """PLAN 6.7: one car-platform function starts every child; a test reads the source for any other."""
+        """One car-platform function starts every child; a test reads the source for any other."""
         offenders = []
         for crate in sorted(CRATES.iterdir()):
             for folder in ("src", "examples"):
@@ -72,7 +72,7 @@ class NoWindow(Base):
         # app's container, as src/gui/HostApp.cs does (car-platform/tests/golden.rs holds that file to it).
         self.assertEqual(offenders, [("src/rust/crates/car-platform/src/ui/desktop.rs", "ShellExecute", 1)])
         spawn = (CRATES / "car-platform" / "src" / "spawn.rs").read_text(encoding="utf-8")
-        # Seat spawnfix: no std `Command` in the core at all (it hands a child every inheritable handle); spawn.rs's
+        # No std `Command` in the core at all (it hands a child every inheritable handle); spawn.rs's
         # CreateProcessW calls are the Dashboard's start and the listed one, whose handle list names only the streams.
         self.assertEqual(spawn.count("Command::new("), 0)
         self.assertEqual(spawn.count("CreateProcessW("), 2)

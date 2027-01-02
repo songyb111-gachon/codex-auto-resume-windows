@@ -1,6 +1,7 @@
 //! A replacement is polled from the same loop as the old window. Only
 //! the old window's input and data clock are held, never the message pump.
 use super::*;
+use crate::display::text;
 use crate::reopen::{Check, Decision, Handoff, Look};
 use car_machine::json::{Map, Value};
 use car_platform::{
@@ -9,7 +10,6 @@ use car_platform::{
     ui::{peer, screen::Monitor},
 };
 use car_ui::theme::Theme;
-use preferences::string;
 
 // A language change replaces the process. Consume the view before starting any children.
 const VIEW: &str = "CAR_WINDOW_REPLACEMENT_VIEW";
@@ -96,7 +96,7 @@ impl Follow {
     }
 
     fn remember(&mut self, map: &Map, first: bool, theme: &Theme) {
-        let language = string(map, "interface_language")
+        let language = text(map, "interface_language")
             .unwrap_or("system")
             .to_owned();
         self.check
@@ -104,8 +104,8 @@ impl Follow {
             .language
             .get_or_insert_with(|| language.clone());
         self.target = Some(drawn(theme, Some(language)));
-        self.next.theme = string(map, "theme").map(str::to_owned);
-        self.next.design = string(map, "design").map(str::to_owned);
+        self.next.theme = text(map, "theme").map(str::to_owned);
+        self.next.design = text(map, "design").map(str::to_owned);
         self.reduced = Some(Preferences::reduced(map));
         self.first = first;
         self.pending = true;
@@ -335,14 +335,45 @@ impl Replacement {
             found.is_some_and(|(w, _)| peer::held_off(w)),
             matches!(self.child.try_wait(), Ok(Some(_))),
         );
-        if state == Handoff::Close
-            && !opens
-                .forward(|a| peer::to_an_open_one(&self.path, a.page.as_deref(), a.row.as_deref()))
-        {
-            return Handoff::Hold(50);
-        }
-        state
+        forward(state, self.began.elapsed().as_millis() as u64, opens, |a| {
+            peer::to_an_open_one(&self.path, a.page.as_deref(), a.row.as_deref())
+        })
     }
+}
+
+fn forward(
+    state: Handoff,
+    elapsed_ms: u64,
+    opens: &mut Opens,
+    send: impl FnMut(&peer::Request) -> bool,
+) -> Handoff {
+    if state == Handoff::Close && !opens.forward(send) {
+        // Until the request is accepted the new window is not ready to take over.
+        return reopen::await_frame(elapsed_ms, false, false, false);
+    }
+    state
+}
+
+#[test]
+fn a_replacement_that_never_accepts_the_queued_page_cannot_hold_input_forever() {
+    let mut opens = Opens::default();
+    opens.queue(peer::Request::read("history"));
+    assert_eq!(
+        forward(Handoff::Close, 100, &mut opens, |_| false),
+        Handoff::Hold(50)
+    );
+    assert_eq!(
+        forward(Handoff::Close, 10000, &mut opens, |_| false),
+        Handoff::Resume,
+        "input held"
+    );
+    let mut d = Data::default();
+    assert!(opens.take(true, &Book::default(), &mut d, 10001));
+    assert_eq!(d.page, "history");
+    assert_eq!(
+        forward(Handoff::Close, 10002, &mut opens, |_| unreachable!()),
+        Handoff::Close
+    );
 }
 
 /// One pass of the window that waits for the new one. It takes no input, and what comes for it stays in the line should it

@@ -1,12 +1,13 @@
-"""Seat fixb (stage 2, the audit's FIX groups in car-adv): the runtime and surface scenarios of F16 and F20, run as
+"""Runtime and surface error cases, run as
 advsurface.py runs its own - once as the v0.6.26 tag ships, once with tests/rustdiff/shim.py installed under
 CODEX_AR_CORE=rust so the runtime, its state and every surface are car-adv's (advserve) - one line per answer.
 
-F16: two tended capabilities standing off, the first one's `make` raising: the tag lets it out of the whole tick (and
+two tended capabilities standing off, the first one's `make` raising: the tag lets it out of the whole tick (and
 the other is never tended); car-adv fails that capability's tend alone and tends the other, every tick.
-F20: the four surfaces the tag let raise out of the bridge - advanced-reset-go-on over a state that cannot be read,
+the calls the tag let raise out of the bridge - advanced-reset-go-on over a state that cannot be read,
 advanced-chat-read / advanced-conversations / advanced-steer / advanced-prompt-follow with a Codex home that cannot be
 named, advanced-prompt-add naming a kept picture by a list - each refused by car-adv with its closed code.
+Status and tray show a valid reading and omit a damaged one.
 
 The script is advsurface.SCRIPT's own head (its helpers, `make`, `arm`, `bridge`) and the scenarios below; every home is
 the run's scratch profile (CODEX_HOME), so no Codex of this PC is read.
@@ -88,6 +89,41 @@ for label, images in (("list", [{"id": [1]}]), ("dict", [{"id": {"a": 1}}]), ("t
     bridge("F20.add.id-" + label, runtime, "advanced-prompt-add",
            {"thread_id": THREAD, "words": "hello", "trigger": "at_time", "at": NOW + 600, "images": images,
             "generation": generation(runtime)})
+# A waiting row must not reach the home lookup. A delivered row must.
+import sqlite3
+from contextlib import closing
+prompt = runtime.state.add_prompt(THREAD, "test", "at_time", at=NOW + 600, now=NOW)
+database = profile / "f20" / "config" / "advanced" / "advanced.sqlite"
+assert database.is_file()
+with mock.patch.object(inuse, "home", no_home):
+    bridge("F20.follow.waiting", runtime, "advanced-prompt-follow", {"prompt": prompt})
+    with closing(sqlite3.connect(database)) as db, db:
+        assert db.execute("UPDATE prompts SET state='done', reason='delivered', words=NULL, sent_count=1, "
+                          "sent_at=?, finished_at=? WHERE prompt_id=?", (NOW - 20, NOW - 10, prompt)).rowcount == 1
+    bridge("F20.follow.no-home", runtime, "advanced-prompt-follow", {"prompt": prompt})
+
+arm("F20.arm.meter", runtime, "usage_meter")
+assert runtime.state.save_meter([{"bucket": "codex", "window_minutes": 300, "used_percent": 91,
+                                  "reset_at": int(NOW) + 3600}], at=NOW) == 1
+
+
+def reading(label):
+    for name, surface in (("status", Surface.STATUS), ("tray", Surface.TRAY)):
+        key = "F20.meter." + name + "." + label
+        try:
+            view = surfaces.answer(runtime, surface, {})
+        except Exception as error:
+            print(key + " RAISED " + type(error).__name__, flush=True)
+        else:
+            assert isinstance(view, dict)
+            say(key, view.get("meter"))
+
+
+reading("valid")
+with closing(sqlite3.connect(database)) as db, db:
+    db.execute("PRAGMA ignore_check_constraints=ON")
+    assert db.execute("UPDATE meter SET used_percent='damaged'").rowcount == 1
+reading("bad")
 print("END done", flush=True)
 '''
 

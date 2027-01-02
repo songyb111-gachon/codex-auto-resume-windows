@@ -1,8 +1,8 @@
-//! advserve's calls of seat proxy5h (the files that ran and differed, completion part 5), forwarded by advproxy's
+//! advserve's calls (the test files that ran and differed), forwarded by advproxy's
 //! `proxy5h_*.py`.
 //!
 //! * [`code_call`] - a hook a test calls by name on the runtime's code (worlds.py RustCode `SAID`): goal_continuation's
-//!   P3 `gate(name, record, facts)`, its answer said as the reference's (DEFER or the word); and (seat proxy5h2)
+//!   P3 `gate(name, record, facts)`, its answer said as the reference's (DEFER or the word); and
 //!   window_anchor's `_scoped` the test set to None (`WindowAnchor::unbind`).
 //! * [`power_code`] - power_after_tasks' code with its world asked of the test (refused.rs ASKED): core's records are the
 //!   code's `_records()` the test set, else the module's `core_records(paths)` as the test patched it (the reference
@@ -23,6 +23,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Raised};
 use car_adv::engine::powertasks::{PowerAfterTasks, TurnHistory};
 use car_adv_store::state::session::AdvancedState;
@@ -40,7 +41,7 @@ fn arg(args: &Value, at: usize) -> Value {
     }
 }
 
-/// `code.<method>(*arguments)` on a code of the runtime's, for the hooks this seat forwards; None for any other method
+/// `code.<method>(*arguments)` on a code of the runtime's, for the hooks forwarded here; None for any other method
 /// (main.rs `code_call` goes on with its own).
 pub fn code_call(
     code: &mut dyn Code,
@@ -49,11 +50,12 @@ pub fn code_call(
 ) -> Option<Result<Value, Fault>> {
     match word(method)? {
         "gate" => Some(
-            code.gate(&arg(arguments, 0), &arg(arguments, 1), &arg(arguments, 2))
+            Asked(code)
+                .gate(&arg(arguments, 0), &arg(arguments, 1), &arg(arguments, 2))
                 .map(crate::ops_proxy4a::said)
                 .map_err(|raised| Fault::class(&raised.class)),
         ),
-        // seat proxy5h2: the test's `code._scoped = None` (worlds.py RustCode `UNBINDS`) - window_anchor's state gone,
+        // The test's `code._scoped = None` (worlds.py RustCode `UNBINDS`) - window_anchor's state gone,
         // its next read raises AttributeError (car-adv test seam `WindowAnchor::unbind`)
         "_scoped" => Some(
             code.as_any()

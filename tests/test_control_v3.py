@@ -7,6 +7,7 @@ that only reduce automation keep working while everything else says why it canno
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from contextlib import closing, contextmanager
 import importlib.util
 from pathlib import Path
@@ -21,7 +22,7 @@ from codex_auto_resume import config, control, machine
 from codex_auto_resume.store import MAX_BUDGET_RESETS, SCHEMA_VERSION, Store
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = str(ROOT / "src")
+SRC = str(ref26.roots()[0])
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
 TURN_A = "0a1b2c3d-0002-7000-8000-00000000000a"
 TURN_B = "0a1b2c3d-0002-7000-8000-00000000000b"

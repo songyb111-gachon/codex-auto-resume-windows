@@ -1,8 +1,8 @@
-//! Seat engask, decision 16 (the maintainer, 2026-12-10; plans/v0627-rust/DECISIONS.md, the answers to the waiting
-//! list): while the ChatGPT app runs, discovery asks it which engine it runs - the watcher's first discovery, the doctor's and status',
-//! the live check's and the advanced edition's own (`car_codex::compat::probes::discover_asking_app`, which each of
-//! them calls) - so every place names the app's engine from the start. With the app closed, a process list that cannot
-//! be read, or an answer that fails, discovery finds what v0.6.26 found, with no engine checked that it did not check.
+//! While the ChatGPT app runs, discovery asks it which engine it runs - the watcher's first discovery, the doctor's and
+//! status', the live check's and the advanced edition's own (`car_codex::compat::probes::discover_asking_app`, which
+//! each of them calls) - so every place names the app's engine from the start. With the app closed, a process list that
+//! cannot be read, or an answer that fails, discovery finds what v0.6.26 found, with no engine checked that it did not
+//! check.
 //!
 //! Every file is a scratch file of this test (`%TEMP%\car-v0627-engask-<pid>-<name>`): the build in bin is under the
 //! stand-in's `%LOCALAPPDATA%`, the app's package under the stand-in's `ProgramW6432`, the process list is the

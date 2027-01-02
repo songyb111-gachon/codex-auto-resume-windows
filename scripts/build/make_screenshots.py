@@ -1,7 +1,7 @@
 """Render the screenshots the README and the plugin card show.
 
 The Rust windows draw offscreen from a scratch installation. The panel uses the same
-fixture and the shipped scrollbar rule. All surfaces take their version from config.version().
+fixture and the shipped scrollbar rule. All surfaces use the checkout's release manifest.
 
 `assets/screenshots.json` records what the images were rendered from. It is not a
 signature and it is not checked at runtime - `tests/test_screenshots.py` compares the
@@ -69,9 +69,10 @@ import time
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
+import ref26
+ref26.activate()
 from codex_auto_resume import brand, config, l10n            # noqa: E402
 from codex_auto_resume.mcp import panel as mcpui
 from codex_auto_resume.win import typeface                          # noqa: E402
@@ -152,17 +153,36 @@ EDGE_CANDIDATES = (
     / "Microsoft/Edge/Application/msedge.exe",
 )
 
+# What `shipped` has read of this checkout's catalogs, one language once per process.
+WORDS = ROOT / "src" / "codex_auto_resume" / "locales"
+_WORDS_READ: dict = {}
+
+
+@contextmanager
+def shipped():
+    """This checkout's version and words, for as long as it is open.
+
+    The code that gathers a picture's answers is the published v0.6.26's (ref26), and by itself it reads the manifest and
+    the catalogs that lie beside it: pictures of today's windows then name v0.6.26 and speak in its words. Everything
+    that words a picture, or takes the digest of one, does it in here. Not at import: the other tests of a process
+    compare that code with the words it was published with. Opening it inside itself changes nothing.
+    """
+    from unittest.mock import patch
+    from codex_auto_resume.control import state
+    with patch.object(config, "PROJECT_ROOT", ROOT), patch.object(l10n, "DIRECTORY", WORDS), \
+            patch.object(l10n, "_CACHE", _WORDS_READ), \
+            patch.object(state, "STARTED_AS", config.read_version(ROOT / config.PLUGIN_MANIFEST)):
+        yield
+
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
 
 def dimensions(path: Path) -> str:
     raw = path.read_bytes()
     if raw[:6] == b"GIF89a":
         return "%dx%d" % struct.unpack("<HH", raw[6:10])
     return "%dx%d" % struct.unpack(">II", raw[16:24])
-
 
 # --------------------------------------------------------------------- sample data
 def sample_settings(theme: str | None = None, design: str | None = None) -> dict:
@@ -224,6 +244,7 @@ def fixture() -> dict:
     return json.loads(_FIXTURE[key])
 
 
+@shipped()
 def _read_fixture() -> dict:
     from unittest.mock import patch
 
@@ -259,6 +280,7 @@ def _read_fixture() -> dict:
     return {"pending": pending, "status": status}
 
 
+@shipped()
 def sample_panel_data(design: str | None = None) -> dict:
     """What the panel is showing in the picture, produced by the product itself, its settings in `design`.
 
@@ -534,7 +556,7 @@ def seed_compatibility(home: Path, codex: Path, local: Path, now: float) -> str:
         # front the patch would reach nothing, and the pictures would run the real `codex`.
         from codex_auto_resume.codex import transport
         stack.enter_context(patch.object(transport, "S", _CodexProcesses(exe)))
-        # Decision 16 (v0.6.27-beta.5): while the ChatGPT app runs, discovery asks it which engine it runs. The pictures
+        # v0.6.27-beta.5: while the ChatGPT app runs, discovery asks it which engine it runs. The pictures
         # never read this PC's processes, so whether an app happens to be open here changes nothing: the list cannot be
         # read, the app does not answer, and discovery finds the stand-in engine as it did before.
         stack.enter_context(patch.object(windows, "app_engines",
@@ -567,7 +589,7 @@ def write_heartbeat(paths, now: float, engine_state: str) -> None:
     with Store(paths.state_dir) as store:
         store.heartbeat(now - 1, pid=ENVELOPE_PID, session_id="screenshot",
                         started_at=now - 5400, ok=True, engine_state=engine_state,
-                        code_version=config.version(), usage=sample_usage(now))
+                        code_version=config.read_version(ROOT / config.PLUGIN_MANIFEST), usage=sample_usage(now))
 
 
 # ------------------------------------------------------------------------- panel
@@ -590,7 +612,7 @@ def panel_probe(page: Path, workspace: str) -> dict:
     width, read the height off the root element, and shoot at that.
 
     Since v0.6.10 the page is asked for its status lights too - every `.halo`, the state's at the top
-    and the Automatic recovery tile's mini one (F15) - each as its centre and radius in CSS px, its
+    and the Automatic recovery tile's mini one - each as its centre and radius in CSS px, its
     state (the class the page gave it) and the ground it dims toward, resolved by the page itself: a
     probe element coloured `var(--halo-ground)` where the light stands. So the lights `--breathe`
     draws are the page's, wherever the page puts them, rather than whichever disc of a colour a search
@@ -776,13 +798,14 @@ def held_lights() -> str:
     The panel starts its lights' cycle where its script says (`--light-delay`, from the page's own
     `performance.now()`), so a capture caught each light wherever the renderer happened to be - the
     four pixels that differed between two runs of this generator. Held at 0, the picture is the
-    lights' first frame, and `--breathe` draws the rest from there (F15), as it does the window's,
+    lights' first frame, and `--breathe` draws the rest from there, as it does the window's,
     which is held at the same moment (CODEX_AR_STILL_LIGHT=0, scripts/build/capture_window.ps1).
     """
     return ("<style>*,*::before,*::after{animation-play-state:paused!important;"
             "animation-delay:0s!important}</style>")
 
 
+@shipped()
 def panel_html(theme=None, design=None) -> str:
     """The exact markup the panel screenshot is a picture of, pinned to `theme` and `design` (Soft when
     none is given: the page is stamped as the script stamps a stored Soft, and told to keep it)."""
@@ -846,6 +869,7 @@ def popup_rows() -> list:
     return fixture()["pending"]
 
 
+@shipped()
 def popup_view(locale: str):
     from codex_auto_resume import interface
     from codex_auto_resume.ui import popup as tray_popup
@@ -1135,7 +1159,7 @@ def read_png(path: Path) -> tuple:
 def pinned_face():
     """Inside it, the popup's, the card's and the tip's fonts take Segoe UI as Windows' UI font - an English Windows'
     answer - instead of this machine's, and each language then its own Windows face (ui/popup/fonts.py
-    `windows_ui_face`, v0.6.26 audit4 F1): the panel's picture pins the same face (`panel_html`), the window's its
+    `windows_ui_face`, v0.6.26): the panel's picture pins the same face (`panel_html`), the window's its
     RenderFont. Made on a Korean Windows, an English popup was otherwise set in Malgun Gothic's Latin."""
     from codex_auto_resume.ui.popup import fonts
     return fonts.windows_ui_face(typeface.SEGOE)
@@ -1145,7 +1169,7 @@ def render_popup(target: Path, locale: str, *, theme: str | None = None, design:
                  scale: float = POPUP_SCALE, moving: bool = True) -> dict:
     """The popup in THEME at POPUP_SCALE, in `design`; returns the picture's record (`picture_record`).
 
-    Its light moves as the popup's own moves (F15): the whole popup drawn by its renderer at the first
+    Its light moves as the popup's own moves: the whole popup drawn by its renderer at the first
     moment of the light's breath, and then, frame by frame, only the light, drawn again by the same
     renderer's `draw_halo` - the call the popup makes for a frame of its light - at each moment of one
     cycle (`light_timeline`). A light that does not move is one still picture, as is every picture the
@@ -1259,7 +1283,7 @@ POPUP_CODE = ("tray_popup.py", "tray_popup/**/*.py", "brand.py", "brand/**/*.py"
 
 def code_files(patterns, package=None) -> list:
     """Every module `patterns` match under the package, in a stable order."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     found = set()
     for pattern in patterns:
         found.update(path for path in package.glob(pattern)
@@ -1519,7 +1543,7 @@ def code_digest(files, imported=()) -> str:
 def popup_drawing(package=None) -> str:
     """The digest of what draws the popup: the definitions of the modules `POPUP_CODE`
     matches, and of everything they import by name from the rest of the package."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     files = popup_code_files(package)
     return host_drawing(code_digest(files, imported_definitions(package, files)))
 
@@ -1612,6 +1636,7 @@ def _utc_time(when: float) -> str:
     return time.strftime("%H:%M", time.gmtime(when))
 
 
+@shipped()
 def card_notice(locale: str):
     """The Notice the watcher builds for the sample's usage limit, in `locale`."""
     from codex_auto_resume import notifier, notify
@@ -1628,6 +1653,7 @@ def card_notice(locale: str):
         l10n.set_preference(previous)
 
 
+@shipped()
 def card_view(locale: str) -> dict:
     """What the card says, as `notice_card.view` gives it to the layout."""
     from codex_auto_resume import notice_card
@@ -1642,7 +1668,7 @@ def card_code_files(package=None) -> list:
 def card_drawing(package=None) -> str:
     """The digest of what draws the card: the definitions of the modules `CARD_CODE` matches,
     and of everything they import by name from the rest of the package."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     files = card_code_files(package)
     return host_drawing(code_digest(files, imported_definitions(package, files)))
 
@@ -1712,7 +1738,7 @@ class _SettledCard:
         self.card = None
         try:
             render = surface_session()
-            with pinned_face():                                       # its words in Segoe UI's stack (F1)
+            with pinned_face():                                       # its words in Segoe UI's stack
                 self.card = card = render.card(card_notice(locale), now_ms=0, where=where, drawn=drawn,
                                                hold=_NoStack().hold())
                 frame = card.paint(notice_card.ENTRANCE_MS)["frame"]     # at rest: whole, full depth
@@ -1777,7 +1803,7 @@ def card_pixels(locale: str, theme: str, *, design: str | None = None, scale: fl
 
 def render_card(target: Path, locale: str, theme: str, *, design: str | None = None, moving: bool = True,
                 scale: float = CARD_SCALE, themes: tuple | None = None) -> dict:
-    """The card in `theme` and `design`, its light moving as the card's own does (F15); returns the
+    """The card in `theme` and `design`, its light moving as the card's own does; returns the
     picture's record. Still when its light does not move, or when the audit sheets ask for a still
     picture (`moving=False`)."""
     design = design or brand.DEFAULT_DESIGN
@@ -1884,7 +1910,7 @@ ICON_ROOTS = (("ui.tray", "IconFrames"), ("ui.tray", "icon_frame"), ("ui.tray", 
 
 # --------------------------------------------------------- pictures that breathe
 # A still picture of a light says nothing about a light that moves, so every picture of a surface whose light moves
-# is animated (v0.6.9), and since v0.6.10 every light in it moves as the product moves it (F15). Until then one disc
+# is animated (v0.6.9), and since v0.6.10 every light in it moves as the product moves it. Until then one disc
 # a picture was found by its colour and painted again, on the light theme's `surface` whatever it stood on, in
 # monitoring's rhythm, 132 frames of 33 ms - 4356 ms against the product's 4400: the panel's tile light held still
 # beside the one above it, a light on a tile or in the dark theme would have been painted in a box of the wrong
@@ -2389,7 +2415,7 @@ def render_light_motion(target: Path = LIGHT_MOTION_APNG) -> None:
 
 def light_drawing(package=None) -> str:
     """The digest of what draws the light (LIGHT_ROOTS, followed)."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     return sha256("\n".join(sorted(reached_definitions(package, LIGHT_ROOTS))).encode("utf-8"))
 
 
@@ -2737,7 +2763,7 @@ def reached_definitions(package, roots) -> list:
 
 def icon_drawing(package=None) -> str:
     """The digest of what draws the icon's frames and decides when each is shown (ICON_ROOTS, followed)."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     return sha256("\n".join(sorted(reached_definitions(package, ICON_ROOTS))).encode("utf-8"))
 
 
@@ -3327,6 +3353,7 @@ def edition_notice_kinds(edition: str = "standard"):
             notice_kinds._registered.update(held)
 
 
+@shipped()
 def window_envelopes(locales, design: str | None = None) -> dict:
     """Locale -> the canonical text of what the bridge tells the window, one line per read, with the
     installation's Design stored as `design` (Soft when none is given).
@@ -3505,7 +3532,7 @@ def still_radius(dpi: int) -> int:
 def still_job(dpi: int) -> dict:
     """The render job's `still` (dashboard_job): the corners' radius and the resolution a capture's
     bitmap has at `dpi`. No title bar: the window's caption is its own (v0.6.24). And, only while the window cuts its own
-    outer corner (brand.WINDOW_SQUIRCLE, plans/v0624-stage1-design.md 5.6), the corner's kind: the card's squircle at
+    outer corner (brand.WINDOW_SQUIRCLE), the corner's kind: the card's squircle at
     `dpi` and its hairline (WindowRender CornerStill), in place of the 8 px circle Windows rounds a window with."""
     job = {"radius": still_radius(dpi), "dpi": dpi}
     if brand.WINDOW_SQUIRCLE:
@@ -3758,7 +3785,7 @@ def audit_title(theme: str, locale: str, scale: float) -> str:
     """
     moment = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(POPUP_NOW))
     return ("Codex Auto Resume %s - %s - %s - every surface at %gx - the panel, popup and card at %s,"
-            " the window at its capture's moment, same offsets" % (config.version(), theme, locale, scale,
+            " the window at its capture's moment, same offsets" % (config.read_version(ROOT / config.PLUGIN_MANIFEST), theme, locale, scale,
                                                                     moment))
 
 
@@ -4131,6 +4158,7 @@ def picture_set() -> tuple:
     return copies, extras
 
 
+@shipped()
 def main(argv=None) -> int:
     global WINDOWS_AT_ONCE
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -4169,7 +4197,7 @@ def main(argv=None) -> int:
         breathe_pictures(everything=options.all, workers=workers)
         return 0
 
-    print("version        : %s" % config.version())
+    print("version        : %s" % config.read_version(ROOT / config.PLUGIN_MANIFEST))
     print("theme          : %s" % THEME)
     # Aware of the display's scaling first, as the run one after another was by the time it asked for the
     # inputs, which it did last. Every window job draws at the pinned scale.
@@ -4222,7 +4250,7 @@ def main(argv=None) -> int:
             "\"lights\" is what each picture holds of the status light, which",
             "`make_screenshots.py --breathe` draws moving and the suite holds it to.",
         ],
-        "version": config.version(),
+        "version": config.read_version(ROOT / config.PLUGIN_MANIFEST),
         "theme": THEME,
         "card_themes": list(CARD_THEMES),
         "locales": list(LOCALES),

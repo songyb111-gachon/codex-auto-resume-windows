@@ -1,6 +1,5 @@
-//! Seat S7.4: `measure.py`'s stage-4 probes (v0.6.16-beta.4) that need nothing of an unported seat - M6B so far -
-//! and their helpers (`_word`, `_settings`, `_follow`, `_unsubscribed`, `_app_running`), a child of
-//! [`crate::measure`].
+//! `measure.py`'s stage-4 probes (v0.6.16-beta.4) (M6B) and their helpers (`_word`, `_settings`, `_follow`,
+//! `_unsubscribed`, `_app_running`), a child of [`crate::measure`].
 
 use super::{
     Context, Found, M6_PROMPT, MeasureSession, Res, await_turn, blocked, get, is_dict, key, object,

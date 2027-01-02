@@ -1,4 +1,4 @@
-r"""Seat compatfix: the Codex compatibility data is refreshed on a Rust installation, by both routes v0.6.26 refreshed it.
+r"""The Codex compatibility data is refreshed on a Rust installation, by both routes v0.6.26 refreshed it.
 
 v0.6.26 refreshes the data at exactly two moments (scripts/bootstrap.ps1, "Refreshing the Codex compatibility data"):
 
@@ -32,6 +32,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from scripts.build import ref26
 
 ROOT = Path(__file__).resolve().parents[1]
 _BUILD = str(ROOT / "scripts" / "build")
@@ -328,7 +330,7 @@ class PythonInstallationRefreshTests(unittest.TestCase):
         environment = guarded_environment(self.root, CAR_BOOTSTRAP=str(BOOTSTRAP), CAR_HOME=str(self.home),
                                           CAR_ASKED=str(self.root / "asked.txt"), CAR_REMOTE=STAND_IN_REMOTE,
                                           CAR_BODY=str(self.root / "body.json"), CAR_PYTHON=sys.executable,
-                                          CAR_SOURCE=str(ROOT / "src"))
+                                          CAR_SOURCE=str(ref26.roots()[0]))
         done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-Command", PROBE],
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
                               env=environment, creationflags=NO_WINDOW)

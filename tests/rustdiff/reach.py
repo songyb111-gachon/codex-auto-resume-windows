@@ -9,18 +9,13 @@ itself. For every test it records
   tree's builds the test started or loaded itself (a process start whose program is a Rust build - by its folder, or by its
   bytes where a test copied or installed it - and ctypes' load of a Rust DLL);
 * the functions of the product's Python it executed: every function, method, lambda and generator whose code is in `src/`
-  (codex_auto_resume, auto_resume.py) or `src/advanced/src` (codex_auto_resume_advanced), by sys.monitoring's PY_START (Python
+  (including the published package roots) or `src/advanced/src` (codex_auto_resume_advanced), by sys.monitoring's PY_START (Python
   3.12+), each with how many times it started; and a Python child it started whose command names the product;
 * as evidence only, the C# host's calls (planproxy's PlanProbe and surfacehost's HostProbe: src/gui/*.cs, which ships, but is
   not the Rust core) and every other program it started.
 
-and gives the test one class:
-
-    RUST              Rust calls, and no product Python ran
-    MIXED             Rust calls, and product Python ran too
-    PYTHON            product Python ran, and no Rust call
-    CORE-INDEPENDENT  neither (the C# window and host, tooling, data)
-    SKIPPED           the test did not run: nothing was measured (a skip is not a reach)
+RUST and PYTHON mean that only that side ran. MIXED means both ran, CORE-INDEPENDENT neither, and SKIPPED is unmeasured.
+PY_START disables itself on the first call outside product code or a route. PY_UNWIND still sees failed imports.
 
 A test's own record is what ran between its result's startTest and stopTest (setUp, the test, tearDown, cleanups), and also
 its class's and module's fixtures (setUpClass/tearDownClass, setUpModule/tearDownModule), which run for it. What a product
@@ -28,10 +23,6 @@ module's body ran while it was imported is kept apart, under `import:<module>`, 
 module would otherwise carry its module-level calls; so is a module's own `__getattr__` (the import system asks it on
 `from package import submodule`). What ran outside any test (a test file's import at discovery, a thread
 left running between tests) is kept under `import:<test module>` or `outside`.
-
-Cost: PY_START is turned off for good, code object by code object, at the first start of anything that is not the
-product's or a route (sys.monitoring.DISABLE); the product's functions stay on, since the count is per test. PY_UNWIND is on
-for everything (a module whose import raised); PY_RETURN only on the product's module bodies.
 
     python -X utf8 tests/rustdiff/reach.py --worker OUT -- SCRIPT ARGS...    # SCRIPT run as __main__, its reach into OUT
     python -X utf8 tests/rustdiff/reach.py --merge DIR_OR_FILE... --out REACH.md [--json ALL.json]
@@ -75,12 +66,11 @@ ROUTES = {
     ("appproxy.py", "_Pipe.request"): ("rust", "app", "call"),
     ("surfaceproxy.py", "Pipe.ask"): ("rust", "surface", "case"),
     ("advproxy/pipe.py", "Pipe.request"): ("rust", "adv", "call"),
-    # seat coreproxy-store: the core proxy's pipe (coreproxy/__init__.py), car-store's Store over `car-harness serve`
+    # The core proxy's pipe (coreproxy/__init__.py), car-store's Store over `car-harness serve`
     ("coreproxy/__init__.py", "Pipe.request"): ("rust", "core", "call"),
     ("planproxy.py", "Probe.ask"): ("host", "plan", "op"),
     ("surfacehost.py", "Serve.ask"): ("host", "host", "name"),
 }
-# The product's Python: every file under these folders of the tree.
 PRODUCT = ("src", "src/advanced/src")
 # The Rust builds: a program or DLL in one of these folders is Rust; one elsewhere is when its bytes are one of theirs.
 RUST_TARGETS = ("src/rust/target", "src/advanced/rust/target")
@@ -159,6 +149,10 @@ class Reach:
         self.mutations = set(filter(None, os.environ.get("CAR_REACH_MUTATE", "").split(",")))
 
     # --- the code objects ----------------------------------------------------------------------------------------------
+    def add_reference(self, root):
+        self.product[:0] = [(_norm(root / path) + os.sep, name)
+                            for path, name in zip(("src", "advanced/src"), PRODUCT)]
+
     def _file(self, filename: str):
         found = self._files.get(filename, False)
         if found is not False:
@@ -495,7 +489,10 @@ def install_unittest_hooks(reach: Reach):
 def worker(out: str, script: str, arguments: list) -> int:
     """SCRIPT run as __main__ with ARGS (scripts/test_parts.py --worker ...), under the recorder; its reach into OUT. The
     script's exit code is this one's."""
+    sys.path.append(str(ROOT / "scripts/build"))
+    import ref26
     reach = Reach()
+    reach.add_reference(ref26.published())
     install_unittest_hooks(reach)
     sys.addaudithook(reach.audit)
     reach.start()

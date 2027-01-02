@@ -47,7 +47,7 @@ WORKER = "--worker"
 RESULT = "CAR-MOTION:"
 # The most plans drawn at once: there are eight, and each wants a processor of its own.
 JOBS_AT_MOST = 8
-# How many by default. The main session's proof on 2026-12-14 (dev 80056a717, every picture byte for byte the committed
+# How many by default. The run on 2026-12-14 (dev 80056a717, every picture byte for byte the committed
 # one, the manifest the same bytes either way): --all took 920 s with one job and 782 s with four, the two README
 # plans then drawn side by side; the card, popup and logo plans end within the first 100 s of them.
 JOBS_DEFAULT = 4
@@ -302,6 +302,12 @@ def stills_problem(plans) -> str | None:
 
 
 def main(argv) -> int:
+    import make_screenshots as shots
+    with shots.shipped():
+        return make_pass(argv)
+
+
+def make_pass(argv) -> int:
     argv = list(argv)
     if argv[:1] == [WORKER]:
         return worker_main(argv[1:])

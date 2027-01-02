@@ -1,5 +1,5 @@
 //! In-memory drawing and provider checks, with no desktop window.
-use super::providers::{Notice, Providers};
+use super::providers::Providers;
 use super::*;
 use crate::{
     callout::Callout,
@@ -12,6 +12,7 @@ use crate::{
     tip::Tip,
     tree::{Room, Tree},
 };
+use car_platform::ui::access::Popup;
 use car_platform::ui::{
     Colour, Drawing, Pixels,
     dpi::Dpi,
@@ -311,13 +312,13 @@ fn a_reader_can_select_reveal_and_follow_a_key_through_refresh() {
     for (widget, open, close) in [
         (
             Box::new(menu(&clock)) as Box<dyn Widget>,
-            Notice::MenuOpened as fn(access::Key) -> Notice,
-            Notice::MenuClosed as fn(access::Key) -> Notice,
+            Popup::MenuOpened as fn(access::Key) -> Popup,
+            Popup::MenuClosed as fn(access::Key) -> Popup,
         ),
         (
             Box::new(Tip::new("Help", Duration::ZERO)),
-            Notice::TipOpened,
-            Notice::TipClosed,
+            Popup::TipOpened,
+            Popup::TipClosed,
         ),
     ] {
         let tree = Tree::new(Style::default(), Some(widget));

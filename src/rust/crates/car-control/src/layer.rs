@@ -1,12 +1,12 @@
-//! `control/layer.py`, `control/state.py` and `control/policy.py`: the control layer itself, bound to one runtime
-//! home; the one door to the state; the settings as this layer offers them.
+//! The control layer itself, bound to one runtime home; the one door to the state; the settings as this layer offers
+//! them.
 //!
 //! `Control` is cheap to construct and opens the store per call. Everything outside the process - the clock,
 //! Windows, the policy keys, the Codex home - comes in through [`Host`](crate::host::Host), and the edition's plug
-//! is the one the binary was built with (`Guarded::null()` in the standard edition). The plug is shared: the reference
-//! hands every part of one process the same plug object (`edition.plug(paths)`, "the same object every time after"), so
-//! a `Control` holds an `Arc` of the one the watcher, its icon and its cards hold, and sees what that plug keeps.
+//! is the one the binary was built with (`Guarded::null()` in the standard edition). The plug is shared: a `Control`
+//! holds an `Arc` of the one the watcher, its icon and its cards hold, and sees what that plug keeps.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -24,20 +24,19 @@ use car_store::open::{OpenState, Opened, UPGRADE_PENDING, open_state};
 use crate::error::{ControlError, Failure, Res, refuse};
 use crate::host::Host;
 
-/// `NEWER_STATE`.
 pub const NEWER_STATE: &str = "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.";
 
-/// The class `upgrade_failed` hands back through `open_state`: a failed upgrade is the state being unavailable,
-/// whatever the store called it.
-const UPGRADE_FAILED: &str = "UpgradeFailed";
-
-/// `Control(home, plug=...)`.
+/// Every call a front end makes, over one installation.
 pub struct Control {
     pub paths: Paths,
     pub host: Arc<dyn Host>,
     plug: Arc<Guarded>,
-    /// `_seen`: the failure-seen file's identity as last read, and what it said (`control/seen.py`).
+    /// The failure-seen file's identity as last read, and what it said.
     pub(crate) seen: std::cell::RefCell<Option<crate::seen::Remembered>>,
+    /// Where this process started, on both clocks.
+    pub(crate) baseline: std::cell::Cell<Option<crate::seen::Baseline>>,
+    /// The heartbeat as last read, on the clock that never goes back.
+    pub(crate) beat: std::cell::Cell<Option<crate::status::Beat>>,
 }
 
 /// What a state open gives, and the legacy marker the callers branch on.
@@ -53,6 +52,8 @@ impl Control {
             host,
             plug,
             seen: std::cell::RefCell::new(None),
+            baseline: std::cell::Cell::new(None),
+            beat: std::cell::Cell::new(None),
         }
     }
 
@@ -65,14 +66,13 @@ impl Control {
         self.paths.path(Which::StateDir).to_path_buf()
     }
 
-    // ------------------------------------------------------------------------------------------ state.py
-    /// `_open(legacy_ok=...)`: the state as every per-call opener opens it; a store that will not open becomes a
+    /// The state as every per-call opener opens it; a store that will not open becomes a
     /// refusal a front end can show.
     pub fn open(&self, legacy_ok: bool) -> Res<State> {
         let host = Arc::clone(&self.host);
         let superseded = move || host.superseded();
-        let upgrade_failed =
-            |error: StoreError| StoreError::Python(UPGRADE_FAILED, error.message());
+        // A failed upgrade is the state being unavailable, whatever the store called it.
+        let upgrade_failed = |error: StoreError| StoreError::store(error.message());
         let options = OpenState {
             legacy: "if_reducing",
             reducing: legacy_ok,
@@ -89,70 +89,67 @@ impl Control {
         }
     }
 
-    /// The state opened for a switch. While an older watcher owns an older state only turning off is let through (E4): an
+    /// The state opened for a switch. While an older watcher owns an older state only turning off is let through: an
     /// installation's own hold, with no watcher left, still switches both ways, as its setup does.
     pub fn open_switch(&self, on: bool) -> Res<State> {
         let state = self.open(true)?;
         if on && matches!(state, State::Legacy(_)) && self.watcher_running() != Some(false) {
-            return refuse(UPGRADE_PENDING, "upgrade_pending");
+            return Err(upgrade_pending());
         }
         Ok(state)
     }
 
-    /// `_open()` for what only a current store answers: an older watcher's store is the pending upgrade.
+    /// The state for what only a current store answers: an older watcher's store is the pending upgrade.
     pub fn open_current(&self) -> Res<Store> {
         match self.open(false)? {
             State::Current(store) => Ok(store),
-            State::Legacy(_) => refuse(UPGRADE_PENDING, "upgrade_pending"),
+            State::Legacy(_) => Err(upgrade_pending()),
         }
     }
 
-    // ------------------------------------------------------------------------------------------ policy.py
     pub fn settings_path(&self) -> PathBuf {
         self.paths.path(Which::SettingsFile).to_path_buf()
     }
 
-    /// `managed()`: the policy keys in force now.
+    /// The policy keys in force now.
     pub fn managed(&self) -> Managed {
         self.host.managed()
     }
 
-    /// `get_settings()`: the stored settings as an administrator's policy keys leave them.
+    /// The stored settings as an administrator's policy keys leave them.
     pub fn get_settings(&self) -> Res<Map> {
         let os = self.host.os();
-        let loaded = settings::load(&*os, &self.settings_path()).map_err(other)?;
+        let loaded = settings::load(&*os, &self.settings_path()).map_err(unread)?;
         Ok(managed::clamp(&loaded, &self.managed()))
     }
 
     /// An editor needs a real read, including when observing a changed file.
     pub(crate) fn editor_settings(&self) -> Res<Map> {
-        let loaded = settings::read(&*self.host.os(), &self.settings_path()).map_err(other)?;
+        let loaded = settings::read(&*self.host.os(), &self.settings_path()).map_err(unread)?;
         Ok(managed::clamp(&loaded, &self.managed()))
     }
 
-    /// `stored_settings()`: the stored settings an edit builds a whole list or table on, as a save keeps them.
+    /// The stored settings an edit builds a whole list or table on, as a save keeps them.
     pub fn stored_settings(&self) -> Res<Map> {
         let os = self.host.os();
         match settings::kept(&*os, &self.settings_path()) {
             Ok(kept) => Ok(managed::clamp(&kept, &self.managed())),
-            Err(error) if error.is_settings_error() => refuse(error.message(), "request_failed"),
-            Err(error) => Err(other(error)),
+            Err(error) => Err(refused(error)),
         }
     }
 
-    /// The settings held for an edit made from what is stored: a list or a table with one entry changed (PLAT-5).
+    /// The settings held for an edit made from what is stored: a list or a table with one entry changed.
     pub(crate) fn hold_settings(&self) -> Res<settings::Held> {
-        self.paths.ensure_state().map_err(|error| {
-            Failure::Control(ControlError::new(error.message(), "request_failed"))
-        })?;
+        self.paths
+            .ensure_state()
+            .map_err(|error| ControlError::plain(error.message()))?;
         let path = self.settings_path();
-        if !car_machine::pyfile::ordinary(&path, false)
-            || !car_machine::pyfile::ordinary(&path.with_extension("json.lock"), false)
+        if !car_machine::files::ordinary(&path, false)
+            || !car_machine::files::ordinary(&path.with_extension("json.lock"), false)
         {
-            return refuse("the state is busy", "state_busy");
+            return busy();
         }
-        settings::hold(&path)
-            .map_err(|error| Failure::Control(ControlError::new(error.message(), "request_failed")))
+        settings::hold(&path).map_err(|error| ControlError::plain(error.message()).into())
     }
 
     /// An edit made from what is stored, `changes` of it saved, with the settings held from the one to the other.
@@ -162,20 +159,13 @@ impl Control {
         self.update_settings(&changes(&stored)?)
     }
 
-    /// `update_settings(changes)`.
+    /// The settings with `changes` saved.
     pub fn update_settings(&self, changes: &Value) -> Res<Map> {
         let held = self.managed();
         let os = self.host.os();
         let path = self.settings_path();
         let mut changes = changes.clone();
-        let refused = |error: SettingsError| -> Failure {
-            if error.is_settings_error() {
-                Failure::Control(ControlError::new(error.message(), "request_failed"))
-            } else {
-                other(error)
-            }
-        };
-        // What is refused or merged below follows from the file as it is, up to the save (PLAT-5), and Observe only is
+        // What is refused or merged below follows from the file as it is, up to the save, and Observe only is
         // in the state as it is in the file before another edit is let in.
         let _whole = self.hold_settings()?;
         if held.active() {
@@ -198,19 +188,20 @@ impl Control {
         }
         self.strict_homes(&changes).map_err(refused)?;
         let changes = self.keep_unlisted_kinds(changes).map_err(refused)?;
-        let said = if matches!(&changes, Value::Object(map) if map.contains_key(homes::FIELD)) {
+        let said = if asked(&changes, homes::FIELD).is_some() {
             match crate::aside::HomesListed::before(&path) {
                 Ok(Some(said)) => Some((said, self.still_lost(&changes)?)),
                 Ok(None) => None,
-                Err(_) => return refuse("the state is busy", "state_busy"),
+                Err(_) => return busy(),
             }
         } else {
             None
         };
+        let taken_out = self.taken_out(&changes)?;
         // A watcher can be between reloads. Close its final send gate before publishing Observe only.
         // When lifting the block the order stays reversed: first save the file, then open the gate.
-        let blocking = held.force_observe_only
-            || matches!(&changes, Value::Object(map) if map.get("observe_only") == Some(&Value::Bool(true)));
+        let blocking =
+            held.force_observe_only || asked(&changes, "observe_only") == Some(&Value::Bool(true));
         let first = if blocking {
             settings::validate_update(&*os, &changes).map_err(refused)?;
             settings::kept(&*os, &path).map_err(refused)?;
@@ -222,20 +213,27 @@ impl Control {
         } else {
             None
         };
-        let saved = settings::update(&*os, &path, &changes).map_err(|error| {
+        let save = || settings::update(&*os, &path, &changes);
+        let saved = match taken_out {
+            None => Ok((save(), true)),
+            Some((store, folders)) => store
+                .taking_out(&folders, save, Result::is_ok)
+                .or_else(|_| busy()),
+        };
+        let saved = saved.and_then(|(saved, marked)| Ok((saved.map_err(refused)?, marked)));
+        let (saved, marked) = saved.inspect_err(|_| {
             if let Some(store) = first {
                 let _ = store.set_observe_only(false);
             }
-            refused(error)
         })?;
-        let stays = said.is_some_and(|(said, missing)| !said.over(missing));
+        let stays = !marked || said.is_some_and(|(said, missing)| !said.over(missing));
         let saved = managed::clamp(&saved, &held);
-        let named = matches!(&changes, Value::Object(map) if map.contains_key("observe_only"));
+        let named = asked(&changes, "observe_only").is_some();
         if named && !blocking {
             self.observe_only(&saved)?;
         }
         if stays {
-            return refuse("the state is busy", "state_busy");
+            return busy();
         }
         Ok(saved)
     }
@@ -243,38 +241,58 @@ impl Control {
     // Only the first list after a loss needs to discover the missing homes. A recovered
     // home deliberately taken out later must never rejoin the missing set.
     fn still_lost(&self, changes: &Value) -> Res<Vec<String>> {
-        let Some(Value::Array(entries)) = (match changes {
-            Value::Object(map) => map.get(homes::FIELD),
-            _ => None,
-        }) else {
-            return refuse("the state is busy", "state_busy");
+        let Some(entries @ Value::Array(_)) = asked(changes, homes::FIELD) else {
+            return busy();
         };
         // Explicitly cancelling the last recovery for a missing home resolves it too.
         let prior = crate::aside::unresolved_homes(&self.state_dir());
-        let mut missing: std::collections::BTreeSet<_> = self
-            .open_current()?
-            .pending()
-            .map_err(from_store)?
-            .iter()
-            .filter_map(|row| car_store::value::text_of(row, "home_key"))
-            .filter(|key| {
-                !key.is_empty() && prior.as_ref().is_none_or(|known| known.contains(*key))
-            })
-            .map(str::to_owned)
-            .collect();
-        let os = self.host.os();
-        for entry in entries {
-            if let Value::Object(map) = entry
-                && let Some(Value::Str(path)) = map.get("path")
-                && let Ok(key) = homes::key(&*os, path)
-            {
-                missing.remove(&key);
-            }
+        let mut missing = pending_homes(&self.open_current()?)?;
+        missing.retain(|key| prior.as_ref().is_none_or(|known| known.contains(key)));
+        for home in crate::records::other_homes(self, Some(entries)) {
+            missing.remove(&home.key);
         }
         Ok(missing.into_iter().collect())
     }
 
-    /// `check_setting(name, value)`: whether one setting would take `value`, and as what.
+    /// The homes this change takes out of the list that something is still pending for, and the state to mark that in.
+    /// The watcher may next look when they are listed again.
+    fn taken_out(&self, changes: &Value) -> Res<Option<TakenOut>> {
+        let Some(entries) = asked(changes, homes::FIELD) else {
+            return Ok(None);
+        };
+        let stored = Value::Object(self.stored_settings()?);
+        let left = crate::records::other_homes(self, Some(entries));
+        let mut gone: BTreeMap<String, String> =
+            crate::records::other_homes(self, asked(&stored, homes::FIELD))
+                .into_iter()
+                .filter(|home| left.iter().all(|each| each.key != home.key))
+                .filter_map(|home| Some((home.key, home.path.as_str()?.to_owned())))
+                .collect();
+        if gone.is_empty() {
+            return Ok(None);
+        }
+        let store = self.open_current()?;
+        let pending = pending_homes(&store)?;
+        if pending.is_empty() {
+            return Ok(None);
+        }
+        // A folder that is away has another key than when it is there: the watcher noted that one with its path.
+        let os = self.host.os();
+        let written = |path: &str| homes::as_written(&*os, &path.into());
+        let Ok(known) = store.watched_folders() else {
+            return busy();
+        };
+        let away: Vec<_> = known
+            .into_iter()
+            .map(|(key, path, _)| (key, path))
+            .filter(|(_, path)| gone.values().any(|each| written(each) == written(path)))
+            .collect();
+        gone.extend(away);
+        gone.retain(|key, _| pending.contains(key));
+        Ok((!gone.is_empty()).then(|| (store, gone.into_iter().collect())))
+    }
+
+    /// Whether one setting would take `value`, and as what.
     pub fn check_setting(&self, name: &Value, value: &Value) -> Res<Value> {
         let Value::Str(text) = name else {
             return refuse("name a setting", "request_failed");
@@ -292,17 +310,13 @@ impl Control {
                 );
                 Ok(Value::Object(reply))
             }
-            Err(error) if error.is_settings_error() => refuse(error.message(), "request_failed"),
-            Err(error) => Err(other(error)),
+            Err(error) => Err(refused(error)),
         }
     }
 
-    /// `_strict_homes(changes)`: the Codex homes as written, checked against the folders on this PC.
+    /// The Codex homes as written, checked against the folders on this PC.
     fn strict_homes(&self, changes: &Value) -> Result<(), SettingsError> {
-        let Value::Object(map) = changes else {
-            return Ok(());
-        };
-        let Some(written) = map.get(homes::FIELD) else {
+        let Some(written) = asked(changes, homes::FIELD) else {
             return Ok(());
         };
         let os = self.host.os();
@@ -325,13 +339,10 @@ impl Control {
         homes::strict(&*os, written, Some(&default_home), &identity).map_err(SettingsError::Refused)
     }
 
-    /// `_keep_unlisted_kinds(changes)`: the kinds of notice that stay on screen as written, with every stored id
+    /// The kinds of notice that stay on screen as written, with every stored id
     /// this process lists no kind for kept after them.
-    fn keep_unlisted_kinds(&self, changes: Value) -> Result<Value, SettingsError> {
-        let Value::Object(map) = &changes else {
-            return Ok(changes);
-        };
-        let Some(Value::Array(written)) = map.get(notice_kinds::FIELD) else {
+    fn keep_unlisted_kinds(&self, mut changes: Value) -> Result<Value, SettingsError> {
+        let Some(Value::Array(written)) = asked(&changes, notice_kinds::FIELD) else {
             return Ok(changes);
         };
         let listed: Vec<String> = notice_kinds::ids();
@@ -358,18 +369,19 @@ impl Control {
         if kept.is_empty() {
             return Ok(changes);
         }
-        let mut merged = map.clone();
-        let mut all = written.clone();
-        all.extend(kept);
-        merged.insert(Str::from(notice_kinds::FIELD), Value::Array(all));
-        Ok(Value::Object(merged))
+        if let Value::Object(map) = &mut changes
+            && let Some(Value::Array(written)) = map.get_mut(notice_kinds::FIELD)
+        {
+            written.extend(kept);
+        }
+        Ok(changes)
     }
 
-    /// `_observe_only(values)`: Observe only written into the state as the settings now say it, where the claim
+    /// Observe only written into the state as the settings now say it, where the claim
     /// itself refuses every send while it is on. A state that cannot take it now is left to the watcher.
     ///
-    /// `except (ControlError, StoreError): pass` and nothing more: any other exception leaves the save as the
-    /// generic refusal, after the settings were written.
+    /// Only a refusal and the store's own errors are left to it: any other failure leaves the save as the general
+    /// refusal, after the settings were written.
     fn observe_only(&self, values: &Map) -> Res<()> {
         let on = values.get("observe_only").is_some_and(pyval::truthy);
         if on {
@@ -389,7 +401,7 @@ impl Control {
         }
     }
 
-    /// `describe_settings()`: the schema, with `"managed": true` on each setting a policy key decides while one
+    /// The schema, with `"managed": true` on each setting a policy key decides while one
     /// does, and on one the key holds only under a ceiling, `"ceiling"`.
     pub fn describe_settings(&self) -> Vec<Value> {
         let host = Arc::clone(&self.host);
@@ -425,14 +437,14 @@ impl Control {
             .collect()
     }
 
-    /// `l10n.current()` for this process.
+    /// The language this process speaks.
     pub fn language_of(&self, host: &dyn Host) -> &'static str {
         let environ = |name: &str| host.environ(name);
         let windows = || host.windows_languages();
         car_words::l10n::current(&environ, &windows)
     }
 
-    /// `restore_defaults()`.
+    /// Every setting as shipped, but the Codex homes.
     pub fn restore_defaults(&self) -> Res<Map> {
         self.restore_settings(false)
     }
@@ -441,13 +453,6 @@ impl Control {
     pub(crate) fn restore_settings(&self, from_codex: bool) -> Res<Map> {
         let os = self.host.os();
         let path = self.settings_path();
-        let refused = |error: SettingsError| -> Failure {
-            if error.is_settings_error() {
-                Failure::Control(ControlError::new(error.message(), "request_failed"))
-            } else {
-                other(error)
-            }
-        };
         let _whole = self.hold_settings()?;
         // The Codex homes are where to watch, not a preference: Restore defaults keeps them.
         let (mut backup, mut lost) = (None, None);
@@ -462,17 +467,22 @@ impl Control {
         };
         let aside =
             || crate::aside::set_aside(&*self.host, &*os, &path, self.host.now()).map_err(refused);
-        let kept = match settings::kept(&*os, &path) {
+        let found = settings::kept(&*os, &path);
+        if let Err(
+            error @ SettingsError::Unreadable {
+                transient: true, ..
+            },
+        ) = found
+        {
+            return Err(refused(error));
+        }
+        // The Dashboard says the messages a person wrote go with the settings. Those for one time are in a file of
+        // their own, and gone before anything here lets a recovery go on.
+        if !from_codex {
+            self.clear_once_words()?;
+        }
+        let kept = match found {
             Ok(found) => keep(found),
-            Err(SettingsError::Unreadable {
-                transient: true,
-                reason,
-            }) => {
-                return Err(refused(SettingsError::Unreadable {
-                    reason,
-                    transient: true,
-                }));
-            }
             Err(SettingsError::Unreadable { .. }) => {
                 // A file it cannot read at all is the one way out of a save it refuses: kept beside it first.
                 lost = Some(crate::aside::HomesLost::say(&path).map_err(refused)?);
@@ -485,7 +495,7 @@ impl Control {
                 backup = aside()?;
                 keep(found)
             }
-            Err(error) => return Err(other(error)),
+            Err(error) => return Err(unread(error)),
         };
         let mut values = settings::defaults();
         for (name, value) in kept {
@@ -504,64 +514,90 @@ impl Control {
     }
 }
 
-/// Any other exception of a settings call: the bridge answers it generically.
-pub(crate) fn other(error: SettingsError) -> Failure {
-    Failure::Other(error.class().to_owned())
+/// The state, and the keys and paths of the homes to mark in it as taken out.
+type TakenOut = (Store, Vec<(String, String)>);
+
+/// The other homes something is still pending for.
+fn pending_homes(store: &Store) -> Res<BTreeSet<String>> {
+    let pending = store.pending_records().map_err(from_store)?;
+    let homes = pending.iter().map(crate::records::home_text);
+    Ok(homes
+        .filter(|key| !key.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
-/// `_open`'s mapping of what the store refused.
-pub(crate) fn unopened(error: StoreError) -> Failure {
-    match &error {
-        StoreError::Store(Kind::UpgradePending, _) => {
-            Failure::Control(ControlError::new(UPGRADE_PENDING, "upgrade_pending"))
-        }
-        StoreError::Store(Kind::StateFromNewerVersion, _) => {
-            Failure::Control(ControlError::new(NEWER_STATE, "newer_state"))
-        }
-        StoreError::Store(..) | StoreError::Python(UPGRADE_FAILED, _) => unavailable(&error),
-        StoreError::Python(class, _) => Failure::Other((*class).to_owned()),
-        StoreError::Sqlite(_) => Failure::Other("OperationalError".to_owned()),
+/// The one setting `name` among the changes a caller asks for. Changes that are no object name none.
+fn asked<'a>(changes: &'a Value, name: &str) -> Option<&'a Value> {
+    match changes {
+        Value::Object(map) => map.get(name),
+        _ => None,
     }
 }
 
-/// `_unavailable(exc)`.
-pub(crate) fn unavailable(error: &StoreError) -> Failure {
-    Failure::Control(ControlError::new(
-        format!("local state is unavailable: {}", error.message()),
-        "store_unavailable",
-    ))
+fn busy<T>() -> Res<T> {
+    refuse("the state is busy", "state_busy")
 }
 
-/// A store's own error met inside a call, as Python meets it: a `StoreError` is the state being unavailable to
-/// the layer that caught it, any other exception leaves the call by class.
-pub(crate) fn from_store(error: StoreError) -> Failure {
+/// A change the settings refuse is refused in their own words.
+fn refused(error: SettingsError) -> Failure {
+    if error.is_settings_error() {
+        ControlError::plain(error.message()).into()
+    } else {
+        unread(error)
+    }
+}
+
+/// Settings that could not be read are no refusal of what somebody asked: the bridge answers them generally.
+pub(crate) fn unread(error: SettingsError) -> Failure {
+    error.class().into()
+}
+
+/// An older watcher still owns the state.
+pub(crate) fn upgrade_pending() -> Failure {
+    ControlError::new(UPGRADE_PENDING, "upgrade_pending").into()
+}
+
+/// Why the state did not open, as a front end is told it.
+fn unopened(error: StoreError) -> Failure {
     match error {
-        StoreError::Python(class, _) => Failure::Other(class.to_owned()),
-        StoreError::Sqlite(_) => Failure::Other("OperationalError".to_owned()),
-        store => Failure::Other(store.class().to_owned()),
+        StoreError::Store(Kind::UpgradePending, _) => upgrade_pending(),
+        StoreError::Store(Kind::StateFromNewerVersion, _) => {
+            ControlError::new(NEWER_STATE, "newer_state").into()
+        }
+        StoreError::Store(Kind::Store | Kind::RecordSchemaMismatch, message) => ControlError::new(
+            format!("local state is unavailable: {message}"),
+            "store_unavailable",
+        )
+        .into(),
+        other => from_store(other),
     }
 }
 
-/// `settings.CONVERSATION_MESSAGES`: one conversation's own continuation messages, by thread.
+/// A store's own error met inside a call that had opened it: known by its kind, and never a refusal.
+pub(crate) fn from_store(error: StoreError) -> Failure {
+    error.into_fault().into()
+}
+
+/// One conversation's own continuation messages, by thread.
 pub const CONVERSATION_MESSAGES: &str = car_policy::classify::continuation::BY_THREAD_FIELD;
-/// `settings.MAX_CONVERSATION_MESSAGES` (`continuation.MAX_CONVERSATIONS`).
+/// How many conversations may have one.
 pub const MAX_CONVERSATION_MESSAGES: usize = 50;
 
 impl Control {
-    /// `validated_text(text)`: `text` as a Custom message is stored, or the refusal the settings validator words.
+    /// `text` as a Custom message is stored, or the refusal the settings validator words.
     pub fn validated_text(&self, text: &Value) -> Res<()> {
         let mut changes = Map::new();
         changes.insert(Str::from("custom_message"), text.clone());
         let os = self.host.os();
         match settings::validate_update(&*os, &Value::Object(changes)) {
             Ok(_) => Ok(()),
-            Err(error) if error.is_settings_error() => refuse(error.message(), "request_failed"),
-            Err(error) => Err(other(error)),
+            Err(error) => Err(refused(error)),
         }
     }
 
-    /// `set_conversation_message(thread_id, text)`: one conversation's own continuation message (v0.6.11): `text`
-    /// for it, or None - or text of nothing but spaces - to take it away.
+    /// One conversation's own continuation message: `text` for it, or null - or text of nothing but spaces - to take it
+    /// away.
     pub fn set_conversation_message(&self, thread: &Value, text: &Value) -> Res<Value> {
         let thread = crate::error::thread_id(thread)?;
         let _whole = self.hold_settings()?;
@@ -572,7 +608,7 @@ impl Control {
         let blank = match text {
             Value::Null => true,
             Value::Str(each) => match each.as_str() {
-                Some(plain) => car_machine::pytext::strip(plain).is_empty(),
+                Some(plain) => car_machine::chars::strip(plain).is_empty(),
                 None => false,
             },
             _ => false,
@@ -618,12 +654,18 @@ impl Control {
         Ok(Value::Object(reply))
     }
 
-    /// `once_words(interruption_id)`: one interruption's words for this time, as they are read and checked again.
+    /// One interruption's words for this time, as they are read and checked again.
     pub fn once_words(&self, id: &Value) -> Res<Value> {
         let key = crate::error::interruption_id(id)?;
-        let text = crate::oncewords::OnceWords::of(&self.paths.once_words_file, &*self.host)
-            .words(&key)
-            .map_err(|class| Failure::Other(class.to_owned()))?;
+        let held =
+            crate::oncewords::OnceWords::of(&self.paths.once_words_file, &*self.host).read()?;
+        let Some(held) = held else {
+            return refuse("the words for this time cannot be read now", "state_busy");
+        };
+        let text = held
+            .into_iter()
+            .find(|(each, _)| *each == key)
+            .map(|(_, (text, _))| text);
         let mut reply = Map::new();
         reply.insert(Str::from("interruption_id"), Value::from(key));
         reply.insert(Str::from("set"), Value::Bool(text.is_some()));

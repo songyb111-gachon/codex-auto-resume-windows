@@ -1,0 +1,9 @@
+"busy" "state_busy" => ControlError { message: "busy", code: "state_busy" }
+"" "" => ControlError { message: "", code: "request_failed" }
+"two\u{1f}parts" "newer_state" => ControlError { message: "two\u{1f}parts", code: "newer_state" }
+"line\nbreak" "never registered" => ControlError { message: "line\nbreak", code: "request_failed" }
+ControlError no mark in it
+OSError state_busynot a refusal
+ 
+SomethingOfItsOwn x
+NotImplementedError

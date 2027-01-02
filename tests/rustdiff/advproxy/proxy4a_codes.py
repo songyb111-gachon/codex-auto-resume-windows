@@ -1,4 +1,4 @@
-"""Seat proxy4a (maintainer Q3 (c), completion part 4, the engine families): a shipped capability's code class a test makes
+"""A shipped capability's code class a test makes
 itself - `CapacityRetry(None)`, `EarlyReset(None)` - as car-adv's code (advserve `ops_proxy4a.rs`, one per instance, by
 its session), and the pure functions of those modules a test calls by name.
 
@@ -13,9 +13,9 @@ runtime's code too (advserve hooked.rs).
     engine.admitted     StructuredRules, UnknownFailureBudget, CodexGaveUp, SignInRetry, matching
     engine.oncemore     OnceMore
     engine.earlyreset   EarlyReset
-    engine.sessions     OtherSessions (seat proxy4a2)
-    engine.parallel     ParallelDispatch (seat proxy4a2)
-    engine.foropen      QueueForOpen (seat proxy4a2; with no home of the test's)
+    engine.sessions     OtherSessions
+    engine.parallel     ParallelDispatch
+    engine.foropen      QueueForOpen (with no home of the test's)
     engine.resetwatch   Watch (over the test's state session), blank, by_time, closed, advance, family_window, count, due
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from .pipe import PIPE, plain
 
 # The hooks a code made here can be asked (ops_proxy4a.rs `hook`), where its reference class has them.
 HOOKS = ("admission", "gate", "schedule", "rule_for", "taken", "not_taken",
-         # seat proxy4a2: P16, P18, P2 and the other hooks of a plain value
+         # P16, P18, P2 and the other hooks of a plain value
          "unloaded", "sessions", "partition", "eligibility", "delivery", "notice", "power", "supervise", "text",
          "sender", "outcome", "start_route", "carries", "holds", "words_sent")
 # The attributes of a code a test reads (EarlyReset's probe, ops_proxy4a.rs `attribute`).
@@ -97,7 +97,7 @@ class _Code:
     def not_taken(self, record):
         return self._hook("not_taken", record)
 
-    # seat proxy4a2: the hooks of a plain value the codes below answer (ops_proxy4a.rs `hook`)
+    # The hooks of a plain value the codes below answer (ops_proxy4a.rs `hook`)
     def unloaded(self, record):
         return self._hook("unloaded", record)
 
@@ -178,7 +178,7 @@ class EarlyReset(_Code):
     CAPABILITY = "early_reset"
 
 
-# seat proxy4a2: the BARE codes of refused.rs whose hooks answer from the record and the scope alone
+# The BARE codes of refused.rs whose hooks answer from the record and the scope alone
 
 class OtherSessions(_Code):
     CAPABILITY = "other_sessions"
@@ -236,6 +236,9 @@ class Watch:
             found = getattr(self._views[line["view"]], line["method"])
             found = found(*(line.get("args") or [])) if callable(found) else found
             return {"value": plain(found)}
+        if kind == "world" and line.get("seam") == "p4b2_home":
+            from .proxy4b2_worlds import SEAMS
+            return SEAMS["p4b2_home"](None, None, None, *(line.get("args") or []))
         raise LookupError(kind)
 
     def _call(self, op, **fields):

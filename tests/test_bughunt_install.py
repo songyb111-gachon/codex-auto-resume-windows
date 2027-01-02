@@ -1,4 +1,4 @@
-"""Interrupted installs and removals (INST-1 to INST-11).
+"""Interrupted installs and removals.
 
 Every install test runs install.ps1 whole on a scratch home, as tests/test_rust_install.py does - its Scratch, its stages,
 its stand-ins (the JSON registry, test-only mutex and lock names, the outside gate and Codex stood in). Nothing here shows
@@ -27,6 +27,8 @@ import test_installer_signin_kept as signin  # noqa: E402
 import test_review9_install as review9  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 
+WRITER = Path(_TESTS) / "data" / "last_script_installer.ps1"
+
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "Windows PowerShell")
 class InstallRecord(unittest.TestCase):
@@ -34,7 +36,8 @@ class InstallRecord(unittest.TestCase):
     def test_an_old_installer_replacing_the_tree_supersedes_the_pending_record(self):
         # Run both readers. Earlier scripts carry no tag into the new app tree.
         bootstrap = proofs.function_text(older_route.BOOTSTRAP_PS1, "Get-PendingInstall")
-        installer = proofs.function_text(signin.INSTALL_PS1, "Get-PendingInstall")
+        # The setup program writes and reads these bytes; car-deploy compares it with this script.
+        installer = proofs.function_text(WRITER.read_text(encoding="utf-8"), "Get-PendingInstall")
         self.assertEqual(bootstrap, installer)
         with tempfile.TemporaryDirectory() as folder:
             code, output = signin.run_ps(r"""
@@ -56,7 +59,7 @@ if ((Get-PendingInstall $OwnedHome).From -cne 'standard') { throw 'move lost the
 $null = [IO.Directory]::CreateDirectory((Join-Path $AppDir '.codex-plugin'))
 [IO.File]::WriteAllText((Join-Path $AppDir '.codex-plugin\plugin.json'), '{}')
 if (Get-PendingInstall $OwnedHome) { throw 'stale record' }
-""", Path(folder))
+""", Path(folder), WRITER)
             self.assertEqual(code, 0, output)
 
 
@@ -77,7 +80,7 @@ class Installs(unittest.TestCase):
     def setups(self) -> list:
         return [words for words in self.scratch.calls("core") if words.split(" ")[0] == "setup"]
 
-    def install_with_a_held_file(self, stage: Path) -> subprocess.CompletedProcess:
+    def install_with_a_held_file(self, stage: Path, **env) -> subprocess.CompletedProcess:
         """The copy fails part way: one file of the archive is held open by another program."""
         held = stage / "payload" / "app" / "LICENSE"
         self.assertTrue(held.is_file(), sorted(path.name for path in held.parent.iterdir()))
@@ -90,7 +93,7 @@ class Installs(unittest.TestCase):
             creationflags=proofs.NO_WINDOW)
         try:
             self.assertEqual(holder.stdout.readline().strip(), "held")
-            first = self.scratch.install(stage, "-Silent")
+            first = self.scratch.install(stage, "-Silent", **env)
         finally:
             holder.communicate("\n", timeout=60)
         self.assertEqual(first.returncode, 1, self.said(first))
@@ -116,48 +119,39 @@ class Installs(unittest.TestCase):
                 time.sleep(0.2)
             self.assertTrue(mark.exists(), "the installer never reached its setup")
         finally:
-            if installer.poll() is None:
-                installer.kill()  # the PowerShell this test started, and nothing else
-            installer.wait(30)
-        time.sleep(21)  # the wrapper (the stub core's child) ends by itself
+            proofs.end(installer)
+
+    def cut(self, stage: Path, at: str, *switches: str, **env) -> str:
+        return self.scratch.cut(stage, at, "-Silent", *switches, **env)
 
 
 class BoundaryRetries(Installs):
-    """Stop the scratch installer without running its finally block, then replay the unmodified installer."""
+    """End the scratch installation at everything it asks its core, then run the same one again. Every point
+    between two of them is cut in the setup program's own tests
+    (car-deploy, a_second_run_leaves_no_copy_behind_wherever_the_first_was_cut)."""
 
-    boundaries = (
-        ("record", "Save-PendingInstall -From"),
-        ("handover", "if ($upgrade) { $script:WatcherStoppedForUpdate = $true }"),
-        ("journal", "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan }"),
-        ("move app", "$moved += @{ from = $aside; to = $pair.dst }"),
-        ("move runtime", "if ($pair.src -eq 'app') { Set-InstallTag }"),
-        ("copy", "$copied++"),
-        ("trees", "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }"),
-        ("root", "Copy-Item -LiteralPath $source -Destination $target -Force -ErrorAction Stop"),
-        ("plugin", "Progress 'plugin' 3 3"),
-        ("uninstaller", "$null = Install-KeptUninstaller -Source $PSCommandPath"),
-        ("setup", "Remove-SignInLeft"),
-        ("shortcut", "Set-DesktopShortcut"),
-        ("doctor", "$null = Invoke-Setup @('doctor')"),
-    )
+    asked = {
+        "first": ("claim-home:after", "verify-home:before", "setup:before", "setup:after", "doctor:before"),
+        "update": ("claim-home:after", "stop:after", "verify-home:before", "setup:before", "setup:after", "doctor:before"),
+        "change": ("claim-home:after", "enter-edition:before", "stop:after", "verify-home:before", "setup:before",
+                   "setup:after", "doctor:before"),
+    }
 
     def test_retry_at_each_boundary(self):
         self.maxDiff = 2000
         base = self.scratch.folder
         stages = {edition: self.stage(edition) for edition in ("standard", "advanced")}
-        for route in ("first", "update", "change"):
-            for label, anchor in self.boundaries:
-                if route == "first" and label in ("handover", "journal", "move app"):
-                    continue  # no previous watcher or trees
-                with self.subTest(route=route, after=label):
+        for route, asked in self.asked.items():
+            for at in asked:
+                with self.subTest(route=route, cut=at):
                     with tempfile.TemporaryDirectory(dir=base) as folder:
                         self.scratch = proofs.Scratch(Path(folder))
                         try:
-                            self.retry(stages, route, anchor)
+                            self.retry(stages, route, at)
                         finally:
                             self.scratch.stop()
 
-    def retry(self, stages, route, anchor):
+    def retry(self, stages, route, at):
         scratch = self.scratch
         home = scratch.home
         if route != "first":
@@ -175,12 +169,12 @@ class BoundaryRetries(Installs):
         wrapper.write_text(
             "import sqlite3, sys\n"
             "sys.path.insert(0, %r)\n" % _TESTS
-            + "import install_double\n"
+            + "import install_double\nimport native_install_core\n"
             "args = sys.argv[1:]\n"
             "if args[:1] == ['setup'] and '--edition-from' in args and args[args.index('--edition-from')+1] == 'standard':\n"
             "    with sqlite3.connect(install_double.home_path() / 'config/advanced/advanced.sqlite') as db:\n"
             "        db.execute('DELETE FROM armed')\n"
-            "sys.exit(install_double.main(args))\n", encoding="utf-8")
+            "sys.exit(native_install_core.main(args))\n", encoding="utf-8")
         env = {"CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(wrapper)}
         if route == "change":
             advanced = home / "config/advanced/advanced.sqlite"
@@ -190,21 +184,13 @@ class BoundaryRetries(Installs):
             del before["config/advanced/advanced.sqlite"]
         edition = "advanced" if route == "change" else "standard"
         stage = stages[edition]
-        script = stage / "install/install.ps1"
-        whole = script.read_bytes()
-        lines = whole.splitlines(keepends=True)
-        hits = [k for k, line in enumerate(lines) if line.strip().startswith(anchor.encode())]
-        self.assertEqual(len(hits), 1, anchor)
-        lines.insert(hits[0] + 1, b"        [Environment]::Exit(86)\r\n")
         flags = ("-Silent", "-AllowEditionChange")
-        try:
-            script.write_bytes(b"".join(lines))
-            cut = scratch.install(stage, *flags, **env)
-        finally:
-            script.write_bytes(whole)
-        self.assertEqual(cut.returncode, 86, self.said(cut))
+        self.cut(stage, at, *flags[1:], **env)
         marker = ".codex-auto-resume-installing"
-        self.assertTrue((home / marker).is_file())
+        begun = self.setups()
+        completed = at == "doctor:before"  # setup has answered
+        if at.startswith("setup") or completed:
+            self.assertTrue((home / marker).is_file() or (home / ".codex-auto-resume-deploy").is_file(), "a run nobody finished")
         done = scratch.install(stage, *flags, **env)
         self.assertEqual(done.returncode, 0, self.said(done))
         self.assertFalse((home / marker).exists())
@@ -217,17 +203,16 @@ class BoundaryRetries(Installs):
         after = scratch.snapshot()
         for name, data in before.items():
             self.assertEqual(after[name], data, name)
-        words = self.setups()[-1]
         # After setup completed, even a first install is a repair. Never enable
         # again or re-enter an edition where the person can now make choices.
-        completed = anchor in ("Remove-SignInLeft", "Set-DesktopShortcut", "$null = Invoke-Setup @('doctor')")
-        self.assertEqual("--keep-state" in words, route != "first" or completed)
-        self.assertNotIn("--watcher-was-stopped", words)
-        self.assertEqual("--edition-from standard" in words, route == "change" and not completed)
+        for words in self.setups()[len(begun):] if completed else self.setups()[-1:]:
+            self.assertEqual("--keep-state" in words, route != "first" or completed)
+            self.assertNotIn("--watcher-was-stopped", words)
+            self.assertEqual("--edition-from standard" in words, route == "change" and not completed)
 
 
 class FirstInstallRunAgain(Installs):
-    """INST-1: a first installation that did not finish, run again as the installer says to, is taken for an update of one
+    """A first installation that did not finish, run again as the installer says to, is taken for an update of one
     that did: install.ps1 reads `$upgrade` from app\\ being there. Setup gets --keep-state --watcher-was-stopped, so the
     start at sign-in is never registered and the watcher is left stopped, under exit 0."""
 
@@ -250,7 +235,7 @@ class FirstInstallRunAgain(Installs):
 
 
 class FirstInstallHalfCopied(Installs):
-    """INST-2: a copy that fails part way on a first installation leaves the half-copied app\\ behind and says "The existing
+    """A copy that fails part way on a first installation leaves the half-copied app\\ behind and says "The existing
     installation was put back; nothing was changed." An advanced archive's half copy then reads as the standard edition, and
     the same archive run again - what that line tells the person to do - is refused as an edition change (exit 14)."""
 
@@ -271,7 +256,7 @@ class FirstInstallHalfCopied(Installs):
 
 
 class UpdateRunAgain(Installs):
-    """INST-3: an update whose setup failed after the running watcher was stopped, run again as its last lines say. The
+    """An update whose setup failed after the running watcher was stopped, run again as its last lines say. The
     second run sees no watcher, so it says the person had it stopped and leaves it so - where the start at sign-in is off."""
 
     def test_a_watcher_stopped_by_a_failed_update_runs_after_the_update_is_run_again(self):
@@ -280,7 +265,10 @@ class UpdateRunAgain(Installs):
         self.assertEqual(self.scratch.running_as(), "rust")
         first = self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup")
         self.assertEqual(first.returncode, 1, self.said(first))
-        self.assertIn("or run this again.", first.stdout)
+        # The installation that was there is put back; its own setup, asked to fail too, leaves its watcher stopped.
+        self.assertIn("Its watcher, stopped for this update, is not running, so nothing is being recovered now.", first.stdout)
+        self.assertIn("Install that version again", first.stdout)
+        self.assertIsNone(self.scratch.running_as(), self.said(first))
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertEqual(self.scratch.running_as(), "rust", self.said(again))
@@ -302,11 +290,26 @@ class UpdatePutBack(Installs):
         self.assertEqual(self.scratch.running_as(), "rust", self.said(failed))
         self.assertEqual(self.records(), [], self.said(failed))
 
-    def test_an_unfinished_one_put_back_stays_unfinished(self):
+    def owed_its_watcher(self) -> Path:
+        """An installation that a failed update put back and whose own setup failed then, so its watcher is off."""
         stage = self.stage("standard")
         self.assertEqual(self.scratch.install(stage, "-Silent", "-SkipStartup").returncode, 0)
         self.assertEqual(self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup").returncode, 1)
-        failed = self.install_with_a_held_file(stage)
+        # The line with what is owed, and the mark in the program folder that the line is about these files.
+        self.assertEqual(len(self.records()), 2)
+        return stage
+
+    def test_an_owed_start_that_the_version_put_back_makes_leaves_it_finished(self):
+        failed = self.install_with_a_held_file(self.owed_its_watcher())
+        self.assertIn("Its watcher was started again", failed.stdout, self.said(failed))
+        self.assertEqual((self.scratch.running_as(), self.records()), ("rust", []), self.said(failed))
+
+    def test_an_unfinished_one_put_back_stays_unfinished(self):
+        stage = self.owed_its_watcher()
+        failed = self.install_with_a_held_file(stage, CAR_DOUBLE_FAIL="core:setup")
+        # The version that was put back is still owed its watcher, and nothing else keeps another one from being picked:
+        # the last lines ask for this one.
+        self.assertIn("Install that version again", failed.stdout, self.said(failed))
         self.assertEqual(len(self.records()), 2, self.said(failed))
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
@@ -314,7 +317,7 @@ class UpdatePutBack(Installs):
 
 
 class EditionChangeRunAgain(Installs):
-    """INST-4: a change to the advanced edition whose setup did not complete, run again: the program files are the advanced
+    """A change to the advanced edition whose setup did not complete, run again: the program files are the advanced
     ones already, so the run is no edition change and setup is never told --edition-from standard. Entering the advanced
     edition is what starts every advanced feature off; without it, what an earlier advanced installation left armed in
     config\\advanced comes back on."""
@@ -325,7 +328,9 @@ class EditionChangeRunAgain(Installs):
         proofs.add_state(self.scratch, "advanced")  # what an earlier advanced installation left
         first = self.scratch.install(advanced, "-Silent", "-AllowEditionChange", CAR_DOUBLE_FAIL="core:setup")
         self.assertEqual(first.returncode, 1, self.said(first))
-        self.assertIn("--edition-from standard", self.setups()[-1])
+        # The advanced edition's setup was told, and then the standard installation, put back, ran its own.
+        self.assertIn("--edition-from standard", self.setups()[-2])
+        self.assertEqual(self.setups()[-1], "setup --keep-state")
         again = self.scratch.install(advanced, "-Silent", "-AllowEditionChange")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertIn("--edition-from standard", self.setups()[-1], self.said(again))
@@ -362,7 +367,7 @@ class EditionChangeRunAgain(Installs):
 
 
 class PurgeAfterACutOffMigration(Installs):
-    """INST-5: a migration from v0.6.26 cut off at its setup, then removed with its data: the `.migrating` copies at the
+    """A migration from v0.6.26 cut off at its setup, then removed with its data: the `.migrating` copies at the
     root of the home are on no removal list, so they and the folder stay after "Removed, including settings"."""
 
     v0626_installed = proofs.InstallerProofs.v0626_installed
@@ -380,7 +385,7 @@ class PurgeAfterACutOffMigration(Installs):
 
 
 class UninstallStoppedByAHeldFile(Installs):
-    """INST-9: an uninstall that finds a file of app\\ held stops, says "run this again", and keeps its entry in Settings >
+    """An uninstall that finds a file of app\\ held stops, says "run this again", and keeps its entry in Settings >
     Apps for that. The entry starts CodexAutoResumeSettings.exe, which the uninstall removed before it looked at app\\, so
     Windows' Uninstall button starts nothing from then on."""
 
@@ -407,7 +412,7 @@ class UninstallStoppedByAHeldFile(Installs):
 
 
 class UninstallAfterACutOffCopy(Installs):
-    """INST-10: an update cut off between its move-aside and its copy leaves app\\ and runtime\\ under their `.old-` names
+    """An update cut off between its move-aside and its copy leaves app\\ and runtime\\ under their `.old-` names
     with the journal. An uninstall from the archive then finds "No installed runtime", skips the core's part though the
     archive carries a core that could do it, sweeps the set-aside trees and says "Removed." with exit 0: the start at
     sign-in and the link handler stay, naming programs that are gone."""
@@ -436,7 +441,7 @@ class UninstallAfterACutOffCopy(Installs):
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "the bootstrap is PowerShell on Windows")
 class PickRefusedAfterItsConversion(older_route.Scratch):
-    """INST-7: "Install another version" converts the state for the older version, then looks at the watcher once more. Where
+    """"Install another version" converts the state for the older version, then looks at the watcher once more. Where
     that look answers that a watcher runs (one started since) or cannot be told, the pick ends 15 with "Nothing was
     installed." and leaves the state converted - every other failure after the conversion puts the state back
     (Restore-AfterFailedPick)."""
@@ -458,7 +463,7 @@ class PickRefusedAfterItsConversion(older_route.Scratch):
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "install.ps1 is Windows PowerShell")
 class UninstallRunAgain(unittest.TestCase):
-    """INST-8: an uninstall that keeps the data and stops after the core's part - Codex would not let go of the plugin, a
+    """An uninstall that keeps the data and stops after the core's part - Codex would not let go of the plugin, a
     file was held - says "run this again". The core already took the start at sign-in away in the first run, so the second
     run's line does not name it and Save-SignInLeft writes `off` over the `on` of the first: the reinstall's window then
     starts "Run at Windows sign-in" off for a person who had it on."""
@@ -478,7 +483,7 @@ class UninstallRunAgain(unittest.TestCase):
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "install.ps1 is Windows PowerShell")
 class HomeWithABracket(unittest.TestCase):
-    """INST-11: Windows PowerShell's Get-Item -LiteralPath of a path that is not there, below a folder whose name holds
+    """Windows PowerShell's Get-Item -LiteralPath of a path that is not there, below a folder whose name holds
     `[1]`, gives nothing instead of an error. Resolve-Canonical goes on with that nothing and throws, so an installation
     root there (CODEX_AUTO_RESUME_PLUGIN_HOME) cannot be installed into - tests/test_installer_literal_paths.py says a
     `[` is a character."""

@@ -1,4 +1,4 @@
-//! `compact_continue`'s code (seat S7.2e1; `engine/compact.py`): compact a full conversation, then continue (P17, P3,
+//! `compact_continue`'s code (`engine/compact.py`): compact a full conversation, then continue (P17, P3,
 //! P16, and P8 for its runs).
 //!
 //! P17 admits Codex's own `contextWindowExceeded` alone; P3 known_failure admits again while worth going on (under a
@@ -10,12 +10,16 @@ use std::collections::BTreeMap;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, View};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{
+    AdmissionDecision, Answer, Errand, FailureFacts, GateDecision, GateQuestion, UnloadedQuestion,
+    View,
+};
 
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
 };
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 
 pub const CAPABILITY: &str = "compact_continue";
 pub const KIND: &str = crate::surfaces::COMPACT_KIND;
@@ -108,7 +112,7 @@ impl CompactContinue {
             .unwrap_or(Value::Null)
     }
 
-    fn follow(&mut self) -> Spoke {
+    fn follow(&mut self) -> Reply<Box<dyn Errand>> {
         let routes: Vec<SharedRoute> = self.routes.values().cloned().collect();
         follow_up(
             self.binding.as_ref(),
@@ -117,15 +121,7 @@ impl CompactContinue {
             &routes,
             None,
         );
-        Ok(Said::Defer)
-    }
-}
-
-/// `failure.get(name)`, raising AttributeError where `failure` is not a dict.
-fn got<'a>(failure: &'a Value, name: &str) -> Result<&'a Value, Raised> {
-    match failure {
-        Value::Object(_) => Ok(field(failure, name)),
-        _ => Err(Raised::new("AttributeError")),
+        Ok(Answer::Defer)
     }
 }
 
@@ -136,62 +132,65 @@ impl Code for CompactContinue {
     }
 
     /// P17: ADMIT for a full context window - Codex's contextWindowExceeded - and nothing else.
-    fn admission(&mut self, failure: &Value) -> Spoke {
-        if !is_text(got(failure, "category")?, KIND) || !is_text(got(failure, "code")?, CODE) {
-            return Ok(Said::Defer);
+    fn admission(&mut self, q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
+        let failure = q.record.as_value();
+        if !is_text(field(failure, "category"), KIND) || !is_text(field(failure, "code"), CODE) {
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::Admit))
+        Ok(Answer::Is(AdmissionDecision::Admit))
     }
 
     /// P3: ADMIT again at known_failure while it is worth going on; at thread_available, HOLD until the person's
     /// /compact is the latest turn.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !matches!(record, Value::Object(_)) || !is_text(field(record, "category"), KIND) {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if !is_text(field(record, "category"), KIND) {
+            return Ok(Answer::Defer);
         }
-        if is_text(name, "known_failure") {
+        if q.name == "known_failure" {
             let taken = self.taken_at(record);
             let now = self
                 .binding
                 .as_ref()
                 .and_then(|binding| binding.with(|scoped| scoped.now()));
             let (Some(now), false) = (now, matches!(taken, Value::Null)) else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             let since =
                 car_machine::pyval::minus(&Value::Float(now), &taken).map_err(Raised::new)?;
             if since >= GIVE_UP_SECONDS {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             return Ok(if self.compacted(record)? == Compacted::Failed {
-                Said::Defer
+                Answer::Defer
             } else {
-                Said::Word(Alternative::Admit)
+                Answer::Is(GateDecision::Admit(AdmissionDecision::Admit))
             });
         }
-        if is_text(name, "thread_available") {
+        if q.name == "thread_available" {
             return Ok(if self.compacted(record)? == Compacted::Yes {
-                Said::Defer
+                Answer::Defer
             } else {
-                Said::Word(Alternative::Hold)
+                Answer::Is(GateDecision::Hold)
             });
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 
     /// P16, nothing holding it while Codex is closed: compact it here, or - once compacted - continue it here.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let (key, valid) = interruption_key(record);
         if !unheld(record)
             || !is_text(field(record, "category"), KIND)
             || !valid
             || self.world.follows.live().is_some()
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let compacted = self.compacted(record)?;
         if matches!(compacted, Compacted::Unknown | Compacted::Failed) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let mode = if compacted == Compacted::Yes {
             crate::codex::headless::TURN
@@ -202,16 +201,16 @@ impl Code for CompactContinue {
         self.world.made(&route);
         let shared = SharedRoute::new(route);
         self.routes = BTreeMap::from([(key_text(&key), shared.clone())]);
-        Ok(Said::Route(Box::new(shared)))
+        Ok(Answer::Is(Unloaded::Route(Box::new(shared))))
     }
 
     /// P8: the run kinds' one path (`follow_up`).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.follow()
     }
 
     /// Turned off or watched, the same bookkeeping (`tend = tick`).
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.follow())
     }
 }

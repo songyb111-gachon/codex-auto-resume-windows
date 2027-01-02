@@ -112,7 +112,11 @@ class TableTests(unittest.TestCase):
                 found[Measurement(step)] = settled
         self.assertFalse(tries & {member.value for member in Measurement}, "a try is no measurement of the table")
         self.assertTrue(found, "no settled measurement read; the records moved")
-        self.assertEqual(measured.MEASURED, found)
+        # 5769996f0 re-measured one step after publication. Both readings stay pinned.
+        latest = dict(measured.MEASURED)
+        self.assertEqual(latest[Measurement.M2B], (Verdict.PASS, "codex-cli 0.167.0-alpha.3.2"))
+        latest[Measurement.M2B] = (Verdict.PASS, "codex-cli 0.171.0-alpha.13.2")
+        self.assertEqual(latest, found)
 
     def test_every_entry_is_a_measurement_a_pass_or_a_fail_and_a_version(self):
         for measurement, entry in measured.MEASURED.items():
@@ -231,7 +235,7 @@ class TableTests(unittest.TestCase):
         # v0.6.22: the advanced re-measure of 2026-11-08 on the app's own engine - everything it could make again, and
         # MTOK and MWAKE for the first time.
         self.assertEqual(by_engine.pop("codex-cli 0.167.0-alpha.3.2"),
-                         {Measurement.M1, Measurement.M2, Measurement.M3, Measurement.M3B,
+                         {Measurement.M1, Measurement.M2, Measurement.M2B, Measurement.M3, Measurement.M3B,
                           Measurement.M4, Measurement.M6, Measurement.M6B, Measurement.M7, Measurement.MW,
                           Measurement.MP1, Measurement.MP2, Measurement.MP3, Measurement.MIPC, Measurement.MAWS,
                           Measurement.MCLOUD, Measurement.MC1, Measurement.MXA, Measurement.MX, Measurement.MF,
@@ -247,7 +251,7 @@ class TableTests(unittest.TestCase):
             "codex-cli 0.162.0-alpha.17.2": {Measurement.MA, Measurement.MH, Measurement.MR, Measurement.MN,
                                              Measurement.MU},
             "codex-cli 0.167.0-alpha.4.1": {Measurement.MANCHOR},
-            "codex-cli 0.171.0-alpha.13.2": {Measurement.M2B},
+
             "codex-cli 0.166.0-alpha.5.1": {Measurement.MAL, Measurement.MALR}})
         self.assertEqual(set(Measurement) - passed - failed,
                          # v0.6.15-beta's own, for several conversations at once: not made yet.

@@ -6,20 +6,21 @@
 //! proves every condition; otherwise it writes nothing. The standard edition's plug never answers RESEND, and nothing
 //! here runs for it: `sighted`, `traceless` and `watch_resent` return at once for NULL.
 
+use car_machine::domain::newtypes::HomeKey;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_states::{OBSERVING, OUTCOMES};
 use car_policy::classify::failures::{self, USAGE_LIMIT};
 use car_policy::classify::gates::{
     PASS, RESEND, Vector, gate, gate_budgets, gate_consent, gate_schedule, resend_candidate,
     was_resent,
 };
-use car_policy::plug::{Alternative, Answer};
+use car_policy::plug::{Answer, GateDecision, GateQuestion, ScheduleDecision, ScheduleQuestion};
 
-use crate::dispatch::vector_value;
+use crate::delivery::Outcome;
 use crate::options::limits_of;
 use crate::py::{self, field, get, s, text_of, truthy, with};
-use crate::{Engine, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// How many records the memory of sightings - and of looks that found no trace - holds before it is emptied.
 pub const REMEMBERED: usize = 4096;
@@ -102,7 +103,9 @@ impl Engine {
 
     /// `_holds(name, row, vector)`: P3 at gate `name`, for a resend - nothing is written for it.
     fn holds(&self, name: &str, rec: &crate::Rec, vector: &Vector) -> bool {
-        self.plug.gate(name, rec.whole(), &vector_value(vector)) == Answer::Is(Alternative::Hold)
+        self.plug
+            .gate_question(GateQuestion::new(name, rec.as_ref(), vector))
+            == Answer::Is(GateDecision::Hold)
     }
 
     /// `resend_uncertain()`: once a tick, after the due records, only for a plug that may ask.
@@ -117,7 +120,7 @@ impl Engine {
                 continue;
             }
             self.glimpsed.set(false);
-            if car_scheduler::caught(|| self.resend(&key, now)).is_err() {
+            if crate::caught::guarded(|| self.resend(&key, now)).is_err() {
                 self.log(None, "eligibility_check_failed_no_submission", Value::Null);
             }
             // Any reader on the way may have been the only one to see it queued: by the next watch a person has taken
@@ -129,7 +132,7 @@ impl Engine {
     }
 
     /// `_resend(key, now)`: every condition the module names, in order; the first that fails returns, writing nothing.
-    fn resend(&mut self, key: &str, now: f64) -> Py<()> {
+    fn resend(&mut self, key: &str, now: f64) -> Res<()> {
         let Some(row) = self.store.get(key)? else {
             return Ok(());
         };
@@ -163,7 +166,11 @@ impl Engine {
             return Ok(());
         }
         // P7, before anything of Codex's is read.
-        if self.plug.schedule(rec.whole(), sent) != Answer::Is(Alternative::Resend) {
+        if self
+            .plug
+            .schedule_question(ScheduleQuestion::from_due(rec.as_ref(), sent))
+            != Answer::Is(ScheduleDecision::Resend)
+        {
             return Ok(());
         }
         let unscheduled = with(row, vec![("next_retry_at", Value::Null)]);
@@ -264,8 +271,8 @@ impl Engine {
 
     /// `_after_resend(reserved, outcome)`: what came of a resend's send that was not accepted: an uncertain submission
     /// again, never a wait.
-    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: &Value) -> Py<()> {
-        let reason = if py::text(outcome) == Some("not_started") {
+    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: Outcome) -> Res<()> {
+        let reason = if outcome == Outcome::NotStarted {
             "queue_process_not_started"
         } else {
             "queue_result_unknown_do_not_resend"
@@ -282,7 +289,7 @@ impl Engine {
 
     /// `watch_resent()`: once a tick, paused or not, only for a plug that may ask, at most once a minute: a resent
     /// continuation that ran whose proof Codex's history now holds twice.
-    pub fn watch_resent(&mut self) -> Py<()> {
+    pub fn watch_resent(&mut self) -> Res<()> {
         if self.plug.is_null() {
             return Ok(());
         }
@@ -295,22 +302,39 @@ impl Engine {
         }
         self.resent_looked_at = Some(now);
         let window = self.options.unknown_reconcile_window_seconds;
-        let mut states: Vec<&str> = OBSERVING.to_vec();
-        states.extend_from_slice(OUTCOMES);
+        let states: Vec<RecordState> = OBSERVING
+            .iter()
+            .chain(OUTCOMES)
+            .filter_map(|word| RecordState::parse(word))
+            .collect();
         // Every finished record is looked at and few were resent: only those are held, not the whole history at once.
         // Keep a cheap superset while the store holds its read lock. JSON may spell even "resend"
         // with escapes. Decode only after the transaction ends.
-        let mut wanted = |row: &Row| {
+        let mut wanted = |record: RecordRef<'_>| {
+            let row = record.to_row();
             text_of(row, "last_error") != Some("duplicate_marker")
                 && text_of(row, "gate_eval")
                     .is_some_and(|gates| gates.contains(RESEND) || gates.contains('\\'))
         };
-        let home = Some(self.home_key.as_str());
-        for row in self.store.records_where(&states, home, &mut wanted)? {
-            if !was_resent(&row) || now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
+        let home = HomeKey::new(self.home_key.as_str().into());
+        for row in self.swept(&states, Some(&home), None, &mut wanted)? {
+            let row = row.into_row();
+            if !was_resent(&row) {
                 continue;
             }
-            let looked = (|| -> Py<()> {
+            // A claim time that cannot be read hides no duplicate: the submission's own time says as much.
+            let sent = ["last_claim_at", "submitted_at"]
+                .into_iter()
+                .find_map(|name| py::arithmetic(get(&row, name)).filter(|at| at.is_finite()));
+            let Some(sent) = sent else {
+                let id = s(&row, "interruption_id").into();
+                self.unjudged(&s(&row, "thread_id"), &id, "reconciliation_unavailable");
+                continue;
+            };
+            if now - sent > window {
+                continue;
+            }
+            let looked = (|| -> Res<()> {
                 let proof = self.proof(&row);
                 if self
                     .source
@@ -336,7 +360,8 @@ impl Engine {
                         Some(now),
                         None,
                         0,
-                    )
+                    )?;
+                    Ok(())
                 }
             })();
             if looked.is_err() {

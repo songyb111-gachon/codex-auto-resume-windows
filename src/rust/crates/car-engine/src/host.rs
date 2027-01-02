@@ -2,14 +2,23 @@
 
 use std::sync::{Arc, Mutex};
 
-use car_machine::domain::{newtypes::HomeKey, record::Record, states::RecordState};
+use car_machine::domain::{
+    newtypes::HomeKey,
+    record::{Field, Record, Timestamp},
+    states::RecordState,
+};
 use car_machine::json::{Map, Value};
 use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_scheduler::Host;
 
-use crate::py::s;
-use crate::{Engine, Row};
+use crate::rec::columns;
+use crate::{Engine, Res, Row};
+
+/// The watch still asks for the class of a fault alone.
+fn class(fault: Fault) -> &'static str {
+    fault.class()
+}
 
 impl Host for Engine {
     fn clock(&self) -> f64 {
@@ -37,42 +46,62 @@ impl Host for Engine {
         Some(&mut self.watch_failures)
     }
     fn ordinary_only(&self, row: &Row) -> bool {
-        !self.outages.is_empty()
-            && self.outages.get(&Self::key_of(row)).is_some_and(|start| {
-                if start.get() == f64::NEG_INFINITY {
-                    return true;
-                }
-                if self.awake_now() - start.get() < 900. {
-                    return false;
-                }
-                // Stop sampling time as well, even when another home needs fast checks.
-                start.set(f64::NEG_INFINITY);
-                true
-            })
+        if self.outages.is_empty() && self.overflow_outages.is_empty() {
+            return false;
+        }
+        let key = Self::key_of(row);
+        let Some(start) = self.outages.get(&key) else {
+            // Failed reads without a timer wait for the next ordinary poll. At saturation
+            // even untracked rows use that poll until a slot opens.
+            return self.overflow_outages.len() >= crate::resend::REMEMBERED
+                || self.overflow_outages.contains(&key);
+        };
+        if start.get() == f64::NEG_INFINITY {
+            return true;
+        }
+        if self.awake_now() - start.get() < 900. {
+            return false;
+        }
+        // Stop sampling time as well, even when another home needs fast checks.
+        start.set(f64::NEG_INFINITY);
+        true
     }
     fn evidence(&mut self, row: &Row, failed: bool) {
         let visible = std::mem::take(&mut self.saw_item);
         if failed && !visible {
-            if self.outages.len() < crate::resend::REMEMBERED {
-                let key = Self::key_of(row);
-                if !self.outages.contains_key(&key) {
-                    let now = self.awake_now();
-                    self.outages.insert(key, std::cell::Cell::new(now));
-                }
+            let key = Self::key_of(row);
+            if self.outages.contains_key(&key) || self.overflow_outages.contains(&key) {
+                return;
             }
-        } else if !self.outages.is_empty() {
-            self.outages.remove(&Self::key_of(row));
+            if self.outages.len() < crate::resend::REMEMBERED {
+                let now = self.awake_now();
+                self.outages.insert(key, std::cell::Cell::new(now));
+            } else if self.overflow_outages.len() < crate::resend::REMEMBERED {
+                self.overflow_outages.insert(key);
+            }
+        } else if !self.outages.is_empty() || !self.overflow_outages.is_empty() {
+            let key = Self::key_of(row);
+            self.outages.remove(&key);
+            self.overflow_outages.remove(&key);
         }
     }
     fn retain_outages(&mut self, rows: &[Record]) {
         self.saw_item = false;
-        if !self.outages.is_empty() || !self.own_sends.is_empty() {
-            // Bound this scratch set by the two capped maps, even on a large backlog.
+        if !self.outages.is_empty()
+            || !self.overflow_outages.is_empty()
+            || !self.own_sends.is_empty()
+        {
+            // Bound this scratch set by the capped collections, even on a large backlog.
             let keys: std::collections::HashSet<_> = rows
                 .iter()
                 .map(|r| Self::key_of(r.to_row()))
-                .filter(|key| self.outages.contains_key(key) || self.own_sends.contains_key(key))
+                .filter(|key| {
+                    self.outages.contains_key(key)
+                        || self.overflow_outages.contains(key)
+                        || self.own_sends.contains_key(key)
+                })
                 .collect();
+            self.overflow_outages.retain(|key| keys.contains(key));
             self.outages.retain(|key, _| keys.contains(key));
             // Parked non-launches are deliberately absent from the watch.
             self.own_sends.retain(|key, sent| {
@@ -84,7 +113,7 @@ impl Host for Engine {
         &mut self.watch_offset
     }
     fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
-        Engine::records(self, states)
+        Engine::records(self, states).map_err(class)
     }
     fn records_with(&self, states: &[RecordState]) -> Result<Vec<Record>, Fault> {
         // The scenario proxy may change homes after constructing the engine.
@@ -95,23 +124,22 @@ impl Host for Engine {
             changed = HomeKey::new(self.home_key.as_str().into());
             &changed
         };
-        let mut rows = if states.contains(&RecordState::SubmissionUnknown) {
-            self.store.followed_records(states, Some(home), &|| {
-                (self.now(), self.option("unknown_reconcile_window_seconds"))
-            })
-        } else {
-            self.store.records_with(states, Some(home))
-        }?;
+        let time = || (self.now(), self.option("unknown_reconcile_window_seconds"));
+        let followed = states.contains(&RecordState::SubmissionUnknown);
+        let time = followed.then_some(&time as &dyn Fn() -> (f64, f64));
+        let mut rows = self.swept(states, Some(home), time, &mut |_| true)?;
         // Never let a failed write turn a known non-launch into an unknown one.
         if !self.refunds.is_empty() {
             rows.retain(|row| {
-                row.state().typed() != Some(&RecordState::Submitting)
-                    || self
-                        .refunds
-                        .get(&Engine::key_of(row.to_row()))
-                        .is_none_or(|r| {
-                            crate::py::get(&r.claim, "submitted_at") != row.field("submitted_at")
-                        })
+                let row = row.as_ref();
+                let submitted = row.timestamp(Timestamp::Submitted);
+                let known = |refund: &crate::announce::Refund| {
+                    columns(&refund.claim)
+                        .timestamp(Timestamp::Submitted)
+                        .unchanged(submitted)
+                };
+                row.state() != Field::Present(RecordState::Submitting)
+                    || !self.refunds.get(row.id().or_empty()).is_some_and(known)
             });
         }
         Ok(rows)
@@ -128,7 +156,7 @@ impl Host for Engine {
         event: Option<&str>,
         extra: Row,
     ) -> Py<()> {
-        Engine::transition(self, row, state, reason, delay, event, extra)
+        Engine::transition(self, row, state, reason, delay, event, extra).map_err(class)
     }
     fn moved(&mut self, row: &Row, state: &str) {
         Engine::moved(self, row, state)
@@ -163,26 +191,25 @@ impl Host for Engine {
         Engine::foreign(self, row, turn)
     }
     fn valid_interruption(&mut self, row: &Row) -> Py<bool> {
-        Engine::valid_interruption(self, row)
+        Engine::valid_interruption(self, row).map_err(class)
     }
     fn superseded(&mut self, row: &Row) -> Result<bool, Fault> {
         // A missing turn during a rebuild is a wait, just as it is before a claim.
         Ok(self
-            .unsendable(row)
-            .map_err(Fault::from_class)?
+            .unsendable(row)?
             .is_some_and(|(_, _, delay)| delay == 0.0))
     }
     fn loaded(&mut self, thread_id: &str) -> Py<Value> {
-        Engine::loaded(self, thread_id)
+        Engine::loaded(self, thread_id).map_err(class)
     }
     fn for_open(&self, row: &Row) -> Py<bool> {
-        Engine::for_open(row)
+        Engine::for_open(row).map_err(class)
     }
     fn to_session(&self, row: &Row) -> bool {
         Engine::to_session(row)
     }
     fn open_reason(&mut self, row: &Row, loaded: &Value, now: f64) -> Py<Option<String>> {
-        Engine::open_reason(self, row, loaded, now)
+        Engine::open_reason(self, row, loaded, now).map_err(class)
     }
     fn session_reason(&self, row: &Row, loaded: &Value, now: f64) -> Option<String> {
         Engine::session_reason(self, row, loaded, now)
@@ -200,10 +227,10 @@ impl Host for Engine {
         Engine::observing(self, settings)
     }
     fn waiting_state(&self, row: &Row) -> Py<String> {
-        Engine::waiting_state(self, row)
+        Engine::waiting_state(self, row).map_err(class)
     }
     fn for_open_rests(&mut self, row: &Row) -> Py<bool> {
-        Engine::for_open_rests(self, row)
+        Engine::for_open_rests(self, row).map_err(class)
     }
     /// v0.6.27 beta (P23): `plug.verify(row)` - NOT_CONFIRMED is `channel_not_taken`; NULL is never asked.
     fn channel_reason(&self, row: &Row, now: f64) -> Py<Option<String>> {
@@ -236,19 +263,19 @@ impl Engine {
     }
 
     /// `watch_needed()` (engine/reconcile.py): whether anything may be sitting in Codex's queue right now.
-    pub fn watch_needed(&self) -> Py<bool> {
-        car_scheduler::watch::watch_needed(self)
+    pub fn watch_needed(&self) -> Res<bool> {
+        car_scheduler::watch::watch_needed(self).map_err(Fault::from)
     }
 
     /// `watch()` (engine/reconcile.py): one pass over everything that may be in Codex's queue.
-    pub fn watch(&mut self) -> Py<()> {
-        self.bind_home().map_err(|error| error.class())?;
+    pub fn watch(&mut self) -> Res<()> {
+        self.bind_home()?;
         self.retry_refunds();
-        car_scheduler::watch::watch(self)
+        car_scheduler::watch::pass(self, false)
     }
 
     /// The interruption id of a record, for the callers that name one.
     pub fn key_of(row: &Row) -> String {
-        s(row, "interruption_id")
+        columns(row).id().or_empty().to_owned()
     }
 }

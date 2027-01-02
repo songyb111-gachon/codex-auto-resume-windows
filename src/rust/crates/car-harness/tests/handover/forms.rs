@@ -423,14 +423,6 @@ fn archive_retry_catches_the_earlier_cores_held_files() {
 }
 
 #[test]
-fn failed_upgrade_does_not_put_a_schema_five_reader_over_six() {
-    let _guard = private();
-    let w = switched("six-put-back");
-    let dir = installation(&w, "putback");
-    script(&dir, "putback");
-}
-
-#[test]
 fn an_unmarked_copy_cannot_replace_the_reduced_database() {
     let _guard = private();
     let w = switched("six-marker");

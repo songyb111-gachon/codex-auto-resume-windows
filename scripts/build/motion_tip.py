@@ -42,7 +42,8 @@ class TipFrames:
         from codex_auto_resume.ui import popup as tray_popup
         from codex_auto_resume.ui.tray import tipcard, words
         self.shots, self.tray, self.tipcard, self.words = shots, tray_popup, tipcard, words
-        self.strings = interface.STRINGS[locale]
+        with shots.shipped():
+            self.strings = interface.STRINGS[locale]
         self.locale = tray_popup.locale_of(self.strings)
         self.scale = scale
         self.design = design or brand.DEFAULT_DESIGN
@@ -72,7 +73,7 @@ class TipFrames:
             snapshot = self.snapshot()
             parts = self.words.tooltip_parts(snapshot, self.strings, now, None)
             light = self.tipcard.tip_light(snapshot, now)
-            with self.shots.pinned_face():      # the popup's stills' face (make_screenshots.pinned_face, F1)
+            with self.shots.pinned_face():      # the popup's stills' face (make_screenshots.pinned_face
                 plan = self.renderer.tip_layout(parts, light, self.scale, self.locale)
             where = self.tipcard.tip_place(plan, self.work, self.monitor, self.box)
             self._plans[shift] = (plan, light, where)

@@ -1,5 +1,6 @@
 //! Python values as the runtime reads them: a dict, a field, a record's key, a number, an answer word.
 
+use super::ask::question::Answered;
 use super::*;
 
 // ------------------------------------------------------------------ Python values
@@ -52,7 +53,7 @@ pub(crate) fn number(value: &Value) -> Option<f64> {
 }
 
 /// `answer in words` (equality, so a text equal to a word counts).
-pub(crate) fn said_in(said: &Said, words: &[&str]) -> bool {
+pub(crate) fn said_in(said: &impl Answered, words: &[&str]) -> bool {
     said.text().is_some_and(|text| words.contains(&text))
 }
 
@@ -61,7 +62,7 @@ pub const ANSWER_WORDS: &[&str] = car_policy::plug::vocab_gen::domain_plug::ANSW
 
 /// `_word(answer, point)`: what the journal may say an answer was - its word if it is one of the answers, else the
 /// point it was given at.
-pub(crate) fn journal_word(said: &Said, point: Point) -> String {
+pub(crate) fn journal_word(said: &impl Answered, point: Point) -> String {
     match said.text() {
         Some(word)
             if ANSWER_WORDS.contains(&word)
@@ -72,16 +73,5 @@ pub(crate) fn journal_word(said: &Said, point: Point) -> String {
             word.to_owned()
         }
         _ => point.as_str().to_owned(),
-    }
-}
-
-// ------------------------------------------------------------------ the lock
-
-/// `getattr(NULL, HOOKS[point])(*arguments)`: DEFER - and at P5 the backend it was handed.
-pub(crate) fn null_answer(point: Point) -> Said {
-    if point == Point::Sender {
-        Said::Backend
-    } else {
-        Said::Defer
     }
 }

@@ -1,4 +1,4 @@
-//! advserve's calls of seat covadv (tests/rustdiff/covadv.py): car-adv product functions no shipped test reaches
+//! advserve's calls (tests/rustdiff/covadv.py): car-adv product functions no shipped test reaches
 //! through the proxy, called here on the scenario's own scratch homes so the family can hold them to v0.6.26.
 //! Call `covadv` with `method`:
 //!

@@ -271,7 +271,7 @@ def readers(bootstraps, version: str) -> dict:
     return {bootstrap.tag: answer for bootstrap, answer in zip(bootstraps, answers)}
 
 
-# v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
+# v0.6.27: this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: every published bootstrap
 # held to the Rust-shaped archives, handed the rest of the line as it is (scripts/build/rust_legacy_bootstraps.py). Without
 # --rust nothing here changed.

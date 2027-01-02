@@ -1,4 +1,4 @@
-//! What a person sees of a list and of its closed drop-down: ledger LED6.
+//! What a person sees of a list and of its closed drop-down.
 use super::*;
 use crate::{
     clock::{Motion, Pace, TRANSITION},

@@ -31,6 +31,7 @@ from rustdiff import panelscript  # noqa: E402
 import test_mcp_sidepanel as sidepanel  # noqa: E402
 import test_mcpui_v063 as v063  # noqa: E402
 import test_mcpui_v064 as v064  # noqa: E402
+from codex_auto_resume import settings as policy  # noqa: E402
 from test_mcpui_v064 import run_page, say, snapshot  # noqa: E402
 
 NODE = shutil.which("node")
@@ -254,6 +255,134 @@ class SaveOnAnOldPageTests(unittest.TestCase):
         self.assertEqual((seen["draft"], seen["primary"]), ({"notify_result": False}, "primary"))
 
 
+OUT = """
+  var WAITING = [], ask = HOST.callTool;
+  HOST.callTool = function (name, args) {
+    if (name !== 'update_settings' && name !== 'get_status') return ask(name, args);
+    return new Promise(function (resolve, reject) {
+      WAITING.push({name: name, args: args, lost: function () { ask(name, args); reject(new Error('gone')); },
+                    answer: function () { resolve(ask(name, args)); }});
+    });
+  };
+  function redrawn() {
+    var row = byId('%s'); row.checked = false; row.fire('change'); byId('%s-cancel').onclick();
+  }
+  function observing() {
+    return {on: byId('car-observe_only').checked, stored: window.__STORED__.observe_only,
+            save: [!!saveButton().disabled, saveButton().className], note: footerNote().textContent};
+  }
+""" % (ROW, ROW)
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class OneSaveAtATimeTests(unittest.TestCase):
+    def test_a_switch_turned_back_on_while_its_turning_off_is_saved_is_not_lost(self):
+        seen = run_page(ELSEWHERE + OUT + """
+            choose('car-observe_only', false); saveButton().onclick(); await settle(); redrawn();
+            var out = observing(); choose('car-observe_only', true);
+            if (!saveButton().disabled) saveButton().onclick();
+            await settle(); while (WAITING.length) { WAITING.shift().answer(); await settle(); }
+            var first = observing(); if (!saveButton().disabled) saveButton().onclick();
+            await settle(); while (WAITING.length) { WAITING.shift().answer(); await settle(); }"""
+                        + say("{out: out, first: first, last: observing(), draft: DRAFT}"), data=snapshot(observe_only=True))
+        self.assertEqual(seen["out"]["save"][0], True)
+        self.assertEqual(seen["out"]["note"], ENGLISH["panel.saving"])
+        self.assertEqual((seen["first"]["on"], seen["first"]["save"]), (True, [False, "primary"]))
+        self.assertEqual(seen["last"], {"on": True, "stored": True, "save": [False, ""], "note": ENGLISH["panel.saved"]})
+        self.assertEqual(seen["draft"], {})
+
+    def test_the_answer_is_said_on_the_page_drawn_meanwhile(self):
+        for end, note, save in (("answer", ENGLISH["panel.saved"], [False, ""]),
+                                ("lost", ENGLISH["panel.not_saved"].format(reason="gone"), [False, "primary"])):
+            with self.subTest(end):
+                seen = run_page(ELSEWHERE + OUT + "choose('car-notify_result', false); saveButton().onclick();"
+                                " await settle(); redrawn(); WAITING.shift().%s(); await settle();" % end
+                                + say("observing()"), data=snapshot(observe_only=True))
+                self.assertEqual((seen["note"], seen["save"]), (note, save))
+
+    def test_a_switch_put_back_after_a_save_nobody_answered_is_sent(self):
+        """The Save may have been carried out all the same: what the page knew from before proves nothing of it."""
+        seen = run_page(ELSEWHERE + OUT + """
+            choose('car-observe_only', false); saveButton().onclick(); await settle(); WAITING.shift().lost(); await settle();
+            var lost = observing(); choose('car-observe_only', true); var back = observing();
+            saveButton().onclick(); await settle(); WAITING.shift().answer(); await settle();"""
+                        + say("{lost: lost, back: back, last: observing()}"), data=snapshot(observe_only=True))
+        self.assertEqual(seen["lost"]["stored"], False)
+        self.assertEqual(seen["back"]["save"], [False, "primary"])
+        self.assertEqual((seen["last"]["on"], seen["last"]["stored"], seen["last"]["save"]), (True, True, [False, ""]))
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class NothingChosenTests(unittest.TestCase):
+    def test_no_quiet_day_chosen_is_not_every_day_after_the_page_is_drawn_anew(self):
+        seen = run_page(ELSEWHERE + """
+            choose('car-quiet_hours_days', OWN_ITEM);
+            ROOT_NODE.all(function (n) { return n.type === 'checkbox' && /^car-quiet_hours_days-own-/.test(n.id); })
+              .forEach(function (n) { if (n.checked) choose(n.id, false); });
+            var before = [byId('car-quiet_hours_days').value, EDITORS.quiet_hours_days()]; render();
+            var after = [byId('car-quiet_hours_days').value, EDITORS.quiet_hours_days()], open = !byId('car-quiet_hours_days-own-mon').parentNode.parentNode.hidden;
+            saveButton().onclick(); await settle();"""
+                        + say("{before: before, after: after, open: open, sent: calls('update_settings')}"),
+                        data=snapshot(quiet_hours_days="weekdays"))
+        self.assertEqual(seen["before"], ["\x01own", ""])
+        self.assertEqual(seen["after"], ["\x01own", ""])
+        self.assertTrue(seen["open"])
+        # As it was sent before the page was drawn anew: the store refuses it.
+        self.assertEqual(seen["sent"], [{"quiet_hours_days": ""}])
+        with self.assertRaises(Exception):
+            policy.validate(dict(policy.defaults(), quiet_hours_days=""))
+
+
+PREVIEWS = """
+  var ASKED = [], text = 'first', other = HOST.callTool;
+  HOST.callTool = function (name, args) {
+    if (name !== 'preview_recovery_message') return other(name, args);
+    var says = args.category + ': ' + text;
+    return new Promise(function (resolve) {
+      ASKED.push(function () { resolve({structuredContent: {preview: {text: says, source: 'global'}}}); });
+    });
+  };
+  async function all() { await settle(); while (ASKED.length) { ASKED.shift()(); await settle(); } }
+  function pick(reason) { byId('car-preview-reason').value = reason; byId('car-preview-reason').fire('change'); }
+  function shows() { return PREVIEW.nodes.text.textContent; }
+  PREVIEW.last = null; PREVIEW.asking = '';
+"""
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class PreviewTests(unittest.TestCase):
+    def test_a_late_answer_does_not_replace_the_one_chosen_again(self):
+        first, second = reasons.RECOVERABLE[:2]
+        seen = run_page(PREVIEWS + "pick('%s'); await all(); var before = shows(); pick('%s'); pick('%s'); await all();"
+                        " var late = shows(); pick('%s'); await all();" % (first, second, first, second)
+                        + say("[before, late, shows(), PREVIEW.nodes.frame.getAttribute('aria-busy')]"))
+        self.assertEqual(seen, [first + ": first", first + ": first", second + ": first", None])
+
+    def test_words_changed_elsewhere_are_asked_for_again(self):
+        first = reasons.RECOVERABLE[0]
+        seen = run_page(PREVIEWS + """pick('%s'); await all(); var before = shows(); text = 'second';
+            render(); await all(); var same = shows();
+            var fresh = JSON.parse(JSON.stringify(DATA)); fresh.settings.custom_message = 'Other words';
+            drawState(fresh); await all();""" % first + say("[before, same, shows()]"))
+        self.assertEqual(seen, [first + ": first", first + ": first", first + ": second"])
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class NumberShownTests(unittest.TestCase):
+    def test_a_number_past_the_ceiling_is_shown_as_it_is_saved(self):
+        import test_managed_ceiling as ceiling
+        data = snapshot(max_recovery_attempts=2)
+        data["schema"] = ceiling.managed_schema(max_recovery_attempts=4)
+        seen = run_page(ELSEWHERE + """choose('car-max_recovery_attempts', '9'); byId('car-max_recovery_attempts').fire('change');
+            var shows = Number(byId('car-max_recovery_attempts').value); saveButton().onclick(); await settle();"""
+                        + say("{shows: shows, sent: calls('update_settings')}"), data=data)
+        self.assertEqual(seen, {"shows": 4, "sent": [{"max_recovery_attempts": 4}]})
+
+    def test_a_wait_over_an_hour_is_said_to_the_second(self):
+        seen = run_page(say("[3600, 3601, 3659, 3661, 7200, 90000].map(duration)"))
+        self.assertEqual(seen, ["1h", "1h 1s", "1h 59s", "1h 1m 1s", "2h", "25h"])
+
+
 # --------------------------------------------------------------------------------------------------- the keyboard
 # The keyboard as a browser keeps it: a control that is taken off the page, or disabled, loses it.
 KEYBOARD = sidepanel.CONTROLS + r"""
@@ -438,6 +567,36 @@ class UnreadTests(unittest.TestCase):
         seen = sidepanel.page("""fire('window', 'openai:set_globals', {globals: {toolOutput: {error_code: 'store_unavailable'}}});"""
                               + say("ROOT_NODE.textContent"), extra="window.__CODEX_AUTO_RESUME__ = undefined;")
         self.assertEqual(seen, ENGLISH["panel.unavailable"] + ENGLISH["error.store_unavailable"])
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class ReadAgainAnywayTests(unittest.TestCase):
+    def test_a_clock_put_back_does_not_stop_the_page_from_reading_again(self):
+        seen = sidepanel.beside_page("await back(16); await back(-3600); var put = READS.length; await back(1);"
+                                     " var soon = READS.length; await back(16);" + say("[put, soon, READS.length]"))
+        self.assertEqual(seen, [2, 2, 3])
+
+    def test_a_read_nobody_answers_is_given_up_and_its_late_answer_not_taken(self):
+        seen = sidepanel.beside_page("""HOLD = true; await back(16); await back(30); var early = READS.length; HOLD = false;
+            await back(31); var again = [READS.length, rows()]; ANSWER = function () {
+              return Promise.resolve({structuredContent: JSON.parse(JSON.stringify(window.__SERVED__)), content: []}); };
+            HELD.forEach(function (go) { go(); }); await settle();"""
+                                     + say("{early: early, again: again, late: rows(), reading: READING}"))
+        self.assertEqual(seen, {"early": 1, "again": [2, 1], "late": 1, "reading": False})
+
+    def test_a_call_of_the_pages_own_nobody_answers_is_given_up_too(self):
+        seen = sidepanel.beside_page("""callTool('list_pending', {}); await back(16); var out = READS.length;
+            await back(61);""" + say("[out, READS.length, rows()]"))
+        self.assertEqual(seen, [0, 1, 1])
+
+    def test_a_preview_nobody_answers_is_asked_for_again(self):
+        seen = sidepanel.beside_page("""var asked = 0, whole = HOST.callTool;
+            HOST.callTool = function (name, args) {
+              if (name !== 'preview_recovery_message') return whole(name, args);
+              asked += 1; return new Promise(function () {}); };
+            PREVIEW.last = null; PREVIEW.asking = ''; render(); await settle(); render(); await settle(); var out = asked;
+            await back(61);""" + say("[out, asked, rows()]"))
+        self.assertEqual(seen, [1, 2, 1])
 
 
 if __name__ == "__main__":

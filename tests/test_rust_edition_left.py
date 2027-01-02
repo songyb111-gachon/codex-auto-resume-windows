@@ -1,4 +1,4 @@
-"""An advanced uninstall that keeps the data, then an advanced reinstall, keeps the armed capabilities (seat edfix).
+"""An advanced uninstall that keeps the data, then an advanced reinstall, keeps the armed capabilities.
 
 v0.6.26's uninstall notes the edition it took away, beside the state it keeps (`config\\edition-left.txt`,
 commands/install.py `_note_edition_left`: the RUNNING edition's name, text mode, so `advanced\\r\\n`), and the installer
@@ -49,11 +49,13 @@ PROOF_BUILD = ("CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car
                ". tools/rustflags.sh release in src/rust/)")
 MARK = b"car-proof-registry-build"
 NOTE = "config/edition-left.txt"
+SIGN_IN_NOTE = "config/sign-in-left.txt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 WRAPPER = r'''import os, sqlite3, subprocess, sys
 sys.path.insert(0, %(tests)r)
 import install_double
+import native_install_core
 words = sys.argv[1:]
 home = install_double.home_path()
 if words[:1] == ["setup"]:
@@ -64,9 +66,9 @@ if words[:1] == ["setup"]:
         db.execute("UPDATE capabilities SET armed = 0")
         db.commit()
         db.close()
-    sys.exit(install_double.main(words))
+    sys.exit(native_install_core.main(words))
 if words[:1] == ["uninstall"]:
-    code = install_double.main(words)
+    code = native_install_core.main(words)
     if code != 0:
         sys.exit(code)
     # The REAL advanced core's own uninstall, on this scratch home, its registry the scratch hive (never HKCU).
@@ -80,7 +82,7 @@ if words[:1] == ["uninstall"]:
     sys.stdout.write(done.stdout.decode("utf-8", "replace"))
     sys.stderr.write(done.stderr.decode("utf-8", "replace"))
     sys.exit(done.returncode)
-sys.exit(install_double.main(words))
+sys.exit(native_install_core.main(words))
 '''
 
 
@@ -182,6 +184,9 @@ class EditionLeftProofs(unittest.TestCase):
         self.uninstall_keeping_the_data(rust)
         note_file = self.scratch.home / NOTE
         self.assertEqual(note_file.read_bytes(), b"advanced\r\n")
+        # The start at sign-in was off in the registry the real core reads - the scratch hive, where the stand-in's setup
+        # wrote none - and the reinstall keeps it so.
+        self.assertEqual((self.scratch.home / SIGN_IN_NOTE).read_bytes(), b"off\r\n")
         if note is None:
             note_file.unlink()
         else:
@@ -191,15 +196,15 @@ class EditionLeftProofs(unittest.TestCase):
         return done
 
     def test_the_note_the_core_used_to_write_makes_the_reinstall_start_every_capability_off(self):
-        r"""What an advanced uninstall left before this seat (`standard\r\n`): the installer enters the edition from the
+        r"""What an advanced uninstall left previously (`standard\r\n`): the installer enters the edition from the
         standard one, as it does where no note was written (an uninstall by an older version)."""
         self.reinstalled_over(b"standard\r\n")
-        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard", self.setup_calls())
+        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard --no-startup", self.setup_calls())
         self.assertEqual(self.armed(), [("example-one", 0), ("example-two", 0)])
 
     def test_no_note_at_all_is_the_cautious_reading(self):
         self.reinstalled_over(None)
-        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard", self.setup_calls())
+        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard --no-startup", self.setup_calls())
         self.assertEqual(self.armed(), [("example-one", 0), ("example-two", 0)])
 
 

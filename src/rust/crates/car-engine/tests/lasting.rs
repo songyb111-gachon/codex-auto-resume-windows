@@ -1,6 +1,6 @@
 mod r6_world;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, Plug};
+use car_policy::plug::{Answer, Guarded, Hook, Movement, Plug, ScheduleDecision, ScheduleQuestion};
 use r6_world::{NOW, World, record};
 use std::sync::{
     Arc,
@@ -9,12 +9,12 @@ use std::sync::{
 #[derive(Default, Clone)]
 struct Requests(Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>);
 impl Plug for Requests {
-    fn schedule(&self, _: &Value, _: &Value) -> Hook<Alternative> {
+    fn schedule_question(&self, _: ScheduleQuestion<'_>) -> Hook<ScheduleDecision> {
         self.0.fetch_add(1, Ordering::Relaxed);
-        Ok(Answer::Is(Alternative::Resend))
+        Ok(Answer::Is(ScheduleDecision::Resend))
     }
-    fn moved(&self, _: &Value, state: &str) -> Hook<()> {
-        self.1.lock().unwrap().push(state.into());
+    fn movement(&self, q: Movement<'_>) -> Hook<()> {
+        self.1.lock().unwrap().push(q.state.as_str().into());
         Ok(Answer::Defer)
     }
 }
@@ -197,3 +197,61 @@ mod refunded;
 
 #[path = "lasting/sightings.rs"]
 mod sightings;
+
+#[test]
+fn failed_reads_past_the_timer_limit_stop_fast_polling_too() {
+    use car_scheduler::Host;
+    let (_, mut engine, awake) = outage("queued");
+    let mut row = record();
+    for n in 0..=car_engine::resend::REMEMBERED {
+        row.insert("interruption_id".into(), Value::from(format!("{n:064x}")));
+        engine.evidence(&row, true);
+    }
+    awake.set(900.);
+    let mut healthy = record();
+    healthy.insert("interruption_id".into(), Value::from("f".repeat(64)));
+    assert!(
+        !engine.ordinary_only(&healthy),
+        "a healthy neighbor stays fast"
+    );
+    assert!(engine.ordinary_only(&row));
+    engine.evidence(&row, false);
+    assert!(!engine.ordinary_only(&row));
+    for n in 4096..=8192 {
+        row.insert("interruption_id".into(), Value::from(format!("{n:064x}")));
+        engine.evidence(&row, true);
+    }
+    assert!(engine.ordinary_only(&row));
+    engine.retain_outages(&[]);
+    assert!(!engine.ordinary_only(&row));
+}
+
+#[test]
+fn withdrawal_cancels_only_waits_that_needed_the_permission() {
+    for (thread, old, expected) in [
+        ("withdrawn-agent", false, 0),
+        ("ordinary", true, 0),
+        ("withdrawn-agent", true, 1),
+    ] {
+        let w = World::default();
+        let mut row = r6_world::for_thread(Value::from(thread));
+        row.insert("state".into(), Value::from("waiting_for_app"));
+        w.current.replace(Some(row));
+        let mut engine = w.engine();
+        engine
+            .policy_values
+            .insert("allow_agent_created_threads".into(), Value::Bool(true));
+        engine.agent_permission_withdrawn = old;
+        engine.session_kinds().unwrap();
+        engine.session_kinds().unwrap();
+        assert_eq!(
+            w.calls
+                .borrow()
+                .iter()
+                .filter(|c| *c == "cancel_waiting")
+                .count(),
+            expected,
+            "{thread}"
+        );
+    }
+}

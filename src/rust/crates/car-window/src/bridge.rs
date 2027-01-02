@@ -12,6 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod closing;
 mod process;
 mod refresh;
 pub use process::Process;
@@ -20,6 +21,9 @@ mod tests;
 
 const REPLY: u64 = 30_000;
 const WAIT: u64 = REPLY + 60_000;
+/// Every call has its answer by then, a refusal if no other: it waits behind others for one `WAIT` at most, and as
+/// long again for its own.
+pub const ANSWERED: u64 = 2 * WAIT;
 const SILENT: u64 = 300_000;
 const RETRY: u64 = 300_000;
 const FAILURES: u8 = 3;
@@ -129,14 +133,37 @@ pub fn envelope(line: &str, id: u32) -> Answer {
 }
 
 type Done = Box<dyn FnOnce(Answer) + Send>;
+pub struct Update {
+    pub(crate) answer: Answer,
+    pub(crate) tail: Option<Arc<str>>,
+}
+
+type Post = Box<dyn FnOnce(Update) + Send>;
+enum Sink {
+    Whole(Done),
+    Page(Option<Arc<str>>, Post),
+}
+impl Sink {
+    fn deliver(self, answer: Answer, tail: Option<Arc<str>>) {
+        match self {
+            Self::Whole(done) => done(answer),
+            Self::Page(_, post) => post(Update { answer, tail }),
+        }
+    }
+}
 struct Waiting {
     call: Call,
-    done: Done,
+    done: Sink,
     waited: u64,
 }
 impl Waiting {
     fn finish(self, answer: Answer) {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.done)(answer)));
+        self.deliver(answer, None)
+    }
+    fn deliver(self, answer: Answer, tail: Option<Arc<str>>) {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.done.deliver(answer, tail)
+        }));
     }
     fn missed(self, why: Error) {
         if matches!(self.call.mode, Mode::Edition { .. }) && why != Error::Closed {
@@ -169,6 +196,10 @@ impl Lines {
 }
 
 pub trait Transport: Send + 'static {
+    /// A manual-reset event shared by all one-shot waits on this client.
+    fn cancellation(&mut self) -> Option<Arc<car_platform::win::Handle>> {
+        None
+    }
     fn open(&mut self, lines: Lines) -> Result<(), Error>;
     fn write(&mut self, line: String) -> Result<(), Error>;
     fn close(&mut self, busy: bool);
@@ -392,8 +423,18 @@ impl<T: Transport> Owner<T> {
         if p.waiting.is_none() && line.is_ok() {
             return;
         }
+        let mut tail = None;
         match line.and_then(|s| {
-            if p.call.command == "dashboard" {
+            if p.call.command == "dashboard"
+                && let Some(Waiting {
+                    done: Sink::Page(previous, _),
+                    ..
+                }) = &p.waiting
+            {
+                let update = self.refresh.page(&s, p.id, previous.as_ref());
+                tail = update.tail;
+                update.answer
+            } else if p.call.command == "dashboard" {
                 self.refresh.read(&s, p.id)
             } else {
                 envelope(&s, p.id)
@@ -402,7 +443,7 @@ impl<T: Transport> Owner<T> {
             Ok(reply) => {
                 self.failures = 0;
                 if let Some(w) = p.waiting {
-                    w.finish(Ok(reply))
+                    w.deliver(Ok(reply), tail)
                 }
             }
             Err(e) => {
@@ -445,7 +486,10 @@ impl<T: Transport> Owner<T> {
             w.call,
             Duration::from_secs(seconds),
             self.stop.clone(),
-            w.done,
+            match w.done {
+                Sink::Whole(done) => done,
+                Sink::Page(_, post) => Box::new(move |answer| post(Update { answer, tail: None })),
+            },
         )
     }
 }
@@ -453,13 +497,16 @@ impl<T: Transport> Owner<T> {
 pub struct Client {
     thread: Option<std::thread::JoinHandle<()>>,
     tx: mpsc::Sender<Event>,
-    stop: Arc<AtomicBool>,
+    stop: process::Stop,
 }
 impl Client {
-    pub fn start(io: impl Transport) -> std::io::Result<Self> {
+    pub fn start(mut io: impl Transport) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let owner = Owner::new(io, tx.clone(), stop.clone());
+        let stop = process::Stop {
+            flag: Arc::new(AtomicBool::new(false)),
+            event: io.cancellation(),
+        };
+        let owner = Owner::new(io, tx.clone(), stop.flag.clone());
         let thread = car_machine::stack::try_spawn_deep("bridge", move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| owner.run(rx)));
         })?;
@@ -471,10 +518,21 @@ impl Client {
     }
     /// The callback posts a result to the window's Waker, never touches the tree.
     pub fn ask(&self, call: Call, done: impl FnOnce(Answer) + Send + 'static) -> Result<(), Error> {
+        self.submit(call, Sink::Whole(Box::new(done)))
+    }
+    pub(crate) fn page(
+        &self,
+        call: Call,
+        previous: Option<Arc<str>>,
+        post: Post,
+    ) -> Result<(), Error> {
+        self.submit(call, Sink::Page(previous, post))
+    }
+    fn submit(&self, call: Call, done: Sink) -> Result<(), Error> {
         self.tx
             .send(Event::Ask(Waiting {
                 call,
-                done: Box::new(done),
+                done,
                 waited: 0,
             }))
             .map_err(|_| Error::Closed)
@@ -482,7 +540,7 @@ impl Client {
 }
 impl Drop for Client {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
+        self.stop.cancel();
         let _ = self.tx.send(Event::Stop);
         if let Some(thread) = self.thread.take()
             && thread.thread().id() != std::thread::current().id()

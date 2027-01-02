@@ -12,9 +12,9 @@ use car_config::Which;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use car_machine::json::{Map, Value};
-use car_machine::pytext::py_str;
+use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
+use car_machine::scalar::scalar_text;
 use car_policy::plug::{Answer, StartRoute};
 
 use crate::error::Failure;
@@ -30,12 +30,14 @@ pub const RUNTIME_RECORD: &str = "runtime.json";
 pub const CONFIRM_SECONDS: f64 = 8.0;
 pub const CONFIRM_POLL_SECONDS: f64 = 0.5;
 pub const HANDOVER_LOOKS: [f64; 2] = [4.0, 4.0];
+const PENDING: &str = "not started: an earlier WMI request is still pending";
 /// `OUTCOMES`: what a start for Codex came to, in the words a plug's route is told, by the decision's opening words.
 pub const OUTCOMES: &[(&str, &str)] = &[
     ("already running", "running"),
     ("started through WMI pid", "started"),
     ("started pid", "started"),
     ("start uncertain", "uncertain"),
+    (PENDING, "unasked"),
     ("not started: recovery is paused", "paused"),
     ("not started: the watcher could not be asked", "unasked"),
     ("not started: an installation is in progress", "installing"),
@@ -107,14 +109,14 @@ pub fn outcome_word(decision: &str) -> &'static str {
 }
 
 /// `_tell(route, word)`: a plug's start route told what core made of it. Never raises: the route is the plug's code, and
-/// what it does with the word changes nothing of core's (a panic in it is caught here, D15).
+/// what it does with the word changes nothing of core's (a panic in it is caught here).
 fn tell(route: &dyn StartRoute, word: &str) {
     let _ = car_machine::caught::catch(|| route.told(word));
 }
 
 /// `_word(held)`: a plug's reason as core writes one, `[a-z_]` 1 to 32 letters, or None.
-pub fn held_word(held: &Value) -> Option<String> {
-    let text = pyval::text(held)?;
+pub fn held_word(held: Str) -> Option<String> {
+    let text = held.as_str()?;
     let count = text.chars().count();
     ((1..=32).contains(&count) && text.chars().all(|c| c == '_' || c.is_ascii_lowercase()))
         .then(|| text.to_owned())
@@ -124,7 +126,7 @@ pub fn held_word(held: &Value) -> Option<String> {
 pub fn started_pid(decision: &str) -> Option<u32> {
     for opening in ["started through WMI pid ", "started pid "] {
         if let Some(rest) = decision.strip_prefix(opening) {
-            let digits = car_machine::pytext::strip(rest.split(',').next().unwrap_or_default());
+            let digits = car_machine::chars::strip(rest.split(',').next().unwrap_or_default());
             return (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
                 .then(|| digits.parse().ok())
                 .flatten();
@@ -171,9 +173,9 @@ impl Control {
         if self.host.is_symlink(parent)
             || !parent.is_dir()
             || self.host.is_symlink(path)
-            || !car_machine::pyfile::ordinary(parent, true)
-            || !car_machine::pyfile::ordinary(path, false)
-            || car_machine::pyfile::mark(parent).is_err()
+            || !car_machine::files::ordinary(parent, true)
+            || !car_machine::files::ordinary(path, false)
+            || car_machine::files::mark(parent).is_err()
         {
             return;
         }
@@ -314,10 +316,10 @@ impl Control {
         // A route the plug names goes into `named` at once, as the reference appends it: a refusal after it was named
         // is told to it too.
         if !setting_on {
-            match self.plug().start_route(context) {
+            match self.plug().start_request(context.into()) {
                 Answer::Is(found) => named.push(found),
                 Answer::Defer => {
-                    return Ok(match held_word(&self.plug().start_held()) {
+                    return Ok(match self.plug().read_start_held().and_then(held_word) {
                         Some(held) => format!("off (held: {held})"),
                         None => "off".to_owned(),
                     });
@@ -336,15 +338,15 @@ impl Control {
             return Ok("not started: an installation is in progress".to_owned());
         }
         // Uninstalling from Codex removes the launcher and leaves the program files; a start through anything but the
-        // launcher would bring back a watcher that was just removed. A Rust installation has no launcher of its own
-        // (seat cxstart): its host and the runtime.json its setup writes say it is installed, and its uninstall from
+        // launcher would bring back a watcher that was just removed. A Rust installation has no launcher of its own:
+        // its host and the runtime.json its setup writes say it is installed, and its uninstall from
         // Codex removes runtime.json with the launcher, so the reference's rule holds there too.
         if !self.rust_installed() && !self.home_dir().join(LAUNCHER).is_file() {
             return Ok("not started: not installed".to_owned());
         }
         if job_ends {
             if named.is_empty()
-                && let Answer::Is(found) = self.plug().start_route(context)
+                && let Answer::Is(found) = self.plug().start_request(context.into())
             {
                 named.push(found);
             }
@@ -437,9 +439,9 @@ impl Control {
         if self.host.install_in_progress() != Some(false) {
             return Ok("not started: an installation is in progress".to_owned());
         }
-        // The route starts the installation's watcher as every other starter does (seat cxstart): in a Rust one its host,
-        // the sign-in value's exact line (`launch_watcher`'s start, PLAN 6.4) - there is no pythonw.exe there, and
-        // asking for one refused every start (`failed: StartupError`, the first beta's live acceptance). A Python
+        // The route starts the installation's watcher as every other starter does: in a Rust one its host,
+        // the sign-in value's exact line (`launch_watcher`'s start) - there is no pythonw.exe there, and
+        // asking for one refused every start (`failed: StartupError`, seen in the first beta). A Python
         // installation keeps v0.6.26's line: the windowless interpreter and the stable launcher.
         let home = self.home_dir();
         let command = if car_platform::startup::host_program(&home).is_file() {
@@ -471,13 +473,16 @@ impl Control {
         if let Some(uncertain) = outcome.get("uncertain") {
             return Ok(format!(
                 "start uncertain: WMI did not answer ({})",
-                py_str(uncertain)
+                scalar_text(uncertain)
             ));
         }
         let code = match outcome.get("code") {
             None | Some(Value::Null) => "no pid".to_owned(),
-            Some(code) => py_str(code),
+            Some(code) => scalar_text(code),
         };
+        if code == "WmiBusy" {
+            return Ok(PENDING.to_owned());
+        }
         let _ = OS_ERRORS;
         Ok(format!("not started: WMI refused ({code})"))
     }

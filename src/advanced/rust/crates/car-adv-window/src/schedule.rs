@@ -15,6 +15,8 @@ use car_window::{
     prompts,
 };
 use std::collections::VecDeque;
+#[cfg(test)]
+mod receipt;
 
 pub fn result(reply: Answer) -> Map {
     if let Ok(Reply::Ok(mut m)) = reply
@@ -37,6 +39,11 @@ impl Catalog {
         }
     }
 }
+/// Until the bridge must have answered. Asked again before that, a slow reading would only lengthen the bridge's line,
+/// and its answer would be refused as the older one.
+const READ_TIMEOUT: f64 = car_window::bridge::ANSWERED as f64 / 1000.;
+/// How long after a failed reading it is asked for again.
+const ASK_AGAIN: f64 = 10.;
 const BUTTONS: [(Key, Key); 5] = [
     ("schedule.edit", "queue.edit"),
     ("schedule.go", "queue.go_on"),
@@ -57,9 +64,14 @@ pub struct Bar {
     /// The message's or rule's buttons the slot was last shared among.
     kind: Option<Vec<Key>>,
     note: Option<(String, String)>,
+    /// The row the command under way is for. Its receipt is shown there or nowhere.
+    acted: Option<String>,
     reads: VecDeque<Key>,
     reading: Option<Key>,
-    clear: Option<(Map, bool)>,
+    attempt: u64,
+    deadline: f64,
+    /// The messages the open question is about, and the recoveries.
+    clear: Option<(Map, Vec<String>)>,
 }
 impl Bar {
     pub fn new(pending: bool) -> Self {
@@ -106,17 +118,39 @@ impl Bar {
             self.reads.push_back(cmd)
         }
     }
-    fn next(&mut self, out: &mut Vec<Effect>) {
+    fn next(&mut self, now: f64, out: &mut Vec<Effect>) {
+        // Reads are idempotent. A lost reply must not hold the other reads behind it.
+        if due(now, self.deadline, READ_TIMEOUT)
+            && let Some(cmd) = self.reading.take()
+        {
+            self.queue(cmd);
+        }
+        let owed = self.shared.borrow().owed.clone();
+        for &(cmd, _) in owed.iter().filter(|(_, until)| due(now, *until, ASK_AGAIN)) {
+            self.shared.borrow_mut().owe(cmd, None);
+            self.queue(cmd);
+        }
         if self.reading.is_none()
-            && let Some(cmd) = self.reads.pop_front()
+            && let Some(at) = self.reads.iter().position(|cmd| {
+                !owed
+                    .iter()
+                    .any(|(key, until)| key == cmd && !due(now, *until, ASK_AGAIN))
+            })
+            && let Some(cmd) = self.reads.remove(at)
         {
             let args = if cmd == "advanced-words" {
                 self.shared.borrow().c.locale_args(None)
             } else {
-                Map::new()
+                Default::default()
             };
+            self.deadline = now + READ_TIMEOUT;
             self.reading = Some(cmd);
-            out.push(call(cmd, args, false))
+            self.attempt = self.shared.borrow_mut().begin_read();
+            let mut request = call(cmd, args, false);
+            if let Effect::Call(_, _, work) = &mut request {
+                *work = car_window::page::Work::Attempt(self.attempt);
+            }
+            out.push(request)
         }
     }
     fn refresh(&mut self, d: &Data, shown: bool, out: &mut Vec<Effect>) {
@@ -135,15 +169,20 @@ impl Bar {
             }
             if s.counts_changed() {
                 self.queue("advanced-resets")
-            } else if s.standing("prompt_queue") && s.prompts.is_empty() {
-                self.queue("advanced-prompts")
             }
-            if shown && self.pending && s.standing("prompt_queue") {
+            if shown && (self.pending || !s.clear) && s.standing("prompt_queue") {
                 self.queue("advanced-conversations")
             }
         }
         if !self.pending && std::mem::take(&mut s.clear) && !d.busy.waiting() {
             self.ask_clear(&s, d, out)
+        }
+        if s.prompts.is_empty()
+            && s.standing("prompt_queue")
+            && !matches!(self.reading, Some("advanced-prompts" | "advanced-resets"))
+            && !self.reads.contains(&"advanced-resets")
+        {
+            self.queue("advanced-prompts");
         }
         let open = s.opening.take();
         drop(s);
@@ -156,23 +195,27 @@ impl Bar {
                 self.press("schedule.edit", out)
             }
         }
-        self.next(out)
+        self.next(d.now, out)
     }
     fn ask_clear(&mut self, s: &State, d: &Data, out: &mut Vec<Effect>) {
         let ids: Vec<Value> = s.completed().map(Value::from).collect();
-        if ids.is_empty() || s.c.list.is_empty() {
+        if ids.is_empty() || s.c.list.is_empty() || !d.shows_history() {
             return;
         }
-        let n = match d.snapshot.as_ref().map(|s| &s.history) {
+        // The number said is the number hidden: these alone, whatever else has ended by the time of the answer.
+        let recoveries: Vec<String> = match d.snapshot.as_ref().map(|s| &s.history) {
             Some(Part::Got(rows)) => rows
                 .iter()
                 .map(|r| r.record().to_row())
                 .filter(|m| {
                     !yes(m, "demo") && get(m, "row_kind").is_empty() && number(m, "outcome_at") > 0.
                 })
-                .count(),
-            _ => 0,
+                .map(|m| get(m, "interruption_id").to_owned())
+                .filter(|id| !id.is_empty())
+                .collect(),
+            _ => vec![],
         };
+        let n = recoveries.len();
         let body =
             s.c.fill(
                 if n > 0 {
@@ -184,14 +227,14 @@ impl Bar {
                 ids.len(),
             )
             .replace("{recoveries}", &s.c.embed(n));
-        let generation = if crate::joined::numeric(&s.prompts, "generation") {
+        let generation = if car_window::display::numeric(&s.prompts, "generation") {
             int(&s.prompts, "generation").into()
         } else {
             s.c.generation()
         };
         self.clear = Some((
             fields([("prompts", Value::Array(ids)), ("generation", generation)]),
-            n > 0,
+            recoveries,
         ));
         out.push(prompts::careful(
             &s.c.locale,
@@ -265,6 +308,7 @@ impl Bar {
             ("rule", "schedule.cancel") => ("advanced-reset-cancel", "rule"),
             _ => return,
         };
+        self.acted = Some(self.selection.clone());
         out.push(call(
             cmd,
             fields([
@@ -300,14 +344,21 @@ impl Bar {
         let mut s = shared.borrow_mut();
         if self.reading == Some(k) {
             self.reading = None;
+            if !s.newest(k, self.attempt) {
+                drop(s);
+                self.next(d.now, out);
+                return;
+            }
+            s.owe(k, (!done).then_some(d.now + ASK_AGAIN));
             if k == "advanced-words" {
                 if done && let Some(words) = object(&r, "words") {
-                    s.c.words = words.clone()
+                    s.c.words = words.clone();
+                    s.took(k, self.attempt)
                 }
             } else {
                 let active = s.standing("prompt_queue");
-                s.adopt(k, &r, d);
-                if self.pending && k == "advanced-list" && !active && s.standing("prompt_queue") {
+                s.adopt_read(k, self.attempt, &r, d);
+                if k == "advanced-list" && !active && s.standing("prompt_queue") {
                     self.queue("advanced-conversations")
                 }
             }
@@ -319,6 +370,16 @@ impl Bar {
             {
                 self.queue("advanced-prompts")
             }
+        } else if matches!(
+            k,
+            "advanced-words"
+                | "advanced-list"
+                | "advanced-resets"
+                | "advanced-prompts"
+                | "advanced-conversations"
+        ) {
+            // A late read is never an action receipt.
+            return;
         } else {
             if k == "advanced-prompts-clear-done" {
                 if done {
@@ -340,6 +401,7 @@ impl Bar {
                     self.queue("advanced-prompts")
                 }
             } else {
+                let acted = self.acted.take();
                 if done {
                     let note = s.c.w(match k {
                         "advanced-reset-go-on" => "done.go_on",
@@ -349,7 +411,7 @@ impl Bar {
                         }
                         _ => "done.reset_cancelled",
                     });
-                    self.note = Some((self.selection.clone(), note));
+                    self.note = acted.map(|row| (row, note));
                 }
                 self.queue("advanced-list");
                 self.queue(if k.starts_with("advanced-reset") {
@@ -368,7 +430,7 @@ impl Bar {
             }
         }
         drop(s);
-        self.next(out);
+        self.next(d.now, out);
         out.push(Effect::Rebuild)
     }
 }
@@ -476,7 +538,9 @@ impl Page for Bar {
             crate::slot::spread(v, slot, &kind);
             self.kind = Some(kind)
         }
+        // Nothing is deleted that the page cannot show.
         if !self.pending
+            && v.data.shows_history()
             && s.completed().next().is_some()
             && let Some(id) = v.nodes.id("history.clear")
         {
@@ -491,7 +555,9 @@ impl Page for Bar {
         }
         let note = self
             .chosen(&s)
-            .filter(|m| get(m, "row_kind") == "steer")
+            .filter(|m| {
+                matches!(get(m, "row_kind"), "steer" | "message_retry") || yes(m, "row_retry")
+            })
             .map(|m| get(m, "row_said"))
             .or_else(|| self.note.as_ref().map(|p| p.1.as_str()));
         if let Some(note) = note
@@ -544,7 +610,7 @@ impl Page for Bar {
                     self.note = Some((self.selection.clone(), note));
                     self.queue("advanced-list");
                     self.queue("advanced-prompts");
-                    self.next(out);
+                    self.next(d.now, out);
                     out.push(Effect::Rebuild)
                 }
             }
@@ -556,12 +622,11 @@ impl Page for Bar {
             Message::Answered("follow", _) => self.follow = None,
             Message::Answered("schedule.clear", r) => {
                 if !d.busy.waiting() && matches!(r, ResultOf::Dialog(Outcome::Accept, _)) {
-                    if self.clear.as_ref().is_some_and(|p| p.1) {
-                        let mut e = call("clear-history", Map::new(), true);
-                        if let Effect::Call(_, c, _) = &mut e {
-                            c.argument.clear()
-                        }
-                        out.push(e)
+                    let hide = self.clear.as_mut().map(|p| std::mem::take(&mut p.1));
+                    if let Some(ids) = hide.filter(|ids| !ids.is_empty()) {
+                        let ids: Vec<_> = ids.into_iter().map(Into::into).collect();
+                        let args = fields([("recoveries", ids.into())]);
+                        out.push(call("clear-history", args, true))
                     } else {
                         self.clear_messages(out)
                     }
@@ -608,6 +673,7 @@ fn a_cancel_that_took_nothing_back_does_not_say_cancelled() {
         let mut bar = Bar::new(true);
         bar.shared.borrow_mut().c.words = crate::tests::english();
         bar.selection = "prompt 1".into();
+        bar.acted = Some(bar.selection.clone());
         let said = fields([("done", true.into()), ("cancelled", how.into())]);
         let answer = Ok(Reply::Ok(fields([("result", said.into())])));
         bar.reply(

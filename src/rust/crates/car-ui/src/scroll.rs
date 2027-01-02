@@ -150,8 +150,8 @@ impl Hold {
         }
     }
 
-    /// Its face: in the light the cards' own colour, or it is the brightest thing in the window, as the version's was (the
-    /// maintainer, 2026-12-27); in the dark a step lighter than the cards, so that it is found in its groove.
+    /// Its face: in the light the cards' own colour, or it is the brightest thing in the window, as the version's was;
+    /// in the dark a step lighter than the cards, so that it is found in its groove.
     fn pill(self, theme: &Theme) -> Colour {
         theme.colour(match self {
             _ if theme.appearance() == Appearance::Dark => Token::Raised,

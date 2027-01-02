@@ -1,4 +1,4 @@
-//! `time.strptime` for the few forms this edition reads, and `calendar.timegm` (seat S7.2c).
+//! `time.strptime` for the few forms this edition reads, and `calendar.timegm`.
 //!
 //! CPython's `_strptime` turns a form into a regular expression, matched with `re.IGNORECASE` at the start of the text and
 //! then required to reach its end: `%Y` is `\d\d\d\d`, `%m` `1[0-2]|0[1-9]|[1-9]`, `%d` `3[01]|[12]\d|0[1-9]|[1-9]| [1-9]`,
@@ -7,7 +7,7 @@
 //! does. A date that is no day of the calendar (`datetime_date(year, month, day)`, so year 0 too) is the ValueError.
 //! `calendar.timegm` adds the seconds as they are (60 and 61 included).
 
-use car_machine::pytext::decimal_value;
+use car_machine::chars::decimal_value;
 
 /// One part of a form.
 #[derive(Clone, Copy)]

@@ -49,7 +49,6 @@ for _folder in (str(ROOT / "tests"), str(ROOT / "src")):
     if _folder not in sys.path:
         sys.path.insert(0, _folder)
 
-import released  # noqa: E402
 from rustdiff import reference, refpython  # noqa: E402
 
 SCHEMA = "car-bench/1"
@@ -256,7 +255,7 @@ else:
 
 def environment(profile: Path, source: Path) -> dict:
     """The reference's environment: every home in `profile`, no real engine, UTC (quiet hours and a reset's time)."""
-    # And seat corefix's guards (the registry a private hive, no toast, no Desktop pipe): the reference writes none of them.
+    # And the shim's guards (the registry a private hive, no toast, no Desktop pipe): the reference writes none of them.
     guards = {"CAR_NO_REAL_REGISTRY": str(profile / "registry"), "CAR_NO_REAL_TOAST": str(profile / "toasts.txt"),
               "CAR_NO_REAL_IPC": "1", "CAR_NO_REAL_ENGINE": "1", "CODEX_AUTO_RESUME_DESKTOP": str(profile / "Desktop")}
     for kind in ("POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK"):
@@ -276,7 +275,7 @@ def tag_codexsim(tag: str, folder: Path) -> Path:
 
 def run_reference(tag: str, scratch: Path, *arguments, timeout: float = 3600, script: str = SCRIPT) -> dict:
     """SCRIPT on the tag's package with `arguments`; the one JSON line it printed."""
-    source = released.package(tag)
+    source = reference.raw(tag)
     profile = scratch / "profile"
     profile.mkdir(parents=True, exist_ok=True)
     sim = tag_codexsim(tag, scratch)

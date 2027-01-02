@@ -1,4 +1,4 @@
-"""car-control's quiet bridge commands (seat S5.1a): each runs the same requests through the reference tag's
+"""car-control's quiet bridge commands: each runs the same requests through the reference tag's
 `controlcli` (bridgeworld.SCRIPT) and through car-control (`car-harness serve`, `bridge.run`) over the same scratch
 installation and the same world, and holds the reply bytes, the exit code and every file the commands wrote equal.
 
@@ -23,26 +23,12 @@ import tempfile
 import unittest
 
 from rustdiff import bridgeworld as bw
+from rustdiff.bridgeworld import own_version
 from rustdiff import core, intended, nu13, reference
 from rustdiff.diffs import RECORD, Base, removed
 
 ROOT = core.ROOT
 TEMPLATES: dict = {}
-
-
-_OWN_VERSION = []
-
-
-def own_version() -> str:
-    """This tree's own `config.version()`: the version the golden installation's heartbeat is written with
-    (make_screenshots.pinned_installation), which a status reply carries as `code_version`."""
-    if not _OWN_VERSION:
-        if str(ROOT / "src") not in sys.path:
-            sys.path.insert(0, str(ROOT / "src"))
-        from codex_auto_resume import config
-
-        _OWN_VERSION.append(config.version())
-    return _OWN_VERSION[0]
 
 
 OWN_VERSION = "<this tree's version>"
@@ -111,7 +97,7 @@ class BridgeBase(Base):
         return target
 
     def same(self, kind: str, stdin=b"", *, mode="serve", argv=(), world=None, tune=None, files=True, label="",
-             judge_lines=(), judge_startup=False):
+             judge_lines=(), judge_startup=False, judge_ticking=False):
         """Run one stream on both sides, each in a fresh copy at the same path; assert the output, the exit code and
         the files written equal. `stdin` is bytes, or a function of the workspace giving them. Returns the
         reference's output."""
@@ -134,12 +120,13 @@ class BridgeBase(Base):
         # A beta word laid into `strings` is judged by its own diff (intended.without_added_words); only its exact bytes
         # are taken out here.
         actual = intended.without_added_words(actual)
-        if judge_startup:
-            key = b'"startup_enabled": '
+        if judge_startup or judge_ticking:
+            field = "startup_enabled" if judge_startup else "ticking"
+            key = ('"%s": ' % field).encode("ascii")
             self.assertEqual(expected.count(key), 1)
             self.assertEqual(actual.count(key), 1)
             before, after = (data.split(key)[1].split(b",", 1)[0] for data in (expected, actual))
-            intended.held(self, label + ": startup_enabled", before, after)
+            intended.held(self, label + ": " + field, before, after)
             actual = actual.replace(key + after, key + before, 1)
         if judge_lines:
             left, right = expected.splitlines(keepends=True), actual.splitlines(keepends=True)
@@ -149,17 +136,17 @@ class BridgeBase(Base):
                 intended.held(self, "%s / line %d" % (label, number), left[index], right[index])
                 right[index] = left[index]
             actual = b"".join(right)
-        # A whole stream an intended entry names (`<label>: stream`, seat amerge) is judged through the rails - its exit
+        # A whole stream an intended entry names (`<label>: stream`) is judged through the rails - its exit
         # code, its output and the files written, the workspace's path read as <ws> - not byte for byte; an authoring run
         # (CAR_INTENDED_COLLECT) collects a stream no entry names. Any other stream is compared as it always was.
         name = "%s: stream" % label
         named = intended.entry_for(*intended.test_name(self), name) is not None
         if named or (actual != expected and os.environ.get(intended.COLLECT)):
-            # Seat b3int: NU13's pieces and the moved words come out of a named stream first and are judged as every
+            # The beta's pieces and the moved words come out of a named stream first and are judged as every
             # other stream's are (`<label> [nu13]`, `<label> [catjson]`), so a whole stream's digest holds only its own
             # difference.
             judged = nu13.settle_stream(self, label, actual) if named else actual
-            # The digest is taken with the tag's own words on both sides (seat l10n): it holds what the entry is about, and
+            # The digest is taken with the tag's own words on both sides: it holds what the entry is about, and
             # a reviewed sentence moves no digest.
             spoken = expected
             if named:
@@ -178,8 +165,13 @@ class BridgeBase(Base):
                           actual[max(0, at - 200):at + 200].decode("utf-8", "replace")))
         self.assertEqual(actual_code, code, "%s: the exit code differs" % label)
         if files:
-            # H14.2: judge the extra marker (including its bytes) separately. Every other file still
+            # judge the extra marker (including its bytes) separately. Every other file still
             # has to be present on both sides with the very same contents.
+            backup = label + ": settings backup"
+            if intended.entry_for(*intended.test_name(self), backup) is not None:
+                def copies(files):
+                    return {k: files.pop(k) for k in list(files) if k.startswith("config/settings.unreadable-")}
+                intended.held(self, backup, copies(theirs), copies(mine))
             marker = "config/homes-lost.txt"
             if marker in mine or marker in theirs:
                 intended.held(self, label + ": homes lost", theirs.pop(marker, None), mine.pop(marker, None))
@@ -194,7 +186,7 @@ class BridgeBase(Base):
 
     def _stream(self, code: int, output: bytes, files: dict) -> dict:
         """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>,
-        and the heartbeat's `code_version`, this tree's own version, as OWN_VERSION (seat b3int: each version bump
+        and the heartbeat's `code_version`, this tree's own version, as OWN_VERSION (each version bump
         moved a whole stream's digest)."""
         ws = str(self.scratch / "ws")
         version = '"code_version": %s' % json.dumps(own_version())

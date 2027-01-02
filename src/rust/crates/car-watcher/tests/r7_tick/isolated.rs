@@ -30,6 +30,8 @@ pub fn start(test: &str, maker: Box<dyn EngineMaker>) -> Option<Start> {
             .env("CAR_NO_REAL_IPC", "1")
             .env("CAR_NO_REAL_ENGINE", "1")
             .env("CAR_NO_POWER_ACTION", "1")
+            // "The system's language" is this one on every PC.
+            .env("CODEX_AUTO_RESUME_LANG", "ja")
             .env(
                 "CODEX_AUTO_RESUME_CODEX_EXE",
                 root.join("missing/codex.exe"),
@@ -53,7 +55,7 @@ pub fn start(test: &str, maker: Box<dyn EngineMaker>) -> Option<Start> {
     let project_root = home.join("app").to_string_lossy().into_owned();
     let paths = car_watcher::app::paths(Some(&home.to_string_lossy()), &project_root).unwrap();
     paths.ensure().unwrap();
-    let events = Arc::new(Events::new());
+    let events = Arc::new(Events::for_host());
     events.tray_started(true);
     events.closed();
     events.ask_stop();

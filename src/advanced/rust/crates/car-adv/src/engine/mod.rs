@@ -1,7 +1,5 @@
 //! `engine/`: the capabilities' code that answers at the plug's points, each a module of the Python package's
-//! `engine/` (P7-DESIGN 1). The skeleton (seat S7.2a) lists every module of the plan; each file says the seat that owns
-//! it (P7-DESIGN 2.2) and holds the `make` its capability's registry entry names (`crate::capabilities::make`). No seat
-//! edits this file.
+//! `engine/`. Each file holds the `make` its capability's registry entry names (`crate::capabilities::make`).
 
 pub mod account;
 pub mod admitted;
@@ -10,6 +8,7 @@ pub mod anchor;
 pub mod autoswitch;
 pub mod capacity;
 pub mod chat;
+pub mod cloud;
 pub mod compact;
 pub mod continued;
 pub mod credits;

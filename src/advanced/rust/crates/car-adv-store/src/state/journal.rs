@@ -66,7 +66,7 @@ fn reason(value: &Value) -> Value {
 }
 
 /// The points a journal line may name: the tag's, then the ones a v0.6.27 beta added (P23 `verify`). advanced.sqlite
-/// (schema 9, D13) has no CHECK on them, so a v0.6.26 reader after a downgrade reads the word as it is.
+/// (schema 9) has no CHECK on them, so a v0.6.26 reader after a downgrade reads the word as it is.
 fn points() -> Vec<&'static str> {
     POINTS
         .iter()
@@ -299,32 +299,34 @@ impl AdvancedState {
         })
     }
 
+    /// One more of `capability`'s own `code` today and its journal line, inside the caller's transaction.
+    pub(crate) fn count_in(
+        &self,
+        connection: &Connection,
+        capability: &Value,
+        code: &Value,
+        now: f64,
+    ) -> Result<()> {
+        let owner = self.registry.get_value(capability);
+        let line = owner.and_then(|definition| definition.code_of(code));
+        let line = string(&line.unwrap_or_default());
+        count_today(connection, capability, code, now)?;
+        let none = &Value::Null;
+        self.note_in(connection, now, &line, capability, none, none, none, none)
+    }
+
     /// `counted(capability, code)`: one of `capability`'s own codes counted today, with its journal line.
     pub fn counted(&self, capability: &Value, code: &Value, at: &Value) -> Result<bool> {
-        let Some(definition) = self
-            .registry
-            .get_value(capability)
-            .filter(|definition| definition.has_code(code))
-        else {
+        let owner = self.registry.get_value(capability);
+        if !owner.is_some_and(|definition| definition.has_code(code)) {
             return Ok(false);
-        };
-        let line = definition.code_of(code).unwrap_or_default();
+        }
         let now = self.now(at)?;
         self.transaction(false, |connection| {
             let Some(connection) = connection else {
                 return Ok(false);
             };
-            count_today(connection, capability, code, now)?;
-            self.note_in(
-                connection,
-                now,
-                &string(&line),
-                capability,
-                &Value::Null,
-                &Value::Null,
-                &Value::Null,
-                &Value::Null,
-            )?;
+            self.count_in(connection, capability, code, now)?;
             Ok(true)
         })
     }
@@ -422,14 +424,14 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
         )?;
     }
     let settled = format!(
-        "state IN ('{}', '{}')",
+        "state IN ('{}', '{}') AND (claimed_at IS NULL OR claimed_at<=?1)",
         RecordState::Finished.as_str(),
         RecordState::Cancelled.as_str()
     );
     sql::exec(
         connection,
-        &format!("DELETE FROM records WHERE {settled} AND coalesce(finished_at, created_at) < ?"),
-        &[float(old)],
+        &format!("DELETE FROM records WHERE {settled} AND coalesce(finished_at, created_at) < ?2"),
+        &[float(now - DAY), float(old)],
     )?;
     let excess = sql::number(connection, "SELECT count(*) FROM records", &[])? - EVENT_LIMIT;
     if excess > 0 {
@@ -437,9 +439,9 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
             connection,
             &format!(
                 "DELETE FROM records WHERE record_id IN (SELECT record_id FROM records WHERE {settled} \
-                 ORDER BY created_at LIMIT ?)"
+                 ORDER BY coalesce(finished_at, created_at),record_id LIMIT ?2)"
             ),
-            &[int(excess)],
+            &[float(now - DAY), int(excess)],
         )?;
     }
     sql::exec(

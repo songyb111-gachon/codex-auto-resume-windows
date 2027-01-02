@@ -1,6 +1,5 @@
 //! `codex/turns.py`: Codex's turn history, read-only - what kinds of item a conversation's latest turn left, which
-//! conversations finished a turn lately, which run now, and the statuses of a plan's steps; never what any of it says
-//! (seat S7.2c).
+//! conversations finished a turn lately, which run now, and the statuses of a plan's steps; never what any of it says.
 //!
 //! The file is found as core finds every Codex database (car-codex's `paths::newest_generation`): the newest
 //! generation, a link never followed, the columns read required, opened read-only with `query_only` on and
@@ -10,7 +9,7 @@
 //! the reference does not catch is [`Failure::Raised`].
 //!
 //! [`booted_of`] (the watcher's heartbeat's boot time, read from core's store as the reference reads it) is what a
-//! caller hands [`Turns::running`] (seat adv72d).
+//! caller hands [`Turns::running`].
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -79,12 +78,6 @@ pub fn unavailable(reason: &str) -> Failure {
     Failure::Unavailable(reason.to_owned())
 }
 
-/// `str.isalpha()` of a whole text: every code point a letter of Python's Unicode database, and at least one
-/// (car-machine's, the one table both editions read).
-pub fn is_alpha(text: &str) -> bool {
-    car_machine::pytext::is_alpha(text)
-}
-
 /// A shared handle on car-policy's `Os` (car-codex's `PolicyOs` in the product).
 pub type SharedOs = Arc<dyn Os + Send + Sync>;
 
@@ -111,9 +104,8 @@ pub fn connect(
     }
     let cannot = || unavailable("the database cannot be read");
     let mut connection = sql::connect(Path::new(&path)).map_err(|_| cannot())?;
-    // The same 3 s wait for Codex's lock, each sleep with the runtime's Gil let go, as CPython runs `sqlite3_step`
-    // without the GIL (seat auditbugs, AUDIT-LEFT row 394): a hook reading Codex's history while Codex writes no longer
-    // holds every other capability's hook for that wait.
+    // The same 3 s wait for Codex's lock, each sleep with the runtime's turn let go: a hook reading Codex's history
+    // while Codex writes does not hold every other capability's hook for that wait.
     connection.busy_handler(Some(busy)).map_err(|_| cannot())?;
     for (table, columns) in tables {
         let found = sql::columns(&connection, table).map_err(|_| cannot())?;
@@ -129,7 +121,7 @@ pub fn connect(
     Ok(connection)
 }
 
-/// `sql::connect`'s busy wait (`sql::BUSY_TIMEOUT`), outside the runtime's Gil.
+/// `sql::connect`'s busy wait (`sql::BUSY_TIMEOUT`), with the runtime's turn let go.
 fn busy(count: i32) -> bool {
     crate::state::session::busy_within(count, sql::BUSY_TIMEOUT)
 }
@@ -146,7 +138,10 @@ pub fn raised(error: Error) -> Failure {
 /// `_kind(value)`: a kind word as Codex spells one, or "other".
 pub fn kind_word(cell: &Cell) -> String {
     match cell {
-        Cell::Text(text) if (1..=KIND_MAX).contains(&text.chars().count()) && is_alpha(text) => {
+        Cell::Text(text)
+            if (1..=KIND_MAX).contains(&text.chars().count())
+                && car_machine::chars::is_alpha(text) =>
+        {
             text.clone()
         }
         _ => "other".to_owned(),
@@ -190,10 +185,6 @@ pub struct Turns {
     chains: Option<Arc<std::sync::Mutex<car_codex::chains::ChainMemory>>>,
 }
 
-fn text_param(text: &str) -> Param<'_> {
-    Param::Text(text)
-}
-
 /// `(sqlite3.Error, OSError, ValueError)` inside a read: the reason given.
 fn caught(reason: &'static str) -> impl Fn(rusqlite::Error) -> Failure {
     move |_| unavailable(reason)
@@ -217,13 +208,9 @@ impl Turns {
         self
     }
 
-    fn uuid(value: &Value) -> bool {
-        ids::is_uuid(value)
-    }
-
     /// `_core(ask, *arguments)`: `ask` of core's reader of this home. A home whose state database core does not read maps
     /// nothing.
-    fn chain(&self, thread_id: &str) -> Read<Vec<(String, usize)>> {
+    pub(super) fn chain(&self, thread_id: &str) -> Read<Vec<(String, usize)>> {
         let core = LocalSource::new(Arc::clone(&self.os), &self.home, self.chains.clone())
             .map_err(raised)?;
         match core.resolve("state") {
@@ -260,7 +247,7 @@ impl Turns {
 
     /// `latest(thread_id)`: the latest turn of the conversation and the kinds of item it left, or none.
     pub fn latest(&self, thread_id: &Value) -> Read<Option<Turn>> {
-        if !Self::uuid(thread_id) {
+        if !ids::is_uuid(thread_id) {
             return Err(unavailable("not a conversation"));
         }
         let thread = thread_id_text(thread_id);
@@ -270,7 +257,7 @@ impl Turns {
             let mut found = None;
             for (id, slot) in chain.iter().rev() {
                 if let Some(row) =
-                    sql::first(connection, LATEST, &[text_param(id)]).map_err(&failed)?
+                    sql::first(connection, LATEST, &[Param::Text(id)]).map_err(&failed)?
                 {
                     found = Some((id, *slot, row));
                     break;
@@ -284,12 +271,12 @@ impl Turns {
                 Cell::Int(number) => Some(*number),
                 _ => None,
             };
-            let (true, Some(ordinal)) = (Self::uuid(&turn_id), ordinal) else {
+            let (true, Some(ordinal)) = (ids::is_uuid(&turn_id), ordinal) else {
                 return Err(unavailable("a turn of no shape this knows"));
             };
             let turn_id = thread_id_text(&turn_id);
             let mut kinds: Vec<(String, i64)> = Vec::new();
-            for each in sql::query(connection, KINDS, &[text_param(id), text_param(&turn_id)])
+            for each in sql::query(connection, KINDS, &[Param::Text(id), Param::Text(&turn_id)])
                 .map_err(&failed)?
             {
                 let word = kind_word(each.at(0));
@@ -328,18 +315,23 @@ impl Turns {
         })
     }
 
-    /// `turn_code(thread_id, turn_id)`: Codex's code for the error of a turn (core's `failures.shape`), or none.
+    /// `turn_code(thread_id, turn_id)`: Codex's code for the error of a turn (core's `failures.shape`) looked for under
+    /// every id of the conversation, or none.
     pub fn turn_code(&self, thread_id: &Value, turn_id: &Value) -> Read<Value> {
-        if !Self::uuid(thread_id) || !Self::uuid(turn_id) {
+        if !ids::is_uuid(thread_id) || !ids::is_uuid(turn_id) {
             return Err(unavailable("not a turn"));
         }
         let (thread, turn) = (thread_id_text(thread_id), thread_id_text(turn_id));
+        let chain = self.chain(&thread)?;
         let raw = self.read(|connection| {
-            Ok(
-                sql::first(connection, ERROR, &[text_param(&thread), text_param(&turn)])
-                    .map_err(caught("the turn history cannot be read"))?
-                    .map(|row| row.at(0).value()),
-            )
+            for (part, _) in chain.iter().rev() {
+                let row = sql::first(connection, ERROR, &[Param::Text(part), Param::Text(&turn)])
+                    .map_err(caught("the turn history cannot be read"))?;
+                if let Some(row) = row {
+                    return Ok(Some(row.at(0).value()));
+                }
+            }
+            Ok(None)
         })?;
         let error = match raw {
             Some(text @ Value::Str(_)) => car_codex::values::json_of(&text),
@@ -358,15 +350,19 @@ impl Turns {
 
     /// `status(thread_id, turn_id)`: the status of a turn looked for under every id of the conversation, or none.
     pub fn status(&self, thread_id: &Value, turn_id: &Value) -> Read<Option<String>> {
-        if !Self::uuid(thread_id) || !Self::uuid(turn_id) {
+        if !ids::is_uuid(thread_id) || !ids::is_uuid(turn_id) {
             return Err(unavailable("not a turn"));
         }
         let (thread, turn) = (thread_id_text(thread_id), thread_id_text(turn_id));
         let chain = self.chain(&thread)?;
         self.read(|connection| {
             for (other, _) in chain.iter().rev() {
-                let row = sql::first(connection, STATUS, &[text_param(other), text_param(&turn)])
-                    .map_err(caught("the turn history cannot be read"))?;
+                let row = sql::first(
+                    connection,
+                    STATUS,
+                    &[Param::Text(other), Param::Text(&turn)],
+                )
+                .map_err(caught("the turn history cannot be read"))?;
                 if let Some(row) = row {
                     return Ok(Some(match row.at(0) {
                         Cell::Text(text) if TURN_STATUSES.contains(&text.as_str()) => text.clone(),
@@ -395,7 +391,7 @@ impl Turns {
     fn named(&self, ids_found: Vec<Value>) -> Read<Vec<String>> {
         let mut found: Vec<String> = Vec::new();
         for id in ids_found {
-            if !Self::uuid(&id) {
+            if !ids::is_uuid(&id) {
                 continue;
             }
             let text = thread_id_text(&id);
@@ -411,10 +407,10 @@ impl Turns {
     }
 
     /// `running(booted)`: the conversations whose latest turn is running now, one begun before Windows last started
-    /// left out.
+    /// left out. All of them: whose recovery is turned off is the caller's to say, and those take the place of no other.
     pub fn running(&self, booted: &Value) -> Read<Vec<String>> {
         let rows = self.read(|connection| {
-            sql::query(connection, RUNNING, &[Param::Int(RECENT_LIMIT)])
+            sql::query(connection, RUNNING, &[Param::Int(-1)])
                 .map_err(caught("the turn history cannot be read"))
         })?;
         let mut kept = Vec::new();
@@ -431,7 +427,7 @@ impl Turns {
         let (Value::Int(after), Value::Int(before)) = (after, before) else {
             return Err(unavailable("not a conversation"));
         };
-        if !Self::uuid(thread_id) {
+        if !ids::is_uuid(thread_id) {
             return Err(unavailable("not a conversation"));
         }
         // An ordinal is a whole number of any size in the reference; past 128 bits is no ordinal `latest` makes.
@@ -489,7 +485,7 @@ impl Turns {
                 let row = sql::first(
                     connection,
                     BETWEEN,
-                    &[text_param(id), Param::Int(*low), Param::Int(*high)],
+                    &[Param::Text(id), Param::Int(*low), Param::Int(*high)],
                 )
                 .map_err(caught("the turn history cannot be read"))?;
                 total += match row.as_ref().map(|row| row.at(0)) {
@@ -504,7 +500,7 @@ impl Turns {
     /// `plan_statuses(thread_id)`: the statuses of the newest plan item's steps, each a step status or "unknown"; none
     /// where the conversation has no plan item; a plan item whose steps cannot be read is TurnsUnavailable.
     pub fn plan_statuses(&self, thread_id: &Value) -> Read<Option<Vec<String>>> {
-        if !Self::uuid(thread_id) {
+        if !ids::is_uuid(thread_id) {
             return Err(unavailable("not a conversation"));
         }
         let thread = thread_id_text(thread_id);
@@ -516,7 +512,7 @@ impl Turns {
                 let row = sql::first(
                     connection,
                     HAS_PLAN,
-                    &[text_param(other), text_param(PLAN_ITEM_TYPE)],
+                    &[Param::Text(other), Param::Text(PLAN_ITEM_TYPE)],
                 )
                 .map_err(&failed)?;
                 if row.is_some_and(|row| row.at(0).truthy()) {
@@ -529,7 +525,7 @@ impl Turns {
             let statuses: Vec<String> = sql::query(
                 connection,
                 PLAN,
-                &[text_param(newest), text_param(PLAN_ITEM_TYPE)],
+                &[Param::Text(newest), Param::Text(PLAN_ITEM_TYPE)],
             )
             .map_err(&failed)?
             .iter()
@@ -571,73 +567,4 @@ fn core_failure(error: Error) -> Failure {
 }
 
 #[cfg(test)]
-mod split_tests {
-    use super::*;
-    use car_codex::{chains::ChainMemory, rollout, system::PolicyOs};
-    use std::sync::Mutex;
-
-    struct Scratch(std::path::PathBuf);
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    #[test]
-    fn a_returning_part_changes_neither_the_latest_slot_nor_the_order_between_turns() {
-        let a = "0a1b2c3d-0001-7000-8000-00000000000a";
-        let b = "0a1b2c3d-0001-7000-8000-00000000000b";
-        let c = "0a1b2c3d-0001-7000-8000-00000000000c";
-        let d = "0a1b2c3d-0001-7000-8000-00000000000d";
-        let root =
-            std::env::temp_dir().join(format!("car-v0629-fixbeta2-turns-{}", std::process::id()));
-        let _scratch = Scratch(root.clone());
-        let home = root.to_str().unwrap();
-        let sessions = root.join("sessions");
-        std::fs::create_dir_all(&sessions).unwrap();
-        let split = |day, id| {
-            let path = sessions.join(format!("rollout-2026-12-{day:02}-{a}_{id}.jsonl"));
-            std::fs::write(&path, format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{a}\",\"originator\":\"Codex Desktop\",\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n")).unwrap();
-            rollout::forget();
-            path
-        };
-        let current = split(3, d);
-        let state = Connection::open(root.join("state_5.sqlite")).unwrap();
-        state.execute_batch("CREATE TABLE threads(id TEXT PRIMARY KEY,rollout_path TEXT,source TEXT,thread_source TEXT,archived INTEGER,history_mode TEXT)").unwrap();
-        state
-            .execute(
-                "INSERT INTO threads VALUES(?,?,'vscode','user',0,'paginated')",
-                [a, current.to_str().unwrap()],
-            )
-            .unwrap();
-        drop(state);
-        let db = Connection::open(root.join("thread_history_1.sqlite")).unwrap();
-        db.execute_batch("CREATE TABLE thread_turns(thread_id,turn_id,status,error_json,started_at,completed_at,rollout_ordinal,first_user_item_id,final_agent_item_id);
-                          CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json,rollout_ordinal);
-                          CREATE TABLE thread_history_projection_state(thread_id TEXT PRIMARY KEY,next_rollout_byte_offset)").unwrap();
-        for id in [b, c, d] {
-            db.execute("INSERT INTO thread_turns VALUES(?,?,'failed',NULL,1788627900,1788628000,5,NULL,NULL)",[id,id]).unwrap();
-        }
-        drop(db);
-        let memory = ChainMemory::new(Some(&root.join("split-chains.json")), true);
-        let core =
-            LocalSource::new(Arc::new(PolicyOs), home, Some(Arc::new(Mutex::new(memory)))).unwrap();
-        let original = core.latest(a).unwrap().unwrap()["ordinal"].clone();
-        let thread = Value::from(a);
-        let turns = Turns::new(home, Arc::new(PolicyOs));
-        let span = SPAN as i64;
-        assert_eq!(original, Value::from(span + 5));
-        // Only core saw D alone. The advanced reader first sees B and D together.
-        split(1, b);
-        assert_eq!(turns.latest(&thread).unwrap().unwrap().ordinal, SPAN + 5);
-        assert_eq!(core.latest(a).unwrap().unwrap()["ordinal"], original);
-        split(2, c);
-        assert_eq!(turns.latest(&thread).unwrap().unwrap().ordinal, SPAN + 5);
-        let at_b = Value::from(2 * span + 5);
-        let at_c = Value::from(3 * span + 5);
-        assert_eq!(turns.between(&thread, &at_b, &original), Ok(1));
-        assert_eq!(turns.between(&thread, &at_c, &original), Ok(0));
-        assert_eq!(turns.between(&thread, &Value::from(0), &original), Ok(2));
-        assert!(turns.between(&thread, &original, &at_b).is_err());
-    }
-}
+mod split_tests;

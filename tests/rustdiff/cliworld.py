@@ -1,9 +1,9 @@
-"""The command line's world (seat S5.2): the tag's `cli.main` and `plugin_setup.main` patched to the stand-ins car-bin's
+"""The command line's world: the tag's `cli.main` and `plugin_setup.main` patched to the stand-ins car-bin's
 Outside answers from (`car-harness/src/cli.rs`, `WorldOutside`), over bridgeworld's and actworld's world, every call
 written down in order. Nothing the reference does here writes the registry, makes a shortcut, starts a process or
 touches the real installation: each of those is a function patched to a recorder.
 
-Rust's own registrations (PLAN 6.4, S8.2) are not the reference's - the sign-in value starts the watcher host, the link
+Rust's own registrations are not the reference's - the sign-in value starts the watcher host, the link
 handler is the core's, a Start-menu entry with no settings window opens the core, and there is no Python launcher to
 copy - so `HOOK` puts Rust's shapes where the reference builds its own (`watcher_command`, `notification_command`,
 `startup.command_line`, `_what_the_entry_opens`) and leaves every other line of the commands as the tag has it. A
@@ -260,7 +260,7 @@ if mode in ("cli", "dispatch"):
 def same_uninstall(argv, side: str) -> list:
     """`argv` as `side` is asked it, so that both are asked for the same uninstall: from v0.6.29 the command line's own
     keeps settings, history and logs unless `--purge` is given, where v0.6.26's deletes what neither `--keep-state` nor
-    `--keep-logs` names (the maintainer, 2026-12-27). The setup's `uninstall [--purge]`, with no --home before it, is one
+    `--keep-logs` names. The setup's `uninstall [--purge]`, with no --home before it, is one
     on both. What the bare word does now is a case of its own (diffs_cli, "an uninstall with no word about the data")."""
     argv = list(argv)
     if "uninstall" not in argv or "--home" not in argv[:argv.index("uninstall")]:
@@ -272,8 +272,8 @@ def same_uninstall(argv, side: str) -> list:
 
 def run_reference(home: Path, world: dict, argv, *, mode="dispatch", stdin: bytes = b"", tag=None, tree=None):
     """The tag's command line (mode "cli") or `codex-auto-resume.exe`'s dispatch (mode "dispatch") on `home`, from the
-    tag's own tree (src, scripts), or from `tree` (a copy of it a diff has changed: the advanced package beside src, seat
-    edfix): (code, stdout, stderr, calls)."""
+    tag's own tree (src, scripts), or from `tree` (a copy of it a diff has changed: the advanced package beside src
+    ): (code, stdout, stderr, calls)."""
     tree = Path(tree) if tree is not None else gen_cli.tree(tag or reference.TAG)
     folder = Path(tempfile.mkdtemp(prefix="car-v0627-mcp-cli-spec-"))
     try:

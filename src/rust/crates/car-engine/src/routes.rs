@@ -6,16 +6,20 @@
 //! The standard edition's plug names no route, so none of this runs for it.
 
 use car_machine::domain::ids;
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::lax::Fault;
+use car_machine::pyval;
 use car_policy::classify::gates::{PASS, PLUGGED, Vector, gate};
-use car_policy::plug::{Alternative, Answer, Point, UnloadedAnswer};
+use car_policy::plug::{Alternative, Answer, DeliveryDecision, Point, UnloadedAnswer};
 
 use crate::dispatch::Route;
+use crate::launches::{Held, SubmissionGuard};
 use crate::options::{LimitsMap, limits_of};
-use crate::py::{self, get, row, s, text, text_of, truthy, with};
+use crate::py::{self, get, row, text_of, truthy, with};
+use crate::rec::{columns, state_of};
 use crate::seam::{Claim, Correlate, LaunchGuard};
-use crate::{Engine, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// Where P16 is asked: a conversation the running app does not hold, and one nothing holds while the app is not
 /// running (Backend.holder's word for it). OURS: an app server this process started and holds.
@@ -29,7 +33,7 @@ pub type Words = (String, bool, Option<Value>, String);
 fn route_of(answer: UnloadedAnswer) -> Option<Route> {
     match answer {
         UnloadedAnswer::Defer => None,
-        UnloadedAnswer::Queued(word) => Some(Route::Queued(word)),
+        UnloadedAnswer::Queued(word) => Some(Route::Queued(word.into())),
         UnloadedAnswer::Route { route, words } => Some(Route::Plugged { route, words }),
     }
 }
@@ -41,7 +45,7 @@ impl Engine {
         row: &Row,
         thread: &str,
         vector: &mut Vector,
-    ) -> Py<(Value, Option<Route>, Value)> {
+    ) -> Res<(Value, Option<Route>, Value)> {
         let (app, proven) = self.backend.app_with_writer(thread)?;
         if !truthy(&app) {
             return Ok((app, self.unheld(row, vector)?, Value::from("notLoaded")));
@@ -65,7 +69,7 @@ impl Engine {
         thread_id: &str,
         app: &Value,
         route: Option<&Route>,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         if matches!(app, Value::Null) {
             return Ok(self.unheld_now(thread_id, false));
         }
@@ -107,7 +111,10 @@ impl Engine {
                 ("app", Value::Bool(true)),
             ],
         );
-        let route = route_of(self.plug.unloaded(&Value::Object(told)))?;
+        let route = route_of(
+            self.plug
+                .unloaded_question(Record::from_row(told).as_ref().into()),
+        )?;
         if route.is(Alternative::ToSession) {
             return None;
         }
@@ -116,21 +123,25 @@ impl Engine {
     }
 
     /// `_unheld(row, vector)`: P16 with the Codex app closed - asked only where the plug wants P16 at all.
-    fn unheld(&mut self, row: &Row, vector: &mut Vector) -> Py<Option<Route>> {
+    fn unheld(&mut self, row: &Row, vector: &mut Vector) -> Res<Option<Route>> {
         if !self.home_key.is_empty()
             || vector.or_unknown("consent").0 != PASS
             || !self.plug.wants(Point::Unloaded)
         {
             return Ok(None);
         }
-        if !pyval::is(&self.holder(&s(row, "thread_id"))?, NOBODY) {
+        let thread = columns(row).thread_id().or_empty();
+        if !pyval::is(&self.holder(thread)?, NOBODY) {
             return Ok(None);
         }
         let told = with(
             row,
             vec![("holder", Value::from(NOBODY)), ("app", Value::Bool(false))],
         );
-        let Some(route) = route_of(self.plug.unloaded(&Value::Object(told))) else {
+        let Some(route) = route_of(
+            self.plug
+                .unloaded_question(Record::from_row(told).as_ref().into()),
+        ) else {
             return Ok(None);
         };
         if route.queued() {
@@ -142,7 +153,7 @@ impl Engine {
 
     /// `_unheld_now(thread_id, ours)`: whether the Codex app is still not running and nothing holds `thread_id`.
     pub(crate) fn unheld_now(&self, thread_id: &str, ours: bool) -> bool {
-        let look = || -> Py<bool> {
+        let look = || -> Res<bool> {
             if !matches!(self.backend.app_for_thread(thread_id)?, Value::Null) {
                 return Ok(false);
             }
@@ -153,10 +164,11 @@ impl Engine {
     }
 
     /// `_holder(thread_id)`: Backend.holder's word, "unknown" from a backend with no such call.
-    fn holder(&self, thread_id: &str) -> Py<Value> {
+    fn holder(&self, thread_id: &str) -> Res<Value> {
         self.backend
             .holder(thread_id)
             .unwrap_or_else(|| Ok(Value::from("unknown")))
+            .map_err(Into::into)
     }
 
     /// `_resume_unloaded(current, vector, limits, route, app, relaxed, forced, words)`: carry out the route the plug
@@ -173,11 +185,11 @@ impl Engine {
         forced: bool,
         words: Option<Words>,
         unlock: impl FnOnce(),
-    ) -> Py<()> {
+    ) -> Res<()> {
         let Some(Route::Plugged { route, .. }) = route else {
             return Ok(());
         };
-        let key = s(current, "interruption_id");
+        let key = columns(current).id().or_empty();
         let at = self.now();
         let (message, worded, once, plain) = match words {
             Some((message, worded, once, plain)) => (Some(message), worded, once, Some(plain)),
@@ -215,7 +227,7 @@ impl Engine {
             caps: self.caps(relaxed),
         };
         let (claimed, refusing, reason) =
-            self.store.reserve_ledgered(&key, at, &claim, &self.plug)?;
+            self.store.reserve_ledgered(key, at, &claim, &self.plug)?;
         if !claimed {
             return self.refused(current, refusing.as_deref(), reason.as_deref());
         }
@@ -224,14 +236,15 @@ impl Engine {
         if let Some(problem) = problem {
             return self.give_back(current, &claim, problem, false);
         }
-        let thread_id = s(&claim, "thread_id");
+        let claimed = columns(&claim);
+        let thread_id = claimed.thread_id().or_empty();
         let Some(message) = self.spend_once_words(current, &claim, once, message, plain)? else {
             return Ok(());
         };
         unlock();
         let response = {
-            let guard = crate::launches::SubmissionGuard::new(self, key.clone(), &claim, None);
-            let authorized = || -> Py<bool> {
+            let guard = SubmissionGuard::new(self, key.to_owned(), &claim, Held::Routed, forced);
+            let authorized = || -> Res<bool> {
                 Ok(guard.prepared()
                     && (self.home_lock)()?
                     && guard.enter(&mut Value::Bool)? == Value::Bool(true))
@@ -239,32 +252,36 @@ impl Engine {
             let still_unloaded = || -> bool {
                 // Consent again, as the launch guard asks it: a Cancel, Pause or observe-only set while the route's
                 // session started stops it here, before anything changes in Codex.
-                let look = || -> Py<bool> {
+                let look = || -> Res<bool> {
                     if matches!(app, Value::Null) {
-                        return Ok(self.unheld_now(&thread_id, true));
+                        return Ok(self.unheld_now(thread_id, true));
                     }
-                    Ok(py::eq(&self.backend.app_for_thread(&thread_id)?, app)
-                        && pyval::is(&self.backend.loaded(&thread_id, app)?, "notLoaded"))
+                    Ok(py::eq(&self.backend.app_for_thread(thread_id)?, app)
+                        && pyval::is(&self.backend.loaded(thread_id, app)?, "notLoaded"))
                 };
+                let first = !matches!(guard.held(), Held::Opened | Held::Acted);
+                guard
+                    .held
+                    .set(if first { Held::Opened } else { Held::Acted });
                 look() == Ok(true) && authorized() == Ok(true)
             };
             let handed = message.as_ref().map(|message| {
                 if silent {
                     String::new()
                 } else {
-                    format!("{message}\n\n{}", s(&claim, "marker"))
+                    format!("{message}\n\n{}", claimed.marker().or_empty())
                 }
             });
             let handed = handed.as_deref().map(Str::from);
-            let client = message.as_ref().map(|_| ids::continuation_client_id(&key));
+            let client = message.as_ref().map(|_| ids::continuation_client_id(key));
             // `plughands.Route.resume(thread, launch_guard=store.submission_guard(key), ...)`: the guard entered
             // first - a raise is the route's raise - and the route called only where it permitted the launch.
             let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 if !authorized()? {
                     return Ok(crate::plugrecords::refused_launch());
                 }
-                Ok::<Value, &'static str>(route.resume(
-                    &thread_id,
+                Ok::<Value, Fault>(route.resume(
+                    thread_id,
                     Some(&still_unloaded),
                     handed.as_ref(),
                     client.as_deref(),
@@ -283,7 +300,7 @@ impl Engine {
         let _held = lock.as_ref().map(|lock| lock.lock());
         if self.after_resume(current, &claim, &response).is_err() {
             self.log(
-                Some(&s(current, "thread_id")),
+                Some(columns(current).thread_id().or_empty()),
                 "post_send_bookkeeping_failed",
                 Value::Null,
             );
@@ -293,28 +310,30 @@ impl Engine {
 
     /// `_silent(row, yields)`: P15 for a route that takes words - SILENT is no words at all, the turn proven by the
     /// client id core derives, written into the record before the claim.
-    fn silent(&mut self, row: &Row, yields: bool) -> Py<bool> {
-        let key = s(row, "interruption_id");
-        let derived = ids::continuation_client_id(&key);
+    fn silent(&mut self, row: &Row, yields: bool) -> Res<bool> {
+        let record = columns(row);
+        let key = record.id().or_empty();
+        let derived = ids::continuation_client_id(key);
         let silent = !yields
             && !self.plug.is_null()
-            && self.plug.delivery(&Value::Object(with(
-                row,
-                vec![("route", Value::Bool(true))],
-            ))) == Answer::Is(Alternative::Silent);
-        let held = text(get(row, "recovery_client_id")).map(str::to_owned);
+            && self.plug.delivery_question(
+                Record::from_row(with(row, vec![("route", Value::Bool(true))]))
+                    .as_ref()
+                    .into(),
+            ) == Answer::Is(DeliveryDecision::Silent);
+        let held = record.recovery_client_id().as_str() == Some(derived.as_str());
         let at = self.now();
-        if silent && held.as_deref() != Some(derived.as_str()) {
+        if silent && !held {
             self.store.update(
-                &key,
+                key,
                 &row_one("recovery_client_id", Value::from(derived.as_str())),
                 Some(at),
                 None,
                 0,
             )?;
-        } else if !silent && held.as_deref() == Some(derived.as_str()) {
+        } else if !silent && held {
             self.store.update(
-                &key,
+                key,
                 &row_one("recovery_client_id", Value::Null),
                 Some(at),
                 None,
@@ -326,40 +345,44 @@ impl Engine {
 
     /// `_silent_proven(row, turn_id)`: a turn started with no words keeps no client id on any item: the turn id the
     /// route's turn/start returned is its proof, correlated at once.
-    fn silent_proven(&mut self, row: &Row, turn_id: &str) -> Py<bool> {
-        let key = s(row, "interruption_id");
-        if text_of(row, "recovery_client_id") != Some(ids::continuation_client_id(&key).as_str()) {
+    fn silent_proven(&mut self, row: &Row, turn_id: &str) -> Res<bool> {
+        let record = columns(row);
+        let key = record.id().or_empty();
+        let derived = ids::continuation_client_id(key);
+        if record.recovery_client_id().as_str() != Some(derived.as_str()) {
             return Ok(false);
         }
-        let Some(current) = self.store.get(&key)? else {
+        let Some(current) = self.store.get(key)? else {
             return Ok(false);
         };
         let options = Correlate {
-            client_id: get(row, "recovery_client_id").clone(),
+            client_id: Value::from(derived.as_str()),
             status: Value::from("inProgress"),
             ..Correlate::default()
         };
         let now = self.now();
-        if !self.store.correlate(&key, turn_id, now, &options)? {
+        if !self.store.correlate(key, turn_id, now, &options)? {
             return Ok(false);
         }
         self.moved(&current, "turn_started");
-        self.log(Some(&s(row, "thread_id")), "turn_started", Value::Null);
+        let thread = record.thread_id().or_empty();
+        self.log(Some(thread), "turn_started", Value::Null);
         Ok(true)
     }
 
     /// `_after_resume(row, response)`: what came of a route (P16).
-    fn after_resume(&mut self, row: &Row, claim: &Row, response: &Map) -> Py<()> {
-        let key = s(row, "interruption_id");
-        let thread = s(row, "thread_id");
-        let outcome = text(get(response, "outcome")).map(str::to_owned);
-        self.finish_once_words(&key, outcome.as_deref() == Some("not_started"));
-        let reserved = self.settlement_row(&key, claim, response)?;
-        if crate::rec::state_of(&reserved) != Some(crate::RecordState::Submitting) {
+    fn after_resume(&mut self, row: &Row, claim: &Row, response: &Map) -> Res<()> {
+        let (key, thread) = (columns(row).id(), columns(row).thread_id());
+        let (key, thread) = (key.or_empty(), thread.or_empty());
+        // The route's own answer: a word that is no text is an outcome nobody knows.
+        let outcome = text_of(response, "outcome");
+        self.finish_once_words(key, outcome == Some("not_started"));
+        let reserved = self.settlement_row(key, claim, response)?;
+        if state_of(&reserved) != Some(RecordState::Submitting) {
             return Ok(());
         }
         let poll = self.options.state_poll_seconds;
-        match outcome.as_deref() {
+        match outcome {
             Some("accepted") => self.transition(
                 &reserved,
                 "waiting_retry",
@@ -378,24 +401,23 @@ impl Engine {
                     Some("submitted"),
                     row_one("queue_id", Value::Null),
                 )?;
-                self.log(Some(&thread), "continuation_submitted", Value::Null);
+                self.log(Some(thread), "continuation_submitted", Value::Null);
                 let told = self.told_of(row);
                 self.announce("starting", &reserved, told);
                 self.silent_proven(&reserved, text_of(response, "turn_id").unwrap_or_default())?;
                 Ok(())
             }
             Some("not_started") => {
-                let target = if truthy(get(&reserved, "cancel_requested")) {
+                let target = if columns(&reserved).cancel_requested().coerced() {
                     "cancelled".to_owned()
                 } else {
                     self.waiting_state(&reserved)?
                 };
-                let reason =
-                    if crate::RecordState::parse(&target) == Some(crate::RecordState::Cancelled) {
-                        "user_cancelled"
-                    } else {
-                        "released_before_send"
-                    };
+                let reason = if RecordState::parse(&target) == Some(RecordState::Cancelled) {
+                    "user_cancelled"
+                } else {
+                    "released_before_send"
+                };
                 if target != "cancelled"
                     && matches!(
                         text_of(response, "error_code"),
@@ -404,9 +426,9 @@ impl Engine {
                 {
                     self.refund_launch(row, &reserved, &target, reason)?;
                 } else {
-                    self.release(&key, Some(&reserved), &target, reason, poll)?;
+                    self.release(key, Some(&reserved), &target, reason, poll)?;
                 }
-                self.log(Some(&thread), &target, Value::from(reason));
+                self.log(Some(thread), &target, Value::from(reason));
                 Ok(())
             }
             _ => self.transition(

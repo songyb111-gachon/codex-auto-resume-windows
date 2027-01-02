@@ -1,4 +1,4 @@
-//! Pending as a person meets it: ledger LED6.
+//! Pending as a person meets it.
 use super::*;
 use crate::{
     actions::tests::{data, map, matrix, mount, view},
@@ -112,3 +112,6 @@ fn the_checks_are_turned_down_inside_their_card_to_the_last_and_no_further() {
         assert_eq!(turned(0).0, 0);
     })
 }
+
+#[path = "held_tests/usage.rs"]
+mod usage;

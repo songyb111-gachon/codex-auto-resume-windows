@@ -1,4 +1,4 @@
-//! Seat S7.4b: `measure.py`'s probes that read what a Codex home kept - ME, MS, MK, MO, MX, MXA, MC2 (`_Watch`), M3B,
+//! `measure.py`'s probes that read what a Codex home kept - ME, MS, MK, MO, MX, MXA, MC2 (`_Watch`), M3B,
 //! MTOK, MGAVE - and their helpers (`_latest_kinds`, `_item_kind`, `_turn_in_history`, `_turns_after`, `_holder`,
 //! `_token_events`, `_tokens_used`, `_code_word`, `_turn_retries`, `_scan_turn`), a child of [`crate::measure`].
 //!
@@ -11,11 +11,13 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use car_machine::json::{Map, Value};
 use car_machine::pyval::{self, Num};
 
-use super::held::{client_recorded, count_of, replaced, seconds};
+use super::held::{client_recorded, seconds};
+#[cfg(feature = "proxy-test")]
+use super::held::{count_of, replaced};
 use super::stage4::{follow, unsubscribed, word};
 use super::{
-    Context, Found, Raised, Res, as_text, await_turn, blocked, get, is_dict, is_str_eq, key,
-    object, observed, started_turn_id, text,
+    Context, FaultKind, Found, ProbeFault, Res, as_text, await_turn, blocked, get, is_dict,
+    is_str_eq, key, object, observed, started_turn_id, text,
 };
 use crate::codex::lineage::Lineage;
 use crate::codex::sessions::Origins;
@@ -42,9 +44,8 @@ pub const MGAVE_DAYS: i64 = 90;
 pub const MGAVE_TURNS: i64 = 2000;
 pub const MGAVE_SCAN_BYTES: u64 = 4 * 1024 * 1024;
 pub const MGAVE_FAILED: &str = "SELECT thread_id, turn_id, error_json, rollout_end_byte_offset FROM thread_turns WHERE status='failed' AND completed_at >= ? ORDER BY completed_at DESC LIMIT ?";
-/// The columns MGAVE needs (seat nufix2, after NU12a - NU11-13-DESIGN 2.3): the byte bound is not one of them - where
-/// the history has no such column every turn is read as one whose bound is missing (`offsets_missing`), up to its file's
-/// end, as a row without a bound always was.
+/// The columns MGAVE needs : the byte bound is not one of them - where the history has no such column every turn is
+/// read as one whose bound is missing (`offsets_missing`), up to its file's end, as a row without a bound always was.
 pub const MGAVE_COLUMNS: [&str; 5] = [
     "thread_id",
     "turn_id",
@@ -64,6 +65,7 @@ fn thread_text(ctx: &Context<'_>) -> Value {
 // ------------------------------------------------------------------------------------------------ the helpers
 /// `_latest_kinds(ctx)`: (the latest turn's status or None, only compaction and reasoning, a person's message there).
 pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool)> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_latest_kinds", vec![Value::Null]) {
         return match &found? {
             Value::Array(three) if three.len() == 3 => Ok((
@@ -74,7 +76,7 @@ pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool
                 pyval::truthy(&three[1]),
                 pyval::truthy(&three[2]),
             )),
-            _ => Err(Raised::Other("ValueError".into())),
+            _ => Err(ProbeFault::of(FaultKind::InvalidValue)),
         };
     }
     let Some(home) = ctx.home_text() else {
@@ -98,6 +100,7 @@ pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool
 
 /// `_turn_in_history(ctx, turn_id)`.
 fn turn_in_history(ctx: &Context<'_>, turn_id: Option<&str>) -> bool {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(
         ctx,
         "_turn_in_history",
@@ -118,6 +121,7 @@ pub(super) fn turns_after(
     thread: &str,
     first: Option<&Turn>,
 ) -> i64 {
+    #[cfg(feature = "proxy-test")]
     let handed = || {
         first.map_or(Value::Null, |turn| {
             object(vec![
@@ -126,6 +130,7 @@ pub(super) fn turns_after(
             ])
         })
     };
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(
         ctx,
         "_turns_after",
@@ -286,20 +291,9 @@ pub(super) fn mk(ctx: &mut Context<'_>) -> Res<Found> {
 // ------------------------------------------------------------------------------------------------ MO
 /// `_holder(ctx, home)`: none, app, session or unknown.
 fn holder(ctx: &mut Context<'_>, home: &str) -> &'static str {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_holder", vec![Value::Null, text(home)]) {
-        let said = found
-            .map(|found| car_machine::pytext::py_str(&found))
-            .unwrap_or_default();
-        return [
-            ObservedWord::None,
-            ObservedWord::App,
-            ObservedWord::Session,
-            ObservedWord::Unknown,
-        ]
-        .into_iter()
-        .map(ObservedWord::as_str)
-        .find(|word| *word == said)
-        .unwrap_or(ObservedWord::Unknown.as_str());
+        return super::proxy::holder(found);
     }
     let thread = ctx.probe_thread.clone();
     let found = (|| -> Res<Option<&'static str>> {
@@ -313,7 +307,7 @@ fn holder(ctx: &mut Context<'_>, home: &str) -> &'static str {
             .as_ref()
             .and_then(|backend| backend.app_identity.clone())
         else {
-            return Err(Raised::Other("AttributeError".into()));
+            return Err(ProbeFault::of(FaultKind::MissingAttribute));
         };
         let app = identity()?;
         if let Some(server) = get(&app, "server").filter(|server| is_dict(server)) {
@@ -782,7 +776,7 @@ fn is_alnum_text(word: &str) -> bool {
     !word.is_empty()
         && word.chars().all(|c| {
             let mut buffer = [0u8; 4];
-            turns::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
+            car_machine::chars::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
         })
 }
 
@@ -823,7 +817,7 @@ fn scan_turn(
     stop: u64,
     turn_id: &Value,
 ) -> Res<Retries> {
-    let os = |_| Raised::Other("OSError".into());
+    let os = ProbeFault::io::<std::io::Error>;
     stream.seek(SeekFrom::Start(start)).map_err(os)?;
     let mut at = start;
     let mut line = Vec::new();
@@ -888,11 +882,9 @@ fn scan_turn(
 
 /// `_turn_retries(path, turn_id, end)`.
 fn turn_retries(path: &str, turn_id: &Value, end: &Value) -> Res<Retries> {
-    let file = car_machine::pyfile::open(path).map_err(|_| Raised::Other("OSError".into()))?;
+    let file = car_machine::pyfile::open(path).map_err(ProbeFault::io)?;
     let mut stream = BufReader::new(file);
-    let size = stream
-        .seek(SeekFrom::End(0))
-        .map_err(|_| Raised::Other("OSError".into()))?;
+    let size = stream.seek(SeekFrom::End(0)).map_err(ProbeFault::io)?;
     let stop = match end {
         Value::Int(found) => match found.as_i64() {
             Some(end) if end > 0 && (end as u64) <= size => end as u64,
@@ -926,11 +918,6 @@ const GAVE_FIELDS: [&str; 15] = [
     "turn_starts_unseen",
 ];
 
-/// `except (TurnsUnavailable, OSError, ValueError)`.
-fn caught_find(raised: &Raised) -> bool {
-    matches!(raised, Raised::Other(class) if matches!(class.as_str(), "TurnsUnavailable" | "OSError" | "ValueError" | "UnicodeDecodeError" | "FileNotFoundError" | "PermissionError"))
-}
-
 pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
     let Some(home) = ctx.home_text() else {
         return blocked(
@@ -953,17 +940,17 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
     ) {
         Ok(connection) => connection,
         Err(turns::Failure::Unavailable(_)) => return unread(),
-        Err(turns::Failure::Raised(class)) => return Err(Raised::Other(class.into())),
+        Err(raised) => return Err(raised.into()),
     };
     let now = ctx.world.time();
     if now.is_nan() {
-        return Err(Raised::Other("ValueError".into()));
+        return Err(ProbeFault::of(FaultKind::InvalidValue));
     }
     if now.is_infinite() {
-        return Err(Raised::Other("OverflowError".into()));
+        return Err(ProbeFault::of(FaultKind::NumberOverflow));
     }
     let since = (now.trunc() as i64).saturating_sub(MGAVE_DAYS * 86_400);
-    // A history without the byte-bound column: `NULL AS` it, as core's reader does (NU12a).
+    // A history without the byte-bound column: `NULL AS` it, as core's reader does.
     let failed = match car_codex::sql::columns(&connection, "thread_turns") {
         Ok(found) if found.iter().any(|each| each == MGAVE_END) => MGAVE_FAILED.to_owned(),
         Ok(_) => MGAVE_FAILED.replacen(
@@ -1007,7 +994,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
             car_codex::sql::Cell::Text(raw) => match car_machine::compat::loads(raw) {
                 Ok(found) => Some(found),
                 Err(car_machine::compat::LoadsError::Recursion) => {
-                    return Err(Raised::Other("RecursionError".into()));
+                    return Err(ProbeFault::of(FaultKind::NestingLimit));
                 }
                 Err(_) => None,
             },
@@ -1032,7 +1019,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         })();
         let (path, how) = match located {
             Ok(found) => found,
-            Err(raised) if caught_find(&raised) => (None, "unread"),
+            Err(raised) if raised.is_failed_look() => (None, "unread"),
             Err(raised) => return Err(raised),
         };
         let Some(path) = path else {
@@ -1053,7 +1040,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         }
         let read = match turn_retries(&path, &turn, &end) {
             Ok(read) => read,
-            Err(Raised::Other(class)) if class == "OSError" || class == "ValueError" => {
+            Err(raised) if raised.is(&[FaultKind::Io, FaultKind::InvalidValue]) => {
                 bump("rollouts_unread", 1);
                 continue;
             }

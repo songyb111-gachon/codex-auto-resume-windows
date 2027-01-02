@@ -42,9 +42,8 @@
   "intentionally_english": {
     "LICENSE": "The authoritative licence text. A translation would be a second licence.",
     "skills/codex-auto-resume/SKILL.md": "Instructions Codex reads to operate the plugin, not prose a person reads. Translating it would make the two branches behave differently, which is exactly what generating ko from main exists to prevent.",
-    "docs/WINGET.md": "A maintainer's note on submitting the winget manifests, read by the one person who submits them, who reads English; the files it describes are English.",
     ".github/GENERATED-BRANCH.md": "Written by the generator, for maintainers, and only exists on ko.",
-    "tests/rustdiff/README.md": "The Rust port's differential harness: its commands and recorded runs, read by the developers who port the core beside the test code it describes; nothing a user reads, and never on main before the port is.",
+    "tests/rustdiff/README.md": "The manual of the differential harness, read by developers beside the test code it describes; nothing a user reads.",
     "tests/measure/README.md": "How the developers time two installed versions side by side, read beside the script it describes; nothing a user reads."
   },
   "_reviewed_comment": [
@@ -61,23 +60,23 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "ffd68e4dee6ae7d60316ae902b028db2744adf6e1d8a62664a0afc7a682f56d6",
-    "docs/CONTRIBUTING.md": "2d36373803b20db38134305d8705540a8bb53d1ad6184b06560c39ee133d1a77",
+    "docs/CHANGELOG.md": "7c5f5427abcf5ba98dce38655eb851397e36f3ea3322e0264acc30b944372fec",
+    "docs/CONTRIBUTING.md": "b276f1166f53fc7aec591d0d14ccdb256b1f8b83280256a88e4126eb4ce76ee8",
     "docs/CONTRIBUTORS.md": "66da95b22e0518aa76b0ed7ce37863b0675143660b82efcd574e8a9b235e4548",
-    "docs/PRIVACY.md": "c951f4d0186dd8f11c0f126395d1ce715afc70d65c545d3002ff0b01be8bde23",
+    "docs/PRIVACY.md": "f267aa9752481a0ea5159a3bacb72e45668f206a4790d6c4786896b777fb478a",
     "README.md": "ac4c203410ed84cf94c36b80a92a32b3272aeedf32ae7fb3e98c705a07b4280a",
-    "docs/SECURITY.md": "8639a0a62c2a21a0c7f54edc18df14301b907bc18244ec4dae3198942b56fc7a",
+    "docs/SECURITY.md": "d281de8bcbfdab62e913d6bf480be610c2f065f8e2c0c4f1da7107d55374106b",
     "docs/SUPPORT.md": "6a25709d8a9445e20d8d7081d6b4ae285998eebfa2bad6c9d9f009d0b9bdfb40",
-    "docs/BRAND.md": "56ad767a66fc7a712a4bf217d79f3f6394a22cccc00cf20a172be89732aae858",
-    "docs/COMPARISON.md": "f370b932f2c7da52a13f67304df74e1f206b64c11bbc6fc374b2d2e8c32eaa23",
-    "docs/DEVELOPMENT.md": "9d8f10c3b0dc75db8085fd51e9a393d2982aaafd802250940ac5ff00db3e79db",
-    "docs/PLUGIN.md": "5ac26ca73fdb230f5043c628309fa47226b469f30ccddd971b09d08d287d6435",
-    "docs/VERIFY.md": "1e9003a5dff2809c5dfa64f9a6f2ecb8a15b033ef873d14a9228a452ec32ae4b",
-    "docs/FEATURE_MATRIX.md": "70825ddb423aebd12572f724337ccacdbb751fef0ad4e41b4430bd92ff2a3d31",
+    "docs/BRAND.md": "2ecff2641375fed9eeb8410801941416b9234cc283519874271d39b93493cf05",
+    "docs/COMPARISON.md": "0f2d3623ad3f31d67decd42030cbe02fd05d7baacad422dbe0f64b5e3fc42745",
+    "docs/DEVELOPMENT.md": "bbf0b654783c1e9a84acae75f2f86a7fbe3943c2b411d68e4d93e3d42d273e0f",
+    "docs/PLUGIN.md": "2660b382434e9c08a151dc7d3bdb3ecc7a4dbd614a95018ded367d1745177f23",
+    "docs/VERIFY.md": "f670fb54bb55383cf1790b750621e20ea4fcb141d4867ff44664de05528eff19",
+    "docs/FEATURE_MATRIX.md": "abd0ea639559ed0484b141f3f8ed78c20b7ddd75062ab00c264e4d272bea5c06",
     "docs/LIVE_ACCEPTANCE.md": "5450e890bf95559e6e56d87bdcd79d9c0161041b953ad2adb7288cd3b34689be",
-    "docs/ROADMAP.md": "750e0dd4176a151385ba9ef2ff6dd61c6c78f593a6b113576aabb67ceb9c723f",
-    "docs/GUIDE.md": "4b8ab51b9d048baf3a3f6faadd35b4bc44f50bb809d056b275e66018954227af",
-    "docs/STANDARDS.md": "9c8676bb888038e9dfbf897dd33438fa07152c502f8c006086511ee372158b87",
-    "docs/EDITIONS.md": "7e911da1c6030b454bd8a0436f81c71abeaa4661e647e0f2394eaab43fc4a00a"
+    "docs/ROADMAP.md": "1a33485cbbadd10daedadac02f492f79c9702b3a1bac8478cffce06e28bf03b6",
+    "docs/GUIDE.md": "e10e0060456ae79c3d373158f8f3fd3dcfcffe2a6bede7a2d6e5c0e384bdc312",
+    "docs/STANDARDS.md": "e6d9e38cc5b11197aa44bcb68d95d7c9edf656687a0b309ce67e830d100529cf",
+    "docs/EDITIONS.md": "a2bcb8755e49bf4ea8368b4a5033e99182ba85e6198bebf5b975ba6f3e0d02ce"
   }
 }

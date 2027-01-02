@@ -1,4 +1,4 @@
-//! car-brand: the one place a colour is decided (PLAN 1.2 row 3) - the palette, the scale, the designs, the
+//! car-brand: the one place a colour is decided - the palette, the scale, the designs, the
 //! motion curve, the shadows, the check box, the status light, the mark and its rasteriser, the corner's shape, the
 //! special days, the panel's CSS and the generator of src/gui/Brand.cs.
 //!
@@ -10,7 +10,7 @@
 //! CPython versions Rust lacks (`math.hypot`, `math.erfc`). Held to the reference tag by
 //! `tests/rustdiff/diffs_leaves_brand.py`.
 //!
-//! Pure std: no dependency. A fallible call answers `Py<T>`, the error being the Python exception's class name.
+//! The crate uses only the standard library.
 
 #![deny(unsafe_code)]
 
@@ -21,11 +21,13 @@ pub mod data;
 pub mod days;
 pub mod design;
 pub mod elevation;
+mod error;
 pub mod light;
 pub mod make_brand;
 pub mod mark;
 pub mod motion;
-pub mod pyfmt;
+#[path = "pyfmt.rs"]
+pub mod number;
 pub mod scale;
 pub mod shape;
 #[rustfmt::skip]
@@ -47,6 +49,7 @@ pub use days::{
 };
 pub use design::{design_accent_bar, design_depth, design_glow, design_radii};
 pub use elevation::{card_ground, elevation_colour, reach, shadow_alpha, shadow_offset, shadows};
+pub use error::BrandError;
 pub use light::{
     glow, glow_extent, glow_floor, glow_moves, glow_phase, glow_radius, glow_reach, glow_stops,
     status_colour, status_fill, status_system,
@@ -57,5 +60,6 @@ pub use mark::{
     icon_samples,
 };
 pub use motion::ease;
+pub use number as pyfmt;
 pub use scale::padding;
 pub use tokens::{design_name, palette, theme_name};

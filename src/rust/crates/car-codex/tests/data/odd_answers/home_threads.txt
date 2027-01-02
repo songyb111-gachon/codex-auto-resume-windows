@@ -1,0 +1,200 @@
+whole failures []
+whole passed {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "turns_id": null, "status": "failed", "category": "usage_limit", "completed_at": 1790000100, "reason": "newer_turn", "kind": null}], "more": 0, "unchecked": 0}
+whole every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": null, "kind": null}], "more": 0, "unchecked": 0}
+whole skips {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "turns_id": null, "status": "failed", "category": "usage_limit", "completed_at": 1790000100, "reason": "newer_turn", "kind": null}], "more": 0, "unchecked": 0}
+whole latest {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "status": "completed", "started_at": 1790000200, "completed_at": 1790000300, "ordinal": 6, "category": null}
+whole progress {"later_turn": true, "later_completed": true, "assistant_reply": true}
+whole hint {"reset_at": 1790003600, "limit_type": "codex:primary", "uncertain": false}
+whole snapshot {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+whole stalled []
+whole observed {"found": true, "ordinal": 5, "status": "failed", "completed_at": 1790000100, "progress": true, "foreign_user_messages": 1, "branded_user_messages": 0, "progress_before_foreign": false, "later_terminal": true, "later_started": true, "compaction_only": false}
+whole counts {"agentMessage": 1, "commandExecution": 0, "fileChange": 0, "mcpToolCall": 0, "userMessage": 1, "other": 0}
+whole produced Ok(Some(true))
+whole presence {"history": 1, "queue": 1}
+whole markers Ok(["[codex-auto-resume:0123456789abcdef]", "0a1b2c3d-0001-7000-8000-0000000000e1"])
+whole rows [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "first_unset": false, "starts_turn": true, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+whole client rows [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "first_unset": false, "starts_turn": true, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+whole later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "ours", "reason": null}]
+whole projection {"table": true, "fresh": true}
+whole projections {"table": true, "fresh": true}
+whole activity {"history": true, "running": 0, "queued": 0}
+whole queued [{"id": "0a1b2c3d-0001-7000-8000-0000000000d1", "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+whole fingerprints [{"id": "0a1b2c3d-0001-7000-8000-0000000000d1", "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1", "words_hash": "b278555d9c8e18754638b0fd9f24a14f2262c87298718c6af4c403018cbcb90b"}]
+whole watched [{"id": "0a1b2c3d-0001-7000-8000-0000000000d1", "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1", "words_hash": "b278555d9c8e18754638b0fd9f24a14f2262c87298718c6af4c403018cbcb90b"}]
+whole row {"exists": true, "has_marker": true}
+whole foreign Ok(0)
+whole identity {"name": "A plan", "project": "A project", "cwd_basename": "plan"}
+whole identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+whole facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": 12}
+whole project Ok(Some("aa83d52f3bf6bcdc619bee52c0c4e22f81aa871836086dfa00bdecf8dfb44ff7"))
+threads.source=NULL every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "source none"}], "more": 0, "unchecked": 0}
+threads.source=NULL latest none
+threads.source=NULL hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.source=7 every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "source 7"}], "more": 0, "unchecked": 0}
+threads.source=7 latest none
+threads.source=7 hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.source='' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "source other"}], "more": 0, "unchecked": 0}
+threads.source='' latest none
+threads.source='' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.source='failed' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "source failed"}], "more": 0, "unchecked": 0}
+threads.source='failed' latest none
+threads.source='failed' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.source=x'6661696c6564' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "source other"}], "more": 0, "unchecked": 0}
+threads.source=x'6661696c6564' latest none
+threads.source=x'6661696c6564' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.thread_source=NULL every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "file user"}], "more": 0, "unchecked": 0}
+threads.thread_source=NULL latest none
+threads.thread_source=NULL hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.thread_source=7 every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "thread_source 7"}], "more": 0, "unchecked": 0}
+threads.thread_source=7 latest none
+threads.thread_source=7 hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.thread_source='' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "thread_source other"}], "more": 0, "unchecked": 0}
+threads.thread_source='' latest none
+threads.thread_source='' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.thread_source='failed' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "thread_source failed"}], "more": 0, "unchecked": 0}
+threads.thread_source='failed' latest none
+threads.thread_source='failed' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.thread_source=x'6661696c6564' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "thread_source other"}], "more": 0, "unchecked": 0}
+threads.thread_source=x'6661696c6564' latest none
+threads.thread_source=x'6661696c6564' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.archived=NULL every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "archived"}], "more": 0, "unchecked": 0}
+threads.archived=NULL latest none
+threads.archived=NULL hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.archived=7 every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "archived"}], "more": 0, "unchecked": 0}
+threads.archived=7 latest none
+threads.archived=7 hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.archived='' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "archived"}], "more": 0, "unchecked": 0}
+threads.archived='' latest none
+threads.archived='' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.archived='failed' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "archived"}], "more": 0, "unchecked": 0}
+threads.archived='failed' latest none
+threads.archived='failed' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.archived=x'6661696c6564' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "archived"}], "more": 0, "unchecked": 0}
+threads.archived=x'6661696c6564' latest none
+threads.archived=x'6661696c6564' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.history_mode=NULL every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "history_mode none"}], "more": 0, "unchecked": 0}
+threads.history_mode=NULL latest none
+threads.history_mode=NULL hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.history_mode=7 every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "history_mode 7"}], "more": 0, "unchecked": 0}
+threads.history_mode=7 latest none
+threads.history_mode=7 hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.history_mode='' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "history_mode other"}], "more": 0, "unchecked": 0}
+threads.history_mode='' latest none
+threads.history_mode='' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.history_mode='failed' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "history_mode failed"}], "more": 0, "unchecked": 0}
+threads.history_mode='failed' latest none
+threads.history_mode='failed' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.history_mode=x'6661696c6564' every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": "other_kind", "kind": "history_mode other"}], "more": 0, "unchecked": 0}
+threads.history_mode=x'6661696c6564' latest none
+threads.history_mode=x'6661696c6564' hint {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+threads.name=NULL identity {"name": null, "project": "A project", "cwd_basename": "plan"}
+threads.name=NULL identities Some("{\"name\": null, \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+threads.name=7 identity {"name": null, "project": "A project", "cwd_basename": "plan"}
+threads.name=7 identities Some("{\"name\": null, \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+threads.name='' identity {"name": null, "project": "A project", "cwd_basename": "plan"}
+threads.name='' identities Some("{\"name\": null, \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+threads.name='failed' identity {"name": "failed", "project": "A project", "cwd_basename": "plan"}
+threads.name='failed' identities Some("{\"name\": \"failed\", \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+threads.name=x'6661696c6564' identity {"name": null, "project": "A project", "cwd_basename": "plan"}
+threads.name=x'6661696c6564' identities Some("{\"name\": null, \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+threads.cwd=NULL identity {"name": "A plan", "project": "A project", "cwd_basename": null}
+threads.cwd=NULL identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": null}")
+threads.cwd=NULL facts {"print": "e6fcea845779ff3979ea3761ae4175b666ed71be817b84c4426564687b0685c0", "tokens": 12}
+threads.cwd=7 identity {"name": "A plan", "project": "A project", "cwd_basename": null}
+threads.cwd=7 identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": null}")
+threads.cwd=7 facts {"print": "e6fcea845779ff3979ea3761ae4175b666ed71be817b84c4426564687b0685c0", "tokens": 12}
+threads.cwd='' identity {"name": "A plan", "project": "A project", "cwd_basename": null}
+threads.cwd='' identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": null}")
+threads.cwd='' facts {"print": "e6fcea845779ff3979ea3761ae4175b666ed71be817b84c4426564687b0685c0", "tokens": 12}
+threads.cwd='failed' identity {"name": "A plan", "project": "A project", "cwd_basename": "failed"}
+threads.cwd='failed' identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": \"failed\"}")
+threads.cwd='failed' facts {"print": "e6fcea845779ff3979ea3761ae4175b666ed71be817b84c4426564687b0685c0", "tokens": 12}
+threads.cwd=x'6661696c6564' identity {"name": "A plan", "project": "A project", "cwd_basename": null}
+threads.cwd=x'6661696c6564' identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": null}")
+threads.cwd=x'6661696c6564' facts {"print": "e6fcea845779ff3979ea3761ae4175b666ed71be817b84c4426564687b0685c0", "tokens": 12}
+threads.project_id=NULL identity {"name": "A plan", "project": null, "cwd_basename": "plan"}
+threads.project_id=NULL identities Some("{\"name\": \"A plan\", \"project\": null, \"cwd_basename\": \"plan\"}")
+threads.project_id=NULL project Ok(Some("ebf1d7c9aa214a6b67d449489fd439b85ec9d347e9a70f76bbecdee33a1ea29e"))
+threads.project_id=7 identity {"name": "A plan", "project": null, "cwd_basename": "plan"}
+threads.project_id=7 identities Some("{\"name\": \"A plan\", \"project\": null, \"cwd_basename\": \"plan\"}")
+threads.project_id=7 project Ok(Some("ebf1d7c9aa214a6b67d449489fd439b85ec9d347e9a70f76bbecdee33a1ea29e"))
+threads.project_id='' identity {"name": "A plan", "project": null, "cwd_basename": "plan"}
+threads.project_id='' identities Some("{\"name\": \"A plan\", \"project\": null, \"cwd_basename\": \"plan\"}")
+threads.project_id='' project Ok(Some("ebf1d7c9aa214a6b67d449489fd439b85ec9d347e9a70f76bbecdee33a1ea29e"))
+threads.project_id='failed' identity {"name": "A plan", "project": null, "cwd_basename": "plan"}
+threads.project_id='failed' identities Some("{\"name\": \"A plan\", \"project\": null, \"cwd_basename\": \"plan\"}")
+threads.project_id='failed' project Ok(Some("acb11b8e4bc121c98c33c9b3c8389ebe6ec1bbb4ac40f037d9fe9f6ffc753acf"))
+threads.project_id=x'6661696c6564' identity {"name": "A plan", "project": null, "cwd_basename": "plan"}
+threads.project_id=x'6661696c6564' identities Some("{\"name\": \"A plan\", \"project\": null, \"cwd_basename\": \"plan\"}")
+threads.project_id=x'6661696c6564' project Ok(Some("ebf1d7c9aa214a6b67d449489fd439b85ec9d347e9a70f76bbecdee33a1ea29e"))
+threads.model=NULL facts {"print": "064b9c00d19f020698717251b7d3ce7681ca2d8f65226d4491e1919b575753d8", "tokens": 12}
+threads.model=7 facts {"print": "064b9c00d19f020698717251b7d3ce7681ca2d8f65226d4491e1919b575753d8", "tokens": 12}
+threads.model='' facts {"print": "0d60fbf12aae3de0740d5c4732292c6f55057624ac65860331d7c08289ce08d1", "tokens": 12}
+threads.model='failed' facts {"print": "1db77f48c3c01a50af6433381c6096dea7b3b063db9f5b9e875815f3fba84199", "tokens": 12}
+threads.model=x'6661696c6564' facts {"print": "064b9c00d19f020698717251b7d3ce7681ca2d8f65226d4491e1919b575753d8", "tokens": 12}
+threads.approval_mode=NULL facts {"print": "c1f6a59a9946726be0d9edb6a0540ee23cce2b9a308fef50e7721f4ec2d58163", "tokens": 12}
+threads.approval_mode=7 facts {"print": "c1f6a59a9946726be0d9edb6a0540ee23cce2b9a308fef50e7721f4ec2d58163", "tokens": 12}
+threads.approval_mode='' facts {"print": "15bc5c50b12604befb69bb1c2b67f5f89014869599c615483a197f1af0854f46", "tokens": 12}
+threads.approval_mode='failed' facts {"print": "856eb16c7681dad31c55f08f4612fa9cb8a668d2be856fbbcc998eaa7e822e97", "tokens": 12}
+threads.approval_mode=x'6661696c6564' facts {"print": "c1f6a59a9946726be0d9edb6a0540ee23cce2b9a308fef50e7721f4ec2d58163", "tokens": 12}
+threads.tokens_used=NULL facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": null}
+threads.tokens_used=7 facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": 7}
+threads.tokens_used='' facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": null}
+threads.tokens_used='failed' facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": null}
+threads.tokens_used=x'6661696c6564' facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": null}
+without thread_items failures !SourceError No Codex history database with the required schema
+without thread_items passed !SourceError No Codex history database with the required schema
+without thread_items every !SourceError No Codex history database with the required schema
+without thread_items skips !SourceError No Codex history database with the required schema
+without thread_items latest !SourceError No Codex history database with the required schema
+without thread_items progress {"later_turn": false, "later_completed": false, "assistant_reply": false}
+without thread_items hint !SourceError No Codex history database with the required schema
+without thread_items snapshot !SourceError No Codex history database with the required schema
+without thread_items stalled !SourceError No Codex history database with the required schema
+without thread_items observed !SourceError No Codex history database with the required schema
+without thread_items counts none
+without thread_items produced Ok(None)
+without thread_items presence !SourceError No Codex history database with the required schema
+without thread_items markers Err("!SourceError No Codex history database with the required schema")
+without thread_items rows !SourceError No Codex history database with the required schema
+without thread_items client rows !SourceError No Codex history database with the required schema
+without thread_items later !SourceError No Codex history database with the required schema
+without thread_items projection {"table": null, "fresh": null}
+without thread_items projections {"table": null, "fresh": null}
+without thread_items activity {"history": null, "running": null, "queued": null}
+without thread_history_projection_state projection {"table": false, "fresh": null}
+without thread_history_projection_state projections {"table": false, "fresh": null}
+without thread_history_projection_state activity {"history": null, "running": null, "queued": null}
+without queued_items presence !SourceError No Codex queue database with the required schema
+without queued_items activity {"history": true, "running": 0, "queued": null}
+without queued_items queued !SourceError No Codex queue database with the required schema
+without queued_items fingerprints !SourceError No Codex queue database with the required schema
+without queued_items watched !SourceError No Codex queue database with the required schema
+without queued_items row !SourceError No Codex queue database with the required schema
+without queued_items foreign Err("!SourceError No Codex queue database with the required schema")
+without projects identity {"name": "A plan", "project": null, "cwd_basename": "plan"}
+without projects identities Some("{\"name\": \"A plan\", \"project\": null, \"cwd_basename\": \"plan\"}")
+without threads every !SourceError No Codex state database with the required schema
+without threads latest !SourceError No Codex state database with the required schema
+without threads progress {"later_turn": false, "later_completed": false, "assistant_reply": false}
+without threads hint !SourceError No Codex state database with the required schema
+without threads snapshot !SourceError No Codex state database with the required schema
+without threads observed !SourceError No Codex state database with the required schema
+without threads counts none
+without threads produced Ok(None)
+without threads presence !SourceError No Codex state database with the required schema
+without threads markers Err("!SourceError No Codex state database with the required schema")
+without threads rows !SourceError No Codex state database with the required schema
+without threads client rows !SourceError No Codex state database with the required schema
+without threads later !SourceError No Codex state database with the required schema
+without threads projection {"table": null, "fresh": null}
+without threads projections {"table": null, "fresh": null}
+without threads activity {"history": null, "running": null, "queued": null}
+without threads identity {"name": null, "project": null, "cwd_basename": null}
+without threads identities Some("{\"name\": null, \"project\": null, \"cwd_basename\": null}")
+without threads facts {"print": null, "tokens": null}
+without threads project Ok(None)
+asked 0a1b2c3d-0001-7000-8000-00000000000b [codex-auto-resume:0123456789abcdef] {"found": false} [] [] {"table": true, "fresh": null}
+asked x [codex-auto-resume:0123456789abcdef] !SourceError Invalid delivery identity !SourceError Invalid delivery identity !SourceError Invalid delivery identity {"table": null, "fresh": null}
+asked 0a1b2c3d-0001-7000-8000-00000000000a x !SourceError Invalid delivery identity !SourceError Invalid delivery identity !SourceError Invalid delivery identity {"table": true, "fresh": true}
+asked 0a1b2c3d-0001-7000-8000-00000000000a 0a1b2c3d-0001-7000-8000-00000000000a !SourceError Invalid delivery identity !SourceError Invalid delivery identity !SourceError Invalid delivery identity {"table": true, "fresh": true}

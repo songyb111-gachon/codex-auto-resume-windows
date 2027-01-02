@@ -37,6 +37,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod schedule;
+
 struct Pending {
     kind: String,
     key: Option<Busy>,
@@ -57,7 +59,7 @@ impl Painted {
     ) -> Option<(Value, (i32, i32))> {
         let (id, r) = self.layout.rows.iter().find(|(id, r)| match point {
             Some(p) => contains(*r, p),
-            None => focus.is_some_and(|k| list(k).get(1) == Some(id)),
+            None => focus.is_some_and(|k| matches!(list(k), [_, row, ..] if row == id)),
         })?;
         let menu = &self.menus.iter().find(|(k, _)| k == id)?.1;
         let (x, y) = point.unwrap_or((if self.layout.plan.rtl { r[2] } else { r[0] }, r[1]));
@@ -110,6 +112,9 @@ pub(crate) struct Window {
     menu_failed: bool,
     held: bool,
     check: Duration,
+    change: f64,
+    day: Option<&'static str>,
+    sampled: (Duration, f64),
 }
 impl Window {
     pub fn new(c: &Content, actions: Actions) -> Self {
@@ -132,6 +137,9 @@ impl Window {
             menu_failed: false,
             held: false,
             check: Duration::ZERO,
+            change: 0.,
+            day: None,
+            sampled: (Duration::ZERO, 0.),
         }
     }
     fn reset(&mut self) {
@@ -391,84 +399,6 @@ impl Window {
         self.refresh = false;
         Ok(())
     }
-    fn layout(&mut self, clock: &Clock, icon: &Icon) -> Drawn<()> {
-        let Some(s) = &mut self.display.surface else {
-            return Ok(());
-        };
-        if self.refresh {
-            s.canvas = Canvas::new(&self.c.locale, &self.c.settings, &self.c.letters)?;
-            s.fit = None;
-            self.refresh = false;
-        }
-        let theme = s.canvas.skin.theme();
-        let seasonal = theme.design() != Design::Classic && !theme.is_contrast();
-        let day = seasonal.then(icon::day).flatten();
-        let aside = self
-            .aside_on
-            .then(|| text(&self.c.catalog, "status.aside"))
-            .filter(|x| !x.is_empty());
-        let Some(view) = self.model.overlay(day, aside) else {
-            return Ok(());
-        };
-        let light = view.light().and_then(|s| s.as_str()).unwrap_or_default();
-        if self.light != light {
-            self.since = clock.now();
-            self.light = light.into()
-        }
-        let point = self.pointer;
-        self.anchor = icon.rect().or(self.anchor);
-        let anchor = self.anchor.map(edges);
-        let monitor =
-            paint::screen(anchor.unwrap_or([point.0, point.1, point.0 + 1, point.1 + 1]))?;
-        let base = monitor.dpi.dots() as f64 / 96.;
-        let gap = round(12. * base);
-        let make = |scale| {
-            s.canvas.set_scale(scale);
-            layout::layout(&view, scale, &self.c.locale, &s.canvas)
-        };
-        let layout = layout::fitted(
-            &mut s.fit,
-            base,
-            s.canvas.text_scale(),
-            [monitor.work.w - 2 * gap, monitor.work.h - 2 * gap],
-            make,
-        );
-        let focus = &self.display.focus;
-        if focus.as_ref().is_some_and(|k| !layout.keys.contains(k)) {
-            self.display.focus = None
-        }
-        if self.gate.keyboard && self.display.focus.is_none() {
-            self.display.focus = layout.keys.first().cloned()
-        }
-        let body = if s.plain {
-            Pixels::new(0, 0, layout.plan.size[0], layout.plan.size[1])
-        } else {
-            pixels(layout.plan.card)
-        };
-        let (x, y, _) = placement::place(
-            (body.w.into(), body.h.into()),
-            edges(monitor.work).map(i64::from),
-            edges(monitor.whole).map(i64::from),
-            anchor.map(|a| a.map(i64::from)),
-            Some((point.0.into(), point.1.into())),
-            gap.into(),
-        );
-        let origin = (x as i32 - body.x, y as i32 - body.y);
-        let menus = self
-            .model
-            .field
-            .as_ref()
-            .map(|f| f.menus.clone())
-            .unwrap_or_default();
-        s.shown = Some(Painted {
-            layout,
-            view,
-            origin,
-            menus,
-        });
-        self.dirty = false;
-        Ok(())
-    }
     fn render(&mut self, clock: &Clock, icon: &Icon) -> Drawn<Option<Duration>> {
         let now = clock.now();
         let ms = now.as_millis() as u64;
@@ -484,8 +414,11 @@ impl Window {
         if second {
             self.check = now + Duration::from_secs(1)
         }
-        let rebuild =
-            self.dirty || self.refresh || second || self.held != held || self.aside_on != aside;
+        let rebuild = self.dirty
+            || self.refresh
+            || self.held != held
+            || self.aside_on != aside
+            || (second && self.changed(now, icon));
         self.held = held;
         self.aside_on = aside;
         if rebuild {
@@ -564,7 +497,12 @@ impl Window {
         } else {
             s.presented = alpha > 0;
         }
-        let mut wait = self.check.saturating_sub(now);
+        let next = if aside || self.aside.sweep(ms).is_some() {
+            self.check
+        } else {
+            self.change_sample()
+        };
+        let mut wait = next.saturating_sub(now);
         if opening || moving {
             wait = wait.min(Duration::from_millis(16))
         } else if glow || scene || sweep.is_some() {
@@ -677,5 +615,7 @@ impl Popup for Window {
     }
 }
 
+#[cfg(test)]
+mod hours;
 #[cfg(test)]
 mod ledger;

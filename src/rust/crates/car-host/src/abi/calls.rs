@@ -60,11 +60,10 @@ enum Answer {
 /// The body every reply-giving export shares: a null `out_len` does nothing; the work runs inside the panic
 /// boundary; its bytes (or the panic's refusal) are handed out.
 ///
-/// D15's accepted residual: the null check before the guard and `refused`/`hand_out` after it run outside it. Only
-/// an allocation failure can panic there, and Rust aborts on that whatever catches it; a panic reaching the `extern "C"`
-/// export would abort too (no unwinding into the CLR, no undefined behaviour), so the host ends with no log line. Accepted
-/// for v0.6.27 (D15-PANIC-PLAN 2.1, 7.2); v0.6.28 reviews whether abort stays the answer. `tests/test_rust_panic_boundaries.py`
-/// (`RESIDUAL`) holds the guard in this function.
+/// The null check before the guard and `refused`/`hand_out` after it run outside it. Only an allocation failure can
+/// panic there, and Rust aborts on that whatever catches it; a panic reaching the `extern "C"` export would abort too
+/// (no unwinding into the CLR, no undefined behaviour), so the host ends with no log line. That is accepted.
+/// `tests/test_rust_panic_boundaries.py` (`RESIDUAL`) holds the guard in this function.
 ///
 /// # Safety
 /// `out_len` is null or writable.
@@ -143,8 +142,8 @@ pub unsafe fn start(
 }
 
 /// `config.PROJECT_ROOT` for the host's image: the folder above its `bin` (the image's grandparent), the running
-/// program's where the request names no image, spelled as v0.6.26 spells it (`car_watcher::api::resolved`; the class
-/// seat ci83 fixed in car-bin's project root).
+/// program's where the request names no image, spelled as v0.6.26 spells it (`car_watcher::api::resolved`; as in
+/// car-bin's project root).
 pub(super) fn project_root(request: &Value) -> String {
     let image = match request {
         Value::Object(map) => match map.get(&Str::new("image")) {
@@ -173,7 +172,7 @@ fn start_request_holds(request: &Value) -> bool {
 }
 
 /// `car_stop`: the in-process stop (`StopEvent.signal()`'s effect). 0 once it is asked - the watcher keeps it, so it ends
-/// the watcher whenever it comes, before the watcher's stop event exists too (REVRACE F1; one ask is enough); before a
+/// the watcher whenever it comes, before the watcher's stop event exists too (one ask is enough); before a
 /// start there is nothing to stop, which is stopped at once. -1 when a panic was caught.
 pub fn stop() -> i32 {
     guarded("car_stop", || {
@@ -272,7 +271,7 @@ fn act_of(kind: ActionKind, fields: &Map) -> car_watcher::api::Act<'_> {
 }
 
 /// Whether what an action would switch is said as true or false: a text such as "false", a number or nothing at all is
-/// no answer to on or off, and is refused rather than read as one (H11).
+/// no answer to on or off, and is refused rather than read as one.
 fn switch_is_on_or_off(action: &Action) -> bool {
     let said = |at: usize| match &action.fields[1] {
         Value::Array(args) => matches!(args.get(at), Some(Value::Bool(_))),
@@ -349,27 +348,16 @@ pub unsafe fn free(buffer: *mut u8, length: usize) {
     });
 }
 
-/// What a panic carried, as text.
-fn said(payload: &car_machine::caught::Payload) -> String {
-    if let Some(text) = payload.downcast_ref::<&str>() {
-        (*text).to_owned()
-    } else if let Some(text) = payload.downcast_ref::<String>() {
-        text.clone()
-    } else {
-        String::new()
-    }
-}
-
 /// `body()`, a panic caught, counted and recorded under the export's name.
 pub(super) fn guarded<T>(name: &str, body: impl FnOnce() -> T) -> Option<T> {
     match car_machine::caught::catch(body) {
         Ok(value) => Some(value),
         Err(payload) => {
             PANICS.fetch_add(1, Ordering::Relaxed);
-            let detail = said(&payload);
+            let detail = car_machine::caught::words(&*payload).unwrap_or_default();
             let _ = car_machine::caught::catch(|| {
                 if let Some(watcher) = watcher() {
-                    watcher.record_failure(name, "panic", &detail);
+                    watcher.record_failure(name, "panic", detail);
                 }
             });
             None

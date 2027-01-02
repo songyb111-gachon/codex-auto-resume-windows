@@ -1,4 +1,4 @@
-//! What the advanced pages were found to do otherwise than the C# window (ledger LED7), page by page.
+//! What the advanced pages were found to do otherwise than the C# window, page by page.
 use crate::{Advanced, model::*, tests::map};
 use car_machine::json::Map;
 use car_platform::ui::{

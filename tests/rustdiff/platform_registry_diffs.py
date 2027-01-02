@@ -1,4 +1,4 @@
-"""Platform diffs, registry and shortcut writers (S3.1): every call recorded, in both implementations, behind a stand-in.
+"""Platform diffs, registry and shortcut writers: every call recorded, in both implementations, behind a stand-in.
 
 Brief rule 3: nothing here opens the real per-user registry. The reference runs with `winreg` replaced by `FAKE`
 below - an in-memory registry that records every call, `OpenKey`, `CreateKeyEx`, `QueryValueEx`, `SetValueEx`,
@@ -11,8 +11,8 @@ The real Win32 writer (`WinRegistry`) is held to the stand-in by a Rust test on 
 
 The shortcut writers run behind a stand-in too: the reference with `subprocess.run` replaced, the probe with a shell that
 makes and reads nothing. What is compared is what each asks for - make or read, every value, the time limit - and what the
-writers answer and refuse. How it is asked differs since seat nolnk (v0.6.28: no PowerShell for a shortcut; the maintainer,
-2026-12-20, DECISIONS.md): the reference's two scripts, kept as fixtures held to the tag's here, and the shell's own COM
+writers answer and refuse. How it is asked differs since v0.6.28 (no PowerShell for a shortcut):
+the reference's two scripts, kept as fixtures held to the tag's here, and the shell's own COM
 interfaces make and read the same shortcuts, every property compared, in `cargo test -p car-platform --test shortcut`.
 """
 from __future__ import annotations

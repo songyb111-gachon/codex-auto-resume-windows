@@ -2,10 +2,10 @@
 //!
 //!     metaseed.exe <rustc> <rustc's arguments...>      (cargo runs it as RUSTC_WRAPPER; tools/rustflags.sh sets it)
 //!
-//! Why (seat reprofix, measured 2026-11-30): cargo hashes a path package into its `-C metadata` by its path relative to
+//! Why (measured 2026-11-30): cargo hashes a path package into its `-C metadata` by its path relative to
 //! the workspace root when it lies under that root, and by its ABSOLUTE path when it does not (cargo's
 //! `SourceId::stable_hash`; the stable way out, `profile.trim-paths`, is still nightly-only in cargo 1.100). The
-//! advanced workspace (src/advanced/rust, D2) reaches the standard crates by path (`../../rust/crates/...`, outside its
+//! advanced workspace (src/advanced/rust) reaches the standard crates by path (`../../rust/crates/...`, outside its
 //! root), so their metadata - and the metadata of every crate that depends on them, which cargo mixes in - named the
 //! checkout folder. rustc turns `-C metadata` into each crate's StableCrateId, which orders the generic code a crate
 //! inlines from another, and so the layout: every advanced program differed by checkout folder. `--remap-path-prefix`
@@ -21,6 +21,8 @@
 //!   the repository, and each `--extern` by name and by the rewritten metadata of that crate (none for a crate cargo
 //!   hashed stably: a registry crate, or one inside the workspace root). The new metadata is written beside the outputs
 //!   (`<crate><extra>.carmeta` and `lib<crate><extra>.carmeta`) for the crates that link this one.
+//! * Such a call's own build folder (`OUT_DIR`) is named `/out` in the program. What a build script wrote there and the crate
+//!   includes says where it panics, by a path with cargo's hash of the checkout folder in it.
 //! * Every other call (a registry crate, the standard workspace's own crates, `rustc -vV`, `--print`) runs unchanged.
 //!   The standard workspace (src/rust/) never reaches outside its root, so rustflags.sh does not even set the wrapper there.
 //!
@@ -89,7 +91,8 @@ pub fn run(argv: Vec<OsString>) -> i32 {
                 None => command.args(&args),
             };
         }
-        Some(plan) => {
+        Some(mut plan) => {
+            plan.args.extend(generated(std::env::var_os("OUT_DIR")));
             for sidecar in &plan.sidecars {
                 if let Err(error) = std::fs::write(sidecar, &plan.metadata) {
                     eprintln!("metaseed: cannot write {}: {error}", sidecar.display());
@@ -125,14 +128,14 @@ pub fn run(argv: Vec<OsString>) -> i32 {
 }
 
 #[cfg(windows)]
-fn no_window(command: &mut Command) {
+pub fn no_window(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     // CREATE_NO_WINDOW: rustc is a console program; its standard handles are still the ones cargo gave this wrapper.
     command.creation_flags(0x0800_0000);
 }
 
 #[cfg(not(windows))]
-fn no_window(_command: &mut Command) {}
+pub fn no_window(_command: &mut Command) {}
 
 /// The rustc to run, its arguments, and the argument file they came from (cargo passes `@file` when a command line is
 /// too long for Windows: the wrapped program on the first line, one argument per line after it).
@@ -161,6 +164,11 @@ fn strings(args: &[OsString]) -> Option<Vec<String>> {
     args.iter()
         .map(|each| each.to_str().map(str::to_owned))
         .collect()
+}
+
+/// The remap of a build script's own folder. rustc takes the last one that fits, so it comes after cargo's.
+pub fn generated(out: Option<OsString>) -> Option<String> {
+    Some(format!("--remap-path-prefix={}=/out", out?.to_str()?))
 }
 
 /// Lower case with `\` for `/`, for comparing Windows paths.

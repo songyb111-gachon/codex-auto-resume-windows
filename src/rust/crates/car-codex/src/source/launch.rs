@@ -155,8 +155,8 @@ impl LocalSource {
         };
         if !fresh
             || !self.latest(id)?.as_ref().is_some_and(valid)
-            || self.history_marker(id, proof)? != Cell::Int(0)
-            || (marker != proof && self.history_marker(id, marker)? != Cell::Int(0))
+            || self.history_marker(id, proof)? != Some(0)
+            || (marker != proof && self.history_marker(id, marker)? != Some(0))
         {
             return Ok(false);
         }

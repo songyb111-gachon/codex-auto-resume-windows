@@ -1,4 +1,4 @@
-//! Windows hands for restarting one application (seat S7.2b): the Restart Manager's request to close one process, the
+//! Windows hands for restarting one application: the Restart Manager's request to close one process, the
 //! end of one process by its id and creation time, and a folder's access list made the current user's alone.
 //!
 //! Nothing here decides anything: the caller makes its own checks and calls these in its own order, through the
@@ -134,7 +134,11 @@ impl Kernel for Windows {
 /// user, full control, inherited by everything in it, nothing inherited from above. Whether Windows took it (a drive
 /// that keeps no access list does not). `sid` is checked by the caller.
 pub fn private_folder(directory: &Path, sid: &str) -> bool {
-    let sddl = wide(&format!("D:P(A;OICI;FA;;;{sid})"));
+    folder_acl(directory, &format!("D:P(A;OICI;FA;;;{sid})"))
+}
+
+pub(crate) fn folder_acl(directory: &Path, rules: &str) -> bool {
+    let sddl = wide(rules);
     let path = crate::paths::wide_file(directory);
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
     let (mut present, mut defaulted) = (BOOL(0), BOOL(0));

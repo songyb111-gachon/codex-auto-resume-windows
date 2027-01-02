@@ -1,8 +1,8 @@
-//! Diagnostics' `local_proof` (v0.6.27 beta.6, seat localproof; NARROW-TRY-DESIGN section 3: "Diagnostics: one
-//! `local_proof` row per capability; the export carries the counts"): the rows the status carries to the Dashboard's
-//! Diagnostics page (src/advanced/gui/AdvancedLocalProof.cs) and the export carries to a report, made from the local evidence
-//! store (the engine's `localproof`) without adding to it. Kept apart from the store and from `surfaces.rs`, whose lengths
-//! may only shrink (I15).
+//! Diagnostics' `local_proof` (v0.6.27 beta.6: "Diagnostics: one `local_proof` row per capability; the export carries
+//! the counts"): the rows the status carries to the Dashboard's Diagnostics page
+//! (src/advanced/gui/AdvancedLocalProof.cs) and the export carries to a report, made from the local evidence store (the
+//! engine's `localproof`) without adding to it. Kept apart from the store and from `surfaces.rs`, whose lengths may
+//! only shrink (I15).
 
 use car_machine::json::{Map, Str};
 

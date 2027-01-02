@@ -2,14 +2,17 @@
 //! their spends. A message's own record is a row of `records`, which the one claim counts with core's rows; its words
 //! are here, held only while it is still to be sent.
 
-use car_machine::json::Value;
+use car_machine::{json::Value, scalar::scalar_text};
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::py;
+use super::returns::paced_wait;
 use super::schema::{BUCKETS, RESET_CAPABILITIES, WORDS_MOST};
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, py_eq, string};
+use super::unlaunched::{Kind, end_withdrawn, left, withdraw};
 use crate::vocabulary::{RecordState, Refusal, RuleReason, RuleState, SpendOutcome};
 
 pub const CREDIT: &str = "reset_credit";
@@ -63,29 +66,6 @@ fn pending_words() -> Vec<Value> {
     sql::words(PENDING)
 }
 
-/// `paced_wait(connection, record_id, gate, reason, now)`: a waiting record the pace held has its `created_at`
-/// moved to now.
-pub fn paced_wait(
-    connection: &Connection,
-    record_id: &Value,
-    gate: &Value,
-    reason: &Value,
-    now: f64,
-) -> Result<()> {
-    if py_eq(gate, &string(PACED.0)) && py_eq(reason, &string(PACED.1)) {
-        sql::exec(
-            connection,
-            "UPDATE records SET created_at=? WHERE record_id=? AND state=?",
-            &[
-                float(now),
-                record_id.clone(),
-                string(RecordState::Waiting.as_str()),
-            ],
-        )?;
-    }
-    Ok(())
-}
-
 /// `_family(bucket, minutes)`: a window's bucket and length, or `StateError("invalid window")`.
 pub fn family(bucket: &Value, minutes: &Value) -> Result<(Value, Value)> {
     let fits = py::small(minutes).is_some_and(|minutes| 0 < minutes && minutes <= 10 * 10080);
@@ -120,10 +100,10 @@ pub fn gate_word(value: &Value) -> Result<Value> {
 fn rule(mut row: Row) -> Row {
     for name in ["repeat", "ask_first"] {
         let on = sql::truthy(sql::get(&row, name));
-        row.insert(sql::key(name), Value::Bool(on));
+        row.insert(sql::key(name), on.into());
     }
     let withdraw = sql::truthy(sql::get(&row, "withdraw"));
-    row.insert(sql::key("withdraw"), Value::Bool(withdraw));
+    row.insert(sql::key("withdraw"), withdraw.into());
     row
 }
 
@@ -133,111 +113,27 @@ const RULE_SELECT: &str = "SELECT r.*, c.thread_id AS thread_id, c.state AS reco
 /// The keyword changes of `change_rule`.
 pub type Changes = Vec<(String, Value)>;
 
+pub use super::reset_home::Adoption;
+
+/// A rule made by the Dashboard has a known owner. The low-level import
+/// path also accepts an explicit timestamp for rows from older versions.
+pub enum Creation<'a> {
+    At(&'a Value),
+    Home(&'a str),
+}
+
+impl<'a> From<&'a Value> for Creation<'a> {
+    fn from(at: &'a Value) -> Self {
+        Self::At(at)
+    }
+}
+
 impl AdvancedState {
-    // ------------------------------------------------------------------ windows
-    /// `windows()`: {(bucket, minutes): the window's row} for every window counted.
-    pub fn windows(&self) -> Result<Vec<((Value, Value), Row)>> {
-        let rows = self.read(|connection| match connection {
-            None => Ok(Vec::new()),
-            Some(connection) => sql::all(connection, "SELECT * FROM windows", &[]),
-        })?;
-        Ok(keyed(rows))
-    }
-
-    /// `save_windows(rows)`: the windows counted, exactly these.
-    pub fn save_windows(&self, rows: &Value) -> Result<()> {
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(());
-            };
-            let mut kept: Vec<(Value, Value)> = Vec::new();
-            for row in super::arming::iterate(rows)? {
-                let window = family(&py::item(&row, "bucket")?, &py::item(&row, "minutes")?)?;
-                kept.push(window.clone());
-                let open_full = int(i64::from(sql::truthy(&py::item(&row, "open_full")?)));
-                sql::exec(
-                    connection,
-                    "INSERT OR REPLACE INTO windows (bucket, minutes, open_reset_at, open_full, last_closed_at, \
-                     resets, hits, seen_at, misses) VALUES (?,?,?,?,?,?,?,?,?)",
-                    &[
-                        window.0,
-                        window.1,
-                        py::item(&row, "open_reset_at")?,
-                        open_full,
-                        py::item(&row, "last_closed_at")?,
-                        py::item(&row, "resets")?,
-                        py::item(&row, "hits")?,
-                        py::item(&row, "seen_at")?,
-                        py::item(&row, "misses")?,
-                    ],
-                )?;
-            }
-            for stored in sql::tuples(connection, "SELECT bucket, minutes FROM windows", &[])? {
-                if !kept
-                    .iter()
-                    .any(|(bucket, minutes)| py_eq(bucket, &stored[0]) && py_eq(minutes, &stored[1]))
-                {
-                    sql::exec(
-                        connection,
-                        "DELETE FROM windows WHERE bucket=? AND minutes=?",
-                        &[stored[0].clone(), stored[1].clone()],
-                    )?;
-                }
-            }
-            Ok(())
-        })
-    }
-
-    // ------------------------------------------------------------------ the last reading
-    /// `reading()`: the one row of `readings`, or its empty form with no file.
-    pub fn reading(&self) -> Result<Row> {
-        let row = self.read(|connection| match connection {
-            None => Ok(None),
-            Some(connection) => sql::one(connection, "SELECT * FROM readings", &[]),
-        })?;
-        Ok(match row {
-            None => READING
-                .iter()
-                .map(|name| (sql::key(name), Value::Null))
-                .collect(),
-            Some(mut row) => {
-                row.shift_remove("singleton");
-                row
-            }
-        })
-    }
-
-    /// `set_reading(**values)`: some fields of the last reading written, and nothing else of it.
-    pub fn set_reading(&self, values: &[(String, Value)]) -> Result<()> {
-        if values.is_empty()
-            || !values
-                .iter()
-                .all(|(name, _)| READING.contains(&name.as_str()))
-        {
-            return Err(Error::state("invalid reading"));
-        }
-        let mut sorted: Vec<&(String, Value)> = values.iter().collect();
-        sorted.sort_by(|a, b| a.0.cmp(&b.0));
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(());
-            };
-            let sets: Vec<String> = sorted.iter().map(|(name, _)| format!("{name}=?")).collect();
-            let parameters: Vec<Value> = sorted.iter().map(|(_, value)| value.clone()).collect();
-            sql::exec(
-                connection,
-                &format!("UPDATE readings SET {} WHERE singleton=1", sets.join(", ")),
-                &parameters,
-            )?;
-            Ok(())
-        })
-    }
-
     // ------------------------------------------------------------------ rules
     /// `reset_rules(capability=None, pending=True)`: still to act (`pending`), all (None) or the finished.
     pub fn reset_rules(&self, capability: &Value, pending: &Value) -> Result<Vec<Row>> {
         let mut clauses: Vec<String> = Vec::new();
-        let mut arguments: Vec<Value> = Vec::new();
+        let mut arguments = Vec::new();
         if !matches!(capability, Value::Null) {
             clauses.push("capability=?".into());
             arguments.push(capability.clone());
@@ -294,7 +190,7 @@ impl AdvancedState {
 
     /// `add_reset_rule(capability, bucket, minutes, ordinal, ...)`: a new rule, counting; its id.
     #[allow(clippy::too_many_arguments)]
-    pub fn add_reset_rule(
+    pub fn add_reset_rule<'a>(
         &self,
         capability: &Value,
         bucket: &Value,
@@ -305,7 +201,7 @@ impl AdvancedState {
         thread_id: &Value,
         words: &Value,
         record_id: &Value,
-        at: &Value,
+        creation: impl Into<Creation<'a>>,
     ) -> Result<i64> {
         if !py::is_word(capability, RESET_CAPABILITIES) {
             return Err(Error::state("unknown reset capability"));
@@ -336,7 +232,13 @@ impl AdvancedState {
                 "a credit's rule holds no conversation and no words",
             ));
         }
-        let now = self.now(at)?;
+        let (now, home) = match creation.into() {
+            Creation::At(at) => (self.now(at)?, None),
+            Creation::Home(home) if !home.is_empty() => {
+                (self.now(&car_machine::json::NULL)?, Some(home))
+            }
+            Creation::Home(_) => return Err(Error::stale()),
+        };
         self.writing(|connection| {
             let mut parameters = vec![capability.clone()];
             parameters.extend(pending_words());
@@ -375,7 +277,7 @@ impl AdvancedState {
                     ],
                 )?;
             }
-            sql::insert(
+            let id = sql::insert(
                 connection,
                 "INSERT INTO reset_rules (capability, bucket, minutes, ordinal, repeat, ask_first, record_id, words, \
                  created_at, state) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -391,7 +293,11 @@ impl AdvancedState {
                     float(now),
                     string(RuleState::Counting.as_str()),
                 ],
-            )
+            )?;
+            if let Some(home) = home {
+                super::homes::save(connection, if message { MESSAGE } else { CREDIT }, id, home)?;
+            }
+            Ok(id)
         })
     }
 
@@ -459,11 +365,11 @@ impl AdvancedState {
         if get(&values, "state").is_some_and(|state| py::is_word(&state, FINISHED)) {
             set(&mut values, "words", Value::Null);
         }
-        let expected: Vec<Value> = match expect {
-            Value::Str(_) => vec![string(&py::py_str(expect))],
+        let expected = match expect {
+            Value::Str(_) => vec![string(&scalar_text(expect))],
             other if sql::truthy(other) => super::arming::iterate(other)?
                 .iter()
-                .map(|each| string(&py::py_str(each)))
+                .map(|each| string(&scalar_text(each)))
                 .collect(),
             _ => pending_words(),
         };
@@ -473,8 +379,7 @@ impl AdvancedState {
                 return Ok(false);
             };
             let sets: Vec<String> = values.iter().map(|(name, _)| format!("{name}=?")).collect();
-            let mut parameters: Vec<Value> =
-                values.iter().map(|(_, value)| value.clone()).collect();
+            let mut parameters: Vec<_> = values.iter().map(|(_, value)| value.clone()).collect();
             parameters.push(rule_id.clone());
             parameters.extend(expected.iter().cloned());
             Ok(sql::exec(
@@ -624,6 +529,13 @@ impl AdvancedState {
                     &[string(RecordState::Cancelled.as_str()), float(now), row[1].clone()],
                 )?;
             }
+            withdraw(
+                connection,
+                Kind::Reset,
+                "c.thread_id=?",
+                std::slice::from_ref(thread_id),
+                RuleReason::ConversationOff.as_str(),
+            )?;
             Ok(rows.len() as i64)
         })
     }
@@ -641,7 +553,7 @@ impl AdvancedState {
         queue_id: &Value,
     ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
-        let movement = py::py_str(movement);
+        let movement = scalar_text(movement);
         let now = self.now(at)?;
         self.transaction(false, |connection| {
             let Some(connection) = connection else {
@@ -655,7 +567,7 @@ impl AdvancedState {
                 std::slice::from_ref(record_id),
             )?;
             let Some(row) = row else { return Ok(None) };
-            if !py::is_word(sql::get(&row, "state"), PENDING) {
+            if !py::is_word(sql::get(&row, "state"), PENDING) || self.of_another(connection, record_id, &movement)? {
                 return Ok(None);
             }
             let rule_id = sql::get(&row, "rule_id").clone();
@@ -689,15 +601,14 @@ impl AdvancedState {
                     }
                 }
                 "released" | "not_started" => {
-                    sql::exec(
-                        connection,
-                        "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                        &[
-                            string(RecordState::Waiting.as_str()),
-                            record_id.clone(),
-                            string(RecordState::InFlight.as_str()),
-                        ],
-                    )?;
+                    if sql::get(&row, "words") == &car_machine::json::NULL {
+                        return Ok(None);
+                    }
+                    match self.hand_back(connection, record_id, now, movement == "released")? {
+                        Back::No => return Ok(None),
+                        Back::Ended => return Ok(Some(moved(sql::get(&row, "capability").clone(), false))),
+                        Back::Waiting => {}
+                    }
                     let why = if movement == "not_started" {
                         string(RuleReason::NotStarted.as_str())
                     } else {
@@ -710,6 +621,7 @@ impl AdvancedState {
                     )?;
                 }
                 "sent" => {
+                    left(connection, Kind::Reset, record_id)?;
                     sql::exec(
                         connection,
                         "UPDATE reset_rules SET words=NULL, sent_at=coalesce(launching_at, ?), \
@@ -761,37 +673,6 @@ impl AdvancedState {
                 _ => return Ok(None),
             }
             Ok(Some(moved(sql::get(&row, "capability").clone(), movement == "unproven")))
-        })
-    }
-
-    /// `release_unlaunched(at=None)`: every message claimed UNLAUNCHED_AFTER ago whose launch never began, handed
-    /// back; how many.
-    pub fn release_unlaunched(&self, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(0);
-            };
-            let keys = sql::tuples(
-                connection,
-                "SELECT c.record_id FROM reset_rules r JOIN records c ON c.record_id = r.record_id WHERE r.capability=? \
-                 AND r.state=? AND r.launching_at IS NULL AND r.sent_at IS NULL AND r.words IS NOT NULL AND c.state=? \
-                 AND c.claimed_at IS NOT NULL AND c.claimed_at <= ?",
-                &[
-                    string(MESSAGE),
-                    string(RuleState::Ready.as_str()),
-                    string(RecordState::InFlight.as_str()),
-                    float(now - UNLAUNCHED_AFTER),
-                ],
-            )?;
-            for key in &keys {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=? WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
-                )?;
-            }
-            Ok(keys.len() as i64)
         })
     }
 
@@ -866,6 +747,7 @@ impl AdvancedState {
             )?;
             let Some(row) = row else { return Ok(false) };
             if sql::truthy(started) {
+                left(connection, Kind::Reset, sql::get(&row, "record_id"))?;
                 sql::exec(
                     connection,
                     "UPDATE reset_rules SET words=NULL, sent_at=coalesce(sent_at, launching_at, ?) WHERE rule_id=?",
@@ -886,6 +768,7 @@ impl AdvancedState {
                     "UPDATE reset_rules SET launching_at=NULL WHERE rule_id=?",
                     std::slice::from_ref(&original),
                 )?;
+                end_withdrawn(connection, sql::get(&row, "record_id"), now)?;
             }
             Ok(true)
         })
@@ -929,14 +812,14 @@ impl AdvancedState {
         }
         let now = self.now(at)?;
         self.writing(|connection| {
-            if sql::exists(
-                connection,
-                "SELECT 1 FROM credit_spends WHERE bucket=? AND minutes=? AND occasion=?",
-                &[bucket.clone(), minutes.clone(), occasion.clone()],
-            )? {
-                return Ok(None);
-            }
-            Ok(Some(sql::insert(
+            use super::reset_home::{Slot,free_slot};
+            let fill = [bucket.clone(), minutes.clone(), occasion.clone(), rule_id.clone()];
+            let slot = match free_slot(connection, &fill)? {
+                Slot::Taken => return Ok(None),
+                Slot::Original => occasion.clone(),
+                Slot::Alias(number) => int(number),
+            };
+            let id = sql::insert(
                 connection,
                 "INSERT INTO credit_spends (rule_id, bucket, minutes, occasion, attempt_id, created_at, tries) \
                  VALUES (?,?,?,?,?,?,1)",
@@ -944,11 +827,15 @@ impl AdvancedState {
                     rule_id.clone(),
                     bucket.clone(),
                     minutes.clone(),
-                    occasion.clone(),
+                    slot.clone(),
                     key.clone(),
                     float(now),
                 ],
-            )?))
+            )?;
+            if &slot != occasion {
+                sql::exec(connection, "INSERT INTO options VALUES ('reset_credit','fill:'||?,?+1)", &[int(id), occasion.clone()])?;
+            }
+            Ok(Some(id))
         })
     }
 
@@ -987,11 +874,21 @@ impl AdvancedState {
     pub fn drop_credit_spend(&self, spend_id: &Value) -> Result<bool> {
         self.transaction(false, |connection| match connection {
             None => Ok(false),
-            Some(connection) => Ok(sql::exec(
-                connection,
-                "DELETE FROM credit_spends WHERE spend_id=? AND outcome IS NULL AND tries=1",
-                std::slice::from_ref(spend_id),
-            )? == 1),
+            Some(connection) => {
+                let removed = sql::exec(
+                    connection,
+                    "DELETE FROM credit_spends WHERE spend_id=? AND outcome IS NULL AND tries=1",
+                    std::slice::from_ref(spend_id),
+                )? == 1;
+                if removed {
+                    sql::exec(
+                        connection,
+                        "DELETE FROM options WHERE capability='reset_credit' AND choice='fill:'||?",
+                        std::slice::from_ref(spend_id),
+                    )?;
+                }
+                Ok(removed)
+            }
         })
     }
 
@@ -1006,7 +903,10 @@ impl AdvancedState {
             None => Ok(Vec::new()),
             Some(connection) => sql::all(
                 connection,
-                "SELECT * FROM credit_spends WHERE created_at >= ? ORDER BY spend_id DESC",
+                "SELECT s.spend_id,s.rule_id,s.bucket,s.minutes,coalesce(f.value-1,s.occasion) AS occasion,
+                 s.attempt_id,s.created_at,s.tries,s.outcome,s.finished_at FROM credit_spends s
+                 LEFT JOIN options f ON f.capability='reset_credit' AND f.choice='fill:'||s.spend_id
+                 WHERE s.created_at >= ? ORDER BY s.spend_id DESC",
                 &[since],
             ),
         })
@@ -1047,7 +947,7 @@ pub fn keyed(rows: Vec<Row>) -> Vec<((Value, Value), Row)> {
 /// `end_pending(connection, capabilities, now)`: every rule still to act of those that are reset actions, cancelled
 /// with its words, in the caller's transaction.
 pub fn end_pending(connection: &Connection, capabilities: &[Value], now: f64) -> Result<()> {
-    let ended: Vec<Value> = capabilities
+    let ended: Vec<_> = capabilities
         .iter()
         .filter(|capability| py::is_word(capability, RESET_CAPABILITIES))
         .cloned()
@@ -1092,6 +992,13 @@ pub fn end_pending(connection: &Connection, capabilities: &[Value], now: f64) ->
             )?;
         }
     }
+    withdraw(
+        connection,
+        Kind::Reset,
+        &format!("m.capability IN ({})", sql::marks(ended.len())),
+        &ended,
+        RuleReason::TurnedOff.as_str(),
+    )?;
     if ended
         .iter()
         .any(|capability| py::is_word(capability, &[CREDIT]))
@@ -1145,5 +1052,21 @@ pub fn prune(connection: &Connection, now: f64, max_age: f64, limit: i64) -> Res
             &[float(week), int(excess)],
         )?;
     }
+    connection.execute(
+        "DELETE FROM options WHERE capability='reset_credit' AND choice GLOB 'fill:*'
+        AND choice NOT IN (SELECT 'fill:'||spend_id FROM credit_spends)",
+        [],
+    )?;
+    connection.execute(
+        "DELETE FROM options WHERE capability='reset_message'
+        AND (choice GLOB 'window:*' OR choice GLOB 'reading:*')
+        AND substr(choice,instr(choice,':')+1,64) NOT IN (
+            SELECT substr(o.choice,-64) FROM options o
+            JOIN reset_rules r ON r.rule_id=o.value AND r.capability=o.capability
+            WHERE o.choice GLOB 'home:*' AND r.state IN ('counting','ready','held'))",
+        [],
+    )?;
+    connection.execute("DELETE FROM options WHERE capability IN ('reset_message','reset_credit')
+        AND choice GLOB 'home:*' AND value NOT IN (SELECT rule_id FROM reset_rules UNION SELECT rule_id FROM credit_spends)", [])?;
     Ok(())
 }

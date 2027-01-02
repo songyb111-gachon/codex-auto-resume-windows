@@ -1,4 +1,4 @@
-//! `courier/http.py` (seat S7.3b): the courier's one way to an HTTPS service - [`request`], and [`post`] and [`get`]
+//! `courier/http.py`: the courier's one way to an HTTPS service - [`request`], and [`post`] and [`get`]
 //! on top of it.
 //!
 //! Every request is checked first (`address::checked_url`: https only, no user name or password, no IP literal and no
@@ -13,7 +13,9 @@
 //! opener is WinHTTP's ([`SystemOpener`], car-platform `winhttp`: the system's TLS, the certificate store, TLS 1.2 or
 //! later, no redirect, each read's timeout and the time in all, `WHOLE_MORE`); every test hands its own.
 //!
-//! Not ported: `stream`, whose one caller (`courier/pythonorg.py`) is retired with the Python picker (D8).
+//! Not ported: `stream`, whose one caller (`courier/pythonorg.py`) is retired with the Python picker.
+
+use car_machine::lax::{FaultContext, FaultKind};
 
 use crate::courier::address::{self, AddressRefused};
 
@@ -47,14 +49,14 @@ pub enum Fault {
     Tls,
     /// `URLError` of any other reason, `socket.timeout`, `OSError`, `http.client.HTTPException`.
     Timeout,
-    /// Any other exception, by its class (`ValueError` among them): it goes on up.
+    /// A stand-in's own failure, by its outside name: it goes on up. The system's opener has none.
     Raised(String),
 }
 
 /// What an opener answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
-    /// `reply.status`, None where it has none that is a number (a failed request: the audit's F17).
+    /// `reply.status`, None where it has none that is a number (a failed request).
     pub status: Option<i64>,
     /// `reply.read(most)`: the bytes, or how the read failed.
     pub body: Result<Vec<u8>, Fault>,
@@ -67,7 +69,48 @@ pub trait Opener: Send + Sync {
     fn open(&self, request: &Request, most: usize) -> Result<Answer, Fault>;
 }
 
-/// Why a request, a push or a pairing did not answer well, as the reference's exceptions say it.
+/// What stopped a request, a push or a pairing beyond the service's own answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cause {
+    /// Credential Manager did not answer.
+    Secret,
+    /// A value the mail session could not carry or read.
+    Mail,
+    /// A failure of the shared kinds, or a stand-in's own.
+    Fault(FaultContext<'static>),
+}
+
+impl Cause {
+    /// The name it has outside.
+    pub fn class(&self) -> &str {
+        match self {
+            Self::Secret => "SecretError",
+            Self::Mail => "Error",
+            Self::Fault(fault) => fault.class(),
+        }
+    }
+
+    /// Whether the value was at fault. What cannot be encoded, decoded or parsed is a bad value too.
+    fn is_value(&self) -> bool {
+        use FaultKind::{Decoding, Encoding, InvalidJson, InvalidValue};
+        matches!(
+            self,
+            Self::Fault(fault)
+                if matches!(fault.kind(), Some(InvalidValue | Encoding | Decoding | InvalidJson))
+        )
+    }
+}
+
+/// The comparison adapters read a cause as its outside name.
+impl std::ops::Deref for Cause {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        self.class()
+    }
+}
+
+/// Why a request, a push or a pairing did not answer well.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
     /// `http.Failed(word, status)`.
@@ -79,45 +122,56 @@ pub enum Failure {
     NotSaved,
     /// `address.AddressRefused(word)` - a ValueError.
     Refused(&'static str),
-    /// Any other exception, by class; `value_error` where it is one (`except ValueError` takes it).
-    Raised { class: String, value_error: bool },
+    /// Anything else, by its cause.
+    Raised { class: Cause },
 }
+
+impl From<Cause> for Failure {
+    fn from(class: Cause) -> Self {
+        Self::Raised { class }
+    }
+}
+
+impl From<FaultKind> for Failure {
+    fn from(kind: FaultKind) -> Self {
+        Cause::Fault(FaultContext::new(kind, "")).into()
+    }
+}
+
+/// The class and the closed word alone: never an address, a secret or what a service said.
+impl std::fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.class())?;
+        match self.word() {
+            Some(word) => write!(formatter, ": {word}"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl std::error::Error for Failure {}
 
 impl Failure {
     pub fn failed(word: &'static str, status: Option<i64>) -> Failure {
         Failure::Failed { word, status }
     }
 
-    pub fn value_error(class: &str) -> Failure {
-        Failure::Raised {
-            class: class.to_owned(),
-            value_error: true,
-        }
-    }
-
-    /// An exception of `class` the reference raises (`ValueError`, `UnicodeDecodeError` and `JSONDecodeError` are
-    /// ValueErrors).
+    /// A failure named from outside: by a stand-in or by the C runtime's clock.
     pub fn raised(class: &str) -> Failure {
-        let value_error = matches!(
-            class,
-            "ValueError" | "UnicodeDecodeError" | "UnicodeEncodeError" | "JSONDecodeError"
-        );
-        Failure::Raised {
-            class: class.to_owned(),
-            value_error,
-        }
+        [Cause::Secret, Cause::Mail]
+            .into_iter()
+            .find(|cause| cause.class() == class)
+            .unwrap_or_else(|| Cause::Fault(FaultContext::from_external(class.to_owned(), "")))
+            .into()
     }
 
     /// `isinstance(exc, ValueError)`.
     pub fn is_value_error(&self) -> bool {
-        matches!(
-            self,
-            Failure::Refused(_)
-                | Failure::Raised {
-                    value_error: true,
-                    ..
-                }
-        )
+        match self {
+            Failure::Refused(_) => true,
+            Failure::Raised { class } => class.is_value(),
+            Failure::Failed { .. } | Failure::NotSaved => false,
+        }
     }
 
     /// The exception's class name.
@@ -126,7 +180,7 @@ impl Failure {
             Failure::Failed { .. } => "Failed".to_owned(),
             Failure::NotSaved => "NotSaved".to_owned(),
             Failure::Refused(_) => "AddressRefused".to_owned(),
-            Failure::Raised { class, .. } => class.clone(),
+            Failure::Raised { class } => class.class().to_owned(),
         }
     }
 
@@ -240,12 +294,12 @@ fn opened(
         }
     }
     if body.is_some_and(|body| body.len() > MAX_BODY) {
-        return Err(Failure::value_error("ValueError"));
+        return Err(FaultKind::InvalidValue.into());
     }
-    // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go (seat
-    // advgil): a capability's push never holds another capability's hook behind the network.
+    // The request and its reply are waited for with the runtime's turn let go:
+    // a capability's push never holds another capability's hook behind the network.
     let request = made(url, body, headers, method, timeout);
-    match car_adv_machine::outside_the_gil(|| opener.open(&request, most)) {
+    match car_adv_machine::without_runtime_turns(|| opener.open(&request, most)) {
         Ok(answer) => Ok(answer),
         Err(Fault::Status(code)) => {
             let status = code.unwrap_or(0);
@@ -272,7 +326,7 @@ fn accepted(
     most: usize,
 ) -> Result<Answer, Failure> {
     let answer = opened(url, body, headers, method, timeout, opener, most)?;
-    // The audit's F17 (seat fixb): a reply whose status is no number is no answer, never a 200 - the reference read it
+    // A reply whose status is no number is no answer, never a 200 - the reference read it
     // as 200, so a broken reply counted as delivered and the row left the outbox. It fails as http.client's own
     // unreadable status line does (BadStatusLine, an HTTPException: "timeout"), so the row is kept and counted failed.
     let Some(status) = answer.status else {
@@ -318,8 +372,20 @@ pub fn post(
     timeout: f64,
     opener: &dyn Opener,
 ) -> Result<&'static str, Failure> {
-    accepted(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
-    Ok("2xx")
+    posted(url, body, headers, timeout, opener).map(|_| "2xx")
+}
+
+/// [`post`], and what the service answered: nothing where that did not come whole.
+pub fn posted(
+    url: &str,
+    body: &[u8],
+    headers: &[(&str, &str)],
+    timeout: f64,
+    opener: &dyn Opener,
+) -> Result<Vec<u8>, Failure> {
+    let answer = accepted(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
+    let whole = answer.body.ok().filter(|_| !answer.expired);
+    Ok(whole.unwrap_or_default())
 }
 
 /// `get(url, timeout=, opener=, headers=, most=)`: what it answered, at most `most` bytes; Failed otherwise.

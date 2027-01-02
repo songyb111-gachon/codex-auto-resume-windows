@@ -1,0 +1,165 @@
+
+== queued until it is opened
+Ok(true) Ok(None) Ok(()) Ok(true)
+    plug.unloaded(loaded="notLoaded" queued_since=1789999940.0)
+    records(11,Some(""))
+    projection(thread)
+    clock
+    clock
+    settings()
+    thread_enabled(thread)
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+row.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+row.first_queued_at: = missing null false 0 -0.0 -2 nan inf huge empty word surrogate list listed map | #6 true 7 1.5 | #7 later
+row.submitted_at: #8 missing null false 0 -0.0 -2 nan inf huge empty word surrogate list listed map | #6 true 7 1.5 | #7 later
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #9 true 7 -2 1.5 later nan inf huge word surrogate listed
+loaded: #10 missing | #11 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #9 missing null 0 -0.0 empty list map | #12 false | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #9 true 7 -2 1.5 later nan inf huge word surrogate listed
+
+#1
+@0 1
+Ok(<true) Ok(None) Ok(()) Ok(true> false) Ok(None) Ok(()) Ok(false
+@5 3
+
+#2
+@0 1
+<Ok(true) Ok(None) Ok(()) Ok(true> Err("TypeError") Ok(None) Ok(()) Err("TypeError"
+@6 2
+
+#3
+@0 1
+Ok(<true) Ok(None) Ok(()) Ok(true> false) Ok(None) Ok(()) Ok(false
+@6 2
+
+#4
+@3 1
+projection(<thread> 
+@7 1
+thread_enabled(<thread>
+
+#5
+@3 1
+projection(<thread> odd
+@7 1
+thread_enabled(<thread> odd
+
+#6
+@0 2
+Ok(true) Ok(Some("window_ended")) Ok(()) Ok(false)
+@5 3
+
+#7
+@1 1
+notLoaded" queued_since=<1789999940.0> <it>
+
+#8
+@1 1
+notLoaded" queued_since=<1789999940.0> 1790000000.0
+
+#9
+@0 1
+rue) Ok(None) Ok(()) Ok(<true> false
+@7 1
+
+#10
+@1 1
+plug.unloaded(loaded=<"notLoaded"> null
+
+#11
+@1 1
+plug.unloaded(loaded=<"notLoaded"> <it>
+
+#12
+@0 1
+rue) Ok(None) Ok(()) Ok(<true> <it>
+@7 1
+
+== sent to a session
+true None
+    session_holder()
+
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.submitted_at: = missing null false 0 -0.0 later nan inf huge empty word surrogate list listed map | #3 true 7 -2 1.5
+loaded: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+holding: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+holder: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@0 1
+true <None> Some("expired")
+
+#4
+@0 2
+true <None> Some("session_ended")
+<session_holder(> holder(thread
+
+== sent to a session long ago
+true Some("expired")
+    session_holder()
+
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.submitted_at: #3 missing null false 0 -0.0 later nan inf huge empty word surrogate list listed map | = true 7 -2 1.5
+loaded: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+holding: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+holder: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@0 1
+true <Some("expired")> None
+
+#4
+@0 2
+true Some(<"expired"> "session_ended"
+<session_holder(> holder(thread
+
+== sent to a session, the plug gone
+true Some("session_expired")
+    
+
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.submitted_at: #3 missing null false 0 -0.0 later nan inf huge empty word surrogate list listed map | = true 7 -2 1.5
+loaded: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+holding: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+holder: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@0 1
+true <Some("session_expired")> None

@@ -55,6 +55,25 @@ def seed(path, version):
     return records
 
 
+@contextmanager
+def scratch(seconds=30.0):
+    """A folder of its own. Windows can hold a program for a moment after it ended (`put_back` in
+    test_rust_updown met the same WinError 5); a hold longer than `seconds` is raised as before."""
+    made = tempfile.TemporaryDirectory(prefix="car-pub-")
+    try:
+        yield made.name
+    finally:
+        deadline = time.monotonic() + seconds
+        while True:
+            try:
+                made.cleanup()
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.25)
+
+
 class Round(unittest.TestCase):
     """One edition and release, its own scratch PC, object names, archive extractions and processes."""
     def run_pair(self, edition, version, archive, dist):
@@ -64,12 +83,12 @@ class Round(unittest.TestCase):
         self.edition = edition
         self.label = f"{edition} {version}"
         started = time.monotonic()
-        with tempfile.TemporaryDirectory(prefix="car-pub-") as folder:
+        with scratch() as folder:
             self.pc = up.proofs.Scratch(Path(folder))
             self.home = self.pc.home
             self.old = pub.Stage(self.pc, archive, edition, version)
             current = pub.release.version()
-            self.new = pub.Stage(self.pc, dist / pub.release.archive_name(edition, current), edition, current, True)
+            self.new = pub.Stage(self.pc, dist / pub.release.archive_name(edition, current), edition, current)
             try:
                 self.trip()
                 self.interruptions()
@@ -79,11 +98,13 @@ class Round(unittest.TestCase):
 
     def install(self, stage, message=None, cut="", may_refuse=False):
         before = self.pc.snapshot()
-        done = self.pc.install(stage.path, "-Silent", CAR_CUT=cut, **pub.GUARDS)
+        if cut:
+            self.pc.cut(stage.path, cut, "-Silent", **pub.GUARDS)
+        else:
+            done = self.pc.install(stage.path, "-Silent", **pub.GUARDS)
         if before:
             self.assertEqual(before, self.pc.snapshot(), f"{stage.version} {cut} changed the person's files")
         if cut:
-            self.assertEqual(done.returncode, pub.CUT_EXIT, cut + done.stdout + done.stderr)
             return
         if may_refuse and done.returncode:
             self.assertIn(done.returncode, (1, 14), done.stdout + done.stderr)
@@ -318,7 +339,9 @@ class PublishedUpDown(unittest.TestCase):
         self.check_archives(Path(directory))
 
     def check_archives(self, directory):
-        pairs = pub.verified(directory, pub.plan())
+        # Nothing goes up or down between two builds of the tree's own number: test_published_programs asks that one.
+        assets = [asset for asset in pub.plan() if asset["version"] != pub.release.version()]
+        pairs = pub.verified(directory, assets)
         import test_rust_updown as up
         self.assertIsNone(up.SKIP, up.SKIP)
         up.released.package(up.REFERENCE)  # populate the shared, read-only reference before starting workers

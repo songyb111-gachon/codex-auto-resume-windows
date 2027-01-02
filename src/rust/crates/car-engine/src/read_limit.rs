@@ -1,18 +1,9 @@
 //! Page exhaustion is a retryable read failure confined to this conversation.
 use crate::{
-    Engine, Rec, UNSENT,
+    Engine, Rec, Res, UNSENT,
     py::{get, row, text_of},
 };
-use car_machine::{json::Value, pyval::Py};
 use car_policy::classify::gates::{BLOCK, decode_gates, gate};
-
-/// The conversation a record of the edition's names.
-pub(crate) fn conversation(record: &Value) -> Option<&str> {
-    match record {
-        Value::Object(record) => text_of(record, "thread_id"),
-        _ => None,
-    }
-}
 
 impl Engine {
     /// Where the last look ran out of time, this one goes on: by conversation, from the one after the last it served.
@@ -24,7 +15,7 @@ impl Engine {
         }
     }
 
-    pub(crate) fn note_limit(&self, rec: &Rec, reason: &str) -> Py<()> {
+    pub(crate) fn note_limit(&self, rec: &Rec, reason: &str) -> Res<()> {
         if !matches!(reason, "history_page_budget" | "queue_page_budget") {
             return Ok(());
         }

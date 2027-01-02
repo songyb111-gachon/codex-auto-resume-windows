@@ -1,4 +1,4 @@
-//! The engines Diagnostics' check and Rescan ask (S6.2b4): `Engine(store, source, None, clock=lambda: now)` for
+//! The engines Diagnostics' check and Rescan ask: `Engine(store, source, None, clock=lambda: now)` for
 //! `checkup.run`, `Engine(None, source, None, clock=lambda: now, home_key=key)` for `rescan.judge_for` - engines that
 //! read and do nothing else.
 //!
@@ -14,6 +14,7 @@ use car_control::host::Host;
 use car_engine::seam::{Claimed, Correlate, LaunchGuard, Withdrawn};
 use car_engine::{Claim, Engine, Given, Register, Row};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
@@ -21,7 +22,7 @@ use car_policy::plug::Guarded;
 use crate::fail::{Fault, Res};
 use crate::rescan::RescanEngine;
 
-const NONE: &str = "AttributeError";
+const NONE: &str = FaultKind::MissingAttribute.class();
 
 // The read-only engine has no such service. Keep every refused call identical.
 macro_rules! absent {
@@ -152,10 +153,14 @@ fn py(class: &'static str) -> Fault {
     Fault::named(class, "")
 }
 
+fn wrong(kind: FaultKind) -> Fault {
+    Fault::new(kind, "")
+}
+
 fn text(value: &Value) -> Res<&str> {
     match value {
-        Value::Str(found) => found.as_str().ok_or_else(|| py("UnicodeEncodeError")),
-        _ => Err(py("TypeError")),
+        Value::Str(found) => found.as_str().ok_or_else(|| wrong(FaultKind::Encoding)),
+        _ => Err(wrong(FaultKind::WrongKind)),
     }
 }
 
@@ -192,13 +197,13 @@ impl RescanEngine for Reading {
     }
     fn persons_turns(&mut self, thread: &Value, turns: &Value) -> Res<Vec<Value>> {
         let Value::Array(items) = turns else {
-            return Err(py("TypeError"));
+            return Err(wrong(FaultKind::WrongKind));
         };
         let mut maps = Vec::with_capacity(items.len());
         for item in items {
             match item {
                 Value::Object(map) => maps.push(map.clone()),
-                _ => return Err(py("AttributeError")),
+                _ => return Err(wrong(FaultKind::MissingAttribute)),
             }
         }
         Ok(self
@@ -211,7 +216,7 @@ impl RescanEngine for Reading {
     fn foreign(&mut self, row: &Map, turn: &Value) -> Res<bool> {
         match turn {
             Value::Object(turn) => Ok(self.engine.foreign(row, turn)),
-            _ => Err(py("AttributeError")),
+            _ => Err(wrong(FaultKind::MissingAttribute)),
         }
     }
     fn turn_markers(&mut self, thread: &Value, turn_id: &Value, ours: &[String]) -> Res<bool> {
@@ -228,7 +233,9 @@ impl RescanEngine for Reading {
         Ok(self.engine.fresh_throughout(text(thread)?, now))
     }
     fn valid_interruption(&mut self, row: &Map) -> Res<bool> {
-        self.engine.valid_interruption(row).map_err(py)
+        self.engine
+            .valid_interruption(row)
+            .map_err(|fault| py(fault.class()))
     }
     fn rescan_evidence(&mut self, thread: &Value, turn_id: &Value) -> Res<Value> {
         let thread = text(thread)?;

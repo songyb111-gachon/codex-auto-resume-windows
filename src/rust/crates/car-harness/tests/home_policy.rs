@@ -167,6 +167,7 @@ fn unpostpone_after_a_due_tick_keeps_the_original_schedule() {
                 "gui"
             )
             .unwrap()
+            .answer
             .0
     );
     w.tick(130.0);
@@ -193,6 +194,7 @@ fn unpostpone_after_a_due_tick_keeps_the_original_schedule() {
         w.store
             .unpostpone(&key, &thread, w.clock.now(), "gui")
             .unwrap()
+            .answer
             .0
     );
     w.tick(1.0);
@@ -667,13 +669,14 @@ fn a_retry_right_after_a_postponement_is_taken_back_is_served() {
         w.store
             .postpone(&key, &thread, &later, now, "gui")
             .unwrap()
+            .answer
             .0
     );
     // Another recovery's reading is the moment in the tick at which the person does it.
     assert!(w.store.ask_usage_check(&first, now, "retry").unwrap());
     let (store, id, at) = (w.store.clone(), key.clone(), now + 1.0);
     meter::during("backend.usage", move || {
-        assert!(store.unpostpone(&id, &thread, at, "gui").unwrap().0);
+        assert!(store.unpostpone(&id, &thread, at, "gui").unwrap().answer.0);
         assert!(store.ask_usage_check(&id, at, "retry").unwrap());
     });
     w.tick(1.0);
@@ -708,6 +711,7 @@ fn an_objection_window_after_a_postponement_is_the_next_look() {
         w.store
             .postpone(&key, &thread, &until, now, "gui")
             .unwrap()
+            .answer
             .0
     );
     let tier = Value::from("objection_window");
@@ -734,6 +738,7 @@ fn a_postponed_record_says_when_its_consent_changed() {
         w.store
             .postpone(&key, &thread, &until, now, "gui")
             .unwrap()
+            .answer
             .0
     );
     let gates = |w: &World| {

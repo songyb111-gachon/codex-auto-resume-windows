@@ -8,6 +8,7 @@ circle's corner but outside the squircle's, which a circular mask gets wrong by 
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import math
 import types
 import unittest
@@ -273,7 +274,7 @@ class CardCutTests(unittest.TestCase):
         self.assertEqual(smoothing(types.SimpleNamespace(contrast=False, design="classic")), 0.0)
         self.assertEqual(smoothing(types.SimpleNamespace(contrast=False, design="plain")), 0.0)
         self.assertEqual(smoothing(types.SimpleNamespace(contrast=True, design="plain")), 0.6, "Soft's in High Contrast")
-        source = (ROOT / "src" / "codex_auto_resume" / "ui" / "card" / "card.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "ui" / "card" / "card.py").read_text(encoding="utf-8")
         self.assertIn("self.renderer.canvas.smoothing = self.smoothing", source)
         self.assertIn("width, height, self.radius, smoothing=self.smoothing)", source)
         self.assertIn("width, height, self.radius, top, self.smoothing)", source)

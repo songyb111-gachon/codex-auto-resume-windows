@@ -1,10 +1,10 @@
-//! The emulation ratchet (RUSTIFY-DESIGN 3.3, seat R0): how much of Python's behaviour each shipped crate still carries,
+//! The emulation ratchet: how much of Python's behaviour each shipped crate still carries,
 //! counted and held. A count may fall (the restructure removes emulation); it may not grow past the baseline file.
 //!
 //! What is counted, per shipped crate of both workspaces: the lines of its `src/` that spell
 //!
 //! * `TypeError`: a wrong-kind argument answered with the reference's exception class,
-//! * `Raised`: a panic that carries an exception (`car_machine::caught::Raised`),
+//! * `Raised`: a failure passed on as an exception's class and text,
 //! * `Py<`: a result whose error is a class name (`Py<T> = Result<T, &'static str>`),
 //! * `unsafe`: a block, function or impl that needs one.
 //!

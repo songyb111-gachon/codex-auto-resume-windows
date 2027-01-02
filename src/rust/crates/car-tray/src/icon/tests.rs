@@ -431,3 +431,37 @@ fn each_icon_pixel_matches_the_kept_strip() {
         }
     }
 }
+
+#[test]
+fn failed_modify_then_failed_hide_retries_delete() {
+    use Change::*;
+    let mut icon = crate::stage::icon();
+    icon.tray.calls.take();
+    icon.tray.refused.borrow_mut().extend([Modify, Delete]);
+    icon.modify();
+    icon.set_settings(&crate::wire::decode(r#"{"show_tray":false}"#));
+    assert_eq!(icon.tray.calls.take(), [Modify, Delete]);
+    icon.message(Message::Timer(SECOND), false);
+    assert_eq!(icon.tray.calls.take(), [Delete], "missing delete");
+    icon.message(Message::Timer(SECOND), false);
+    assert!(icon.tray.calls.take().is_empty());
+}
+
+#[test]
+fn hover_probe_restarts_after_hide_or_shell_restart() {
+    for restart in [false, true] {
+        let mut icon = crate::stage::icon();
+        assert!(icon.hover.moved(true, Instant::now()));
+        if restart {
+            icon.hover.opened();
+            icon.message(Message::Restart, false);
+        } else {
+            icon.set_settings(&crate::wire::decode(r#"{"show_tray":false}"#));
+            icon.set_settings(&crate::wire::decode(r#"{"show_tray":true}"#));
+        }
+        for fallback in [false, true] {
+            assert!(icon.hover.moved(true, Instant::now()), "probe lost");
+            assert_eq!(icon.hover.probe(Instant::now(), true), fallback);
+        }
+    }
+}

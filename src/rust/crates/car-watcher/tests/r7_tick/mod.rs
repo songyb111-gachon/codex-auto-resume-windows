@@ -6,7 +6,7 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
 use car_policy::settings::managed::Managed;
 use car_store::session::Store;
 use car_watcher::app::{App, EngineMaker};
@@ -15,8 +15,8 @@ use car_watcher::watchloop::{self, Loop, TickEngine};
 
 struct Questions(Arc<Mutex<Vec<Surface>>>);
 impl Plug for Questions {
-    fn surface(&self, name: Surface, _: &Value) -> Hook<Value> {
-        self.0.lock().unwrap().push(name);
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        self.0.lock().unwrap().push(q.name);
         Ok(Answer::Defer)
     }
 }
@@ -45,6 +45,7 @@ impl EngineMaker for Make {
             store: store.clone(),
             failure: self.tick,
             policy: None,
+            usage: None,
         }))
     }
 }
@@ -53,6 +54,7 @@ pub(super) struct Engine {
     pub(super) store: Rc<Store>,
     pub(super) policy: Option<Rc<RefCell<Vec<Value>>>>,
     pub(super) failure: Option<&'static str>,
+    pub(super) usage: Option<(Value, Value)>,
 }
 impl Drop for Engine {
     fn drop(&mut self) {
@@ -90,7 +92,7 @@ impl TickEngine for Engine {
         Ok(())
     }
     fn last_usage(&mut self) -> Res<Option<(Value, Value)>> {
-        Ok(None)
+        Ok(self.usage.clone())
     }
     fn detection_failed(&self) -> Option<bool> {
         Some(false)

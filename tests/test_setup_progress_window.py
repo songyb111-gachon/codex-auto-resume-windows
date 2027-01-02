@@ -23,7 +23,7 @@ class HalvesTests(unittest.TestCase):
     """The two halves name the same switch, end line and count variable, and the window program answers the switch."""
 
     def test_the_setup_program_and_the_window_say_the_same_switch_and_end_line(self):
-        rust = _text("src", "rust", "crates", "car-bin", "src", "handed.rs")
+        rust = _text("src", "rust", "crates", "car-place", "src", "handed.rs")
         for name, module in (("PROGRESS_SWITCH", "flow"), ("PROGRESS_END", "lines"), ("PROGRESS_LINES", "progress")):
             said = re.search(r'pub const %s: &str = "([^"]+)";' % name, rust)
             self.assertIsNotNone(said, name)
@@ -49,15 +49,21 @@ class HalvesTests(unittest.TestCase):
                 .mode
                 .as_deref()
                 .filter(|s| matches!(*s, "another" | "update"));
-            let mut answers =
-                answers::preflight(&root, install_home().as_deref(), replacement.is_some())
-                    .handed()?;
+            let mut answers = answers::ask(
+                &root,
+                install_home().as_deref(),
+                replacement.is_some(),
+                own.asks,
+            )
+            .handed()?;
             if let Some(mode) = replacement {
                 answers.push((handed::UPDATE.into(), mode.into()));
             }
             Ok(answers)
         },
-        installer_argv(&powershell, &installer, &handover),""", rust)
+        &|mut environment, said| {
+            let app = inside_an_app(&mut environment);""", rust)
+        self.assertIn("            outside::installs(app, &call, own, said)\n        },\n", rust)
 
 
 if __name__ == "__main__":

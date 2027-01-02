@@ -1,10 +1,4 @@
-//! `notice_card.py`: the notification card, the pure half - what it says, where it goes and how it moves.
-//!
-//! It is the popup's card: the same width, radius, shadow family, padding, type roles, chip and status light, laid out
-//! like one of the popup's task cards. Its words (`view`), every rectangle it draws (`layout`, measured by the C#
-//! renderer through [`CardHost::measure`](crate::seam::CardHost::measure)), its life on a clock (`CardMotion`), the
-//! stack beside the notification area (`stack_positions`), the shadow it floats on over a wallpaper (`float_shadows`)
-//! and its rounded edge (`corner_coverage`, `premultiply`) are here; the window that shows them is the C# host's (D1).
+//! Notification card content, layout and motion. The host supplies text measurements.
 
 use std::sync::Mutex;
 
@@ -17,11 +11,16 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 use car_words::l10n;
 
-use crate::notifier::Notice;
+use crate::notifier::field as at;
+use crate::notifier::{
+    Notice,
+    fields::{Button, sequence},
+};
 use crate::popup::placement::{self, Rect};
+use crate::popup::words::display_value;
 use crate::popup::words::one_line;
 use crate::popup::{FRAME_MS as POPUP_FRAME_MS, MARK, WIDTH as POPUP_WIDTH};
-use crate::py::{self, object, str_of};
+use crate::py::{self, object};
 
 fn space(key: &str) -> i64 {
     SPACING.at(key).i()
@@ -75,7 +74,7 @@ pub fn view(notice: &Notice) -> Map {
         .iter()
         .enumerate()
         .map(|(index, (label, uri))| {
-            let text = str_of(uri);
+            let text = display_value(uri);
             let head = text.split_once('?').map_or(text.as_str(), |(head, _)| head);
             object([
                 ("label", label.clone()),
@@ -89,53 +88,44 @@ pub fn view(notice: &Notice) -> Map {
         })
         .collect();
     let text = |value: &Option<String>| value.as_deref().map_or(Value::Null, Value::from);
-    let mut vm = Map::new();
-    let mut put = |key: &str, value: Value| {
-        vm.insert(Str::from(key), value);
-    };
-    put("product", Value::from(product));
-    put("status", Value::from(notice.status.as_str()));
-    put("chip", text(&notice.chip));
-    put(
-        "chip_tone",
-        Value::from(
-            notice
-                .chip_tone
-                .as_deref()
-                .filter(|tone| !tone.is_empty())
-                .unwrap_or("waiting"),
-        ),
-    );
-    put("title", Value::from(one_line(&notice.title, 120)));
-    put("line", notice.line.clone());
-    put("origin", Value::from(one_line(&notice.origin, 200)));
-    put("actions", Value::Array(actions));
-    put("click", Value::from(notice.click.as_str()));
-    put("locale", Value::from(locale));
-    put("scene", Value::Null);
-    vm
-}
-
-fn at<'a>(vm: &'a Map, key: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    vm.get(key).unwrap_or(&NULL)
+    let tone = notice
+        .chip_tone
+        .as_deref()
+        .filter(|tone| !tone.is_empty())
+        .unwrap_or("waiting");
+    [
+        ("product", Value::from(product)),
+        ("status", Value::from(notice.status.as_str())),
+        ("chip", text(&notice.chip)),
+        ("chip_tone", Value::from(tone)),
+        ("title", Value::from(one_line(&notice.title, 120))),
+        ("line", notice.line.clone()),
+        ("origin", Value::from(one_line(&notice.origin, 200))),
+        ("actions", Value::Array(actions)),
+        ("click", Value::from(notice.click.as_str())),
+        ("locale", Value::from(locale)),
+        ("scene", Value::Null),
+    ]
+    .into_iter()
+    .map(|(key, value)| (Str::from(key), value))
+    .collect()
 }
 
 /// `texts(vm)`: every string a card with this view draws, for the privacy test.
 pub fn texts(vm: &Map) -> Py<Vec<Value>> {
-    let mut found = vec![
-        at(vm, "product").clone(),
-        at(vm, "title").clone(),
-        at(vm, "line").clone(),
-        at(vm, "origin").clone(),
-    ];
-    if pyval::truthy(at(vm, "chip")) {
-        found.push(at(vm, "chip").clone());
+    let mut found: Vec<_> = ["product", "title", "line", "origin", "chip"]
+        .into_iter()
+        .map(|key| at(vm, key))
+        .filter(|cell| pyval::truthy(cell))
+        .cloned()
+        .collect();
+    for action in sequence(at(vm, "actions"))?.iter() {
+        let label = Button::read(action)?.label;
+        if pyval::truthy(label) {
+            found.push(label.clone());
+        }
     }
-    for action in py::items(at(vm, "actions"))? {
-        found.push(pyval::get(&action, "label")?.clone());
-    }
-    Ok(found.into_iter().filter(pyval::truthy).collect())
+    Ok(found)
 }
 
 // ------------------------------------------------------------------------------- layout
@@ -148,7 +138,10 @@ fn rect(values: [i64; 4]) -> Value {
 
 /// `layout(vm, scale, measure)`: every rectangle the card draws, in device pixels, with the card at (0, 0); mirrored
 /// right to left for a right-to-left locale.
-pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
+///
+/// With `fit_single` a card's only button may be wider than half the row, as the card on the screen draws it. Without it
+/// the button keeps the reference's fixed column, for callers that replay its plans.
+pub fn layout(vm: &Map, scale: &Value, measure: Measure, fit_single: bool) -> Py<Value> {
     let factor = pyval::Num::of(scale).ok_or("TypeError")?.as_f64();
     let px = |value: f64| round_int(value * factor);
     let width = px(card_width() as f64);
@@ -158,12 +151,12 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
     let mut items: Vec<Value> = Vec::new();
     let mut targets: Vec<Value> = Vec::new();
     let mut y = pad;
-    let text_of = |value: &Value| str_of(value);
+
     let text = |items: &mut Vec<Value>,
                 bounds: [i64; 4],
                 role: &str,
                 value: &Value,
-                colour: &Value,
+                colour: Value,
                 wrap: bool,
                 align: &str,
                 target: &Value| {
@@ -172,7 +165,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             ("rect", rect(bounds)),
             ("role", Value::from(role)),
             ("text", value.clone()),
-            ("colour", colour.clone()),
+            ("colour", colour),
             ("wrap", Value::Bool(wrap)),
             ("align", Value::from(align)),
             ("target", target.clone()),
@@ -182,12 +175,12 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
     let chip = at(vm, "chip");
     let mark = px(MARK as f64);
     let text_left = left + mark + px(space("s") as f64);
-    let (_, product_h) = measure("label", &text_of(product), inner, false);
+    let (_, product_h) = measure("label", &display_value(product), inner, false);
     let (mut chip_w, mut chip_h) = (0i64, 0i64);
     let chip_pad = px(LAYOUT.at("chip_pad_x").f());
     if pyval::truthy(chip) {
-        let (chip_text_w, chip_text_h) = measure("chip", &text_of(chip), inner, false);
-        let (product_w, _) = measure("label", &text_of(product), inner, false);
+        let (chip_text_w, chip_text_h) = measure("chip", &display_value(chip), inner, false);
+        let (product_w, _) = measure("label", &display_value(product), inner, false);
         let room = right - (text_left + product_w + px(space("m") as f64));
         chip_w = (chip_text_w + 2 * chip_pad)
             .min(room)
@@ -216,7 +209,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
         [text_left, top, product_right, top + product_h],
         "label",
         product,
-        &Value::from("muted"),
+        "muted".into(),
         false,
         "left",
         &none,
@@ -239,7 +232,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             ],
             "chip",
             chip,
-            at(vm, "chip_tone"),
+            at(vm, "chip_tone").clone(),
             false,
             "center",
             &none,
@@ -249,7 +242,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
     let scene = at(vm, "scene");
     if pyval::truthy(scene) {
         let edge = 1.max(px(1.0));
-        let (product_w, _) = measure("label", &text_of(product), inner, false);
+        let (product_w, _) = measure("label", &display_value(product), inner, false);
         let look = pyval::text(scene).ok_or("KeyError")?;
         let px_num = |value: Num| Num::I(px(value.f()));
         let band = days::day_band(
@@ -290,13 +283,13 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
     let content = x1 - x0;
     let mut line_y = tile_top + tile_pad;
     let title = at(vm, "title");
-    let (_, title_h) = measure("name", &text_of(title), content, false);
+    let (_, title_h) = measure("name", &display_value(title), content, false);
     text(
         &mut items,
         [x0, line_y, x1, line_y + title_h],
         "name",
         title,
-        &Value::from("ink"),
+        "ink".into(),
         false,
         "left",
         &none,
@@ -304,13 +297,13 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
     line_y += title_h + px(space("xs") as f64);
     let line = at(vm, "line");
     if pyval::truthy(line) {
-        let (_, line_h) = measure("body", &text_of(line), content, true);
+        let (_, line_h) = measure("body", &display_value(line), content, true);
         text(
             &mut items,
             [x0, line_y, x1, line_y + line_h],
             "body",
             line,
-            &Value::from("ink"),
+            "ink".into(),
             true,
             "left",
             &none,
@@ -319,13 +312,13 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
     }
     let origin = at(vm, "origin");
     if pyval::truthy(origin) {
-        let (_, origin_h) = measure("small", &text_of(origin), content, true);
+        let (_, origin_h) = measure("small", &display_value(origin), content, true);
         text(
             &mut items,
             [x0, line_y, x1, line_y + origin_h],
             "small",
             origin,
-            &Value::from("muted"),
+            "muted".into(),
             true,
             "left",
             &none,
@@ -338,29 +331,30 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
         ("rect", rect([left, tile_top, right, tile_bottom])),
     ]));
     y = tile_bottom;
-    let actions = py::items(at(vm, "actions"))?;
+    let actions = sequence(at(vm, "actions"))?;
     if !actions.is_empty() {
         y += px(space("m") as f64);
         let button_h = px(LAYOUT.at("button_height").f());
         let button_pad = px(space("m") as f64);
         let half = (inner - px(space("s") as f64)).div_euclid(2);
-        let label_of = |action: &Value| -> Py<Value> { Ok(pyval::get(action, "label")?.clone()) };
-        let mut widths = Vec::new();
-        for action in &actions {
-            widths.push(measure("button", &text_of(&label_of(action)?), inner, false).0);
+        let mut widest = i64::MIN;
+        for action in actions.iter() {
+            let label = display_value(Button::read(action)?.label);
+            widest = widest.max(measure("button", &label, inner, false).0);
         }
         let mut placed: Vec<([i64; 4], bool)> = Vec::new();
-        let widest = widths.iter().copied().max().unwrap_or(0);
-        if actions.len() == 1 {
-            placed.push(([right - half, y, right, y + button_h], false));
+        let needed = widest.saturating_add(2 * button_pad);
+        if actions.len() == 1 && (!fit_single || needed <= inner) {
+            let width = if fit_single { half.max(needed) } else { half };
+            placed.push(([right - width, y, right, y + button_h], false));
             y += button_h;
-        } else if actions.len() == 2 && widest + 2 * button_pad <= half {
+        } else if actions.len() == 2 && needed <= half {
             placed.push(([left, y, left + half, y + button_h], false));
             placed.push(([right - half, y, right, y + button_h], false));
             y += button_h;
         } else {
             for (index, action) in actions.iter().enumerate() {
-                let label = text_of(&label_of(action)?);
+                let label = display_value(Button::read(action)?.label);
                 let (_, label_h) = measure("button", &label, inner - 2 * button_pad, true);
                 let height = button_h.max(label_h + 2 * px(space("s") as f64));
                 placed.push(([left, y, right, y + height], true));
@@ -373,8 +367,11 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             }
         }
         for (action, (bounds, wrapped)) in actions.iter().zip(placed) {
-            let target = pyval::get(action, "target")?.clone();
-            let primary = pyval::get(action, "primary")?.clone();
+            let Button {
+                label,
+                target,
+                primary,
+            } = Button::read(action)?;
             items.push(object([
                 ("kind", Value::from("button")),
                 ("rect", rect(bounds)),
@@ -382,30 +379,20 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
                 ("busy", Value::Bool(false)),
                 ("target", target.clone()),
             ]));
-            let label = label_of(action)?;
-            let label_rect = if wrapped {
+            let [top, bottom] = if wrapped {
                 let (_, label_h) = measure(
                     "button",
-                    &text_of(&label),
+                    &display_value(label),
                     bounds[2] - bounds[0] - 2 * button_pad,
                     true,
                 );
                 let top = bounds[1] + (bounds[3] - bounds[1] - label_h).div_euclid(2);
-                [
-                    bounds[0] + button_pad,
-                    top,
-                    bounds[2] - button_pad,
-                    top + label_h,
-                ]
+                [top, top + label_h]
             } else {
-                [
-                    bounds[0] + button_pad,
-                    bounds[1],
-                    bounds[2] - button_pad,
-                    bounds[3],
-                ]
+                [bounds[1], bounds[3]]
             };
-            let colour = if pyval::truthy(&primary) {
+            let label_rect = [bounds[0] + button_pad, top, bounds[2] - button_pad, bottom];
+            let colour = if pyval::truthy(primary) {
                 "on_accent"
             } else {
                 "ink"
@@ -414,13 +401,13 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
                 &mut items,
                 label_rect,
                 "button",
-                &label,
-                &Value::from(colour),
+                label,
+                colour.into(),
                 wrapped,
                 "center",
-                &target,
+                target,
             );
-            targets.push(Value::Array(vec![target, rect(bounds)]));
+            targets.push(Value::Array(vec![target.clone(), rect(bounds)]));
         }
     }
     y += pad;
@@ -775,7 +762,7 @@ impl CardMotion {
             return self.position.clone();
         };
         let t = (now_ms - began) / SLIDE_MS;
-        if t >= 1.0 {
+        if self.reduced || t >= 1.0 {
             self.slide = None;
             return Some(target);
         }
@@ -792,12 +779,12 @@ impl CardMotion {
     /// `moving(now_ms)`: whether a frame timer has anything to draw for this card now.
     pub fn moving(&mut self, now_ms: f64) -> bool {
         self.advance(now_ms);
-        if let Some((_, _, began)) = &self.slide
-            && now_ms - began < SLIDE_MS
-        {
-            return true;
-        }
-        matches!(self.phase, "enter" | "exit" | "return") && !self.reduced
+        !self.reduced
+            && (self
+                .slide
+                .as_ref()
+                .is_some_and(|(_, _, began)| now_ms - began < SLIDE_MS)
+                || matches!(self.phase, "enter" | "exit" | "return"))
     }
 
     /// `wait_ms(now_ms)`: how long nothing will change, when nothing is moving - or None.

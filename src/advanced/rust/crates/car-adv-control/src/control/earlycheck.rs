@@ -1,4 +1,4 @@
-//! `control/earlycheck.py` (seat S7.3a): early_reset's probe as Pending and the Dashboard see it (v0.6.19, issue #50) -
+//! `control/earlycheck.py`: early_reset's probe as Pending and the Dashboard see it (v0.6.19, issue #50) -
 //! its last reading for Pending's Why it is waiting (`view`, the status's `early_check`), and the probe a person's Retry
 //! now or Rescan asks for (`check`, advanced-early-check).
 
@@ -8,7 +8,7 @@ use car_policy::classify::gates::{HELD, NOT_CHECKED, PASS, WAIT, decode_gates};
 
 use super::context::Context;
 use super::kit::{get, int, is, object, plus, text};
-use super::resets::{call, wake};
+use super::resets::{Result, state, wake};
 use crate::state::freshness::number_of;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal};
 
@@ -37,12 +37,12 @@ fn time(value: &Value) -> Option<f64> {
     }
 }
 
-fn on(runtime: &dyn Context) -> bool {
-    runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
+fn on(runtime: &dyn Context) -> Result<bool> {
+    Ok(runtime.states(true, &[])?.state_of(CAPABILITY) == ArmingState::Armed)
 }
 
 /// `_waiting(store)`: core's records that wait for a usage limit to reset.
-fn waiting(store: &car_store::Store) -> Result<Vec<Map>, ()> {
+fn waiting(store: &car_store::Store) -> std::result::Result<Vec<Map>, ()> {
     Ok(store
         .pending()
         .map_err(|_| ())?
@@ -87,12 +87,7 @@ fn read(rows: &[Map], checked_at: f64) -> &'static str {
 }
 
 fn stamped(runtime: &dyn Context, key: OptionKey) -> super::resets::Result<Value> {
-    call(
-        runtime,
-        "stamped",
-        &[text(CAPABILITY), text(key.as_str())],
-        &[],
-    )
+    state(runtime, "stamped")?.stamped(&text(CAPABILITY), &text(key.as_str()))
 }
 
 /// `_core(runtime, store)`: core's state of `folder` (the caller's store, a test's), else the runtime's own.
@@ -108,16 +103,16 @@ fn core_of(runtime: &dyn Context, folder: Option<&str>) -> super::resets::Result
 }
 
 /// `view(runtime, store=None)`: {"early_check": {...}} while early_reset stands on, else {}.
-pub fn view(runtime: &dyn Context) -> Map {
+pub fn view(runtime: &dyn Context) -> Result<Map> {
     view_in(runtime, None)
 }
 
 /// `view(runtime, store=...)`: core's state of the store's `folder` (the advanced proxy's test seam: a test hands the
 /// store of its own engine).
-pub fn view_in(runtime: &dyn Context, folder: Option<&str>) -> Map {
+pub fn view_in(runtime: &dyn Context, folder: Option<&str>) -> Result<Map> {
     let mut answer = Map::new();
-    if !on(runtime) {
-        return answer;
+    if !on(runtime)? {
+        return Ok(answer);
     }
     let now = runtime.now();
     let keys = [
@@ -131,7 +126,7 @@ pub fn view_in(runtime: &dyn Context, folder: Option<&str>) -> Map {
     for key in keys {
         match stamped(runtime, key) {
             Ok(found) => times.push(found),
-            Err(_) => return answer,
+            Err(_) => return Ok(answer),
         }
     }
     let rows = core_of(runtime, folder)
@@ -175,7 +170,7 @@ pub fn view_in(runtime: &dyn Context, folder: Option<&str>) -> Map {
         ("asked", Value::Bool(asked_now)),
     ]);
     answer.insert(Str::new("early_check"), shown);
-    answer
+    Ok(answer)
 }
 
 fn answered(word: &str) -> Value {
@@ -187,34 +182,34 @@ fn answered(word: &str) -> Value {
 }
 
 /// `check(runtime, store=None)`: advanced-early-check.
-pub fn check(runtime: &dyn Context) -> Value {
+pub fn check(runtime: &dyn Context) -> Result<Value> {
     check_in(runtime, None)
 }
 
 /// `check(runtime, store=...)`: as [`view_in`].
-pub fn check_in(runtime: &dyn Context, folder: Option<&str>) -> Value {
+pub fn check_in(runtime: &dyn Context, folder: Option<&str>) -> Result<Value> {
     if runtime.registry().get(CAPABILITY).is_none() {
-        return super::resets::refusal(Refusal::UnknownCapability);
+        return Ok(super::resets::refusal(Refusal::UnknownCapability));
     }
-    if !on(runtime) {
-        return super::resets::refusal(Refusal::NotOn);
+    if !on(runtime)? {
+        return Ok(super::resets::refusal(Refusal::NotOn));
     }
     let now = runtime.now();
     let unavailable = || super::resets::refusal(Refusal::StateUnavailable);
     let Ok(store) = core_of(runtime, folder) else {
-        return unavailable();
+        return Ok(unavailable());
     };
     let Ok(rows) = waiting(&store) else {
-        return unavailable();
+        return Ok(unavailable());
     };
     if rows.is_empty() {
-        return answered(NOTHING_WAITS);
+        return Ok(answered(NOTHING_WAITS));
     }
     let (Ok(checked), Ok(asked)) = (
         stamped(runtime, OptionKey::CheckedAt),
         stamped(runtime, OptionKey::CheckAsked),
     ) else {
-        return unavailable();
+        return Ok(unavailable());
     };
     let recent = time(&checked).is_some_and(|at| 0.0 <= now - at && now - at < WINDOW);
     let standing = || {
@@ -225,53 +220,32 @@ pub fn check_in(runtime: &dyn Context, folder: Option<&str>) -> Value {
         }) && store.early_check_asked(now)
     };
     if recent || standing() {
-        return answered(COALESCED);
+        return Ok(answered(COALESCED));
     }
     let stamp = int((now as i64).max(1));
-    let stamped_now = match call(
-        runtime,
-        "stamp",
-        &[
-            text(CAPABILITY),
-            text(OptionKey::CheckAsked.as_str()),
-            stamp,
-        ],
-        &[],
-    ) {
-        Ok(done) => pyval::truthy(&done),
-        Err(_) => return unavailable(),
-    };
+    let capability = text(CAPABILITY);
+    let key = text(OptionKey::CheckAsked.as_str());
+    let stamped_now =
+        match state(runtime, "stamp").and_then(|store| store.stamp(&capability, &key, &stamp)) {
+            Ok(done) => done,
+            Err(_) => return Ok(unavailable()),
+        };
     let asked_core = stamped_now
         && match store.ask_early_check(now) {
             Ok(done) => done,
-            Err(_) => return unavailable(),
+            Err(_) => return Ok(unavailable()),
         };
+    let remove = || state(runtime, "unstamp")?.unstamp(&capability, &key);
     if !asked_core {
-        if call(
-            runtime,
-            "unstamp",
-            &[text(CAPABILITY), text(OptionKey::CheckAsked.as_str())],
-            &[],
-        )
-        .is_err()
-        {
-            return unavailable();
-        }
-        return unavailable();
+        let _ = remove();
+        return Ok(unavailable());
     }
     if !wake(runtime) {
         store.early_check_taken();
-        if call(
-            runtime,
-            "unstamp",
-            &[text(CAPABILITY), text(OptionKey::CheckAsked.as_str())],
-            &[],
-        )
-        .is_err()
-        {
-            return unavailable();
+        if remove().is_err() {
+            return Ok(unavailable());
         }
-        return answered(NOT_RUNNING);
+        return Ok(answered(NOT_RUNNING));
     }
-    answered(ASKED)
+    Ok(answered(ASKED))
 }

@@ -39,7 +39,7 @@ pub fn forget_edition_left(paths: &Paths) {
 
 /// The state on its way back after another version could not be installed (scripts/bootstrap.ps1
 /// `Restore-AfterFailedPick`): the whole recovery history, and left there where a restart ended that. A purge takes it
-/// with the state itself (REV-INST-7).
+/// with the state itself.
 const RESTORING: &str = "state.sqlite.restoring";
 /// The start at sign-in as the uninstall found it: install.ps1 `Save-SignInLeft`, src/gui/InstallerFlow.cs `SignInLeftAt`.
 const SIGN_IN_LEFT: &str = "sign-in-left.txt";
@@ -91,8 +91,14 @@ fn temporary(name: &str) -> bool {
 
 /// What v0.6.29 writes beside the state, and what a watcher that was ended leaves of it: the receipts of answered
 /// requests, which folder the default home was, a state being made, SQLite's journal over the state and the receipts,
-/// and the ticket of words that were being sent.
+/// the ticket of words that were being sent, and the two copies of the history an installation held while it put an older
+/// one back.
 fn beside_the_state(name: &str) -> bool {
+    let token = |s: &str| {
+        s.len() == 32
+            && s.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
     matches!(
         name,
         "usage-answers.sqlite"
@@ -110,6 +116,8 @@ fn beside_the_state(name: &str) -> bool {
             s.bytes().all(|b| b.is_ascii_hexdigit())
         })
         || named(name, "once-words-", ".spent", interruption_id)
+        || named(name, "state.sqlite.restore-", ".writing", token)
+        || named(name, "state.sqlite.displaced-", "", token)
 }
 
 /// A request of a person's, its lock, and one that was being written.
@@ -173,7 +181,7 @@ pub fn also_owned(paths: &Paths) -> Vec<String> {
 }
 
 /// Save-SignInLeft cannot run if the machine restarts before control returns to setup.
-/// An absent Run value on a retry must never overwrite an earlier `on` (REV-INST-10).
+/// An absent Run value on a retry must never overwrite an earlier `on`.
 fn note_sign_in(paths: &Paths, on: bool) {
     let path = in_state_dir(paths, SIGN_IN_LEFT);
     if !paths.owns(&paths.state_dir)
@@ -354,6 +362,8 @@ fn a_purge_names_the_receipts_the_tickets_and_the_requests() {
         ".state-4242-4745-0.tmp-journal",
         "state.sqlite-mj0A1B2C3D9FF",
         &format!("once-words-{id}.spent"),
+        &format!("state.sqlite.restore-{}.writing", &id[..32]),
+        &format!("state.sqlite.displaced-{}", &id[..32]),
     ] {
         assert!(beside_the_state(name), "{name}");
     }
@@ -369,6 +379,10 @@ fn a_purge_names_the_receipts_the_tickets_and_the_requests() {
         "default-home.001.tmp",
         ".state-1.tmp",
         "state.sqlite-mine",
+        "state.sqlite.displaced-mine",
+        "state.sqlite.restore-mine.writing",
+        &format!("state.sqlite.restore-{}", &id[..32]),
+        &format!("state.sqlite.displaced-{id}"),
     ] {
         assert!(!beside_the_state(name), "{name}");
     }

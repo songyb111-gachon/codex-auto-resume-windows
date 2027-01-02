@@ -1,4 +1,4 @@
-"""What a second reading of the installer found (REV-INST-1 to REV-INST-12): folders that are somebody's, an edition entered
+"""What a second reading of the installer found: folders that are somebody's, an edition entered
 with features still armed, an uninstall that stops half way, and the start at sign-in a person switched off.
 
 Every test runs install.ps1 whole on a scratch home, as tests/test_bughunt_install.py does, with its stand-ins. Nothing here
@@ -23,7 +23,7 @@ import test_bughunt_install as bughunt  # noqa: E402
 import test_installer_signin_kept as signin  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 
-COPIED = "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }"
+COPIED = "setup:before"  # every file is in place, and nothing of the new version has been set up
 
 
 class Installs(bughunt.Installs):
@@ -32,28 +32,12 @@ class Installs(bughunt.Installs):
         self.assertEqual(done.returncode, 0, self.said(done))
         return done
 
-    def cut_after(self, stage: Path, anchor: str, *switches: str, **env):
-        """The run ends right after the line that starts with `anchor`, without its `finally`: the power goes."""
-        script = stage / "install" / "install.ps1"
-        whole = script.read_bytes()
-        lines = whole.splitlines(keepends=True)
-        hits = [at for at, line in enumerate(lines) if line.strip().startswith(anchor.encode())]
-        self.assertEqual(len(hits), 1, anchor)
-        lines.insert(hits[0] + 1, b"        [Environment]::Exit(86)\r\n")
-        try:
-            script.write_bytes(b"".join(lines))
-            cut = self.scratch.install(stage, "-Silent", *switches, **env)
-        finally:
-            script.write_bytes(whole)
-        self.assertEqual(cut.returncode, 86, self.said(cut))
-        return cut
-
     def words(self, name: str) -> list:
         return [words for words in self.scratch.calls("core") if words.split(" ")[0] == name]
 
 
 class SomebodysFolder(Installs):
-    """REV-INST-1: a home that holds a folder named as Windows would open ours is refused, and nothing in it goes."""
+    """A home that holds a folder named as Windows would open ours is refused, and nothing in it goes."""
 
     def test_a_folder_the_installer_would_replace_or_delete_is_refused(self):
         stage = self.stage("standard")
@@ -98,7 +82,7 @@ class SomebodysFolder(Installs):
 
 
 class AdvancedEntered(Installs):
-    """REV-INST-2 and REV-INST-4: what an earlier advanced installation left armed is off before a file of the advanced
+    """What an earlier advanced installation left armed is off before a file of the advanced
     edition is in place, so nothing that starts it - the next sign-in, an uninstall and a reinstall - finds it on."""
 
     def setUp(self):
@@ -113,14 +97,14 @@ class AdvancedEntered(Installs):
     def test_a_restart_between_the_copy_and_setup_finds_every_feature_off(self):
         self.ok(self.standard)
         self.arm()
-        self.cut_after(self.advanced, COPIED, "-AllowEditionChange")
+        self.cut(self.advanced, COPIED, "-AllowEditionChange")
         self.assertTrue(self.scratch.registered()["run"], "the sign-in value starts what is in app\\bin now")
         self.assertFalse(self.armed.exists(), "the advanced watcher would run what was left armed")
 
     def test_an_uninstall_after_that_restart_does_not_bring_them_back(self):
         self.ok(self.standard)
         self.arm()
-        self.cut_after(self.advanced, COPIED, "-AllowEditionChange")
+        self.cut(self.advanced, COPIED, "-AllowEditionChange")
         self.ok(self.advanced, "-Uninstall")
         self.assertEqual((self.scratch.home / "config/edition-left.txt").read_text(encoding="ascii").strip(), "advanced")
         self.ok(self.advanced)
@@ -130,7 +114,7 @@ class AdvancedEntered(Installs):
         self.ok(self.standard)
         self.arm()
         self.ok(self.standard, "-Uninstall")
-        self.cut_after(self.advanced, COPIED)
+        self.cut(self.advanced, COPIED)
         self.assertFalse(self.armed.exists())
 
     def test_where_they_cannot_be_turned_off_nothing_is_installed(self):
@@ -158,7 +142,7 @@ class AdvancedEntered(Installs):
 
 
 class UninstallCutShort(Installs):
-    """REV-INST-8 and REV-INST-9: an uninstall that stops half way can always be run again to its end."""
+    """An uninstall that stops half way can always be run again to its end."""
 
     def kept(self, *switches: str):
         """The installation's own uninstaller, as Settings > Apps runs it: with no archive beside it."""
@@ -168,6 +152,36 @@ class UninstallCutShort(Installs):
     def left(self) -> list:
         home = self.scratch.home
         return sorted(str(path.relative_to(home)) for path in home.rglob("*")) if home.exists() else []
+
+    def test_the_entry_in_settings_removes_what_a_cut_off_update_had_moved_aside(self):
+        """The core that was installed stands in the folder the update moved it to, and no other one is there."""
+        home = self.scratch.home
+        for aside, half in ((("app", "runtime"), False), (("app",), False), (("app", "runtime"), True)):
+            with self.subTest(aside=aside, half=half):
+                self.ok(self.stage("standard"))
+                self.scratch.stop()
+                # An earlier update's own, which something held: not the one that was installed.
+                (home / "app.old-20261221101500" / "bin").mkdir(parents=True)
+                for name in aside:
+                    (home / name).rename(home / (name + ".old-20261222101500"))
+                if half:
+                    (home / "app" / "assets").mkdir(parents=True)
+                gone = self.kept("-Purge")
+                self.assertEqual(gone.returncode, 0, self.said(gone))
+                self.assertEqual(self.left(), [], self.said(gone))
+                registry = self.scratch.registered()
+                self.assertEqual((registry["entries"], registry.get("run"), registry.get("protocol")), ({}, None, None))
+
+    def test_an_installation_with_no_core_anywhere_is_not_taken_away(self):
+        self.ok(self.stage("standard"))
+        self.scratch.stop()
+        shutil.rmtree(self.scratch.home / "app")
+        (self.scratch.home / "app.old-20261222101500").mkdir()
+        before = self.left()
+        refused = self.kept()
+        self.assertEqual(refused.returncode, 1, self.said(refused))
+        self.assertIn("nothing can be verified", refused.stdout)
+        self.assertEqual(self.left(), before)
 
     def test_the_entry_in_settings_finishes_one_a_restart_ended_after_the_core_was_gone(self):
         stage = self.stage("standard")
@@ -228,8 +242,8 @@ class UninstallCutShort(Installs):
 
 
 class SignInChoice(Installs):
-    """The maintainer's decision of 2026-12-23: an installation over kept data does not turn "Run at Windows sign-in" back
-    on where a person had it off, unless they are asked again. A first installation still turns it on. And REV-INST-12: a
+    """An installation over kept data does not turn "Run at Windows sign-in" back
+    on where a person had it off, unless they are asked again. A first installation still turns it on. A
     progress window is no answer."""
 
     ASKED = {"CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED": "1"}
@@ -310,11 +324,11 @@ class SignInChoice(Installs):
         stage = self.stage("standard")
         for counted in ({}, {"CODEX_AUTO_RESUME_PROGRESS_LINES": "1"}):
             with self.subTest(**counted):
-                self.cut_after(stage, COPIED, "-SkipStartup")
+                self.cut(stage, COPIED, "-SkipStartup")
                 done = self.ok(stage, **counted)
                 self.assertFalse(self.runs_at_sign_in(), self.said(done))
                 self.ok(stage, "-Uninstall", "-Purge")
-        self.cut_after(stage, COPIED, "-SkipStartup")
+        self.cut(stage, COPIED, "-SkipStartup")
         self.ok(stage, **self.ASKED)
         self.assertTrue(self.runs_at_sign_in(), "asked again, and ticked")
 
@@ -327,7 +341,7 @@ class Records(unittest.TestCase):
         (self.home / "config").mkdir()
 
     def test_no_off_is_written_where_nothing_is_known(self):
-        # REV-INST-10's other half: an `off` keeps a later installation from starting at sign-in.
+        # An `off` keeps a later installation from starting at sign-in.
         note = self.home / "config" / "sign-in-left.txt"
         for said in ("warning: Cannot read the current user's Run key",
                      "kept the login autostart value: it starts a different installation, not this one"):
@@ -337,7 +351,7 @@ class Records(unittest.TestCase):
             self.assertFalse(note.exists(), said)
 
     def test_the_state_an_interrupted_pick_converted_goes_back_before_the_new_version_opens_it(self):
-        # REV-INST-5, where the bootstrap hands over to the setup program and holds no lock of its own.
+        # Where the bootstrap hands over to the setup program and holds no lock of its own.
         config = self.home / "config"
         state, copy = config / "state.sqlite", config / "state.v5-backup-20261208T120000Z.sqlite"
         record = self.home / ".codex-auto-resume-pick.json"
@@ -371,13 +385,10 @@ class Records(unittest.TestCase):
                 self.assertEqual(said(), wanted, output)
                 self.assertTrue(record.is_file(), "until the installation is set up")
                 self.assertFalse((config / "state.sqlite.restoring").exists())
-        script = signin.INSTALL_PS1.replace("\r\n", "\n")
-        self.assertLess(script.index("    Restore-PickedState -Root $OwnedHome"),
-                        script.index("    # Move everything aside first, copy second"))
-        self.assertLess(script.index("Step 'Setting up the watcher'"), script.index("foreach ($name in @($PickRecord,"))
+        # When an installation asks for it: car-deploy, interrupted_pick_rechecks_counter_and_writers.
 
     def test_a_stale_record_never_comes_true_again(self):
-        # REV-INST-11: a first installation's record, a complete tree an older installer put there since, and a new run that
+        # A first installation's record, a complete tree an older installer put there since, and a new run that
         # ends between its two writes. What is installed is a finished installation, not that first one.
         code, output = signin.run_ps(r"""
 Set-StrictMode -Version 2.0
@@ -395,7 +406,7 @@ $held = [IO.File]::Open($pendingPath, 'Open', 'Read', 'None')
 try { Save-PendingInstall -From standard -Running $true -Version '0.6.28' } catch { } finally { $held.Dispose() }
 $now = Get-PendingInstall $OwnedHome
 if ($now -and $now.From -ceq 'first') { throw 'the stale first installation is true again' }
-""", self.home)
+""", self.home, bughunt.WRITER)
         self.assertEqual(code, 0, output)
 
 

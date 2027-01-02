@@ -1,4 +1,4 @@
-//! advprobe: the Rust side of S7.1b's differential tests (tests/rustdiff/diffs_advpolicy_*.py). Dev only, never shipped.
+//! advprobe: the Rust side of the differential tests (tests/rustdiff/diffs_advpolicy_*.py). Dev only, never shipped.
 //!
 //! One request on stdin: `{"cases": [[op, arg, ...], ...]}`; one answer on stdout: `{"results": [{"ok": v} | {"error": "Class"}]}`,
 //! written by car-machine's writer (the bytes `json.dumps(..., ensure_ascii=False, allow_nan=False)` writes). Nothing here reads
@@ -55,17 +55,12 @@ fn main() {
             continue;
         };
         let op = op.as_str().unwrap_or("");
-        // D15: a panic is caught at the boundary; a case that panics is an error of its own class, never a dead probe.
+        // A panic is caught at the boundary; a case that panics is an error of its own class, never a dead probe.
         let done = car_machine::caught::catch(|| dispatch(op, args));
         results.push(match done {
             Ok(Ok(value)) => object([("ok", value)]),
             Ok(Err(failure)) => object([("error", failure.class.into())]),
-            Err(payload) => object([(
-                "error",
-                car_adv_store::state::port::raised(&*payload)
-                    .map_or("Panic", |raised| raised.class)
-                    .into(),
-            )]),
+            Err(_) => object([("error", "Panic".into())]),
         });
     }
     let answer = object([("results", Value::Array(results))]);

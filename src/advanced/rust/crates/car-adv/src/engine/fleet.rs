@@ -1,5 +1,5 @@
 //! See your other PCs (`fleet_view`, v0.6.22): this PC's status in a folder the person syncs themselves, and the
-//! other PCs' files read from it (seat S7.2e2, `engine/fleet.py`). There is no network code here: the folder may be a
+//! other PCs' files read from it (`engine/fleet.py`). There is no network code here: the folder may be a
 //! network share Windows reaches, and this only opens files there.
 //!
 //! At P8, at most every EVERY seconds, a thread of its own writes `<folder>/<alias>.json` - statusfile's closed document
@@ -9,6 +9,7 @@
 //! `*.json` there, at most MOST files of at most LIMIT bytes each, this PC's alias skipped (`read_peers`); a hostile
 //! file is ignored and counted. What a pass came to is taken up by the next tick, which alone writes to the state.
 
+#[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -16,14 +17,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use car_config::Paths;
 use car_machine::json::{Map, Options, Str, Value};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 use car_policy::settings::statusfile;
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::control::fleet::peers::{
-    EVERY, HELD, INSIDE, INVALID, LATE, LINK, MISSING, NOT_OURS, OK, UNSET, WAITING_WORDS,
-    alias_valid, casefold,
+    EVERY, HELD, INSIDE, INVALID, LATE, LINK, MISSING, NOT_OURS, OK, WAITING_WORDS, alias_valid,
+    casefold,
 };
 use crate::vocabulary::{OptionKey, WordingKey};
 
@@ -172,11 +173,6 @@ pub fn document(status: &Value, alias: &Value) -> Result<Value, &'static str> {
 }
 
 // ---------------------------------------------------------------------------------------------- the file calls
-// Seat proxy5k (a test seam; the product installs none): every call this module makes on a file or a folder goes
-// through a [`Folder`] - the product's [`System`] (std::fs and car-platform, the calls as before) unless a harness
-// installs its own for a thread ([`with_folder`]). The advanced proxy installs one that asks each call of the test, so a
-// test's patched `os.lstat`, `os.replace` or `os.scandir` answers car-adv as it answers the reference, and one that says
-// a module function the test replaced (`fleet._read_one`, `fleet.folder_problem`, ...) is to be asked in its place.
 
 /// `stat.S_IFMT` and the three kinds of `st_mode` this module tells apart.
 pub const S_IFMT: u32 = 0o170_000;
@@ -265,6 +261,7 @@ pub trait Folder: Send + Sync {
     fn guarded(&self, paths: &Paths) -> Vec<String>;
     /// The answer of `fleet.<name>(*args)` where a test replaced that function (`_linked`, `folder_problem`,
     /// `_read_one`, `read_peers`, `write`), asked in this module's place. None (the product's): this module's own.
+    #[cfg(feature = "proxy-test")]
     fn replaced(&self, _name: &str, _args: &[Value]) -> Option<Result<Value, Access>> {
         None
     }
@@ -397,19 +394,23 @@ impl Folder for System {
     }
 }
 
+#[cfg(feature = "proxy-test")]
 thread_local! {
     static INSTALLED: RefCell<Option<Arc<dyn Folder>>> = const { RefCell::new(None) };
 }
 
-/// The file calls of this thread: the ones a harness installed ([`with_folder`]), else the product's [`System`].
+/// The file calls of this thread.
 pub fn installed() -> Arc<dyn Folder> {
     static SYSTEM: OnceLock<Arc<dyn Folder>> = OnceLock::new();
-    INSTALLED
-        .with(|held| held.borrow().clone())
-        .unwrap_or_else(|| SYSTEM.get_or_init(|| Arc::new(System)).clone())
+    #[cfg(feature = "proxy-test")]
+    if let Some(calls) = INSTALLED.with(|held| held.borrow().clone()) {
+        return calls;
+    }
+    SYSTEM.get_or_init(|| Arc::new(System)).clone()
 }
 
 /// `body` with `calls` as this thread's file calls (a harness's; the product installs none), the earlier put back.
+#[cfg(feature = "proxy-test")]
 pub fn with_folder<R>(calls: Arc<dyn Folder>, body: impl FnOnce() -> R) -> R {
     struct Back(Option<Arc<dyn Folder>>);
     impl Drop for Back {
@@ -426,20 +427,11 @@ fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-fn said(text: &str) -> Value {
-    Value::Str(Str::new(text))
-}
-
-/// A word a replaced function answered, as this module's own where it is one of them.
-fn word_said(found: &Str) -> &'static str {
-    let text = found.as_str().unwrap_or_default();
-    [OK, UNSET]
-        .iter()
-        .chain(WAITING_WORDS.iter())
-        .find(|each| **each == text)
-        .copied()
-        .unwrap_or_else(|| Box::leak(text.to_owned().into_boxed_str()))
-}
+#[cfg(feature = "proxy-test")]
+#[path = "../../tests/proxy/fleet.rs"]
+mod proxy;
+#[cfg(feature = "proxy-test")]
+use proxy::{said, word_said};
 
 // ---------------------------------------------------------------------------------------------- the folder
 /// `_linked(path)`: a symbolic link, a junction or any other reparse point but a cloud drive's own placeholder - or what
@@ -447,6 +439,7 @@ fn word_said(found: &Str) -> &'static str {
 pub fn linked(path: &Path) -> bool {
     let calls = installed();
     let text = path_text(path);
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = calls.replaced("_linked", &[said(&text)]) {
         return found.is_ok_and(|found| car_machine::pyval::truthy(&found));
     }
@@ -454,6 +447,7 @@ pub fn linked(path: &Path) -> bool {
 }
 
 /// `_linked(path)` itself, whatever a test replaced it with (the forwarder of the function).
+#[cfg(feature = "proxy-test")]
 pub fn linked_own(path: &str) -> bool {
     linked_in(&*installed(), path)
 }
@@ -587,6 +581,7 @@ fn dirname(path: &str) -> String {
 /// `folder_problem` answers (a raise as the pass takes it: MISSING for FileNotFoundError, else HELD).
 pub fn folder_problem(folder: &Value, guarded: &[String]) -> Option<&'static str> {
     let calls = installed();
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = calls.replaced("folder_problem", std::slice::from_ref(folder)) {
         return match &found {
             Ok(Value::Str(found)) => Some(word_said(found)),
@@ -599,6 +594,7 @@ pub fn folder_problem(folder: &Value, guarded: &[String]) -> Option<&'static str
 }
 
 /// `folder_problem(folder, paths)` itself, whatever a test replaced it with (the forwarder of the function).
+#[cfg(feature = "proxy-test")]
 pub fn folder_problem_own(folder: &Value, guarded: &[String]) -> Option<&'static str> {
     folder_problem_in(&*installed(), folder, guarded)
 }
@@ -669,7 +665,7 @@ fn folder_problem_in(
 // ---------------------------------------------------------------------------------------------- the files
 /// The names a listing gives, as `for count, entry in enumerate(os.scandir(folder))` meets them, at most `most`: the
 /// last only counted (read_peers stops there), never looked at. An entry that cannot be read is the listing's OSError
-/// wherever it comes - the 1,025th too - since Python's iteration raises it before the count is tested (seat P8).
+/// wherever it comes - the 1,025th too - since Python's iteration raises it before the count is tested.
 fn scan_names(
     entries: impl Iterator<Item = std::io::Result<String>>,
     most: usize,
@@ -769,11 +765,14 @@ pub enum Wrote {
 pub fn write(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> Wrote {
     let calls = installed();
     // A test's replacement is asked with what the last pass wrote, as the reference asks it.
+    #[cfg(feature = "proxy-test")]
     let kept = match wrote_before {
         Value::Array(kept) => kept.first().cloned().unwrap_or(Value::Null),
         kept => kept.clone(),
     };
+    #[cfg(feature = "proxy-test")]
     let args = [said(folder), said(alias), value.clone(), kept];
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = calls.replaced("write", &args) {
         return match &found {
             Ok(Value::Str(found)) => Wrote::Word(word_said(found)),
@@ -785,6 +784,7 @@ pub fn write(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> 
 }
 
 /// `write(...)` itself, whatever a test replaced it with (the forwarder of the function).
+#[cfg(feature = "proxy-test")]
 pub fn write_own(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> Wrote {
     write_in(&*installed(), folder, alias, value, wrote_before)
 }
@@ -836,6 +836,7 @@ fn write_in(
 /// replacement of `_read_one` answers.
 fn read_one(path: &Path, stem: &str) -> Result<Option<Value>, Access> {
     let calls = installed();
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = calls.replaced("_read_one", &[said(&path_text(path)), said(stem)]) {
         return found.map(|found| (!matches!(found, Value::Null)).then_some(found));
     }
@@ -843,6 +844,7 @@ fn read_one(path: &Path, stem: &str) -> Result<Option<Value>, Access> {
 }
 
 /// `_read_one(path, stem)` itself, whatever a test replaced it with (the forwarder of the function).
+#[cfg(feature = "proxy-test")]
 pub fn read_one_own(path: &str, stem: &str) -> Result<Option<Value>, Access> {
     read_one_in(&*installed(), Path::new(path), stem)
 }
@@ -880,28 +882,15 @@ pub fn read_peers(
     step: &mut dyn FnMut(),
 ) -> Result<(Vec<Value>, usize, usize), Access> {
     let calls = installed();
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = calls.replaced("read_peers", &[said(folder), own.clone()]) {
-        let found = found?;
-        let Value::Array(parts) = &found else {
-            return Err(Access::Other);
-        };
-        let [kept, ignored, held] = parts.as_slice() else {
-            return Err(Access::Other);
-        };
-        let count = |value: &Value| match value {
-            Value::Int(number) => number.as_i64().unwrap_or(0).max(0) as usize,
-            _ => 0,
-        };
-        let kept = match kept {
-            Value::Array(items) => items.clone(),
-            _ => Vec::new(),
-        };
-        return Ok((kept, count(ignored), count(held)));
+        return proxy::peers(found?);
     }
     read_peers_in(&*calls, folder, own, step)
 }
 
 /// `read_peers(...)` itself, whatever a test replaced it with (the forwarder of the function).
+#[cfg(feature = "proxy-test")]
 pub fn read_peers_own(
     folder: &str,
     own: &Value,
@@ -1155,9 +1144,9 @@ impl FleetView {
     }
 
     /// P8: what the last pass came to taken up; DEFER while a pass is held; an errand where one is due.
-    pub fn ticked(&self) -> Spoke {
+    pub fn ticked(&self) -> Reply<Box<dyn Errand>> {
         let Some(bound) = lock(&self.inner.bound).clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let answer = (|| -> Result<Option<(f64, Value, Value)>, Raised> {
             self.take_up(&bound)?;
@@ -1193,13 +1182,13 @@ impl FleetView {
             }
         })();
         match answer {
-            Ok(Some((now, alias, folder))) => Ok(Said::Errand(Box::new(FleetErrand {
+            Ok(Some((now, alias, folder))) => Ok(Answer::Is(Box::new(FleetErrand {
                 code: self.clone(),
                 now,
                 alias,
                 folder,
             }))),
-            _ => Ok(Said::Defer),
+            _ => Ok(Answer::Defer),
         }
     }
 
@@ -1401,12 +1390,12 @@ impl Code for FleetView {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked()
     }
 }
 
-/// `_status_now(paths, now)` until the entry points hand it (S6.1/S7.3d: core's store, settings and version through
+/// `_status_now(paths, now)` until the entry points hand it (core's store, settings and version through
 /// `statusfile.content`): no status, so every pass is HELD.
 pub fn no_status(_now: f64) -> Result<Value, Raised> {
     Err(Raised::new("NotImplementedError"))

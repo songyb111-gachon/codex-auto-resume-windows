@@ -1,4 +1,4 @@
-//! A stand-in for the console core in the instfix link proof (tests/test_rust_instfix.py): a dev-only example, never
+//! A stand-in for the console core in the link proof (tests/test_rust_instfix.py): a dev-only example, never
 //! shipped, of the console subsystem as `codex-auto-resume.exe` is. Started by the link handler's windowless program, it
 //! appends one JSON line to `CAR_STANDIN_LOG` - its words, whether it has a console window and whether that window
 //! is visible - and ends with 7, so the proof sees its code come back through the link program. It shows nothing.

@@ -33,6 +33,7 @@ impl EngineMaker for Discovery {
             store: store.clone(),
             failure: None,
             policy: Some(self.calls.clone()),
+            usage: None,
         }))
     }
 }
@@ -60,4 +61,83 @@ pub(super) fn check(test: &str, edit: bool) {
         vec!["tick".into()]
     };
     assert_eq!(*calls.borrow(), expected);
+}
+
+/// An engine with one usage reading, and a store whose first heartbeat fails.
+struct Reading {
+    state: Rc<RefCell<Option<PathBuf>>>,
+    read: Rc<RefCell<(f64, Value)>>,
+}
+
+impl EngineMaker for Reading {
+    fn engine(
+        &mut self,
+        store: &Rc<Store>,
+        _: &Map,
+        _: &Managed,
+        _: Arc<Guarded>,
+    ) -> Res<Box<dyn TickEngine>> {
+        let busy = "CREATE TRIGGER busy BEFORE INSERT ON watcher_status
+            BEGIN SELECT RAISE(ABORT,'busy'); END";
+        if self
+            .state
+            .borrow_mut()
+            .replace(store.path.clone())
+            .is_none()
+        {
+            let db = car_store::session::connect(&store.path).unwrap();
+            db.execute_batch(busy).unwrap();
+        }
+        let (at, used) = self.read.borrow().clone();
+        let window = Map::from([
+            ("bucket".into(), "codex".into()),
+            ("window".into(), "primary".into()),
+            ("used_percent".into(), used),
+            ("window_minutes".into(), 300.into()),
+            ("reset_at".into(), 1_800_010_000.into()),
+        ]);
+        let windows = Value::Array(vec![Value::Object(window)]);
+        Ok(Box::new(Engine {
+            store: store.clone(),
+            failure: None,
+            policy: None,
+            usage: Some((at.into(), windows)),
+        }))
+    }
+}
+
+/// A heartbeat that was not written told nobody anything: the next one carries the reading. One the state would never
+/// take costs one heartbeat, not every one from then on.
+pub(super) fn reading(test: &str) {
+    let state = Rc::new(RefCell::new(None));
+    let read = Rc::new(RefCell::new((1_800_000_000.0, Value::from(12))));
+    let maker = Reading {
+        state: Rc::clone(&state),
+        read: Rc::clone(&read),
+    };
+    let Some(start) = isolated::start(test, Box::new(maker)) else {
+        return;
+    };
+    let (mut app, mut every) = (App::new(start), Loop::new());
+    let mut told = || {
+        assert_eq!(watchloop::run(&mut app, &mut every, false, None), 0);
+        let path = state.borrow().clone().unwrap();
+        let db = car_store::session::connect(&path).unwrap();
+        db.execute_batch("DROP TRIGGER IF EXISTS busy").unwrap();
+        db.query_row(
+            "SELECT max(last_tick_at), max(usage_at) FROM watcher_status",
+            [],
+            |row| Ok((row.get::<_, Option<f64>>(0)?, row.get::<_, Option<f64>>(1)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(told(), (None, None));
+    let first = told();
+    assert_eq!(first.1, Some(1_800_000_000.0));
+    let huge = car_machine::json::from_str(&"9".repeat(400)).unwrap();
+    read.replace((1_800_000_060.0, huge));
+    assert_eq!(told(), first);
+    let next = told();
+    assert!(next.0 > first.0);
+    assert_eq!(next.1, first.1);
 }

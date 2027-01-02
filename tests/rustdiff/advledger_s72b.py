@@ -1,7 +1,7 @@
-"""S7.2b's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `src/advanced/tests/test_*.py` of the
-reference tag that imports one of this seat's modules (`codex/authfile`, `codex/account`, `codex/swap`,
+"""Every `src/advanced/tests/test_*.py` of the
+reference tag that imports one of the account modules (`codex/authfile`, `codex/account`, `codex/swap`,
 `codex/restart`, `win/appclose`, `engine/account`, `engine/autoswitch`), what it waits for before it can run unedited on
-Rust - the advanced proxy S7.2a3 is building in `car-v0627-s72a`, and the latest other seat whose modules it imports -
+Rust - the advanced proxy and the last of its other dependencies -
 and the differential family that holds its subject meanwhile.
 
     python -X utf8 tests/rustdiff/advledger_s72b.py [--tag v0.6.26] [--markdown]

@@ -1,46 +1,17 @@
 //! car-machine's calls: the domain's ids, states, usage, public codes, the registry's format, Python's text.
 
+use car_machine::chars;
 use car_machine::compat::model;
 use car_machine::domain::{ids, public, skips, states, usage};
 use car_machine::hash;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
 use car_machine::pyval::Py;
+use car_machine::scalar;
 use car_machine::vocab;
 
 use super::Args;
 
-/// The facade (RUSTIFY-DESIGN Q1 (a), seat R1): what the reference answers for a Python value of any kind, decided
-/// here, before the typed core in car-machine is asked. car-machine's own `Value` shims answer the same for its untyped
-/// callers until their seats move them; this is where the emulation stays once those shims go (R9).
-mod facade {
-    use car_machine::domain::states::{RecordState, plain_move};
-    use car_machine::json::Value;
-    use car_machine::pyval::{self, Py};
-
-    /// `state in a_frozenset`: an unhashable value raises; anything but one of the 27 words is no state.
-    fn state(value: &Value) -> Py<Option<RecordState>> {
-        pyval::hashable(value)?;
-        Ok(pyval::text(value).and_then(RecordState::parse))
-    }
-
-    pub fn may_be_queued(state_value: &Value, queue_id: &Value) -> Py<bool> {
-        let owns_queue_row = !matches!(queue_id, Value::Null);
-        Ok(state(state_value)?.is_some_and(|each| each.may_be_queued(owns_queue_row)))
-    }
-
-    /// `old == new` first (any kinds), then hashing, then the typed move.
-    pub fn plain_move_allowed(old: &Value, new: &Value) -> Py<bool> {
-        if pyval::eq(old, new) {
-            return Ok(true);
-        }
-        let (from, to) = (state(old)?, state(new)?);
-        Ok(match (from, to) {
-            (Some(from), Some(to)) => plain_move(from, to),
-            _ => false,
-        })
-    }
-}
+use crate::facade;
 
 fn text(found: Option<String>) -> Value {
     found.map_or(Value::Null, Value::from)
@@ -60,8 +31,8 @@ fn classes() -> String {
     for point in 0..0x110000u32 {
         out.push(match char::from_u32(point) {
             None => '-',
-            Some(c) if pytext::is_space(c) => 'S',
-            Some(c) => match pytext::decimal_value(c) {
+            Some(c) if chars::is_space(c) => 'S',
+            Some(c) => match chars::decimal_value(c) {
                 Some(value) => char::from_digit(value, 10).unwrap_or('-'),
                 None => '-',
             },
@@ -79,10 +50,10 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         ])),
         // Python's text
         "pytext.classes" => Ok(Value::from(classes())),
-        "pytext.strip" => a.text(0).map(|each| Value::from(pytext::strip(each))),
+        "pytext.strip" => a.text(0).map(|each| Value::from(chars::strip(each))),
         "pytext.int16" => a
             .text(0)
-            .and_then(|each| match pytext::parse_int(each, 16) {
+            .and_then(|each| match scalar::parse_int(each, 16) {
                 None => Err("ValueError"),
                 Some(parsed) => Ok(array(vec![
                     Value::Bool(parsed.negative && parsed.magnitude != Some(0)),
@@ -91,19 +62,21 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
                         .map_or(Value::Null, |each| Value::from(each.to_string())),
                 ])),
             }),
-        "pytext.float_hex" => a.float(0).map(|each| Value::from(pytext::float_hex(each))),
+        "pytext.float_hex" => a.float(0).map(|each| Value::from(scalar::float_hex(each))),
         // A float given by its bits (16 hex digits), written as text: the JSON writer's (finite only) and
-        // `pytext::float_repr`, so the diff compares the writer's characters, not a number re-read from them.
+        // `scalar::float_text`, so the diff compares the writer's characters, not a number re-read from them.
         "pytext.float_texts" => a.bits(0).map(|x| {
             let json =
                 car_machine::json::to_string(&Value::Float(x), &car_machine::json::Options::new())
                     .map_or(Value::Null, Value::from);
-            array(vec![json, Value::from(pytext::float_repr(x))])
+            array(vec![json, Value::from(scalar::float_text(x))])
         }),
         "pytext.float_from_text" => a
             .text(0)
-            .and_then(pytext::float_from_text)
-            .map(|each| Value::from(pytext::float_hex(each))),
+            .and_then(|each| {
+                scalar::number_from_text(each).map_err(car_machine::lax::FaultKind::class)
+            })
+            .map(|each| Value::from(scalar::float_hex(each))),
         "hash.sha256" => a
             .bytes(0)
             .map(|each| Value::from(hash::hex(&hash::sha256(&each)))),
@@ -166,7 +139,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         "public.actor_code" => Ok(public::actor_code(a.get(0))),
         "public.turn_status" => Ok(public::turn_status(a.get(0))),
         "public.hold_for_tier" => Ok(public::hold_for_tier(a.get(0))),
-        "public.public_code" => public::public_code(a.get(0)).map(Value::from),
+        "public.public_code" => facade::public_code(a.get(0)).map(Value::from),
         "public.eligible_at" => public::eligible_at(a.get(0)),
         "public.own_postponement" => public::own_postponement(a.get(0), a.get(1)),
         "public.public_reason" => public::public_reason(a.get(0)),

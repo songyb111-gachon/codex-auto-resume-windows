@@ -9,11 +9,10 @@ use std::collections::BTreeSet;
 
 use crate::UNSENT;
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 use car_policy::plug::{SessionKind, Widening};
 
 use crate::py::s;
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// The reason a kind no longer watched cancels its waiting records with.
 pub const OFF: &str = "session_kind_off";
@@ -35,9 +34,19 @@ impl Engine {
     }
 
     /// `session_kinds()`: P18 and P19, asked once a tick while not paused, and set on the reader.
-    pub fn session_kinds(&mut self) -> Py<()> {
-        let kinds: BTreeSet<String> = self.plug.sessions().into_iter().collect();
-        let mut widened: BTreeSet<String> = self.plug.eligibility().into_iter().collect();
+    pub fn session_kinds(&mut self) -> Res<()> {
+        let kinds: BTreeSet<String> = self
+            .plug
+            .session_kinds()
+            .into_iter()
+            .map(|word| word.as_str().to_owned())
+            .collect();
+        let mut widened: BTreeSet<String> = self
+            .plug
+            .widenings()
+            .into_iter()
+            .map(|word| word.as_str().to_owned())
+            .collect();
         if self.policy_map().get("allow_agent_created_threads") == Some(&Value::Bool(true)) {
             widened.insert("agent_created_threads".to_owned());
         }
@@ -57,23 +66,31 @@ impl Engine {
         self.source.set_kinds(&kinds, &widened);
         self.session_kinds = Some(kinds.clone());
         self.widened = Some(widened.clone());
-        if kinds == before && widened == wider {
+        // A rebuilt engine may have missed a withdrawal followed by a new opt-in.
+        // Judge existing waits without that permission, but keep it for new work.
+        let withdrawn =
+            self.agent_permission_withdrawn && widened.contains("agent_created_threads");
+        if !withdrawn && kinds == before && widened == wider {
             return Ok(());
         }
         // `gone = (before - kinds) or (wider - widened)`: either has a member.
         let gone = !before.is_subset(&kinds) || !wider.is_subset(&widened);
         let mut left = Vec::new();
-        if gone {
+        if gone || withdrawn {
             let every: BTreeSet<String> = before.union(&kinds).cloned().collect();
             let wide: BTreeSet<String> = wider.union(&widened).cloned().collect();
+            if withdrawn {
+                widened.remove("agent_created_threads");
+            }
             for rec in self.records_of(UNSENT)? {
                 let thread = rec.thread();
                 // Taken now first: the app's own conversation, and every one still watched, costs one read.
-                let found = (|| -> Py<bool> {
+                let found = (|| -> Res<bool> {
                     Ok(!self.source.taken(thread, &kinds, &widened)?
                         && self.source.taken(thread, &every, &wide)?)
                 })();
-                if found == Ok(true) {
+                let cancel = if withdrawn { found? } else { found == Ok(true) };
+                if cancel {
                     left.push(rec);
                 }
             }
@@ -89,6 +106,7 @@ impl Engine {
                 self.log(Some(rec.thread()), "cancelled", Value::from(OFF));
             }
         }
+        self.agent_permission_withdrawn = false;
         Ok(())
     }
 }

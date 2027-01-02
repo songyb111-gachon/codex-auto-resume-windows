@@ -1,12 +1,12 @@
 //! `control/tools.py`: Diagnostics' own tools (v0.6.11) - the logs searched, who may open the state folder, and where
 //! the watcher and this bridge run. Each only reads, and each is asked only when a person asks for it.
-//! (`show_demo` signals the icon's event: it is not read-only, and is S5.1b's.)
+//! (`show_demo` signals the icon's event: it is not read-only.)
 
 use std::path::PathBuf;
 
 use car_config::logbook::BACKUP_COUNT;
 use car_machine::json::{Map, Str, Value};
-use car_machine::{pytext, pyval};
+use car_machine::{chars, pyval};
 use car_policy::settings::homes::casefold;
 
 use crate::error::{Res, refuse};
@@ -73,7 +73,7 @@ fn log_line(line: &str) -> Option<(&str, &str)> {
     }
     for ((_, found), expected) in chars.iter().zip(shape.chars()) {
         let fits = match expected {
-            'd' => pytext::is_digit(*found),
+            'd' => chars::is_digit(*found),
             other => *found == other,
         };
         if !fits {
@@ -135,7 +135,7 @@ impl Control {
         };
         let wanted: Option<Str> = text_query.as_ref().map(|text| {
             let stripped = match text.as_str() {
-                Some(plain) => Str::from(pytext::strip(plain)),
+                Some(plain) => Str::from(chars::strip(plain)),
                 None => text.clone(),
             };
             casefold(&stripped)
@@ -290,8 +290,7 @@ impl Control {
             .host
             .signal(crate::host::Event::Demo, &self.state_dir())
             .unwrap_or(false);
-        let rows = car_policy::settings::demo::rows(&Value::Float(self.host.now()))
-            .map_err(|class| crate::error::Failure::Other(class.to_owned()))?;
+        let rows = car_policy::settings::demo::rows(&Value::Float(self.host.now()))?;
         let mut map = rows.into_object().unwrap_or_default();
         map.insert(Str::from("asked"), Value::Bool(asked));
         Ok(Value::Object(map))

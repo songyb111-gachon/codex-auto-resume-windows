@@ -1,26 +1,20 @@
 //! `controlcli.py`'s Compatibility Registry commands: the report as the window shows it (or checked live), a
 //! document imported, and the Diagnostics refresh. The registry itself - its validator, its live check and the
-//! bootstrap's refresh - is S3.3's (`car-codex` `compat/*`) and comes in through [`Host`](crate::host::Host).
+//! bootstrap's refresh - is `car-codex`'s (`compat/*`) and comes in through [`Host`](crate::host::Host).
 
 use std::path::PathBuf;
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 
 use crate::bridge::boolean;
 use crate::error::{Failure, Res, refuse};
-use crate::host::{Event, Raised};
+use crate::host::Event;
 use crate::layer::Control;
-
-fn raised(error: Raised) -> Failure {
-    match error.as_control() {
-        Some(refused) => Failure::Control(refused),
-        None => Failure::Other(error.class),
-    }
-}
 
 impl Control {
     /// `_compatibility(control, payload)`: the watcher's report, validated - or, with `live`, a fresh check made
-    /// here and returned, never written. Either view carries `local` after `reported` (NU13, [`crate::worked`]).
+    /// here and returned, never written. Either view carries `local` after `reported` ([`crate::worked`]).
     pub fn compatibility(&self, payload: &Map) -> Res<Value> {
         if boolean(payload, "live")? {
             let settings = self.stored_settings()?;
@@ -28,11 +22,12 @@ impl Control {
                 Some(value) if car_machine::pyval::truthy(value) => value.clone(),
                 _ => Value::Null,
             };
-            return self
-                .host
-                .compat_live_view(&self.state_dir(), &self.host.codex_home(), &explicit)
-                .map(|view| self.with_local(view))
-                .map_err(raised);
+            let view = self.host.compat_live_view(
+                &self.state_dir(),
+                &self.host.codex_home(),
+                &explicit,
+            )?;
+            return Ok(self.with_local(view));
         }
         Ok(self.with_local(
             self.host
@@ -59,11 +54,10 @@ impl Control {
         }
         let result = self
             .host
-            .compat_import(&self.state_dir(), &target, &origin)
-            .map_err(raised)?;
+            .compat_import(&self.state_dir(), &target, &origin)?;
         let imported = match &result {
             Value::Object(map) => map.get("imported").is_some_and(car_machine::pyval::truthy),
-            _ => return Err(Failure::Other("AttributeError".into())),
+            _ => return Err(Failure::of(FaultKind::MissingAttribute)),
         };
         let woke = imported
             && self
@@ -78,10 +72,7 @@ impl Control {
     /// `_compat_refresh(control)`: this installation's own bootstrap asked to fetch the registry data, and the
     /// fresh view checked live (or, where that fails, the report as it is).
     pub fn compat_refresh(&self) -> Res<Value> {
-        let outcome = self
-            .host
-            .compat_refresh(&PathBuf::from(&self.paths.home))
-            .map_err(raised)?;
+        let outcome = self.host.compat_refresh(&PathBuf::from(&self.paths.home))?;
         let mut live = Map::new();
         live.insert(Str::from("live"), Value::Bool(true));
         let view = match self.compatibility(&live) {
@@ -90,15 +81,13 @@ impl Control {
         };
         let mut map = outcome
             .into_object()
-            .map_err(|_| Failure::Other("TypeError".into()))?;
+            .map_err(|_| Failure::of(FaultKind::WrongKind))?;
         map.insert(Str::from("compatibility"), view);
         Ok(Value::Object(map))
     }
 
     /// `checkup.run(control)`: Diagnostics' check of why a failure was not taken up (the watcher's own rules).
     pub fn detection_check(&self) -> Res<Value> {
-        self.host
-            .checkup(&PathBuf::from(&self.paths.home))
-            .map_err(raised)
+        Ok(self.host.checkup(&PathBuf::from(&self.paths.home))?)
     }
 }

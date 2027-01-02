@@ -1,5 +1,5 @@
 //! `codex/goals.py`: Codex's goals database, read-only - which goal a conversation has, and its status; never what it
-//! says (seat S7.2c). The newest `goals_<N>.sqlite` in the Codex home (N read as `int()` reads a Unicode digit), never a
+//! says. The newest `goals_<N>.sqlite` in the Codex home (N read as `int()` reads a Unicode digit), never a
 //! link, its three columns required. Anything that goes wrong is `GoalsUnavailable` ([`Failure::Unavailable`]).
 
 use std::path::Path;
@@ -7,8 +7,8 @@ use std::path::Path;
 use car_codex::paths::{child, parent_of, safe_path};
 use car_codex::sql::{self, Cell, Param};
 use car_config::winpath;
+use car_machine::chars::decimal_value;
 use car_machine::json::Value;
-use car_machine::pytext::decimal_value;
 
 use super::turns::{Failure, Read, SharedOs, raised, unavailable};
 use crate::vocabulary::{GoalStatus, parse};
@@ -81,8 +81,9 @@ impl Goals {
         Ok(path)
     }
 
-    /// **Test seam** (seat proxy5a2): `_path()`, the newest generation's file this would read - which a test watches
+    /// **Test seam**: `_path()`, the newest generation's file this would read - which a test watches
     /// being opened (`patch.object(Goals, "_connect", wraps=...)`).
+    #[cfg(feature = "proxy-test")]
     pub fn newest(&self) -> Read<String> {
         self.path()
     }

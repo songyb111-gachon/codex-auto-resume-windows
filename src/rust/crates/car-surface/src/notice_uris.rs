@@ -4,9 +4,9 @@
 //! A URI can only name what it may do: cancel one interruption, open one page from a closed list, stop one batch's
 //! power action. Each reader refuses anything else, so a page that merely knows the scheme can at worst open a window.
 
+use car_machine::chars;
 use car_machine::domain::ids;
 use car_machine::json::Value;
-use car_machine::pytext;
 use car_machine::vocab_gen::domain_public::PAGES;
 
 use crate::py::str_of;
@@ -95,7 +95,7 @@ pub fn parse_open_uri(uri: &Value) -> Option<String> {
     if values.len() != 1 {
         return None;
     }
-    let page = pytext::strip(&values[0]).to_lowercase();
+    let page = chars::strip(&values[0]).to_lowercase();
     PAGES.contains(&page.as_str()).then_some(page)
 }
 
@@ -113,7 +113,7 @@ pub fn parse_power_stop_uri(uri: &Value) -> Option<String> {
     }
     let fields = parse_qs(&parts.query, true);
     let values = fields.get("n").cloned().unwrap_or_default();
-    if values.len() != 1 || fields.len() != 1 || !fields.contains_key("n") {
+    if values.len() != 1 || fields.len() != 1 {
         return None;
     }
     let nonce = Value::from(values[0].as_str());

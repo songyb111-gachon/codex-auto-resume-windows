@@ -1,4 +1,4 @@
-//! `empty_response`'s code (seat S7.2e1b; `engine/emptyreply.py`): a turn that ended with no reply is continued once,
+//! `empty_response`'s code (`engine/emptyreply.py`): a turn that ended with no reply is continued once,
 //! and a chain of them twice, judged only by the kinds of item it left - at P8 and P2.
 //!
 //! P8's errand, at most once a minute: the conversations with a turn completed in the last hour, each one's latest turn
@@ -10,11 +10,11 @@
 //! * [`Looks`]: what the reference reads of the Codex home - `Turns(home)` (`recent`, `latest`, `between`,
 //!   `plan_statuses`), `Goals(home).read`, core's `LocalSource(home).latest` judged with P19's widening, and
 //!   `Lineage(home).children`. [`LookWorld::bare`] (what `make(paths)` gives) raises on every read; the entry points
-//!   (S7.3d) hand the live one through `make_with`.
+//!   hand the live one through `make_with`.
 //! * [`Words`]: `statement.CATALOGS.text(key, locale, **fields)` - the shipped catalogs, whose directory is the host's
 //!   to say (`statement::Catalogs::new`). Bare, no words: nothing is added.
 //! * [`Continuations`]: the reference's `ContinuationsHandle` (`state/continuations.py`) over one capability's
-//!   `Scoped` - the methods car-adv's `Scoped::handle()` (S7.1a's file) lacks: `on`, `get`, `mine`, `last`, `add`,
+//!   `Scoped` - the methods car-adv's `Scoped::handle()` (the file) lacks: `on`, `get`, `mine`, `last`, `add`,
 //!   `note`, `end`, `kept`, `stop_kept`.
 
 use std::collections::BTreeMap;
@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::lineage::Child;
 use crate::codex::turns::Turn;
 use crate::engine::continued::{
@@ -142,9 +142,7 @@ impl Continuations<'_, '_> {
 
     /// `mine(thread_id=None, pending=True)`.
     pub fn mine(&self) -> StateResult<Vec<Row>> {
-        self.scoped
-            .state
-            .continuations(&self.scoped.capability, &Value::Null, &Value::Bool(true))
+        super::continued::local(self.scoped, &Value::Bool(true))
     }
 
     /// `last(thread_id)`.
@@ -161,17 +159,17 @@ impl Continuations<'_, '_> {
         kind: ContinuationKind,
         thread_id: &Value,
         words: &Value,
-        ordinal: &Value,
+        turn: &Turn,
         chain: &Value,
     ) -> StateResult<bool> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.add_continuation(
             key,
             &self.scoped.capability,
             &word(kind.as_str()),
             thread_id,
             words,
-            ordinal,
+            super::continued::origin(self.scoped, &int(turn.ordinal), turn.turn_id.clone())?,
             chain,
             &Value::Null,
         )
@@ -187,7 +185,7 @@ impl Continuations<'_, '_> {
         ordinal: &Value,
         chain: &Value,
     ) -> StateResult<bool> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.note_continuation(
             key,
             &self.scoped.capability,
@@ -202,7 +200,7 @@ impl Continuations<'_, '_> {
 
     /// `end(reason, *, thread_id=None)`.
     pub fn end(&self, reason: ContinuationReason, thread_id: &Value) -> StateResult<i64> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.end_continuations(
             &word(reason.as_str()),
             &self.scoped.capability,
@@ -226,7 +224,7 @@ impl Continuations<'_, '_> {
 
     /// `stop_kept(reason, *, thread_id=None)`.
     pub fn stop_kept(&self, reason: &str, thread_id: &Value) -> StateResult<i64> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped
             .state
             .stop_keep_going(&word(reason), thread_id, &Value::Null)
@@ -251,7 +249,7 @@ pub(crate) fn int(number: i128) -> Value {
 pub(crate) fn thread_key(thread: &Value) -> String {
     match thread {
         Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-        other => crate::state::py::py_str(other),
+        other => car_machine::scalar::scalar_text(other),
     }
 }
 
@@ -268,9 +266,9 @@ pub(crate) fn key_of(parts: &[String]) -> Value {
     word(&answer_key(parts))
 }
 
-/// `view.thread_enabled(thread)`: None where it raised.
+/// `view.read_thread_enabled(thread)`: None where it raised.
 pub(crate) fn enabled(view: &dyn View, thread: &Value) -> Option<bool> {
-    view.thread_enabled(&thread_key(thread)).ok()
+    view.read_thread_enabled(&thread_key(thread)).ok()
 }
 
 /// `self._scoped.count(code)`, its failure swallowed.
@@ -284,22 +282,43 @@ pub(crate) fn widened(scoped: &Scoped<'_>) -> bool {
 }
 
 /// P2 of every continuation capability: each of its continuations waiting, with its words, or DEFER.
-pub(crate) fn waiting_records(binding: Option<&Binding>) -> Spoke {
+pub(crate) fn waiting_records(
+    binding: Option<&Binding>,
+    looks: &dyn Looks,
+) -> Reply<RecordCandidates> {
     let Some(binding) = binding else {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     };
     let found = binding.with(|scoped| {
         let rows = Continuations { scoped }.mine().ok()?;
         let records: Vec<Value> = rows
             .into_iter()
             .filter(is_waiting)
+            .filter(|row| {
+                let thread = sql::get(row, "thread_id");
+                // Core ends one a newer turn overtook, and the last check asks for the turn again. Only the same
+                // number under another id, a copied conversation's, is kept from it here.
+                let Ok(Some(turn)) = looks.latest(thread) else {
+                    return true;
+                };
+                if sql::get(row, "ordinal") != &int(turn.ordinal) {
+                    return true;
+                }
+                let capability = part(&scoped.capability);
+                let mut parts = vec![capability.clone()];
+                if capability == "subagent_parent" {
+                    parts.push("followed_up".into());
+                }
+                parts.extend([part(thread), turn.turn_id]);
+                sql::get(row, "answer_id") == &key_of(&parts)
+            })
             .filter_map(|row| continued_handed(&Value::Object(row)))
             .collect();
         Some(records)
     });
     Ok(match found.flatten() {
-        Some(records) if !records.is_empty() => Said::Value(Value::Array(records)),
-        _ => Said::Defer,
+        Some(records) if !records.is_empty() => Answer::Is(RecordCandidates::new(records)),
+        _ => Answer::Defer,
     })
 }
 
@@ -312,7 +331,7 @@ pub(crate) fn is_waiting(row: &Row) -> bool {
 
 /// `_not_own` / `_not_taken`: a continuation waiting for a conversation core does not take for one it recovers, ended
 /// (withdrawn). The reference walks a set of the conversations (hash order); here they go in the order first met - the
-/// same ends, the same reads (AUDIT-v0628.md).
+/// same ends, the same reads.
 pub(crate) fn withdraw_not_own(handle: &Continuations<'_, '_>, looks: &dyn Looks, widened: bool) {
     let Ok(rows) = handle.mine() else {
         return;
@@ -513,7 +532,7 @@ impl Look {
             ContinuationKind::EmptyResponse,
             thread,
             &words,
-            &ordinal,
+            turn,
             &Value::from(chain),
         )? {
             count(scoped, "found");
@@ -586,12 +605,12 @@ impl Code for EmptyResponse {
     }
 
     /// P8: the look, at most once a minute.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Some(now) = binding.with(|scoped| scoped.now()) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let looked = self
             .memory
@@ -599,9 +618,9 @@ impl Code for EmptyResponse {
             .unwrap_or_else(PoisonError::into_inner)
             .looked;
         if !due(looked, now, LOOK_EVERY) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
             memory: self.memory.clone(),
@@ -609,8 +628,8 @@ impl Code for EmptyResponse {
     }
 
     /// P2: every continuation of this capability waiting, with its words.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
-        waiting_records(self.binding.as_ref())
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
+        waiting_records(self.binding.as_ref(), self.world.looks.as_ref())
     }
 }
 

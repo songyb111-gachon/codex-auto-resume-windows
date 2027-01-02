@@ -1,10 +1,21 @@
 //! One rollout read: `session_meta`, the reset and failure scans, `read_scan`, `superseded_in`, `turn_trigger`.
 
 use super::*;
+use crate::errors::by_name;
+
+#[cfg(test)]
+#[path = "scan_tests.rs"]
+mod scan_tests;
 
 /// `Path.open("rb").readline(limit)`: up to `limit` bytes, through the first newline.
 pub(super) fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Result<Vec<u8>> {
     let mut line = Vec::new();
+    read_into(stream, limit, &mut line)?;
+    Ok(line)
+}
+
+fn read_into(stream: &mut impl BufRead, limit: usize, line: &mut Vec<u8>) -> std::io::Result<()> {
+    line.clear();
     while line.len() < limit {
         let buffer = stream.fill_buf()?;
         if buffer.is_empty() {
@@ -25,7 +36,29 @@ pub(super) fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Res
             }
         }
     }
-    Ok(line)
+    Ok(())
+}
+
+/// Consume one LF-delimited item, counting even the discarded fragments.
+/// Only inspect the buffer when the returned length fits the item limit.
+fn read_item(stream: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<u64> {
+    read_into(stream, MAX_ITEM_BYTES + 1, line)?;
+    let mut size = line.len() as u64;
+    if line.len() > MAX_ITEM_BYTES && !line.ends_with(b"\n") {
+        size += discard_line(stream, line)?;
+    }
+    Ok(size)
+}
+
+fn discard_line(stream: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<u64> {
+    let mut size = 0;
+    loop {
+        read_into(stream, MAX_ITEM_BYTES + 1, line)?;
+        size += line.len() as u64;
+        if line.is_empty() || line.ends_with(b"\n") {
+            return Ok(size);
+        }
+    }
 }
 
 /// `session_meta(path)`: the payload of the file's first line where it is a session_meta event, or None. An OSError is
@@ -54,44 +87,40 @@ fn bucket_name(text: &Str) -> bool {
             .all(|each| each.is_ascii_alphanumeric() || matches!(each, '_' | '-'))
 }
 
-/// `bytes.splitlines()`: the lines of a byte string, broken at `\n`, `\r` and `\r\n`.
-fn split_lines(data: &[u8]) -> Vec<&[u8]> {
-    let mut lines = Vec::new();
-    let mut start = 0;
-    let mut at = 0;
-    while at < data.len() {
-        match data[at] {
-            b'\n' => {
-                lines.push(&data[start..at]);
-                at += 1;
-                start = at;
-            }
-            b'\r' => {
-                lines.push(&data[start..at]);
-                at += if data.get(at + 1) == Some(&b'\n') {
-                    2
-                } else {
-                    1
-                };
-                start = at;
-            }
-            _ => at += 1,
+/// Borrow each line without its LF, CR or CRLF terminator.
+fn split_lines(mut data: &[u8]) -> impl Iterator<Item = &[u8]> {
+    std::iter::from_fn(move || {
+        if data.is_empty() {
+            return None;
         }
-    }
-    if start < data.len() {
-        lines.push(&data[start..]);
-    }
-    lines
+        let end = data
+            .iter()
+            .position(|byte| matches!(byte, b'\r' | b'\n'))
+            .unwrap_or(data.len());
+        let (line, tail) = data.split_at(end);
+        data = match tail {
+            [b'\r', b'\n', rest @ ..] | [_, rest @ ..] => rest,
+            [] => &[],
+        };
+        Some(line)
+    })
 }
 
 /// `reset_scan(path, end, turn_id, completed_at)`: the reset hint of the usage-limit failure of `turn_id`, whose
 /// event ends at byte `end` of `path`: the rate-limit snapshots before it, chosen as `choose_reset` chooses - or
 /// UNKNOWN_RESET.
 pub fn reset_scan(path: &str, end: &Value, turn_id: &str, completed_at: &Value) -> pyval::Py<Map> {
-    scan(path, end, turn_id, completed_at, Ended::UsageLimit)
+    by_name(snapshot(
+        path,
+        end,
+        turn_id,
+        completed_at,
+        Ended::UsageLimit,
+    ))
+    .map(|hint| hint.to_map())
 }
 
-/// v0.6.27 beta (seat nu-a, NU6): `reset_scan` for a failed turn whatever error Codex gave it - the rate-limit snapshot
+/// v0.6.27 beta: `reset_scan` for a failed turn whatever error Codex gave it - the rate-limit snapshot
 /// Codex wrote before the turn's own task_complete, as long as that event carries an error object. What corroborates
 /// an error tag this version does not know (`failures::snapshot_spent`); read only for such a failure.
 pub fn failure_scan(
@@ -100,37 +129,37 @@ pub fn failure_scan(
     turn_id: &str,
     completed_at: &Value,
 ) -> pyval::Py<Map> {
-    scan(path, end, turn_id, completed_at, Ended::AnyError)
+    by_name(snapshot(path, end, turn_id, completed_at, Ended::AnyError)).map(|hint| hint.to_map())
 }
 
-/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads (seat nufix, NUR-N4).
+/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one an unknown failure is judged by.
 const CODEX_BUCKET: &str = "codex";
 
 /// How the turn's task_complete must have ended for its snapshot to count.
 #[derive(Clone, Copy)]
-enum Ended {
+pub(crate) enum Ended {
     /// `codex_error_info == "usage_limit_exceeded"` (v0.6.26's reset hint).
     UsageLimit,
-    /// any error object (NU6).
+    /// any error object.
     AnyError,
 }
 
-fn scan(
+pub(crate) fn snapshot(
     path: &str,
     end: &Value,
     turn_id: &str,
     completed_at: &Value,
     ended: Ended,
-) -> pyval::Py<Map> {
+) -> Result<ResetHint> {
     let Value::Int(end) = end else {
-        return Ok(unknown_reset());
+        return Ok(ResetHint::unknown());
     };
     let Some(end) = end.as_i64().filter(|each| *each > 0) else {
         // An int past i64 is a positive end no file reaches: the whole of the last MAX_SCAN_BYTES, as Python reads it.
         return if end.to_string().starts_with('-')
             || end.as_u64().is_none() && end.to_string() == "0"
         {
-            Ok(unknown_reset())
+            Ok(ResetHint::unknown())
         } else {
             read_scan(path, u64::MAX, turn_id, completed_at, ended)
         };
@@ -144,7 +173,7 @@ fn read_scan(
     turn_id: &str,
     completed_at: &Value,
     ended: Ended,
-) -> pyval::Py<Map> {
+) -> Result<ResetHint> {
     let data = (|| -> std::io::Result<Option<Vec<u8>>> {
         // The verified end offset is immediately after the failure event. Never include a subsequent turn's
         // unrelated rate-limit snapshot.
@@ -160,7 +189,7 @@ fn read_scan(
         Ok(Some(data))
     })();
     let Ok(Some(data)) = data else {
-        return Ok(unknown_reset());
+        return Ok(ResetHint::unknown());
     };
     let mut buckets = Map::new();
     let mut found = false;
@@ -203,7 +232,7 @@ fn read_scan(
             && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
-            // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
+            // For an unknown failure only the codex window speaks for the failure - another model's
             // bucket (v0.6.26's own reading: "blocking bucket not attributed") never corroborates it.
             && (matches!(ended, Ended::UsageLimit) || bucket.as_str() == Some(CODEX_BUCKET))
         {
@@ -211,18 +240,18 @@ fn read_scan(
         }
     }
     if found {
-        choose_reset(&Value::Object(buckets), completed_at)
+        blocking_reset(&buckets, completed_at)
     } else {
-        Ok(unknown_reset())
+        Ok(ResetHint::unknown())
     }
 }
 
-/// Seat nufix2 (REVIEW-nu11 NU11R-2): `turn_end(path, turn_id)`: the byte just after the line holding `turn_id`'s own
+/// `turn_end(path, turn_id)`: the byte just after the line holding `turn_id`'s own
 /// task_complete event - what the history's byte-bound column records - found in the file's last RESCAN_BYTES
 /// (where the latest turns are, as `turn_trigger` reads), the first such line there. None when it is not there, the
-/// file cannot be read, or the line cannot be parsed. Asked only where the history has no such column at all (NU12a),
-/// so that NU6's snapshot is read from the same bytes it would be read from with the column; never past that line, so
-/// never a later turn's snapshot.
+/// file cannot be read, or the line cannot be parsed. Asked only where the history has no such column at all,
+/// so that an unknown failure's snapshot is read from the same bytes it would be read from with the column; never past
+/// that line, so never a later turn's snapshot.
 pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
     let find = || -> std::io::Result<Option<u64>> {
         let size = std::fs::metadata(path)?.len();
@@ -230,26 +259,17 @@ pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
         let mut file = car_machine::pyfile::open(path)?;
         file.seek(SeekFrom::Start(at))?;
         let mut stream = BufReader::new(file.take(size - at));
+        let mut line = Vec::new();
         if at > 0 {
-            // The line cut at the start is not read: its rest is passed over.
-            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            at += line.len() as u64;
-            while !line.is_empty() && !line.ends_with(b"\n") {
-                line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-                at += line.len() as u64;
-            }
+            at += discard_line(&mut stream, &mut line)?;
         }
         loop {
-            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            if line.is_empty() {
+            let size = read_item(&mut stream, &mut line)?;
+            if size == 0 {
                 return Ok(None);
             }
-            at += line.len() as u64;
-            if line.len() > MAX_ITEM_BYTES {
-                while !line.is_empty() && !line.ends_with(b"\n") {
-                    line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-                    at += line.len() as u64;
-                }
+            at += size;
+            if size > MAX_ITEM_BYTES as u64 {
                 continue;
             }
             if !contains(&line, b"\"task_complete\"") || !contains(&line, turn_id.as_bytes()) {
@@ -306,18 +326,14 @@ pub fn superseded_in(path: &str, turn_id: &str, limit: Option<u64>) -> &'static 
         }
         let (mut anchored, mut later, mut doubt, mut read) = (false, false, false, 0u64);
         let mut stream = BufReader::new(car_machine::pyfile::open(path)?.take(size));
+        let mut line = Vec::new();
         while read < size {
-            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            if line.is_empty() {
+            let len = read_item(&mut stream, &mut line)?;
+            if len == 0 {
                 break;
             }
-            read += line.len() as u64;
-            if line.len() > MAX_ITEM_BYTES {
-                // The rest of a line too long to read.
-                while !line.is_empty() && !line.ends_with(b"\n") {
-                    line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-                    read += line.len() as u64;
-                }
+            read += len;
+            if len > MAX_ITEM_BYTES as u64 {
                 doubt = doubt || anchored;
                 continue;
             }
@@ -390,7 +406,7 @@ pub(super) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 /// `turn_trigger(path, turn_id)`: the turn_attribution.turn_trigger Codex wrote for the turn `turn_id` in its
 /// task_started event (issue #54, measured on codex-cli 0.164) - else for the last turn the file starts: the file read
-/// once, a line at a time, each dropped after it is looked at - from its last RESCAN_BYTES on (v0.6.23, audit C4),
+/// once, a line at a time, each dropped after it is looked at - from its last RESCAN_BYTES on (v0.6.23),
 /// where the latest turns are. None is unknown - an older Codex wrote no attribution, the turn is not in what was
 /// read, the file cannot be read - and is never a value; an OSError is the caller's, as session_meta's is.
 pub fn turn_trigger(path: &str, turn_id: Option<&str>) -> Result<Option<String>> {
@@ -435,24 +451,17 @@ fn trigger_within(path: &str, turn_id: Option<&str>, size: u64) -> Result<Option
     let start = size.saturating_sub(RESCAN_BYTES);
     file.seek(SeekFrom::Start(start))?;
     let mut stream = BufReader::new(file.take(size - start));
+    let mut line = Vec::new();
     if size > RESCAN_BYTES {
         // Without the preceding byte we cannot prove the first fragment is complete.
-        loop {
-            let line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            if line.is_empty() || line.ends_with(b"\n") {
-                break;
-            }
-        }
+        discard_line(&mut stream, &mut line)?;
     }
     loop {
-        let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-        if line.is_empty() {
+        let len = read_item(&mut stream, &mut line)?;
+        if len == 0 {
             break;
         }
-        if line.len() > MAX_ITEM_BYTES {
-            while !line.is_empty() && !line.ends_with(b"\n") {
-                line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            }
+        if len > MAX_ITEM_BYTES as u64 {
             continue;
         }
         if !contains(&line, b"\"task_started\"")

@@ -1,5 +1,5 @@
-"""The intended differences (seat audit0): from the first v0.6.27 beta a Rust answer may differ from the reference only as
-a NAMED entry of `intended.json` that rests on the maintainer's word.
+"""The intended differences: from the first v0.6.27 beta a Rust answer may differ from the reference only as
+a NAMED entry of `intended.json` that rests on the recorded decision.
 
 Every diff that routes a comparison through `held(test, case, reference, rust)` gets one of three verdicts for that case:
 
@@ -11,13 +11,13 @@ Every diff that routes a comparison through `held(test, case, reference, rust)` 
 
 An entry whose case gives the same value on both sides is STALE and fails at once; an entry whose test ran but never
 reached its case (the case is gone) is STALE too, and `run.py` fails the run (`stale()`). `diffs_intended.py` holds the
-file's shape: every entry's source text is found in AUDIT-v0628.md (under "Intended differences the maintainer accepted") or
-is a DECISIONS.md heading, no id twice, every family and test exists.
+file's shape: every entry's source text matches the cited passage or
+heading, no id twice, every family and test exists.
 
 An entry (one object of the list in intended.json):
 
     {"id": "O2-watcher-running-not-running",                 # unique
-     "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the maintainer's word, quoted as the file has it
+     "source": {"file": "<source file>", "text": "..."},    # the recorded decision, quoted as the file has it
      "family": "diffs_cli",                                   # the diff module (tests/rustdiff/<family>.py)
      "test": "SetupDiff.test_every_command",                  # Class.method in that module
      "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},   # a large value as {"$sha256": ...}
@@ -26,7 +26,7 @@ An entry (one object of the list in intended.json):
 Values are compared as JSON (a tuple is a list); a case name is what the diff hands `held` (README.md, "Intended
 differences").
 
-A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is a case named
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`) is a case named
 `word <locale> <key>` whose reference is null (v0.6.26's catalog has no such key) and whose Rust answer is the sentence.
 Its own diff (diffs_auditleft `O4WordsDiff`) judges it in every language through `held`; every other stream of the bridge
 families takes exactly that `, "<key>": <sentence>` out of Rust's bytes before comparing (`without_added_words`), so any
@@ -35,6 +35,7 @@ other difference there - and a sentence that drifted from its entry - still fail
 from __future__ import annotations
 
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -54,6 +55,17 @@ INTENDED_SEEN: list[tuple[str, str, str]] = []  # (test id, entry id, case)
 
 def load(path: Path = FILE) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _snapshot(path: Path, modified: int, size: int) -> list[dict]:
+    """One read-only copy for lookups while the file is unchanged. load() still returns a fresh list."""
+    return load(path)
+
+
+def _entries():
+    info = FILE.stat()
+    return _snapshot(FILE, info.st_mtime_ns, info.st_size)
 
 
 def _json(value):
@@ -88,7 +100,7 @@ WORD = "word "
 def added_words(entries=None) -> list[tuple[str, str, str]]:
     """(locale, key, sentence) of every `word <locale> <key>` case whose reference is null."""
     found = []
-    for entry in entries if entries is not None else load():
+    for entry in entries if entries is not None else _entries():
         for case, sides in (entry.get("cases") or {}).items():
             if case.startswith(WORD) and isinstance(sides, dict) and sides.get("reference") is None:
                 locale, _, key = case[len(WORD):].partition(" ")
@@ -116,14 +128,14 @@ def test_name(test) -> tuple[str, str]:
 
 
 def entry_for(family: str, test: str, case: str, entries=None):
-    for entry in entries if entries is not None else load():
+    for entry in entries if entries is not None else _entries():
         if entry.get("family") == family and entry.get("test") == test and case in (entry.get("cases") or {}):
             return entry
     return None
 
 
 def digest(value) -> dict:
-    """A large answer as an entry may hold it (seat fixb): `{"$sha256": <hex>}` of its JSON, keys sorted, ASCII."""
+    """A large answer as an entry may hold it: `{"$sha256": <hex>}` of its JSON, keys sorted, ASCII."""
     text = json.dumps(_json(value), sort_keys=True, ensure_ascii=True)
     return {"$sha256": hashlib.sha256(text.encode("ascii")).hexdigest()}
 
@@ -167,7 +179,7 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
         INTENDED_SEEN.append((test.id(), entry["id"], case))
         return found
     if found == "DIFFER" and os.environ.get("CAR_RUSTDIFF_RECORD"):
-        # Seat acctmask: where an intended difference is being written, every DIFFER's whole two answers, one JSON line
+        # Where an intended difference is being written, every DIFFER's whole two answers, one JSON line
         # each (the failure message cuts them at 1,500 characters), and the test goes on so one pass records them all:
         # a recording run is never a verdict (run.py's tally still counts each DIFFER).
         with open(os.environ["CAR_RUSTDIFF_RECORD"], "a", encoding="utf-8") as record:
@@ -189,11 +201,8 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
     return found
 
 
-_LOADED: list | None = None
-
-
 def case_digest(label: str, case) -> str:
-    """A stable name for a case of a family whose cases are lists or objects (advdiff's, advreport's; seat fixb): its
+    """A stable name for a case of a family whose cases are lists or objects (advdiff's, advreport's): its
     label and the first 12 hex digits of the sha256 of its JSON, every absolute path in it as `<path>` (a scratch home
     or the tag's tree is in another place on each run)."""
     def scrub(value):
@@ -209,15 +218,12 @@ def case_digest(label: str, case) -> str:
 
 
 def held_where_named(test, label: str, case, reference, rust, equal: bool, message: str = "") -> str:
-    """For a family that compares in its own way (`equal`, seat fixb): an equal case no entry names passes as it always
+    """For a family that compares in its own way (`equal`): an equal case no entry names passes as it always
     did; any other goes through `held` under `case_digest(label, case)` - a difference no entry names is a DIFFER, as
     the family's plain failure was, and a named case is judged as every entry is."""
-    global _LOADED
-    if _LOADED is None:
-        _LOADED = load()
     name = case_digest(label, case)
     family, method = test_name(test)
-    if equal and entry_for(family, method, name, _LOADED) is None:
+    if equal and entry_for(family, method, name) is None:
         TALLY["EQUAL"] += 1
         return "EQUAL"
     return held(test, name, reference, rust, message)

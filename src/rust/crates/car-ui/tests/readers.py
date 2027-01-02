@@ -15,19 +15,25 @@ ROOT = Path(__file__).resolve().parents[5]
 for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     sys.path.insert(0, _path)
 
-from codex_auto_resume import l10n  # noqa: E402
 import make_screenshots  # noqa: E402
 import motion_window  # noqa: E402
 import surface_render  # noqa: E402
 
+WORDS = ROOT / "src" / "codex_auto_resume" / "locales"
 SCALE = 1.5
 LOCALES = ("en", "ko", "ar")
 # How far along an edge the window's corner reaches, in DIPs: 14 of radius, and the squircle runs on past it.
 CORNER = 21
 
 
+def catalog(locale: str) -> dict:
+    """The words this tree ships in `locale`, the English one where a language has none."""
+    read = [json.loads((WORDS / (name + ".json")).read_text(encoding="utf-8")) for name in ("en", locale)]
+    return {**read[0], **read[1]}
+
+
 def replies(locale: str, paused: bool = False) -> list:
-    strings = {"ok": True, "locale": locale, "strings": dict(l10n.catalog(locale))}
+    strings = {"ok": True, "locale": locale, "strings": catalog(locale)}
     results = [{"command": "strings", "argument": None, "reply": strings}]
     for command in ("describe", "settings", "dashboard", "status", "plugin-copy", "state-access", "host-app", "compatibility"):
         golden = ROOT / "tests" / "golden" / "bridge" / (command + ".json")
@@ -114,7 +120,7 @@ def read_session(program: Path) -> int:
         renderer = session.renderer(theme="dark", design="soft")
         seen = []
         for locale in LOCALES:
-            words = l10n.catalog(locale)
+            words = catalog(locale)
             view = {"title": words["status.watching"], "lines": [words["status.aside"]], "action": words["action.rescan"]}
             plan = renderer.layout(view, SCALE, locale)
             wide, tall = plan["size"]

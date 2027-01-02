@@ -70,6 +70,10 @@ pub trait WindowPlug {
     fn shared_flag(&self, _key: &str) -> Option<std::rc::Rc<std::cell::Cell<bool>>> {
         None
     }
+    /// Whether closing waits for the answer of an action of the edition's own.
+    fn closing(&self) -> Option<fn(&str) -> bool> {
+        None
+    }
     /// Keep the current window while an edition operation is outstanding.
     fn hold_reopen(&self) -> bool {
         false

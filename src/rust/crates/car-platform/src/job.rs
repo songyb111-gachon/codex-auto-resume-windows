@@ -1,4 +1,4 @@
-//! The advanced edition's job object (seat S7.3b): `courier/launch.py`'s `_job` and `adopt`, which
+//! The advanced edition's job object: `courier/launch.py`'s `_job` and `adopt`, which
 //! `report/github.py` and `codex/wmi_escape.py` share.
 //!
 //! One job object for this process, made `KILL_ON_JOB_CLOSE` the first time it is needed and never closed here, so
@@ -8,12 +8,14 @@
 
 use std::os::windows::io::AsRawHandle;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JobObjectExtendedLimitInformation,
 };
 
+use crate::spawn::{Spawn, SpawnError, SystemStarter};
 use crate::win::{self, Handle};
 
 /// `CREATE_SUSPENDED`.
@@ -95,7 +97,7 @@ pub fn made() -> bool {
         .is_some()
 }
 
-/// A job object of one start's own (v0.6.28-beta.2, review finding 4): `KILL_ON_JOB_CLOSE`, held by nobody else, so
+/// A job object of one start's own (v0.6.28-beta.2): `KILL_ON_JOB_CLOSE`, held by nobody else, so
 /// dropping it ends the process it was given and every process that one started - a child is in its parent's job unless
 /// it breaks away - where [`crate::spawn::Child::kill`] ends the one.
 pub struct Tree {
@@ -125,6 +127,45 @@ pub fn own_tree(child: &mut crate::spawn::Child) -> std::io::Result<Tree> {
         let _ = child.kill();
     }
     made
+}
+
+/// `spawn` started in a job object of its own and read to its end within `limit`; None where it ran longer, could not
+/// be put in the job or read. Either way nothing it started outlives this call: the job ends with it (including the
+/// `codex plugin --help` a core that was given up on had started).
+pub fn run_tree(
+    spawn: &Spawn,
+    limit: Duration,
+) -> Result<Option<std::process::Output>, SpawnError> {
+    run_tree_until(spawn, limit, &|| false)
+}
+
+/// [`run_tree`] that is also given up on once `stopped` says so.
+pub fn run_tree_until(
+    spawn: &Spawn,
+    limit: Duration,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Option<std::process::Output>, SpawnError> {
+    let begun = Instant::now();
+    let suspended = spawn.clone().with_flags(spawn.flags() | CREATE_SUSPENDED);
+    let mut child = SystemStarter.start_listed(&suspended)?;
+    let Ok(tree) = own_tree(&mut child) else {
+        return Ok(None);
+    };
+    let ended = loop {
+        let left = limit.saturating_sub(begun.elapsed());
+        match child.wait_timeout(left.min(Duration::from_millis(50))) {
+            Ok(None) if !left.is_zero() && !stopped() => {}
+            ended => break matches!(ended, Ok(Some(_))),
+        }
+    };
+    if !ended {
+        drop(tree);
+        let _ = child.kill();
+        return Ok(None);
+    }
+    let output = child.wait_with_output().ok();
+    drop(tree);
+    Ok(output)
 }
 
 /// A Dashboard helper can start the watcher at any point. It must never be

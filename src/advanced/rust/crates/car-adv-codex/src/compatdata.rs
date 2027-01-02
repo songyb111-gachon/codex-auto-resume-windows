@@ -1,23 +1,21 @@
-//! `compatdata.py`: the advanced edition's compatibility data - the maintainer's measurement verdicts for each Codex engine,
-//! published between releases - read whole or not at all, and laid over this build's table by the five trust rules
-//! (seat S7.2c).
+//! `compatdata.py`: the advanced edition's compatibility data - the measured verdicts for each Codex engine,
+//! published between releases - read whole or not at all, and laid over this build's table by the five trust rules.
 //!
 //! 1. a fail in this build's own table (`measured::MEASURED`) always wins: data never turns it into a pass;
 //! 2. only the entry for the EXACT engine in force counts;
 //! 3. a data fail on that engine narrows;
 //! 4. a data pass on that engine stands in only where this build has no verdict for that engine;
 //! 5. a document that is expired, malformed in any part, meant for a newer product, or older than what is in force is
-//!    ignored whole, and the table alone stands - except (O1, the maintainer's answer of 2026-11-28, an intended difference
-//!    from v0.6.26, as the standard data's G6) that an EXPIRED document keeps its FAIL verdicts for the exact engine
-//!    until a fresh document with a higher sequence is in force; only its PASS verdicts lapse ([`lapsed`]).
+//!    ignored whole, and the table alone stands - except (an intended difference from v0.6.26, as the standard data's
+//!    G6) that an EXPIRED document keeps its FAIL verdicts for the exact engine until a fresh document with a higher
+//!    sequence is in force; only its PASS verdicts lapse ([`lapsed`]).
 //!
-//! v0.6.27 beta.2 (seat nu-b, NO-UPKEEP-PLAN NU7; DECISIONS.md "The no-upkeep plan's questions" Q4, an intended
-//! difference from v0.6.26): the data is no longer renewed on a schedule, so its expiry is a LABEL, not a refusal. Where
-//! the caller keeps old documents (`keep_old`: the product's `SystemEdges`, never a reference world), a valid download
-//! with a higher sequence that has already expired is adopted as an OLD document while the adopted one is not fresh
-//! ([`adopt_beta`]) - O1 then keeps its FAILs for the engine in force and lets its PASSes lapse - and Diagnostics names
-//! it `old` ([`old_label`]). What carries the engine in force past a lapsed PASS is this PC's own evidence
-//! (`engine::localproof`), never the old document.
+//! v0.6.27 beta.2 (an intended difference from v0.6.26): the data is no longer renewed on a schedule, so its expiry is
+//! a LABEL, not a refusal. Where the caller keeps old documents (`keep_old`: the product's `SystemEdges`, never a
+//! reference world), a valid download with a higher sequence that has already expired is adopted as an OLD document
+//! while the adopted one is not fresh ([`adopt_beta`]) - rule 5 then keeps its FAILs for the engine in force and lets
+//! its PASSes lapse - and Diagnostics names it `old` ([`old_label`]). What carries the engine in force past a lapsed
+//! PASS is this PC's own evidence (`engine::localproof`), never the old document.
 //!
 //! [`table_for`] is the one seam `arming` reads (`seam::Edges::table_for`); [`in_force`] and [`adopt`] judge the file the
 //! bootstrap downloads (`config/compat-advanced.download.json`) and adopt it into `config/compat-advanced.json`. The
@@ -27,10 +25,10 @@
 
 use std::path::{Path, PathBuf};
 
+use car_machine::chars::{decimal_value, strip};
 use car_machine::compat::decode;
 use car_machine::compat::model::parse_version;
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext::{decimal_value, strip};
 
 use crate::measured::Table;
 use crate::pytime::timegm;
@@ -331,7 +329,7 @@ pub fn read(path: &Path, product: Option<Product>) -> Option<Document> {
     if size > MAX_BYTES as u64 {
         return None;
     }
-    let raw = car_machine::pyfile::read(path).ok()?;
+    let raw = car_machine::files::read(path).ok()?;
     validate(&raw, product).ok()
 }
 
@@ -350,12 +348,12 @@ pub fn adopt(state_dir: &Path, bundled: Option<&Path>, now: f64, product: Option
 }
 
 /// `expired(document, now)`: published no later than a day ahead (as [`fresh`] asks) and `now` at or past its
-/// `expires_at` - the documents O1 keeps the FAILs of. Pure.
+/// `expires_at` - the documents whose FAILs rule 5 keeps. Pure.
 fn expired(document: &Document, now: f64) -> bool {
     document.published_at <= now + 86_400.0 && now >= document.expires_at
 }
 
-/// [`adopt`], and (`keep_old`, v0.6.27 beta.2 NU7) a valid download with a higher sequence than both the adopted and the
+/// [`adopt`], and (`keep_old`, v0.6.27 beta.2) a valid download with a higher sequence than both the adopted and the
 /// bundled documents that has EXPIRED is adopted too, as an old document, while the adopted one is not fresh: a fresh
 /// adopted document is never replaced by an expired one, a future-dated download is never adopted, and whatever is not
 /// adopted is removed as before. With `keep_old` false it is v0.6.26's `adopt` exactly.
@@ -391,7 +389,7 @@ pub fn adopt_beta(
         && !fresh(read(&state_dir.join(ADOPTED), product).as_ref(), now);
     if (fresh(found.as_ref(), now) || old)
         && newer
-        && car_machine::pyfile::replace(&download, state_dir.join(ADOPTED)).is_ok()
+        && car_machine::files::replace(&download, state_dir.join(ADOPTED)).is_ok()
     {
         return;
     }
@@ -409,7 +407,7 @@ pub fn in_force(
     in_force_beta(state_dir, bundled, now, product, false)
 }
 
-/// [`in_force`] whose adoption keeps old documents where `keep_old` (v0.6.27 beta.2 NU7, [`adopt_beta`]).
+/// [`in_force`] whose adoption keeps old documents where `keep_old` (v0.6.27 beta.2, [`adopt_beta`]).
 pub fn in_force_beta(
     state_dir: Option<&Path>,
     bundled: Option<&Path>,
@@ -479,7 +477,7 @@ pub fn overlay(table: &Table, document: Option<&Document>, engine: Option<&str>)
     found
 }
 
-/// O1: the newest valid document among the adopted and the bundled ones that has EXPIRED (published no later than a
+/// The newest valid document among the adopted and the bundled ones that has EXPIRED (published no later than a
 /// day ahead, `now` at or past its `expires_at`) and that no fresh document in force supersedes (a higher sequence), or
 /// none.
 pub fn lapsed(
@@ -513,7 +511,7 @@ pub fn lapsed(
     best
 }
 
-/// O1: `table` with the FAIL verdicts `lapsed` holds for exactly `engine` kept (its passes count for nothing). Pure.
+/// `table` with the FAIL verdicts `lapsed` holds for exactly `engine` kept (its passes count for nothing). Pure.
 pub fn keep_fails(table: &Table, lapsed: Option<&Document>, engine: Option<&str>) -> Table {
     let mut found = table.clone();
     let (Some(document), Some(engine)) = (lapsed, engine) else {
@@ -528,7 +526,7 @@ pub fn keep_fails(table: &Table, lapsed: Option<&Document>, engine: Option<&str>
 }
 
 /// `table_for(paths, engine, table=table, now=now)`: this build's table with the data in force laid over it, for the
-/// Codex `engine` in force on the installation whose state folder is `state_dir` - and (O1) the fails of an expired
+/// Codex `engine` in force on the installation whose state folder is `state_dir` - and the fails of an expired
 /// document nothing newer supersedes.
 pub fn table_for(
     state_dir: Option<&Path>,
@@ -540,7 +538,7 @@ pub fn table_for(
     table_for_beta(state_dir, engine, table, now, product, false)
 }
 
-/// [`table_for`] whose adoption keeps old documents where `keep_old` (v0.6.27 beta.2 NU7: the product's; [`adopt_beta`]).
+/// [`table_for`] whose adoption keeps old documents where `keep_old` (v0.6.27 beta.2: the product's; [`adopt_beta`]).
 pub fn table_for_beta(
     state_dir: Option<&Path>,
     engine: Option<&str>,
@@ -552,7 +550,7 @@ pub fn table_for_beta(
     table_and_lapsed_beta(state_dir, engine, table, now, product, keep_old).0
 }
 
-/// `table_for`, and (O1's words, seat auditleft) the measurements whose FAIL for exactly `engine` stands only because an
+/// `table_for`, and the measurements whose FAIL for exactly `engine` stands only because an
 /// expired document keeps it: the data in force and this build's table laid together do not say FAIL for them.
 pub fn table_and_lapsed(
     state_dir: Option<&Path>,
@@ -591,7 +589,7 @@ pub fn table_and_lapsed_beta(
     (kept, only_lapsed)
 }
 
-/// v0.6.27 beta.2 (NU7): Diagnostics' `compat_data` - the old document whose FAILs O1 keeps for the engine in force
+/// v0.6.27 beta.2: Diagnostics' `compat_data` - the old document whose FAILs rule 5 keeps for the engine in force
 /// ([`lapsed`]: expired, and no fresh document with a sequence as high in force), labelled `old`, as [`summary`] gives it:
 /// `{"label": "old", "sequence", "published_at", "expires_at", "engines"}`; `None` (no row) where none is kept, so the
 /// export says nothing it did not before. Reads only: adopts nothing, writes nothing. Content-free: numbers.
@@ -677,7 +675,7 @@ mod nu7_tests;
 
 #[cfg(test)]
 mod o1_tests {
-    //! O1: an expired document keeps its FAILs for the exact engine until a fresh, newer one is in force.
+    //! An expired document keeps its FAILs for the exact engine until a fresh, newer one is in force.
     use super::*;
 
     const ENGINE: &str = "codex-cli 0.165.0-alpha.9";

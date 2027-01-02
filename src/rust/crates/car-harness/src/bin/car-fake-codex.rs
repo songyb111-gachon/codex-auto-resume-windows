@@ -1,4 +1,4 @@
-//! `car-fake-codex`: a stand-in for `codex.exe` that the S3.3 diffs copy into a scratch Codex bin folder and that both
+//! `car-fake-codex`: a stand-in for `codex.exe` that the diffs copy into a scratch Codex bin folder and that both
 //! the reference and car-codex start (always with `CREATE_NO_WINDOW`). Dev only, never shipped; it starts nothing.
 //!
 //! It reads `fake.json` beside itself and appends what it was asked to `fake.log.jsonl` there: its arguments, its
@@ -14,7 +14,10 @@
 //!
 //! `before` lines are written at the start; `on_close` is `exit` (the default) or `hang` (it then waits to be ended).
 //!
-//! NU11: `app-server generate-json-schema [--experimental] --out <dir>` answers from the script's `schema`: `{"sleep":
+//! `resume --cloud --all` is the offline picker (`cloud_list`), `exec resume --cloud ...` one scripted Cloud turn
+//! (`cloud_exec`, a scenario's name).
+//!
+//! `app-server generate-json-schema [--experimental] --out <dir>` answers from the script's `schema`: `{"sleep":
 //! s, "code": n, "document": V | "text": "...", "plain": {...}}` - `plain` (where given) stands for the whole entry when
 //! `--experimental` is absent; `document` (JSON) or `text` (as it is) is written to
 //! `<dir>/codex_app_server_protocol.schemas.json` when the code is 0. No `schema` entry: exit 2, as an engine that has
@@ -26,6 +29,11 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use serde_json::Value;
+
+#[path = "car-fake-codex/cloud.rs"]
+mod cloud;
+#[path = "car-fake-codex/cloud_exec.rs"]
+mod cloud_exec;
 
 fn beside() -> PathBuf {
     std::env::current_exe()
@@ -261,6 +269,22 @@ fn run() {
         .cloned()
         .unwrap_or_default();
     let code = match positional.as_slice() {
+        ["resume", "--cloud", "--all"] if arguments.len() == 3 => {
+            cloud::list(&script["cloud_list"], &folder)
+        }
+        [
+            "exec",
+            "resume",
+            "--cloud",
+            "--json",
+            "--skip-git-repo-check",
+            id,
+            "-",
+        ] if arguments.len() == 7 => cloud_exec::exec(
+            script["cloud_exec"].as_str().unwrap_or_default(),
+            id,
+            &folder,
+        ),
         ["--version", ..] => simple(&script["version"], ""),
         ["queue", "--help", ..] => simple(&script["help"], ""),
         ["queue", ..] => simple(&script["queue"], &thread),

@@ -1,4 +1,4 @@
-//! `control/prompts.py` (seat S7.3a): the Dashboard's prompt queue (v0.6.15-beta) - the queued prompts read, one
+//! `control/prompts.py`: the Dashboard's prompt queue (v0.6.15-beta) - the queued prompts read, one
 //! added, one cancelled, one held let go on, one still waiting edited, and the completed ones a person was shown
 //! deleted from the list - with each prompt's pictures (v0.6.20, `images.rs`) and the steers History lists.
 
@@ -9,14 +9,15 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, field, get, int, is, is_int, length, list, object, shown, text, with};
+use super::kit::{among, get, int, is, is_int, length, object, shown, text, with};
 use super::resets::{
-    LONG, Result, SHORT_LIMIT, arg, call, generation, on, refusal, refused, refused_here, stale,
-    standing, switched_off, verdict,
+    LONG, Result, SHORT_LIMIT, arg, generation, on, refusal, refused, refused_here, stale,
+    standing, state, switched_off, verdict,
 };
 use crate::images::{self, ImageError, MOST_BYTES, MOST_IMAGES};
 use crate::state::Error;
-use crate::state::prompts::{COMPLETED, PENDING, PER_CONVERSATION, PROMPTS_LIMIT};
+use crate::state::prompts::{COMPLETED, PENDING, PER_CONVERSATION, PROMPTS_LIMIT, When};
+use crate::state::sql::{Row, get as input};
 use crate::vocabulary::{Measurement, PromptReason, PromptState, Refusal};
 
 pub const CAPABILITY: &str = "prompt_queue";
@@ -52,15 +53,26 @@ fn place(
     prompt: &Value,
     chosen: &[String],
 ) -> std::result::Result<(), images::ImageError> {
-    images::replaced_place(prompt, chosen)
-        .unwrap_or_else(|| images::place(folder(runtime), &key(prompt), chosen))
+    car_adv_store::proxy_only! {
+        if let Some(result) = images::replaced_place(prompt, chosen) {
+            return result;
+        }
+    }
+    images::place(folder(runtime), &key(prompt), chosen)
+}
+
+fn placed(runtime: &dyn Context, prompt: &Value) -> bool {
+    matches!(
+        state(runtime, "placed_prompt").and_then(|s| s.placed_prompt(prompt)),
+        Ok(true)
+    )
 }
 
 /// A prompt id as `images.py` writes it (`%d`).
 fn key(prompt: &Value) -> String {
     match prompt {
         Value::Int(number) => number.to_string(),
-        other => crate::state::py::py_str(other),
+        other => car_machine::scalar::scalar_text(other),
     }
 }
 
@@ -72,21 +84,31 @@ fn own_text(value: &Value) -> String {
     }
 }
 
+fn pending(runtime: &dyn Context) -> Result<Vec<Row>> {
+    state(runtime, "prompts")?.prompts(&Value::Null, &Value::Bool(true))
+}
+
 /// `counts(runtime)`: how many prompts are still to go, and the steers waiting for the watcher - counts only.
 pub fn counts(runtime: &dyn Context) -> Map {
     let mut found = Map::new();
-    let Ok(rows) = call(runtime, "prompts", &[], &[]) else {
+    let Ok(rows) = pending(runtime) else {
         return found;
     };
-    let rows = list(&rows);
     if !rows.is_empty() {
         found.insert(Str::new("prompts"), int(rows.len() as i64));
+        let due = rows.iter().filter(|row| due_message(row)).count();
+        if due > 0 {
+            found.insert("due_prompts".into(), int(due as i64));
+        }
         // Pending refreshes on a changed badge. Keep the text and paths out of it.
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         use std::hash::{Hash, Hasher};
         for row in &rows {
             for field in SHOWN.iter().copied().chain(["record_state", "withdraw"]) {
-                format!("{:?}", get(row, field)).hash(&mut hash);
+                format!("{:?}", input(row, field)).hash(&mut hash);
+            }
+            if let Some(at) = crate::state::prompts::retry_at(row) {
+                at.to_bits().hash(&mut hash);
             }
         }
         found.insert(
@@ -102,12 +124,12 @@ pub fn counts(runtime: &dyn Context) -> Map {
 }
 
 /// `words_limit(runtime)`.
-pub fn words_limit(runtime: &dyn Context) -> usize {
-    if on(runtime, LONG) {
+pub fn words_limit(runtime: &dyn Context) -> Result<usize> {
+    Ok(if on(runtime, LONG)? {
         car_policy::classify::continuation::prompt_limit()
     } else {
         SHORT_LIMIT
-    }
+    })
 }
 
 /// `copies.of(paths, prompt)` as the list shows it.
@@ -121,13 +143,13 @@ fn copies_of(runtime: &dyn Context, prompt: &Value) -> Value {
 }
 
 /// `view(runtime)`: advanced-prompts.
-pub fn view(runtime: &dyn Context) -> Value {
-    let read = || -> Result<(Vec<Map>, Value)> {
-        let rows = list(&call(runtime, "prompts", &[], &[("pending", Value::Null)])?);
+pub fn view(runtime: &dyn Context) -> Result<Value> {
+    let read = || -> Result<(Vec<Row>, Value)> {
+        let rows = state(runtime, "prompts")?.prompts(&Value::Null, &Value::Null)?;
         Ok((rows, generation(runtime)?))
     };
     let Ok((rows, generation)) = read() else {
-        return refusal(Refusal::StateUnavailable);
+        return Ok(refusal(Refusal::StateUnavailable));
     };
     let now = runtime.now();
     let mut shown_rows = Vec::new();
@@ -147,7 +169,7 @@ pub fn view(runtime: &dyn Context) -> Value {
         {
             continue;
         }
-        let mut item = shown(row, SHOWN);
+        let mut item = prompt_fields(row);
         if pending
             && !crate::state::prompts::matches_home(row, || super::resets::codex_home(runtime).ok())
         {
@@ -157,6 +179,8 @@ pub fn view(runtime: &dyn Context) -> Value {
                 item.insert("reason".into(), text("other_home"));
             }
             item.insert("reason_key".into(), text("homes.state.other_home"));
+            // No try is made from here, whatever time the last one left.
+            item.shift_remove("retry_at");
         }
         item.insert(Str::new("words"), get(row, "words"));
         let in_flight = is(&get(row, "record_state"), "in_flight");
@@ -172,19 +196,19 @@ pub fn view(runtime: &dyn Context) -> Value {
         if among(&state, PENDING) {
             item.insert(
                 Str::new("images"),
-                copies_of(runtime, &get(row, "prompt_id")),
+                copies_of(runtime, input(row, "prompt_id")),
             );
         }
         shown_rows.push(Value::Object(item));
     }
     let (unproven, after_turn_failed, local) = after_turn(runtime);
     let steers = super::steer::rows(runtime);
-    let limit = words_limit(runtime);
+    let limit = words_limit(runtime)?;
     let unavailable = images_failed(runtime);
     let pending_ids: Vec<String> = rows
         .iter()
         .filter(|row| among(&get(row, "state"), PENDING))
-        .map(|row| key(&get(row, "prompt_id")))
+        .map(|row| key(input(row, "prompt_id")))
         .collect();
     let (count, size) = images::kept(folder(runtime), &pending_ids);
     let mut pairs = vec![
@@ -195,7 +219,7 @@ pub fn view(runtime: &dyn Context) -> Value {
         ("after_turn_unproven", Value::Bool(unproven)),
         ("after_turn_failed", Value::Bool(after_turn_failed)),
     ];
-    // beta.2 (seat nt-c): what this PC has seen of After this turn on the Codex in force, only where it has seen any.
+    // beta.2: what this PC has seen of After this turn on the Codex in force, only where it has seen any.
     if let Some(local) = local {
         pairs.push(("after_turn_local", local));
     }
@@ -219,14 +243,14 @@ pub fn view(runtime: &dyn Context) -> Value {
             object(vec![("count", int(count)), ("bytes", int(size as i64))]),
         ),
     ]);
-    object(pairs)
+    Ok(object(pairs))
 }
 
 /// The card's After this turn mark: (unproven, failed, what this PC has seen). v0.6.26's words from `verdict(MT)` - a
 /// FAIL made on any Codex is "failed" - in every world that keeps no local evidence and where the evidence cannot be
-/// read. Where it is kept (v0.6.27 beta.2, seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ", Q-B): only a FAIL made on the Codex
-/// in force is "failed", and on a Codex MT has not settled, `{"engine", "worked", "unknown"}` of the messages that went
-/// by Codex's queue there, once any has ended either way.
+/// read. Where it is kept (v0.6.27 beta.2): only a FAIL made on the Codex in force is "failed", and on a Codex MT has
+/// not settled, `{"engine", "worked", "unknown"}` of the messages that went by Codex's queue there, once any has ended
+/// either way.
 fn after_turn(runtime: &dyn Context) -> (bool, bool, Option<Value>) {
     use crate::proof::{Route, Standing};
     if let Some(here) = runtime.arming().local_standing(Measurement::Mt)
@@ -260,12 +284,12 @@ fn images_failed(runtime: &dyn Context) -> bool {
 
 /// `sweep(runtime)`: every copy whose prompt is no longer still to go removed.
 pub fn sweep(runtime: &dyn Context) {
-    let Ok(rows) = call(runtime, "prompts", &[], &[("pending", Value::Bool(true))]) else {
+    let Ok(rows) = pending(runtime) else {
         return;
     };
-    let pending: Vec<String> = list(&rows)
+    let pending: Vec<String> = rows
         .iter()
-        .map(|row| key(&get(row, "prompt_id")))
+        .map(|row| key(input(row, "prompt_id")))
         .collect();
     runtime.state().sweep_images(&pending);
 }
@@ -303,7 +327,7 @@ fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Resul
             return Ok(Err(Refusal::InvalidRequest.as_str().into()));
         }
         if let Some(id) = map.get("id") {
-            // The audit's F20 (seat fixb): an id that is a list or a dict is refused as any other wrong id is
+            // An id that is a list or a dict is refused as any other wrong id is
             // (invalid_request, the copies made so far removed); the reference's `in` raised TypeError (unhashable)
             // out of the bridge and left the copies behind.
             if matches!(id, Value::Array(_) | Value::Object(_)) {
@@ -320,8 +344,8 @@ fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Resul
             chosen.push(named);
             continue;
         }
-        let read = match map.get("path") {
-            Some(Value::Str(path)) => match path.as_str() {
+        let read = match input(map, "path") {
+            Value::Str(path) => match path.as_str() {
                 Some(path) => images::read(path),
                 None => Err(ImageError::Refused("image_refused")),
             },
@@ -348,29 +372,20 @@ fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Resul
     Ok(Ok((chosen, made)))
 }
 
-/// The schedule keywords an add and an edit pass on.
-fn schedule(argument: &Map) -> Vec<(&'static str, Value)> {
-    let while_running = arg(argument, "while_running");
-    vec![
-        ("at", arg(argument, "at")),
-        ("every", arg(argument, "every")),
-        (
-            "occurrences",
-            argument.get("occurrences").cloned().unwrap_or(int(1)),
-        ),
-        (
-            "depends",
-            Value::Bool(matches!(arg(argument, "depends"), Value::Bool(true))),
-        ),
-        (
-            "while_running",
-            if pyval::truthy(&while_running) {
-                while_running
-            } else {
-                text("queue")
-            },
-        ),
-    ]
+fn schedule(argument: &Map) -> When {
+    let while_running = input(argument, "while_running");
+    When {
+        at: arg(argument, "at"),
+        every: arg(argument, "every"),
+        occurrences: argument.get("occurrences").cloned().unwrap_or(int(1)),
+        depends: Value::Bool(matches!(input(argument, "depends"), Value::Bool(true))),
+        while_running: if pyval::truthy(while_running) {
+            while_running.clone()
+        } else {
+            text("queue")
+        },
+        ..When::default()
+    }
 }
 
 /// `except Refused as refused: ... except Exception: ...`, after `copies.drop(paths, made)`.
@@ -384,48 +399,42 @@ fn write_refusal(runtime: &dyn Context, error: Error) -> Value {
 
 /// `add(runtime, argument)`: advanced-prompt-add.
 pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    if stale(runtime, &arg(argument, "generation")) {
+    if stale(runtime, input(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let (thread, words) = (arg(argument, "thread_id"), arg(argument, "words"));
-    if !ids::is_uuid(&thread) {
+    let (thread, words) = (input(argument, "thread_id"), input(argument, "words"));
+    if !ids::is_uuid(thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    if switched_off(runtime, &thread) {
+    if switched_off(runtime, thread) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
-    if car_policy::classify::continuation::validate_prompt(&words).is_err()
-        || length(&words) > words_limit(runtime)
+    if car_policy::classify::continuation::validate_prompt(words).is_err()
+        || length(words) > words_limit(runtime)?
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
     let home = super::resets::codex_home(runtime)?;
-    let asked = argument
-        .get("images")
-        .cloned()
-        .unwrap_or(Value::Array(Vec::new()));
-    let (chosen, made) = match staged(runtime, &asked, None)? {
+    let empty = Value::Array(Vec::new());
+    let asked = argument.get("images").unwrap_or(&empty);
+    let (chosen, made) = match staged(runtime, asked, None)? {
         Ok(found) => found,
         Err(word) => return Ok(refused(&word, Some(runtime))),
     };
-    let mut keywords = schedule(argument);
-    keywords.push(("saved_home", text(&home)));
-    keywords.push(("held", Value::Bool(!chosen.is_empty())));
-    keywords.push(("request_id", arg(argument, "request_id")));
-    keywords.push((
-        "pictures",
-        Value::Array(chosen.iter().map(|id| text(id)).collect()),
-    ));
-    let prompt = match call(
-        runtime,
-        "add_prompt",
-        &[thread, words, arg(argument, "trigger")],
-        &keywords,
-    ) {
-        Ok(prompt) => prompt,
+    let when = When {
+        home: text(&home),
+        held: Value::Bool(!chosen.is_empty()),
+        request: arg(argument, "request_id"),
+        pictures: Value::Array(chosen.iter().map(|id| text(id)).collect()),
+        ..schedule(argument)
+    };
+    let prompt = match state(runtime, "add_prompt")
+        .and_then(|s| s.add_prompt(thread, words, input(argument, "trigger"), &when))
+    {
+        Ok(prompt) => int(prompt),
         Err(error) => {
             images::drop_staged(folder(runtime), &made);
             return Ok(write_refusal(runtime, error));
@@ -434,28 +443,25 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !chosen.is_empty() {
         if place(runtime, &prompt, &chosen).is_err() {
             let at = Value::Float(runtime.now());
-            let _ = call(
-                runtime,
-                "cancel_prompt",
-                std::slice::from_ref(&prompt),
-                &[("at", at)],
-            );
+            let _ = cancel_at(runtime, &prompt, &at);
             images::drop_staged(folder(runtime), &made);
             sweep(runtime);
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
-        if !matches!(
-            call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]),
-            Ok(Value::Bool(true))
-        ) {
+        if !placed(runtime, &prompt) {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
     }
     sweep(runtime);
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![("done", Value::Bool(true)), ("prompt", prompt)],
     ))
+}
+
+fn cancel_at(runtime: &dyn Context, prompt: &Value, at: &Value) -> Result<&'static str> {
+    state(runtime, "cancel_prompt")?
+        .cancel_prompt_in(prompt, at, || super::resets::codex_home(runtime).ok())
 }
 
 /// `cancel(runtime, prompt, generation)`: advanced-prompt-cancel.
@@ -467,15 +473,13 @@ pub fn cancel(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Va
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     let at = Value::Float(runtime.now());
-    let how = match super::resets::state(runtime, "cancel_prompt").and_then(|state| {
-        state.cancel_prompt_in(prompt, &at, || super::resets::codex_home(runtime).ok())
-    }) {
+    let how = match cancel_at(runtime, prompt, &at) {
         Ok(how) => text(how),
         Err(error) => return Ok(write_refusal(runtime, error)),
     };
     sweep(runtime);
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![("done", Value::Bool(true)), ("cancelled", how)],
     ))
 }
@@ -489,54 +493,47 @@ pub fn go_on(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Val
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     let at = Value::Float(runtime.now());
-    match call(
-        runtime,
-        "go_on_prompt",
-        std::slice::from_ref(prompt),
-        &[("at", at)],
-    ) {
-        Ok(moved) if pyval::truthy(&moved) => {}
-        Ok(_) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
+    match state(runtime, "go_on_prompt").and_then(|s| s.go_on_prompt(prompt, &at)) {
+        Ok(true) => {}
+        Ok(false) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     }
-    Ok(with(view(runtime), vec![("done", Value::Bool(true))]))
+    Ok(with(view(runtime)?, vec![("done", Value::Bool(true))]))
 }
 
 /// `edit(runtime, argument)`: advanced-prompt-edit.
 pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    let asked_generation = arg(argument, "generation");
-    if stale(runtime, &asked_generation) {
+    let asked_generation = input(argument, "generation");
+    if stale(runtime, asked_generation) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let (prompt, words) = (arg(argument, "prompt"), arg(argument, "words"));
-    if !is_int(&prompt) {
+    let (prompt, words) = (input(argument, "prompt"), input(argument, "words"));
+    if !is_int(prompt) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let row = match call(runtime, "prompt", std::slice::from_ref(&prompt), &[]) {
-        Ok(row) => row,
+    let row = match state(runtime, "prompt").and_then(|s| s.prompt(prompt)) {
+        Ok(Some(row)) => row,
+        Ok(None) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     };
-    let Value::Object(row) = &row else {
-        return Ok(refused_here(Refusal::InvalidRequest, runtime));
-    };
-    if switched_off(runtime, &get(row, "thread_id")) {
+    if switched_off(runtime, input(&row, "thread_id")) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
-    if car_policy::classify::continuation::validate_prompt(&words).is_err()
-        || length(&words) > words_limit(runtime)
+    if car_policy::classify::continuation::validate_prompt(words).is_err()
+        || length(words) > words_limit(runtime)?
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
     let (mut chosen, mut made) = (None, Vec::new());
     // A message whose earlier save stopped before its pictures were in place has none to keep unsaid.
-    if get(row, "state") == text("held") {
+    if is(input(&row, "state"), PromptState::Held.as_str()) {
         chosen = Some(Vec::new());
     }
-    if argument.contains_key("images") {
-        match staged(runtime, &arg(argument, "images"), Some(&prompt))? {
+    if let Some(images) = argument.get("images") {
+        match staged(runtime, images, Some(prompt))? {
             Ok((ids, copies)) => {
                 chosen = Some(ids);
                 made = copies;
@@ -544,81 +541,116 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             Err(word) => return Ok(refused(&word, Some(runtime))),
         }
     }
-    let mut keywords = schedule(argument);
-    keywords.push(("now", Value::Float(runtime.now())));
-    keywords.push(("held", Value::Bool(chosen.is_some())));
-    keywords.push(("revision", arg(argument, "revision")));
+    let mut when = schedule(argument);
+    when.now = Value::Float(runtime.now());
+    when.held = Value::Bool(chosen.is_some());
+    when.revision = arg(argument, "revision");
     if let Some(ids) = &chosen {
-        keywords.push((
-            "pictures",
-            Value::Array(ids.iter().map(|id| text(id)).collect()),
-        ));
+        when.pictures = Value::Array(ids.iter().map(|id| text(id)).collect());
     }
-    let name = key(&prompt);
+    let name = key(prompt);
     let copies = images::of(folder(runtime), &name);
-    let Ok(kept) = runtime.state().pictures_kept(&prompt) else {
+    let Ok(kept) = runtime.state().pictures_kept(prompt) else {
         images::drop_staged(folder(runtime), &made);
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
-    let edited = call(
-        runtime,
-        "edit_prompt",
-        &[
-            prompt.clone(),
+    let edited = state(runtime, "edit_prompt").and_then(|s| {
+        s.edit_prompt(
+            prompt,
             asked_generation,
             words,
-            arg(argument, "trigger"),
-        ],
-        &keywords,
-    );
+            input(argument, "trigger"),
+            &when,
+        )
+    });
     if let Err(error) = edited {
         images::drop_staged(folder(runtime), &made);
         return Ok(write_refusal(runtime, error));
     }
     if let Some(chosen) = chosen {
-        let placed = place(runtime, &prompt, &chosen).is_ok()
-            && matches!(
-                call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]),
-                Ok(Value::Bool(true))
-            );
+        let placed = place(runtime, prompt, &chosen).is_ok() && placed(runtime, prompt);
         if !placed {
             // Said to have failed: the message is the old one again, whole. Where it cannot be, it stays held, sent by
             // nobody, until it is edited once more or cancelled.
             images::drop_staged(folder(runtime), &made);
             if images::restore(folder(runtime), &name, &copies) {
-                let _ = runtime.state().undo_edit(row, &kept);
+                let _ = runtime.state().undo_edit(&row, &kept);
             }
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
     }
     Ok(with(
-        view(runtime),
-        vec![("done", Value::Bool(true)), ("prompt", prompt)],
+        view(runtime)?,
+        vec![("done", Value::Bool(true)), ("prompt", prompt.clone())],
     ))
 }
 
 /// `clear_done(runtime, argument)`: advanced-prompts-clear-done.
 pub fn clear_done(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    let asked_generation = arg(argument, "generation");
-    if stale(runtime, &asked_generation) {
+    let asked_generation = input(argument, "generation");
+    if stale(runtime, asked_generation) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let cleared = match call(
-        runtime,
-        "clear_done",
-        &[arg(argument, "prompts"), asked_generation],
-        &[],
-    ) {
+    let cleared = match state(runtime, "clear_done")
+        .and_then(|s| s.clear_done(input(argument, "prompts"), asked_generation))
+    {
         Ok(cleared) => cleared,
         Err(error) => return Ok(write_refusal(runtime, error)),
     };
     sweep(runtime);
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![
             ("done", Value::Bool(true)),
-            ("deleted", field(&cleared, "deleted")),
-            ("skipped", field(&cleared, "skipped")),
+            ("deleted", get(&cleared, "deleted")),
+            ("skipped", get(&cleared, "skipped")),
         ],
     ))
+}
+
+fn prompt_fields(row: &Row) -> Row {
+    let mut fields = shown(row, SHOWN);
+    if let Some(at) = crate::state::prompts::retry_at(row) {
+        fields.insert("retry_at".into(), crate::state::sql::float(at));
+    }
+    fields
+}
+
+#[test]
+fn due_message_older_reader_keeps_every_known_field() {
+    let mut row = Row::from_iter([
+        ("state".into(), text("ready")),
+        ("prompt_id".into(), int(7)),
+    ]);
+    let legacy = prompt_fields(&row);
+    assert!(!legacy.contains_key("retry_at"));
+    row.insert("retry_at".into(), Value::Float(600.));
+    let newer = prompt_fields(&row);
+    assert_eq!(newer.get("retry_at"), Some(&Value::Float(600.)));
+    assert_eq!(shown(&newer, SHOWN), legacy);
+}
+
+// The scheduler makes an occurrence ready when its trigger is met. An
+// after-turn message can have an old due_at while the turn is still running.
+fn due_message(row: &Row) -> bool {
+    is(input(row, "state"), PromptState::Ready.as_str())
+        && is(input(row, "record_state"), "waiting")
+}
+
+#[test]
+fn due_message_excludes_future_held_and_in_flight() {
+    for (state, record, expected) in [
+        ("waiting", "", false),
+        ("held", "waiting", false),
+        ("ready", "in_flight", false),
+        ("ready", "waiting", true),
+    ] {
+        assert_eq!(
+            due_message(&Row::from_iter([
+                ("state".into(), text(state)),
+                ("record_state".into(), text(record))
+            ])),
+            expected
+        );
+    }
 }

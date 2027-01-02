@@ -1,4 +1,4 @@
-//! The host the bridge runs on in the product (S6.2b4): car-control's [`Host`] as another host answers it, with the
+//! The host the bridge runs on in the product: car-control's [`Host`] as another host answers it, with the
 //! three calls the control layer leaves to the watcher answered by the watcher's own rules -
 //!
 //! * `checkup(home)` - `checkup.run(control)`, Diagnostics' check, in the Interface language;
@@ -115,7 +115,7 @@ impl Host for WatcherHost {
             locale: None,
             presence: &*presence,
         };
-        crate::fail::guarded(|| crate::checkup::run(&control, &asked).map_err(failed))
+        crate::fail::guarded(|| crate::checkup::run(&control, &asked).map_err(Into::into))
             .map_err(Into::into)
     }
     fn checkup_for_bundle(&self, home: &Path, key: &[u8]) -> Result<Value, Raised> {
@@ -123,7 +123,7 @@ impl Host for WatcherHost {
         let presence = Arc::clone(&self.presence);
         let now = self.inner.now();
         crate::fail::guarded(|| {
-            crate::checkup::for_bundle(&control, key, now, &*presence).map_err(failed)
+            crate::checkup::for_bundle(&control, key, now, &*presence).map_err(Into::into)
         })
         .map_err(Into::into)
     }
@@ -319,10 +319,6 @@ impl Host for WatcherHost {
     fn face_lacks(&self, face: &str, text: &str) -> String {
         self.inner.face_lacks(face, text)
     }
-}
-
-fn failed(raised: Raised) -> crate::fail::Fault {
-    crate::fail::Fault::named(&raised.class, raised.message)
 }
 
 #[cfg(test)]

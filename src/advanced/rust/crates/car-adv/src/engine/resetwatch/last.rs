@@ -3,7 +3,7 @@
 use car_machine::json::Value;
 
 use super::{CREDIT, Failed, Resets, get, is_word};
-use crate::state::resets::PENDING;
+use crate::vocabulary::RuleState;
 
 /// The mark of a spend written down and not asked for yet.
 fn unasked(spend: &Value) -> String {
@@ -11,6 +11,28 @@ fn unasked(spend: &Value) -> String {
 }
 
 impl Resets {
+    // The bounds cover every home. Only this home's fills can satisfy its rules.
+    pub(crate) fn spends(
+        &self,
+        since: &Value,
+    ) -> Result<(Vec<super::Row>, Vec<super::Row>), Failed> {
+        self.call(|scoped| {
+            let all = scoped.state.credit_spends(since)?;
+            let Ok(home) = crate::codex::home::codex_home(&scoped.state.paths) else {
+                return Ok((all, Vec::new()));
+            };
+            if home.is_empty() {
+                return Ok((all, Vec::new()));
+            }
+            let others = scoped.state.elsewhere(CREDIT, &home)?;
+            Ok(all.into_iter().partition(|row| others.has(row)))
+        })
+    }
+
+    pub(crate) fn local_spends(&self, since: &Value) -> Result<Vec<super::Row>, Failed> {
+        self.spends(since).map(|(_, local)| local)
+    }
+
     /// Whether the capability is on, as the tick read it.
     pub fn on(&self) -> bool {
         self.bound
@@ -18,16 +40,25 @@ impl Resets {
             .unwrap_or(false)
     }
 
-    /// Whether a rule may still spend: the capability not turned off since the tick, the rule neither cancelled nor over.
+    /// Whether a rule may still spend: the capability not turned off since the tick, the rule neither cancelled nor over
+    /// nor still counting.
     pub fn stands(&self, rule_id: &Value) -> Result<bool, Failed> {
         if self.call(|scoped| scoped.handle().turned_off())? {
             return Ok(false);
         }
-        Ok(self.reset_rule(rule_id)?.is_some_and(|rule| {
-            PENDING
-                .iter()
-                .any(|word| is_word(get(&rule, "state"), word))
-        }))
+        self.call(|scoped| {
+            let Ok(home) = crate::codex::home::codex_home(&scoped.state.paths) else {
+                return Ok(false);
+            };
+            let others = scoped.state.elsewhere(CREDIT, &home)?;
+            Ok(scoped.state.reset_rule(rule_id)?.is_some_and(|rule| {
+                !home.is_empty()
+                    && !others.has(&rule)
+                    && [RuleState::Ready.as_str(), RuleState::Held.as_str()]
+                        .iter()
+                        .any(|word| is_word(get(&rule, "state"), word))
+            }))
+        })
     }
 
     /// `spend` is written down; Codex was not asked for it yet.
@@ -53,7 +84,7 @@ impl super::Watch<'_> {
         let mut row = super::blank(&family.0, &family.1);
         let spends = self
             .resets
-            .credit_spends(&Value::Null)
+            .local_spends(&car_machine::json::NULL)
             .map_err(Failed::raised)?;
         let last = spends
             .iter()

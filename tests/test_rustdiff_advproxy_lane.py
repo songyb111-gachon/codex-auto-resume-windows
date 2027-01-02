@@ -1,4 +1,4 @@
-"""The advanced proxy's lanes never resolve a home outside the run (seat proxy4a2; tests/rustdiff/refguard.py is the
+"""The advanced proxy's lanes never resolve a home outside the run (tests/rustdiff/refguard.py is the
 model): ledger.py's `lane_environment` puts every variable a home or an installation root is read from inside the run's
 own temp tree, for both lanes, so no default the reference or car-adv falls back to is this PC's Codex home, its
 installation, a CODEX_HOME of the user's environment or a real engine; and the asked worlds' `_inside_run` refuses a
@@ -10,6 +10,7 @@ real home or starts anything but the reference's Python on a probe that only pri
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import importlib.util
 import json
 import os
@@ -107,7 +108,7 @@ class LaneEnvironmentTests(unittest.TestCase):
         self.assertFalse(Path(environment["CODEX_HOME"]).exists(), "a default Codex home is a folder that is not there")
 
     def test_a_scratch_codex_home_the_caller_gave_is_kept(self):
-        """Integration 15: rediff_page.py's lanes have CODEX_HOME at a scratch folder that is not there; the guard
+        """A caller may set CODEX_HOME at a scratch folder that is not there; the guard
         keeps it (not `<profile>\\.codex`, which car-adv's guards refuse as %USERPROFILE%\\.codex) - and still replaces
         one that is there, one outside the temp tree, and one inside the caller's own .codex."""
         missing = self.root / "no-codex"
@@ -121,7 +122,7 @@ class LaneEnvironmentTests(unittest.TestCase):
                             (str(own / ".codex" / "inner"), dict(self.base, USERPROFILE=str(own)))):
             with self.subTest(given=given):
                 replaced = self.ledger.lane_environment(dict(base, CODEX_HOME=given), self.profile)
-                # the lane's own default (Integration 15 part 2): a scratch folder beside the profile, never in it
+                # The lane's own default: a scratch folder beside the profile, never in it
                 self.assertEqual(Path(replaced["CODEX_HOME"]),
                                  self.profile.resolve().parent / (self.profile.name + "-codex-home"))
 
@@ -132,7 +133,7 @@ class LaneEnvironmentTests(unittest.TestCase):
         environment.pop("CODEX_AR_CORE", None)
         script = self.root / "probe.py"
         script.write_text(PROBE, encoding="utf-8")
-        done = subprocess.run(refpython.script_command(script, paths=[ROOT / "src", ROOT / "src" / "advanced" / "src"]),
+        done = subprocess.run(refpython.script_command(script, paths=ref26.roots(True)),
                               cwd=str(ROOT), env=environment, capture_output=True, creationflags=NO_WINDOW, timeout=300)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])
         found = json.loads(done.stdout.decode("utf-8").strip().splitlines()[-1])

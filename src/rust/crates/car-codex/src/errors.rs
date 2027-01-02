@@ -72,6 +72,11 @@ pub enum Error {
     Adapter(&'static str),
 }
 
+/// An answer whose failure is told by its class name alone.
+pub(crate) fn by_name<T>(found: Result<T>) -> car_machine::pyval::Py<T> {
+    found.map_err(|error| error.class())
+}
+
 impl Error {
     pub fn source(message: &str) -> Error {
         Error::Source(SourceError::new(message))

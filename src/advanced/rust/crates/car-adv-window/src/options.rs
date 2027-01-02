@@ -16,7 +16,7 @@ use car_ui::{
     tree::{Change, NodeId as Id},
 };
 use car_window::{
-    display::{items, text},
+    display::{items, object, text},
     page::{Effect, Key, Label, View},
 };
 use std::collections::HashMap;
@@ -105,20 +105,15 @@ impl Fields {
                 "advanced-rule-add" => k.starts_with("rule."),
                 _ => false,
             })
-            .map(|(&k, e)| {
-                (
-                    k,
-                    (
-                        self.revisions.get(k).copied().unwrap_or_default(),
-                        e.value().to_owned(),
-                    ),
-                )
-            })
+            .map(|(&k, e)| (k, (self.revision(k), e.value().to_owned())))
             .collect();
+    }
+    fn revision(&self, key: &str) -> u64 {
+        self.revisions.get(key).copied().unwrap_or_default()
     }
     pub fn clear_submitted(&mut self, key: &str) {
         if let Some((version, words)) = self.submitted.remove(key)
-            && self.revisions.get(key).copied().unwrap_or_default() == version
+            && self.revision(key) == version
             && self.edits.get(key).is_some_and(|e| e.value() == words)
         {
             self.edits.remove(key);
@@ -231,6 +226,23 @@ fn values(o: &Map) -> Vec<i32> {
     values
 }
 impl Features {
+    /// What a person typed into a field of the page and has not sent, added or saved. A name and a word that only go with a
+    /// report are none: they stay in their fields for as long as the page is there.
+    pub fn unsent_words(&self) -> bool {
+        let saved = |key: &str| {
+            let card = self.c.cards.get("advanced-wordings");
+            card.and_then(|m| object(m, "wordings"))
+                .and_then(|m| text(m, key))
+                .unwrap_or_default()
+        };
+        self.fields.edits.iter().any(|(&key, e)| {
+            !key.starts_with("report.")
+                && match key.starts_with("wrap_custom_") {
+                    true => !e.value().lines().eq(saved(key).lines()),
+                    false => !e.value().trim().is_empty(),
+                }
+        })
+    }
     pub fn limits(&self, v: &mut View<'_>, p: Id) {
         let c = &self.c;
         let most = c.max_hourly();
@@ -339,6 +351,9 @@ impl Features {
         }
         if slot == "courier.port" {
             self.courier.port587 = index == 1;
+        }
+        if slot == crate::analytics::ORDER {
+            self.analytics.order.pick(value)
         }
         self.draft.pick(slot, index);
         self.pick_rule(slot, index, value);

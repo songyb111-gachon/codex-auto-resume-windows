@@ -705,13 +705,12 @@ class PrivacyTests(unittest.TestCase):
         for forbidden in ("?", "{", "$", "%", "#"):
             self.assertNotIn(forbidden, url)
         self.assertEqual(self.constant("CompatibilityHosts"), "@('raw.githubusercontent.com')")
-        # The archive's own list did not grow.
         self.assertEqual(self.constant("AllowedHosts"),
                          "@('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com')")
 
     def test_the_fetched_path_is_the_bundled_file(self):
         url = self.constant("CompatibilityUrl").strip("'")
-        self.assertTrue(url.endswith("/" + str(compatio.BUNDLED.relative_to(ROOT)).replace("\\", "/")))
+        self.assertTrue(url.endswith("/" + str(srcscan.logical(compatio.BUNDLED).relative_to(ROOT)).replace("\\", "/")))
 
     def test_the_registry_modules_import_no_networking_module(self):
         pattern = re.compile(r"^\s*(?:import|from)\s+(socket|ssl|http|urllib\.request|requests|"

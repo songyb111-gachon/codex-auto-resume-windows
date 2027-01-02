@@ -62,18 +62,8 @@ pub fn refusal(program: &str, error: i32, installed: bool) -> [String; 4] {
         "       \"Code signing\" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing".into(),
     ]
 }
-/// Windows' own sentence for `error`, as .NET's Win32Exception.Message says it: without Rust's number after it, and
-/// without its final stop.
 pub fn windows(error: &std::io::Error) -> String {
-    let text = error.to_string();
-    match error.raw_os_error() {
-        Some(code) => text
-            .strip_suffix(&format!(" (os error {code})"))
-            .unwrap_or(&text)
-            .trim_end_matches(|c: char| c <= ' ' || c == '.')
-            .to_owned(),
-        None => text,
-    }
+    car_platform::win::reason(error)
 }
 pub fn handover_line(from: &str, version: &str, code: i32) -> String {
     fn word(s: &str) -> &str {
@@ -94,6 +84,8 @@ pub fn relay(
     }
     1
 }
+/// The line that proposes an archive to the Dashboard, to put in its place itself.
+pub const PLACE: &str = "setup: place ";
 #[derive(Default, Debug, Clone)]
 pub struct Notices {
     pub unconfirmed: bool,
@@ -106,6 +98,8 @@ pub struct Notices {
     pub desktop_taken: bool,
     pub blocked: Option<String>,
     pub handed_to: Option<String>,
+    /// The Dashboard puts the archive in its place itself, and the new version's Dashboard opens as this window closes.
+    pub placed: bool,
 }
 impl Notices {
     pub fn read(&mut self, s: &str) {
@@ -124,6 +118,11 @@ impl Notices {
         }
         if self.handed_to.is_none() {
             self.handed_to = handed_folder(s).map(str::to_owned)
+        }
+        if s.starts_with(PLACE) {
+            self.placed = true
+        } else if s.starts_with("setup: start ") {
+            self.placed = false // that was declined, and the setup program is asked for
         }
     }
 }

@@ -10,7 +10,7 @@ use car_adv_codex::codex::goals::Goals;
 use car_adv_codex::codex::lineage::Lineage;
 use car_adv_codex::codex::sessions::Origins;
 use car_adv_codex::codex::threads::Threads;
-use car_adv_codex::codex::turns::{Failure as ReadFailure, SharedOs, Turns, is_alpha};
+use car_adv_codex::codex::turns::{Failure as ReadFailure, SharedOs, Turns};
 use car_codex::system::PolicyOs;
 use car_machine::json::{Int, Map, Value};
 
@@ -43,7 +43,9 @@ pub fn run(_context: &Context, op: &str, args: &[Value]) -> Out {
     let turns_failed = failed("TurnsUnavailable");
     let home = || text(arg(args, 0));
     match op {
-        "rd.alpha" => Ok(Value::Bool(is_alpha(&text(arg(args, 0))?))),
+        "rd.alpha" => Ok(Value::Bool(car_machine::chars::is_alpha(&text(arg(
+            args, 0,
+        ))?))),
         "rd.turns.latest" => {
             let found = Turns::new(&home()?, os())
                 .latest(arg(args, 1))

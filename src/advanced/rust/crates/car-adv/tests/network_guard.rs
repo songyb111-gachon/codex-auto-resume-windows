@@ -1,6 +1,6 @@
-//! Seat guardfix (REVIEW-gate2 FIX 3): where `CAR_NO_REAL_NETWORK` names a file, the gh runner (the report's gh, Codex's
-//! own sign-in and sign-out) starts nothing; the refusal is appended to the file by the program's file name and first
-//! word, never a later word or the input. One test in a file of its own: the variable is this process's.
+//! Where `CAR_NO_REAL_NETWORK` names a file, the gh runner (the report's gh, Codex's own sign-in and sign-out) starts
+//! nothing; the refusal is appended to the file by the program's file name and first word, never a later word or the
+//! input. One test in a file of its own: the variable is this process's.
 //!
 //! Never starts a real gh, even with the guard broken: the program asked for is not there (the start then fails as an
 //! OSError too - the record is what tells the two apart).

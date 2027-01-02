@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "1aa6f465513257b4d02481de6ce300cbc485ca5f28a9f6832c58a848b6fcba47"
+    "window": "f438681ba7ef908b17a9526a04def9da7a347ea3c98613fa7d88ee4954785ae7"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -164,61 +164,61 @@
       "size": "776x578"
     },
     "docs/images/readme-motion-ko.png": {
-      "bytes": 11969116,
+      "bytes": 11970737,
       "frames": 1908,
       "ms": 47597,
       "scenes": {
-        "S0": 315134,
-        "S1": 300485,
+        "S0": 315176,
+        "S1": 300527,
         "S10": 176181,
         "S11": 762178,
         "S12": 365568,
-        "S12b": 1355389,
-        "S13": 72559,
+        "S12b": 1355608,
+        "S13": 72566,
         "S14": 31007,
-        "S15": 331741,
+        "S15": 331744,
         "S15b": 625060,
         "S16": 55490,
         "S1m": 866551,
-        "S2a": 486059,
-        "S2b": 1165979,
-        "S2c": 2001824,
-        "S5": 595519,
-        "S6": 249207,
-        "S7": 294683,
-        "S8": 283524,
-        "S9": 1634875
+        "S2a": 486090,
+        "S2b": 1165914,
+        "S2c": 2002179,
+        "S5": 595558,
+        "S6": 249249,
+        "S7": 295254,
+        "S8": 283560,
+        "S9": 1635174
       },
-      "sha256": "ee489c3e145b150b318892810544e996522916b0a69d13299ed144bd82a17702",
+      "sha256": "8bea3cb10f4d55802bf176eee4050d768cd5366889c0e57822e624251c47e598",
       "size": "1500x927"
     },
     "docs/images/readme-motion.png": {
-      "bytes": 10586609,
+      "bytes": 10586710,
       "frames": 1913,
       "ms": 47817,
       "scenes": {
-        "S0": 315208,
-        "S1": 298001,
+        "S0": 315209,
+        "S1": 297994,
         "S10": 162627,
         "S11": 659924,
         "S12": 342056,
-        "S12b": 1101001,
-        "S13": 82511,
+        "S12b": 1100903,
+        "S13": 82543,
         "S14": 33556,
-        "S15": 375763,
+        "S15": 375803,
         "S15b": 656974,
         "S16": 55341,
         "S1m": 760826,
-        "S2a": 406770,
-        "S2b": 944772,
-        "S2c": 1757885,
-        "S5": 503142,
-        "S6": 253714,
-        "S7": 309605,
-        "S8": 289905,
-        "S9": 1276925
+        "S2a": 406768,
+        "S2b": 944660,
+        "S2c": 1757868,
+        "S5": 503148,
+        "S6": 253719,
+        "S7": 309803,
+        "S8": 289909,
+        "S9": 1276976
       },
-      "sha256": "1884991e769bd41a4fa72cc7433188773dab9fc63afb679e4f2e8285e32af19a",
+      "sha256": "07fc3f5da465c3b11cbb727b4f22a2817e3d3778c4a9df68739f7c1ca4fad2b2",
       "size": "1500x927"
     },
     "docs/images/tray-popup-motion-ko.png": {
@@ -259,13 +259,13 @@
     }
   },
   "inputs": {
-    "<motion:card-en>": "e0974401415fa961f382aaebb0ad8a92e4589d90682dccc2583c6b23b831266e",
-    "<motion:card-ko>": "501ccbff139bf8ad7c69dce7baff3240b0c4270e3b18740428842048ad6a0b83",
-    "<motion:logo-dark>": "2a86fee469b4044661d2a066bd20045b59ebffad0fd1f439dea553b21dac72b0",
-    "<motion:logo-light>": "5511371310deee6c38238063ca6c77edd8a91afdadc461e44c978e404ed1dc18",
-    "<motion:popup-en>": "0b0e0e93966c1a08c4ee06b6879e92f33fe7b96152f361c377554b9274867f07",
-    "<motion:popup-ko>": "fb2a8b999db362ef4af054530fb040c3d84951a38d592f4ff1b793dc79b9ec22",
-    "<motion:readme-en>": "36151b29e00debee3ceab229311ae26753ce8a76b8a183028dc6cfd56e98a828",
-    "<motion:readme-ko>": "7cc7e80a0a7a7aa09e4e153e52c9751a987fe779791984d9b96d1cfac2d9bf79"
+    "<motion:card-en>": "0367ee456b92fbbafd7dac877522abf8279f17468622fd47cf5e4c2f6b775613",
+    "<motion:card-ko>": "6f8f3f7128763828484135794f1f76f8d0a12199fe34f372618bedd137183114",
+    "<motion:logo-dark>": "14e1c9b18912283760a66a20d9dcedef4f5787f22f858fb34d79e12784bf8ed6",
+    "<motion:logo-light>": "caaf920be58170dbf693802475be51741b50eaa4ce94973b83c78cd0e89ae52d",
+    "<motion:popup-en>": "9be2343f902b58b81a442febd408d1427abc78b1db3f34cd64ed1498196e1bf6",
+    "<motion:popup-ko>": "753f2727b50139553bca88532cb41eed9b4b8ba36aff9e1be4e71bc3a5bca52f",
+    "<motion:readme-en>": "c5ef34b7b694bf33483009c3157a601818e92669d5a2e9d900fc2609adf95e72",
+    "<motion:readme-ko>": "fd93c5665d8e1ca07d6c0f048491ea3803660cfe789e802b734c2d9e64beaaad"
   }
 }

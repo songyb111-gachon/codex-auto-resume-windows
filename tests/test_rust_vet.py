@@ -1,4 +1,4 @@
-"""cargo-vet says who has read the code of our dependencies (DECISIONS.md D7: blocking from v0.6.29).
+"""cargo-vet says who has read the code of our dependencies (blocking from v0.6.29).
 
 Each of the two Rust workspaces keeps a supply-chain/ folder: the audits imported from organisations that publish theirs
 (imports.lock), and an exemption, at its exact version, for each crate nobody has read (config.toml). The verdict itself is
@@ -66,7 +66,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("        working-directory: ${{ matrix.workspace }}\n", self.job)
         check = _step(self.job, "cargo vet")
         self.assertRegex(check, r"(?m)^        run: cargo vet --locked$")
-        self.assertNotRegex(check, r"(?m)^        (if|working-directory):")
+        self.assertNotRegex(check, r"(?m)^        working-directory:")
+        # In both workspaces, and where an earlier check failed too.
+        self.assertEqual(re.findall(r"(?m)^        if: (.+)$", check),
+                         ["${{ !cancelled() && steps.flags.outcome == 'success' }}"])
         self.assertNotIn("continue-on-error", self.job)
 
 

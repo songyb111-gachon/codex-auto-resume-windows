@@ -1,9 +1,9 @@
-//! advaccount: the Rust side of S7.2b's differential tests (`tests/rustdiff/diffs_advaccount_*.py`). Dev only, never
+//! advaccount: the Rust side of the differential tests (`tests/rustdiff/diffs_advaccount_*.py`). Dev only, never
 //! shipped.
 //!
 //! One request on stdin: `{"world": {...}, "cases": [[op, arg, ...], ...]}`; one answer on stdout: `{"results": [{"ok":
 //! v, "log": [...]} | {"error": "Class", "log": [...]}]}`. Every folder a case names is a scratch folder under the
-//! working folder the diff made. Nothing real is asked: the seal is S7.1a's stand-in, the lock, Credential Manager, the
+//! working folder the diff made. Nothing real is asked: the seal is the stand-in, the lock, Credential Manager, the
 //! private access list, the process list, the Restart Manager, kernel32, Codex's sessions, the runner and the clocks are
 //! scripted stand-ins that log every call, as the reference's script does (`tests/rustdiff/advaccount.py`). No process
 //! is started, ended or asked.
@@ -42,7 +42,7 @@ pub fn folder(value: &Value) -> PathBuf {
 }
 
 fn number(value: &Value) -> f64 {
-    car_machine::pytext::to_float(value).unwrap_or(0.0)
+    car_machine::scalar::number_of(value).unwrap_or(0.0)
 }
 
 // ------------------------------------------------------------------------------------------------ account
@@ -470,11 +470,10 @@ impl appclose::Kernel for Kernel {
 fn run_appclose(op: &str, args: &[Value]) -> Out {
     let script = std::cell::RefCell::new(Script::new(arg(args, 2)));
     match op {
-        "ap.ask_close" => Ok(Value::Bool(appclose::ask_close(
-            &Rm(script),
-            arg(args, 0),
-            arg(args, 1),
-        ))),
+        "ap.ask_close" => {
+            let asked = appclose::ask_close(&Rm(script), arg(args, 0), arg(args, 1));
+            Ok(Value::Bool(asked == Some(true)))
+        }
         "ap.end_process" => Ok(Value::Bool(appclose::end_process(
             &Kernel(script),
             arg(args, 0),

@@ -1,4 +1,4 @@
-"""car-control's quiet bridge commands, one by one (seat S5.1a): the same requests through the reference tag's
+"""car-control's quiet bridge commands, one by one: the same requests through the reference tag's
 `controlcli` and through car-control over the same scratch installation and the same world; the replies, the exit
 codes and the files the commands wrote must be equal byte for byte. See diffs_bridge.py for the framing and
 bridgeworld.py for the world.
@@ -32,7 +32,7 @@ for entry in (ROOT / "tests", ROOT / "scripts" / "build", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-# The commands this seat answers: read from the state, the settings, the store, Codex's files and the vocabulary.
+# The commands tested here: read from the state, the settings, the store, Codex's files and the vocabulary.
 QUIET = ("status", "settings", "describe", "defaults", "pending", "pending-all", "strings", "history", "dashboard",
          "failure-seen", "plugin-copy", "state-access", "host-app", "home-suggestion", "update", "timeline",
          "statistics", "check-setting", "preview-continuation", "conversation-message", "logs", "once-words",
@@ -77,7 +77,7 @@ class GoldenCasesDiff(QuietBase):
         for command in QUIET:
             cases = list(wiregolden.BRIDGE_CASES.get(command, []))
             if command == "once-words":
-                # Setting words is control.actions' (S5.1b): the read form is this seat's.
+                # Setting words is control.actions': the read form is tested here.
                 cases = [case for case in cases if "text" not in (case.argument or {})]
             if not cases:
                 continue
@@ -162,7 +162,7 @@ class WorldDiff(QuietBase):
                                world={"install_in_progress": lock, "superseded": superseded})
 
     def test_languages_and_environment(self):
-        # Each world its own case name (seat gate1fix): Korean is asked for once in every world and is the system's
+        # Each world its own case name: Korean is asked for once in every world and is the system's
         # language in the first, so how many Korean Checked sentences a stream carries (makerword) differs by world.
         worlds = [{"languages": ["ko-KR"]}, {"languages": ["ja", "en"]}, {"languages": ["zh-Hant-TW"]},
                   {"languages": ["pt-BR"]}, {"languages": ["xx-YY"]}, {"languages": []},
@@ -402,7 +402,8 @@ class DamagedDiff(QuietBase):
                                       request("update", {"notifications": False}, ident=5),
                                       request("settings", ident=6), request("defaults", ident=7),
                                       request("settings", ident=8), request("defaults", ident=9)],
-                           tune=tune, label=name, judge_lines=(5, 7, 9) if name == "a folder" else ())
+                           tune=tune, label=name, judge_lines=(5, 7, 9) if name == "a folder" else
+                           (5, 6) if name in ("a list", "null", "nested 100") else ())
 
     def test_failure_seen_files(self):
         cases = {"missing": None, "a number": '{"seen_at": 1700000000.5}', "an integer": '{"seen_at": 5}',

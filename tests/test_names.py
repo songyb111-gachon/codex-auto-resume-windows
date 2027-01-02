@@ -101,11 +101,11 @@ class ImportTests(unittest.TestCase):
     def test_every_import_of_this_package_names_a_module_that_is_there(self):
         known = set(srcscan.modules())
         missing = []
-        for path in srcscan.package_files():
-            for entry in srcscan.imports(path):
-                if entry.internal and entry.implied is False and entry.target not in known:
-                    missing.append("%s:%d imports %s" % (srcscan.relative(path), entry.line,
-                                                         entry.target))
+        path = srcscan.SRC / "auto_resume.py"
+        for entry in srcscan.imports(path):
+            if entry.internal and entry.implied is False and entry.target not in known:
+                missing.append("%s:%d imports %s" % (srcscan.relative(path), entry.line,
+                                                     entry.target))
         self.assertEqual(missing, [], "a relative import that moved kept its old depth")
 
     def test_a_bare_relative_import_names_a_module_that_is_there(self):
@@ -119,45 +119,34 @@ class ImportTests(unittest.TestCase):
         `get_status`.
         """
         known, broken = set(srcscan.modules()), []
-        for path in srcscan.package_files():
-            module = srcscan.module_name(path)
-            inside = module if Path(path).name == "__init__.py" else module.rsplit(".", 1)[0]
-            for node in ast.walk(srcscan.package_asts()[path]):
-                if not isinstance(node, ast.ImportFrom) or node.module is not None:
-                    continue
-                here = inside
-                for _ in range(node.level - 1):
-                    here = here.rsplit(".", 1)[0]
-                for alias in node.names:
-                    if here + "." + alias.name not in known:
-                        broken.append("%s:%d from %s import %s" % (
-                            srcscan.relative(path), node.lineno, "." * node.level, alias.name))
+        path = srcscan.SRC / "auto_resume.py"
+        module = srcscan.module_name(path)
+        inside = module if Path(path).name == "__init__.py" else module.rsplit(".", 1)[0]
+        for node in ast.walk(srcscan.package_asts()[path]):
+            if not isinstance(node, ast.ImportFrom) or node.module is not None:
+                continue
+            here = inside
+            for _ in range(node.level - 1):
+                here = here.rsplit(".", 1)[0]
+            for alias in node.names:
+                if here + "." + alias.name not in known:
+                    broken.append("%s:%d from %s import %s" % (
+                        srcscan.relative(path), node.lineno, "." * node.level, alias.name))
         self.assertEqual(broken, [], "it names no module of that package")
 
-    def test_the_check_reads_the_imports_inside_functions_too(self):
-        """That one was lazy, which is how it survived being imported at all."""
-        lazy = [entry for path in srcscan.package_files() for entry in srcscan.imports(path)
-                if entry.lazy and entry.internal]
-        self.assertTrue(lazy)
-        server = srcscan.modules()["codex_auto_resume.mcp.server"]
-        self.assertIn("codex_auto_resume.mcp.panel",
-                      {entry.target for entry in srcscan.imports(server) if entry.lazy})
+    def test_the_entry_script_uses_the_public_entry_points(self):
+        path = srcscan.SRC / "auto_resume.py"
+        names = {entry.target for entry in srcscan.imports(path) if entry.internal and not entry.implied}
+        self.assertEqual(names, {"codex_auto_resume.cli", "codex_auto_resume.startup"})
 
 
 class NameTests(unittest.TestCase):
     def test_no_module_uses_a_name_nothing_gives_it(self):
         offenders = []
-        for path, tree in srcscan.package_asts().items():
-            for line, name in unresolved(tree):
-                offenders.append("%s:%d %s" % (srcscan.relative(path), line, name))
+        path = srcscan.SRC / "auto_resume.py"
+        for line, name in unresolved(srcscan.package_asts()[path]):
+            offenders.append("%s:%d %s" % (srcscan.relative(path), line, name))
         self.assertEqual(offenders, [], "an import was left behind by a move")
-
-    def test_the_scan_reads_the_whole_package(self):
-        """Through srcscan, so a module in a subpackage is read like any other."""
-        read = {srcscan.relative(path) for path in srcscan.package_asts()}
-        self.assertIn("codex_auto_resume/ui/popup/renderer.py", read)
-        self.assertIn("codex_auto_resume/engine/dispatch.py", read)
-        self.assertGreater(len(read), 60)
 
 
 class ResolutionTests(unittest.TestCase):

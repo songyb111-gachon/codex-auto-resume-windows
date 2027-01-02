@@ -1,4 +1,4 @@
-"""Seat mwhelper: measurement MW's helper and heartbeat (`codex/wmi_escape.py`'s `_role`, `_helper_main` and
+"""measurement MW's helper and heartbeat (`codex/wmi_escape.py`'s `_role`, `_helper_main` and
 `_heartbeat_main` as the v0.6.26 final has them) held to the Rust edition's: car-adv's `codex::wmi_escape` Rust route
 and roles, and car-adv-bin's windowless `codex-auto-resume-measure.exe`.
 
@@ -636,8 +636,8 @@ class MwLiveTests(advcodex.AdvCodexDiff):
         reference_facts = json.loads(done.stdout.decode("utf-8"))
         got = advcodex.ask_rust({"world": {}, "cases": [["wm.live_probe", str(program())]]}, profile)
         rust_facts = got[0]["ok"]["facts"]
-        for facts in (reference_facts, rust_facts):
-            self.assertTrue(facts["started"], facts)
+        for side, facts in (("reference", reference_facts), ("rust", rust_facts)):
+            self.assertTrue(facts["started"], (side, reference_facts, rust_facts))
             self.assertFalse(facts["job_kills_on_close"], facts)
             self.assertTrue(facts["kill_on_close"], facts)
             self.assertTrue(facts["survived"], facts)

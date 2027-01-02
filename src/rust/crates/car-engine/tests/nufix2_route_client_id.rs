@@ -1,9 +1,8 @@
-//! Seat nufix2 (v0.6.27 beta.3; REVIEW-nu11 NU11R-4, NU11-13-DESIGN 1.3): on the second route core's add carries a
-//! fresh client id that core does not hold, and the unchanged watch copies the queued (and the delivered) item's client
-//! id into `recovery_client_id`, as v0.6.26 does for every queued item that carries one. What is held here: no reader
-//! takes such an id - one that is not the id core derives for the record (`ids::continuation_client_id`) - as a proof or
-//! as a reason to send. The record's proof stays its marker (`proof_of`), and K8's resend window can only be refused by
-//! it, never opened.
+//! v0.6.27 beta.3: on the second route core's add carries a fresh client id that core does not hold, and the unchanged
+//! watch copies the queued (and the delivered) item's client id into `recovery_client_id`, as v0.6.26 does for every
+//! queued item that carries one. What is held here: no reader takes such an id - one that is not the id core derives
+//! for the record (`ids::continuation_client_id`) - as a proof or as a reason to send. The record's proof stays its
+//! marker (`proof_of`), and K8's resend window can only be refused by it, never opened.
 
 use car_engine::Engine;
 use car_machine::domain::ids;

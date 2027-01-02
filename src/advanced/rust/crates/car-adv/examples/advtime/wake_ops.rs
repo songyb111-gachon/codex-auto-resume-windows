@@ -3,10 +3,14 @@
 
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::wake::{Timer, WakeForReset};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, ReadFailed, View};
+use car_machine::lax::{Fault, FaultKind};
+use car_policy::plug::{Errand, Read, SessionSettings, View};
 
 use crate::common::{Case, Log, Script, error, f64_of, get, list, object, said, text};
 
@@ -68,21 +72,24 @@ impl StandView {
 }
 
 impl View for StandView {
-    fn settings(&self) -> Result<Value, ReadFailed> {
+    fn read_settings(&self) -> Read<SessionSettings> {
         let mut default = Map::new();
         default.insert("enabled".into(), Value::Bool(true));
         self.0
             .answer("settings", Value::Object(default), vec![])
-            .map_err(|raised| ReadFailed(static_class(&raised.class)))
+            .map(SessionSettings::from_value)
+            .map_err(|raised| Fault::from_class(static_class(&raised.class)))
     }
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        match self
-            .0
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
+        self.0
             .answer("records_in", Value::Array(Vec::new()), vec![])
-        {
-            Ok(value) => Ok(value.into_array().unwrap_or_default()),
-            Err(raised) => Err(ReadFailed(static_class(&raised.class))),
-        }
+            .map_err(|raised| Fault::from_class(static_class(&raised.class)))?
+            .into_array()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|row| row.into_object().map(Record::from_row))
+            .collect::<Result<_, _>>()
+            .map_err(|_| Fault::new(FaultKind::WrongKind, ""))
     }
 }
 
@@ -174,7 +181,7 @@ fn wk(case: &Map) -> Value {
         let at = |index: usize| step.get(index).cloned().unwrap_or(Value::Null);
         let number = |found: Option<f64>| found.map_or(Value::Null, Value::Float);
         let answer = match text(&at(0)).as_str() {
-            "tick" => shown_tick(code.tick(&view), &mut errand),
+            "tick" => shown_tick(spoken(code.tick(&view)), &mut errand),
             "run" => match &errand {
                 Some(errand) => run_errand(errand.as_ref(), &view, &made.log),
                 None => Value::Str("none".into()),
@@ -210,7 +217,7 @@ fn wk(case: &Map) -> Value {
 
 struct StandSource {
     keys: Map,
-    /// Seat ntc (beta.6): each conversation's `threads.tokens_used` (the case's "used"); the tag's code never asks.
+    /// Each conversation's `threads.tokens_used` (the case's "used"); the tag's code never asks.
     used: Map,
     log: Log,
 }
@@ -299,7 +306,7 @@ fn ua(case: &Map) -> Value {
         Box::new(car_platform::localclock::Crt),
         std::sync::Arc::new(car_codex::system::PolicyOs),
     );
-    // v0.6.27 beta.2 (seat nt-c): `proof` = {"engine": the Codex in force or null, "measured": {"mtok": [verdict, on]}}
+    // v0.6.27 beta.2: `proof` = {"engine": the Codex in force or null, "measured": {"mtok": [verdict, on]}}
     // gives the code the product's local evidence (the case home's own localproof.json) and MTOK's standing over that
     // table; without it the code is v0.6.26's (every other case).
     let code = match get(case, "proof") {
@@ -354,7 +361,7 @@ fn ua(case: &Map) -> Value {
             continue;
         }
         let answer = match text(step.first().unwrap_or(&Value::Null)).as_str() {
-            "tick" => shown_tick(code.ticked(), &mut errand),
+            "tick" => shown_tick(spoken(code.ticked()), &mut errand),
             "run" => match &errand {
                 Some(errand) => run_errand(errand.as_ref(), &view, &made.log),
                 None => Value::Str("none".into()),

@@ -1,8 +1,8 @@
-//! Seat fixb (stage 2, the audit's FIX groups in car-adv): each group's Rust test, failing before its fix.
+//! Differences from v0.6.26 that were mended in car-adv, each by a test that failed before its fix.
 //!
-//! - F16: one tended capability whose `make` raises at P8 fails that capability's tend alone - the tick goes on to the
-//!   others (the reference let it out of the whole tick: AUDIT "S7.2a (runtime.py, kept): `_tick`'s
-//!   `_own(self._code_of(definition), "tend")` ... outside the try").
+//! - One tended capability whose `make` raises at P8 fails that capability's tend alone - the tick goes on to the
+//!   others (the reference let it out of the whole tick: `_tick`'s `_own(self._code_of(definition), "tend")` stands
+//!   outside the try).
 //!
 //! Run: `cargo test --locked -p car-adv --test audit_fixb` (in src/advanced/rust). Every home is a scratch folder.
 
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Code, Raised, Said, Spoke};
+use car_adv::capabilities::{Code, Raised, Reply};
 use car_adv::runtime::{self, Options, Shared};
 use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey};
 use car_adv_policy::measured::Table;
@@ -19,7 +19,7 @@ use car_adv_policy::registry::CapabilityDef;
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Point, View};
+use car_policy::plug::{Answer, Errand, Point, View};
 
 const NOW: f64 = 1_800_000_000.0;
 
@@ -131,16 +131,16 @@ fn runtime_on(home: &Path, maker: Arc<car_adv::capabilities::Maker>) -> Arc<Shar
     )
 }
 
-// ------------------------------------------------------------------------------------------------------------ F16
+// ------------------------------------------------------------------------------------------------------------
 static TENDED: AtomicUsize = AtomicUsize::new(0);
 
 /// A run kind's code whose clean-up is counted.
 struct Tends;
 
 impl Code for Tends {
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         TENDED.fetch_add(1, Ordering::SeqCst);
-        Some(Ok(Said::Defer))
+        Some(Ok(Answer::Defer))
     }
 }
 
@@ -190,7 +190,7 @@ fn f16_a_tended_capability_whose_make_raises_fails_only_its_own_tend() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-// ------------------------------------------------------------------------------------------------------------ F17
+// ------------------------------------------------------------------------------------------------------------
 struct Replies(Option<i64>);
 
 impl car_adv_courier::courier::http::Opener for Replies {
@@ -227,7 +227,7 @@ fn f17_a_reply_whose_status_is_no_number_is_a_failed_request() {
     );
 }
 
-// ------------------------------------------------------------------------------------------------------------ F18
+// ------------------------------------------------------------------------------------------------------------
 #[test]
 fn f18_a_record_that_cannot_be_written_is_left_as_it_was() {
     use car_adv::evidence::{self, Fault, MEASUREMENT_FORMAT};
@@ -281,7 +281,7 @@ fn f18_a_record_that_cannot_be_written_is_left_as_it_was() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-// ------------------------------------------------------------------------------------------------------------ F20
+// ------------------------------------------------------------------------------------------------------------
 /// The refusal word of a bridge card's answer.
 fn refusal_of(answer: &Value) -> Option<String> {
     match answer {
@@ -322,7 +322,7 @@ fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-// ------------------------------------------------------------------------------------------------------------- F8
+// -------------------------------------------------------------------------------------------------------------
 #[test]
 fn f8_the_registry_checks_wordings_requires_and_sends() {
     use car_adv_machine::vocabulary::{CapabilityKind, WordingKey};
@@ -369,7 +369,7 @@ fn f8_the_registry_checks_wordings_requires_and_sends() {
     );
 }
 
-// ------------------------------------------------------------------------------------------------------------- F7
+// -------------------------------------------------------------------------------------------------------------
 #[test]
 fn f7_a_catalog_or_config_that_is_not_utf8_is_one_that_cannot_be_read() {
     let folder = scratch("f7");

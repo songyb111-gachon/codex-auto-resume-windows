@@ -7,9 +7,9 @@
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use crate::Py;
 use crate::data::Num;
-use crate::pyfmt;
+use crate::error::{BrandError::*, Checked};
+use crate::number;
 
 pub use crate::tables_gen::{
     CONFETTI_COLOURS, DAY_EGG_COLOURS, DAY_LOOKS, DAY_RINGS, FIXED_DAYS, LUNAR_DAYS, MOTIF_LEAST,
@@ -100,7 +100,7 @@ fn arguments(upper: char) -> usize {
 pub type Points = Vec<(f64, f64)>;
 
 /// `path_points(path, steps)`: an SVG path of M, L, H, V, Q, T and Z, flattened into subpaths of points.
-pub fn path_points(path: &str, steps: i64) -> Py<Vec<Points>> {
+pub(crate) fn path_points_checked(path: &str, steps: i64) -> Checked<Vec<Points>> {
     let tokens = tokens(path);
     let mut subpaths = Vec::new();
     let mut points: Points = Vec::new();
@@ -120,15 +120,15 @@ pub fn path_points(path: &str, steps: i64) -> Py<Vec<Points>> {
                 continue;
             }
         }
-        let now = command.ok_or("AttributeError")?;
+        let now = command.ok_or(MissingPathCommand)?;
         let (upper, relative) = (now.to_ascii_uppercase(), now.is_ascii_lowercase());
         let count = arguments(upper);
         let mut values = Vec::new();
         for token in tokens.iter().skip(at).take(count) {
-            values.push(token.parse::<f64>().map_err(|_| "ValueError")?);
+            values.push(token.parse::<f64>().map_err(|_| InvalidValue)?);
         }
         at += count;
-        let value = |index: usize| values.get(index).copied().ok_or("IndexError");
+        let value = |index| read_at(&values, index);
         let (base_x, base_y) = if relative { (x, y) } else { (0.0, 0.0) };
         match upper {
             'M' => {
@@ -239,7 +239,7 @@ fn f(value: f64) -> Num {
 }
 
 /// `MARKS[look]`.
-pub fn marks(look: &str) -> Py<Vec<MarkShape>> {
+pub(crate) fn marks_checked(look: &str) -> Checked<Vec<MarkShape>> {
     Ok(match look {
         "birthday" => vec![
             MarkShape::Poly(
@@ -263,7 +263,8 @@ pub fn marks(look: &str) -> Py<Vec<MarkShape>> {
             ),
         ],
         "new_year" => {
-            let star = path_points("M25.5 2l1 3.5 3.5 1-3.5 1-1 3.5-1-3.5-3.5-1 3.5-1z", 1)?;
+            let star =
+                path_points_checked("M25.5 2l1 3.5 3.5 1-3.5 1-1 3.5-1-3.5-3.5-1 3.5-1z", 1)?;
             vec![MarkShape::Poly(nums(&star[0]), "#FFE9A8")]
         }
         "christmas" => vec![
@@ -285,11 +286,13 @@ pub fn marks(look: &str) -> Py<Vec<MarkShape>> {
             MarkShape::Circle(25.5, 6.5, 4.0, "#F6E7B4"),
             MarkShape::Circle(24.2, 5.6, 0.8, "#E2CF96"),
         ],
-        _ => return Err("KeyError"),
+        _ => return Err(MissingKey),
     })
 }
 
 mod paint;
+pub use crate::error::days_boundary::*;
+pub(crate) use paint::mark_colour_of_checked;
 pub use paint::{mark_colour, mark_colour_of};
 
 // ------------------------------------------------------------------ the scene, in its 190 by 66
@@ -345,7 +348,7 @@ fn flat_f(points: &[(f64, f64)]) -> Vec<Num> {
 }
 
 fn round3(x: f64) -> Num {
-    Num::F(pyfmt::round_to(x, 3))
+    Num::F(number::round_to(x, 3))
 }
 
 fn star(x: f64, y: f64, size: f64, colour: &str, duration: f64, delay: f64) -> Element {
@@ -393,7 +396,7 @@ fn stars(
 }
 
 fn first_subpath(path: &str) -> Points {
-    path_points(path, 8)
+    path_points_checked(path, 8)
         .expect("the scenes' own paths read")
         .remove(0)
 }
@@ -655,15 +658,23 @@ fn chuseok() -> Vec<Element> {
     parts
 }
 
+fn read_at<T: Copy>(values: &[T], index: usize) -> Checked<T> {
+    values.get(index).copied().ok_or(IndexOutOfBounds)
+}
+
+fn look_index(look: &str) -> Checked<usize> {
+    DAY_LOOKS
+        .keys()
+        .position(|name| name == look)
+        .ok_or(MissingKey)
+}
+
 fn kept(
     look: &str,
     cells: &'static [OnceLock<Vec<Element>>; 5],
     make: fn(&str) -> Vec<Element>,
-) -> Py<&'static [Element]> {
-    let index = looks()
-        .iter()
-        .position(|each| *each == look)
-        .ok_or("KeyError")?;
+) -> Checked<&'static [Element]> {
+    let index = look_index(look)?;
     Ok(cells[index].get_or_init(|| make(look)))
 }
 
@@ -681,37 +692,33 @@ fn make_scene(look: &str) -> Vec<Element> {
 }
 
 /// `scene_elements(look)`: `look`'s scene as the list every surface draws from.
-pub fn scene_elements(look: &str) -> Py<&'static [Element]> {
+pub(crate) fn scene_elements_checked(look: &str) -> Checked<&'static [Element]> {
     kept(look, &SCENES, make_scene)
 }
 
 /// `mark_text(look)`: the icon's mark as scene_text's lines, for the window (Brand.DayMark).
-pub fn mark_text(look: &str) -> Py<String> {
+pub(crate) fn mark_text_checked(look: &str) -> Checked<String> {
     let mut lines = Vec::new();
-    for shape in marks(look)? {
+    for shape in marks_checked(look)? {
         lines.push(match shape {
             MarkShape::Poly(points, colour) => {
-                let numbers: Vec<String> = flat(&points)
-                    .iter()
-                    .map(|value| pyfmt::g(value.f()))
-                    .collect();
-                format!("poly;{};{colour};1;;", numbers.join(" "))
+                format!("poly;{};{colour};1;;", joined(&flat(&points)))
             }
             MarkShape::Circle(cx, cy, radius, colour) => {
                 format!(
                     "circle;{} {} {};{colour};1;;",
-                    pyfmt::g(cx),
-                    pyfmt::g(cy),
-                    pyfmt::g(radius)
+                    number::six_significant_digits(cx),
+                    number::six_significant_digits(cy),
+                    number::six_significant_digits(radius)
                 )
             }
             MarkShape::Line(x1, y1, x2, y2, width, colour) => format!(
                 "stroke;{} {} {} {} {};{colour};1;;",
-                pyfmt::g(width),
-                pyfmt::g(x1),
-                pyfmt::g(y1),
-                pyfmt::g(x2),
-                pyfmt::g(y2)
+                number::six_significant_digits(width),
+                number::six_significant_digits(x1),
+                number::six_significant_digits(y1),
+                number::six_significant_digits(x2),
+                number::six_significant_digits(y2)
             ),
         });
     }
@@ -721,7 +728,7 @@ pub fn mark_text(look: &str) -> Py<String> {
 fn joined(values: &[Num]) -> String {
     values
         .iter()
-        .map(|value| pyfmt::g(value.f()))
+        .map(|value| number::six_significant_digits(value.f()))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -730,23 +737,23 @@ fn as_text(elements: &[Element]) -> String {
     elements
         .iter()
         .map(|each| {
-            [
-                each.kind.clone(),
+            format!(
+                "{};{};{};{};{};{}",
+                each.kind,
                 joined(&each.numbers),
-                each.colour.clone(),
-                pyfmt::g(each.opacity.f()),
-                each.motion.clone(),
-                joined(&each.values),
-            ]
-            .join(";")
+                each.colour,
+                number::six_significant_digits(each.opacity.f()),
+                each.motion,
+                joined(&each.values)
+            )
         })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
 /// `scene_text(look)`: the scene as one line per element, for the window (Brand.DayScene).
-pub fn scene_text(look: &str) -> Py<String> {
-    Ok(as_text(scene_elements(look)?))
+pub(crate) fn scene_text_checked(look: &str) -> Checked<String> {
+    Ok(as_text(scene_elements_checked(look)?))
 }
 
 // ------------------------------------------------------------------ the day spread wide
@@ -771,8 +778,8 @@ fn specks_falling(
         let duration = seeded.next(durations.0, durations.1);
         let delay = seeded.next(-duration, 0.0);
         made.push(make(
-            pyfmt::round_to(x, 3),
-            pyfmt::round_to(size, 3),
+            number::round_to(x, 3),
+            number::round_to(size, 3),
             colours[index % colours.len()],
             f(opacity),
             vec![round3(duration), round3(delay)],
@@ -868,44 +875,43 @@ fn make_specks(look: &str) -> Vec<Element> {
 }
 
 /// `speck_elements(look)`: `look`'s specks in one band SPECK_BAND by 66.
-pub fn speck_elements(look: &str) -> Py<&'static [Element]> {
+pub(crate) fn speck_elements_checked(look: &str) -> Checked<&'static [Element]> {
     kept(look, &SPECKS, make_specks)
 }
 
-fn centre(kind: &str, numbers: &[Num]) -> Py<(Num, Num)> {
+fn bounds(values: impl Iterator<Item = Num> + Clone) -> Checked<(Num, Num)> {
+    let low = values.clone().reduce(Num::min).ok_or(InvalidValue)?;
+    let high = values.reduce(Num::max).ok_or(InvalidValue)?;
+    Ok((low, high))
+}
+
+fn centre(kind: &str, numbers: &[Num]) -> Checked<(Num, Num)> {
     if kind == "poly" {
-        let xs: Vec<Num> = numbers.iter().step_by(2).copied().collect();
-        let ys: Vec<Num> = numbers.iter().skip(1).step_by(2).copied().collect();
-        let low = |values: &[Num]| values.iter().copied().reduce(Num::min).ok_or("ValueError");
-        let high = |values: &[Num]| values.iter().copied().reduce(Num::max).ok_or("ValueError");
-        return Ok((
-            Num::F(low(&xs)?.plus(high(&xs)?).f() / 2.0),
-            Num::F(low(&ys)?.plus(high(&ys)?).f() / 2.0),
-        ));
+        let (left, right) = bounds(numbers.iter().step_by(2).copied())?;
+        let (top, bottom) = bounds(numbers.iter().skip(1).step_by(2).copied())?;
+        let middle = |a: Num, b: Num| f(a.plus(b).f() / 2.0);
+        return Ok((middle(left, right), middle(top, bottom)));
     }
-    Ok((
-        *numbers.first().ok_or("IndexError")?,
-        *numbers.get(1).ok_or("IndexError")?,
-    ))
+    Ok((read_at(numbers, 0)?, read_at(numbers, 1)?))
 }
 
 /// How far along its band an element can ever reach, (from, to) (`_reach`).
-fn reach(element: &Element) -> Py<(Num, Num)> {
+fn reach(element: &Element) -> Checked<(Num, Num)> {
     let numbers = &element.numbers;
-    let at = |index: usize| numbers.get(index).copied().ok_or("IndexError");
+    let get = |index| read_at(numbers, index);
     if element.kind == "round" {
-        return Ok((at(0)?, at(0)?.plus(at(2)?)));
+        return Ok((get(0)?, get(0)?.plus(get(2)?)));
     }
     let (centre_x, far) = if element.kind == "poly" {
         let (centre_x, centre_y) = centre(&element.kind, numbers)?;
         let mut far: Option<f64> = None;
         for pair in numbers.as_chunks::<2>().0 {
-            let distance = pyfmt::hypot(pair[0].f() - centre_x.f(), pair[1].f() - centre_y.f());
-            far = Some(far.map_or(distance, |known| pyfmt::max(known, distance)));
+            let distance = number::hypot(pair[0].f() - centre_x.f(), pair[1].f() - centre_y.f());
+            far = Some(far.map_or(distance, |known| number::max(known, distance)));
         }
-        (centre_x, Num::F(far.ok_or("ValueError")?))
+        (centre_x, Num::F(far.ok_or(InvalidValue)?))
     } else {
-        (at(0)?, at(2)?)
+        (get(0)?, get(2)?)
     };
     let far = far.f() * 1.1;
     Ok((Num::F(centre_x.f() - far), Num::F(centre_x.f() + far)))
@@ -914,16 +920,13 @@ fn reach(element: &Element) -> Py<(Num, Num)> {
 static REACHES: [OnceLock<Vec<(Num, Num)>>; 5] = [const { OnceLock::new() }; 5];
 
 /// `speck_reach(look)`: for each of `look`'s specks, how far along the band it can ever reach.
-pub fn speck_reach(look: &str) -> Py<&'static [(Num, Num)]> {
-    let specks = speck_elements(look)?;
-    let index = looks()
-        .iter()
-        .position(|each| *each == look)
-        .ok_or("KeyError")?;
+pub(crate) fn speck_reach_checked(look: &str) -> Checked<&'static [(Num, Num)]> {
+    let specks = speck_elements_checked(look)?;
+    let index = look_index(look)?;
     if let Some(known) = REACHES[index].get() {
         return Ok(known);
     }
-    let made = specks.iter().map(reach).collect::<Py<Vec<_>>>()?;
+    let made = specks.iter().map(reach).collect::<Checked<Vec<_>>>()?;
     Ok(REACHES[index].get_or_init(|| made))
 }
 
@@ -937,21 +940,25 @@ pub struct Shape {
 }
 
 /// `speck_frame(look, milliseconds, within)`: `look`'s specks `milliseconds` in, in their band.
-pub fn speck_frame(look: &str, milliseconds: f64, within: Option<(f64, f64)>) -> Py<Vec<Shape>> {
+pub(crate) fn speck_frame_checked(
+    look: &str,
+    milliseconds: f64,
+    within: Option<(f64, f64)>,
+) -> Checked<Vec<Shape>> {
     let seconds = milliseconds / 1000.0;
-    let specks = speck_elements(look)?;
+    let specks = speck_elements_checked(look)?;
     let Some((least, most)) = within else {
         return specks
             .iter()
-            .map(|each| element_at(each, seconds))
+            .map(|each| element_at_checked(each, seconds))
             .collect();
     };
     let mut shown = Vec::new();
-    for (each, (start, end)) in specks.iter().zip(speck_reach(look)?) {
+    for (each, (start, end)) in specks.iter().zip(speck_reach_checked(look)?) {
         if end.f() < least || start.f() > most {
             continue;
         }
-        let shape = element_at(each, seconds)?;
+        let shape = element_at_checked(each, seconds)?;
         let (top, bottom) = height(&shape)?;
         if bottom.f() >= 0.0 && top.f() <= SCENE_HEIGHT.f() {
             shown.push(shape);
@@ -960,19 +967,16 @@ pub fn speck_frame(look: &str, milliseconds: f64, within: Option<(f64, f64)>) ->
     Ok(shown)
 }
 
-fn height(shape: &Shape) -> Py<(Num, Num)> {
+fn height(shape: &Shape) -> Checked<(Num, Num)> {
     let numbers = &shape.numbers;
-    let at = |index: usize| numbers.get(index).copied().ok_or("IndexError");
+    let get = |index| read_at(numbers, index);
     if shape.kind == "poly" {
-        let ys: Vec<Num> = numbers.iter().skip(1).step_by(2).copied().collect();
-        let low = ys.iter().copied().reduce(Num::min).ok_or("ValueError")?;
-        let high = ys.iter().copied().reduce(Num::max).ok_or("ValueError")?;
-        return Ok((low, high));
+        return bounds(numbers.iter().skip(1).step_by(2).copied());
     }
     if shape.kind == "round" {
-        return Ok((at(1)?, at(1)?.plus(at(3)?)));
+        return Ok((get(1)?, get(1)?.plus(get(3)?)));
     }
-    Ok((at(1)?.minus(at(2)?), at(1)?.plus(at(2)?)))
+    Ok((get(1)?.minus(get(2)?), get(1)?.plus(get(2)?)))
 }
 
 /// The day spread wide over a card's header (`day_band`).
@@ -985,33 +989,32 @@ pub struct Band {
     pub fade: (Num, Num),
 }
 
-fn floordiv(a: Num, b: Num) -> Py<Num> {
+fn floordiv(a: Num, b: Num) -> Checked<Num> {
     match (a, b) {
-        (_, Num::I(0)) => Err("ZeroDivisionError"),
+        (_, Num::I(0)) => Err(ZeroDivisor),
         (Num::I(x), Num::I(y)) => Ok(Num::I(
             x.div_euclid(y) - if y < 0 && x.rem_euclid(y) != 0 { 1 } else { 0 },
         )),
-        _ if b.f() == 0.0 => Err("ZeroDivisionError"),
-        _ => Ok(Num::F(pyfmt::floordiv(a.f(), b.f()))),
+        _ => Ok(Num::F(
+            number::NonzeroDivisor::new(b.f())?.floor_quotient_of(a.f()),
+        )),
     }
 }
 
-fn int_of(value: Num) -> Py<Num> {
+fn int_of(value: Num) -> Checked<Num> {
     match value {
         Num::I(_) => Ok(value),
-        Num::F(x) if x.is_nan() => Err("ValueError"),
-        Num::F(x) if x.is_infinite() => Err("OverflowError"),
-        Num::F(x) => Ok(Num::I(x.trunc() as i64)),
+        Num::F(x) => number::truncate_integer(x).map(Num::I),
     }
 }
 
 /// `day_band(look, px, band, words_end)`: the day over a card's header, or None where there is no room for it.
-pub fn day_band(
+pub(crate) fn day_band_checked(
     look: &str,
     px: &dyn Fn(Num) -> Num,
     band: [Num; 4],
     words_end: Num,
-) -> Py<Option<Band>> {
+) -> Checked<Option<Band>> {
     let [left, top, right, bottom] = band;
     let left = left.max(words_end.plus(px(WIDE.at("gap").n())));
     let fade = px(WIDE.at("fade").n());
@@ -1025,7 +1028,7 @@ pub fn day_band(
     let unit = bottom.minus(top).over(SCENE_HEIGHT.n());
     let focal = SCENE_WIDTH
         .n()
-        .minus(SCENE_FOCUS.find(look).ok_or("KeyError")?.n());
+        .minus(SCENE_FOCUS.find(look).ok_or(MissingKey)?.n());
     let solid = left.plus(px(Num::I(2)));
     let room = int_of(right.minus(solid).minus(focal.times(Num::F(unit))))?;
     let scene = room.ge(px(Num::I(28)));
@@ -1038,7 +1041,7 @@ pub fn day_band(
     let name = DAY_LOOKS
         .keys()
         .find(|each| *each == look)
-        .ok_or("KeyError")?;
+        .ok_or(MissingKey)?;
     Ok(Some(Band {
         scene: name,
         rect: [left, top, right, bottom],
@@ -1049,31 +1052,31 @@ pub fn day_band(
 }
 
 /// `speck_text(look)`: the specks as scene_text's lines, for the window (Brand.DaySpecks).
-pub fn speck_text(look: &str) -> Py<String> {
-    Ok(as_text(speck_elements(look)?))
+pub(crate) fn speck_text_checked(look: &str) -> Checked<String> {
+    Ok(as_text(speck_elements_checked(look)?))
 }
 
 fn wave(seconds: f64, duration: f64, delay: f64) -> f64 {
-    (1.0 - (2.0 * PI * pyfmt::rem((seconds - delay) / duration, 1.0)).cos()) / 2.0
+    (1.0 - (2.0 * PI * number::rem((seconds - delay) / duration, 1.0)).cos()) / 2.0
 }
 
 fn drift(seconds: f64, duration: f64) -> f64 {
     let turn = seconds / duration;
-    let mut part = pyfmt::rem(turn, 1.0);
+    let mut part = number::rem(turn, 1.0);
     if turn.trunc() % 2.0 != 0.0 {
         part = 1.0 - part;
     }
     -10.0 + 24.0 * (1.0 - (PI * part).cos()) / 2.0
 }
 
-fn placed(kind: &str, numbers: &[Num], step: &dyn Fn(Num, Num) -> (Num, Num)) -> Py<Vec<Num>> {
+fn placed(kind: &str, numbers: &[Num], step: &dyn Fn(Num, Num) -> (Num, Num)) -> Checked<Vec<Num>> {
     if kind == "poly" || kind == "stroke" {
         let start = usize::from(kind == "stroke");
         let mut out: Vec<Num> = numbers.iter().take(start).copied().collect();
         let mut at = start;
         while at < numbers.len() {
             let x = numbers[at];
-            let y = *numbers.get(at + 1).ok_or("IndexError")?;
+            let y = read_at(numbers, at + 1)?;
             let (nx, ny) = step(x, y);
             out.push(nx);
             out.push(ny);
@@ -1081,10 +1084,7 @@ fn placed(kind: &str, numbers: &[Num], step: &dyn Fn(Num, Num) -> (Num, Num)) ->
         }
         return Ok(out);
     }
-    let (x, y) = (
-        *numbers.first().ok_or("IndexError")?,
-        *numbers.get(1).ok_or("IndexError")?,
-    );
+    let (x, y) = (read_at(numbers, 0)?, read_at(numbers, 1)?);
     let (nx, ny) = step(x, y);
     let mut out = vec![nx, ny];
     out.extend(numbers.iter().skip(2).copied());
@@ -1092,15 +1092,15 @@ fn placed(kind: &str, numbers: &[Num], step: &dyn Fn(Num, Num) -> (Num, Num)) ->
 }
 
 /// `element_at(element, seconds)`: one element `seconds` in, as (kind, numbers, colour, opacity).
-pub fn element_at(element: &Element, seconds: f64) -> Py<Shape> {
+pub(crate) fn element_at_checked(element: &Element, seconds: f64) -> Checked<Shape> {
     let kind = element.kind.as_str();
     let mut numbers = element.numbers.clone();
     let mut opacity = element.opacity;
     let values = &element.values;
-    let value = |index: usize| values.get(index).map(|each| each.f()).ok_or("IndexError");
+    let value = |index| read_at(values, index).map(Num::f);
     match element.motion.as_str() {
         "fall" => {
-            let part = pyfmt::rem((seconds - value(1)?) / value(0)?, 1.0);
+            let part = number::rem((seconds - value(1)?) / value(0)?, 1.0);
             let (centre_x, centre_y) = centre(kind, &numbers)?;
             let (cx, cy) = (centre_x.f(), centre_y.f());
             let dy = -14.0 + 96.0 * part;
@@ -1148,8 +1148,7 @@ pub fn element_at(element: &Element, seconds: f64) -> Py<Shape> {
             })?;
         }
         "flame" => {
-            let tall = numbers.get(3).ok_or("IndexError")?.f()
-                * (1.0 + 0.35 * wave(seconds, value(0)?, 0.0));
+            let tall = read_at(&numbers, 3)?.f() * (1.0 + 0.35 * wave(seconds, value(0)?, 0.0));
             numbers[1] = Num::F(value(1)? - tall);
             numbers[3] = Num::F(tall);
         }
@@ -1164,10 +1163,10 @@ pub fn element_at(element: &Element, seconds: f64) -> Py<Shape> {
 }
 
 /// `scene_frame(look, milliseconds)`: `look`'s scene `milliseconds` in, as the shapes to draw in order.
-pub fn scene_frame(look: &str, milliseconds: f64) -> Py<Vec<Shape>> {
-    scene_elements(look)?
+pub(crate) fn scene_frame_checked(look: &str, milliseconds: f64) -> Checked<Vec<Shape>> {
+    scene_elements_checked(look)?
         .iter()
-        .map(|each| element_at(each, milliseconds / 1000.0))
+        .map(|each| element_at_checked(each, milliseconds / 1000.0))
         .collect()
 }
 

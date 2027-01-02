@@ -1,9 +1,9 @@
 """CI's Rust-core lanes (gate check 2, seat gate2ci): v0.6.26's own tests, unedited, with the product's Rust core.
 
-DECISIONS.md "When the port may go to dev and main", gate check 2: the existing tests unedited on Rust - the whole standard
-suite, and the advanced test files that remain after D8 (maintainer 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). rust.yml's
+The existing tests unedited on Rust - the whole standard
+suite, and the advanced test files that remain after removing the Python picker, via the advanced proxy. rust.yml's
 `rust-core` and `rust-proxy` jobs run this, after `cargo build --release --locked` in both workspaces - from v0.6.27-beta.3
-as test.yml's suite on dev, main and pull requests (it calls rust.yml; seat gate, the maintainer's T1 of 2026-12-06), where the
+as test.yml's suite on dev, main and pull requests (it calls rust.yml), where the
 Python core's lanes ran until then.
 
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
@@ -21,12 +21,14 @@ Python core's lanes ran until then.
   in every worker's environment, so the shim (tests/rustdiff/shim.py) sends the entry points, the engine, the popup's halves
   and the advanced package to the Rust builds. The advanced lane is test_parts' advanced lane without its second suite: the
   advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole src/advanced/tests run on Rust would
-  not be (most of its files drive Python internals, P7-DESIGN 3.1).
+  not be (most of its files drive Python internals).
 * `--files` - the named files alone, through the same workers (a file the proxy does not cover but whose Rust half must be
   seen: test_advanced_page_standard's real-launcher check).
-* `--must-run FILE ...` - those files' tests must RUN where the part has them: a skip there fails the lane. The hook launcher's
-  relay tests and the real MCP launcher check skip only without a cargo build (TEST-EDITS "W-d", "Lanes"); here there is one,
-  so a skip is a broken lane, not a pass.
+* `--must-run FILE ...` - those files' tests must RUN where the part has them: a skip there fails the lane, and a build one of
+  them reads (MUST_RUN) that is not here refuses the run before it starts. `built` names them all. They skip only without a
+  cargo build; here there is one, so a skip is a broken lane, not a pass. And with or without
+  this option a test of ANY file that skips because something is "not built" fails the lane (`unbuilt`): eleven files of
+  installer proofs were green for weeks by skipping, since nobody had put them on a list.
 * `--proxy [--part K/N]` - tests/rustdiff/advproxy/ledger.py's `--run` over its GREEN files, or part K of N of them dealt by
   what each took (both lanes on the reference's bundled Python, test by test, each having to reach car-adv's advserve),
   with what it prints kept in `--report` and what each file took in `--seconds`, for the run's artifact.
@@ -36,13 +38,13 @@ Python core's lanes ran until then.
   (.github/workflows/rust-durations.yml); `--estimate-missing` - each file a core lane runs that the table lacks gets the
   lane's median, in the commit that adds the file (`--check`: name them and exit 1, write nothing), so test_rust_ci_deal's
   cap is never reached between two refreshes.
-* `--release-rest [--part K/N] [--outcomes F] [--seconds F]` - release.yml's `test` job (seat relrust), and from
-  v0.6.27-beta.3 test.yml's `rest` on dev, main and pull requests (seat gate): the files of the Python release lane
+* `--release-rest [--part K/N] [--outcomes F] [--seconds F]` - release.yml's `test` job, and from
+  v0.6.27-beta.3 test.yml's `rest` on dev, main and pull requests: the files of the Python release lane
   (`scripts/test_parts.py --lane release`, what the release ran before the first beta) that no Rust job of rust.yml runs,
   run as that lane ran them - each suite's own environment, the Python core - so the release loses no test it had.
 * `--proxy ... --outcomes F` - each GREEN file's test ids on the Rust lane (and the reference's beside them), lane
-  `proxy`, for `scripts/test_parts.py --held` (seat gate).
-* `--python-share DIR --rest DIR --out DIR` - durations.yml (seat gate, the maintainer's answer of 2026-12-07): of a tests run's
+  `proxy`, for `scripts/test_parts.py --held`.
+* `--python-share DIR --rest DIR --out DIR` - durations.yml: of a tests run's
   rust-core parts, the files every test of which reached no Rust (their reach PYTHON or CORE-INDEPENDENT), and the release
   lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
   (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.
@@ -65,6 +67,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -75,15 +78,48 @@ LANES = ("standard", "advanced")
 # What every worker and every child of one is given: the Rust core (the shim), and the Rust side's own guards, which
 # tests/sitecustomize.py sets where tests/ is on the path and the lanes' PYTHONPATH=src does not reach.
 ENVIRONMENT = {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1",
-               # seat coreharness: car-platform realworld.rs's guards (no power action, no window of ours started);
-               # seat guardfix: no Credential Manager of this PC, no network beyond 127.0.0.1 (gh among it)
+               # car-platform realworld.rs's guards (no power action, no window of ours started);
+               # no Credential Manager of this PC, no network beyond 127.0.0.1 (gh among it)
                "CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1",
                "CAR_NO_REAL_NETWORK": "1"}
-# The files whose tests skip, or whose check is left out, only where no cargo build is (rust.yml passes them to
-# --must-run), and the build each reads: test_hook_launcher's BuiltTests skip without the hook launcher, and
-# test_advanced_page_standard reads the real MCP launcher only when it is there (a test that passes without it).
-MUST_RUN = {"tests/test_hook_launcher.py": "src/advanced/rust/target/release/codex-auto-resume-hook.exe",
-            "src/advanced/tests/test_advanced_page_standard.py": "src/rust/target/release/codex-auto-resume-mcp.exe"}
+# The files whose tests skip, or whose check is left out, only where a cargo build is missing (rust.yml passes them to
+# --must-run), and the builds each reads. test_advanced_page_standard reads the real MCP launcher only when it is there (a
+# test that passes without it); every other one skips.
+_STANDARD, _ADVANCED = "src/rust/target/release/", "src/advanced/rust/target/release/"
+# What tests/test_rust_install.py asks for before it installs anything, and every file that installs through it.
+_INSTALLS = (*(folder + name for folder in (_STANDARD, _ADVANCED)
+               for name in ("codex-auto-resume.exe", "codex-auto-resume-setup.exe", "car_core.dll")),
+             _STANDARD + "python.exe", _STANDARD + "pythonw.exe", _STANDARD + "car-core-proof.exe",
+             _STANDARD + "examples/probe.exe")
+MUST_RUN = {
+    "tests/test_hook_launcher.py": (_ADVANCED + "codex-auto-resume-hook.exe",),
+    "src/advanced/tests/test_advanced_page_standard.py": (_STANDARD + "codex-auto-resume-mcp.exe",),
+    **{"tests/test_%s.py" % name: _INSTALLS for name in (
+        "bughunt_install", "installer_blocked_program", "rev_install", "revb2_review", "review9_install", "rust_install",
+        "rust_install_undo_state", "rust_oldproof", "rust_oldup", "rust_updown", "setup_answers")},
+    # The proof cores: the real cores with a registry that is a scratch hive, each in a target folder of its own.
+    "tests/test_rust_edition_left.py": (*_INSTALLS, "src/advanced/rust/target/proofreg/release/codex-auto-resume.exe"),
+    "tests/test_rust_instfix.py": (*_INSTALLS, _STANDARD + "codex-auto-resume-link.exe", _STANDARD + "examples/standin_host.exe",
+                                   _STANDARD + "examples/standin_console.exe",
+                                   "src/rust/target/proofreg/release/codex-auto-resume.exe"),
+    "tests/test_rust_compat_refresh.py": (*_INSTALLS, _STANDARD + "codex-auto-resume-link.exe",
+                                          _ADVANCED + "codex-auto-resume-measure.exe"),
+    "tests/test_rust_proxy_harness.py": (_STANDARD + "car-core-stub.exe", _ADVANCED + "examples/car-core-stub.exe"),
+    "tests/test_rust_version_resources.py": (*_INSTALLS, *(_STANDARD + "codex-auto-resume-%s.exe" % name for name in ("mcp", "link")),
+                                             *(_ADVANCED + "codex-auto-resume-%s.exe" % name for name in ("hook", "measure"))),
+    "tests/test_core_ledger.py": (_STANDARD + "car-harness.exe",),
+    "tests/test_rust_launcher_twins.py": (_STANDARD + "codex-auto-resume-mcp.exe",),
+    "tests/test_rust_stub_machine.py": (_STANDARD + "car-core-stub.exe",),
+}
+BUILT = "built"         # --must-run's word for all of them
+# What a test says when it skips for want of a build, and the four that may: (its file, what it says, why it is no hole). All
+# are run by rust.yml's package job, where cargo builds the programs and packs them (tests/test_rust_lanes.py holds it).
+NOT_BUILT = re.compile(r"\bnot built\b|\bbuilt no\b", re.I)
+IN_PACKAGE = (
+    ("tests/test_rust_release.py", re.compile(r"not built here: CodexAutoResume(-Advanced)?-Setup-v[\w.-]+\.exe")),
+    ("tests/test_launcher_provenance.py", re.compile(r".* was not built by cargo in this checkout \(no [\w-]+\.d\)")),
+    ("tests/test_native_install.py", re.compile(r"the native installation or a program of its scratch PC is not built")),
+    ("tests/test_dashboard_place.py", re.compile(r"the native installation or a program of its scratch PC is not built")))
 
 
 def _load(name: str, path: Path):
@@ -136,7 +172,7 @@ def unrun(document: dict, must: list) -> list:
     for path in must:
         if path not in ran:
             continue
-        mine = {key: word for key, word in outcomes.items() if key.split(".", 1)[0] == module_of(path)}
+        mine = {key: word for key, word in outcomes.items() if parts_module().module_of(key) == module_of(path)}
         skipped = sorted(key for key, word in mine.items() if word == "skip")
         if not mine:
             found.append("%s: no test of it ran" % path)
@@ -147,11 +183,23 @@ def unrun(document: dict, must: list) -> list:
 
 def missing(must: list) -> list:
     """The builds the must-run files read that are not here: a run without them would pass by skipping."""
-    return ["%s needs %s, which is not built (cargo build --release --locked in its workspace)" % (path, MUST_RUN[path])
-            for path in must if path in MUST_RUN and not (ROOT / MUST_RUN[path]).is_file()]
+    return ["%s needs %s, which is not built (cargo build --release --locked in its workspace; an example or a proof core as "
+            "rust.yml's `builds` builds it)" % (path, build)
+            for path in must for build in MUST_RUN.get(path, ()) if not (ROOT / build).is_file()]
 
 
-# --- the reach (Stage 0 of the Rust-centred tests, tests/rustdiff/reach.py) ---------------------------------------------
+def unbuilt(document: dict) -> list:
+    """The tests that skipped because something is not built, whatever their file: said green, a hole nobody sees."""
+    found = {}
+    for key, reason in sorted((document.get("skips") or {}).items()):
+        path = "tests/%s.py" % parts_module().module_of(key)
+        if NOT_BUILT.search(reason) and not any(path == name and said.fullmatch(reason) for name, said in IN_PACKAGE):
+            found.setdefault((path, reason), []).append(key)
+    return ["%s: %d skipped, and here nothing may be missing: %s (%s)" % (path, len(keys), reason, ", ".join(keys[:4]))
+            for (path, reason), keys in found.items()]
+
+
+# --- the reach (tests/rustdiff/reach.py) ---------------------------------------------
 
 REACH = HERE / "reach.py"
 
@@ -219,7 +267,7 @@ def write_reach(path: str, kept: list, outcomes: dict, lane: str, part, names: l
 
 
 def run_lane(lane: str, part, extra: list, outcomes: str | None, must: list, reach: str | None = None) -> int:
-    """test_parts' main for one part of the lane's suites, with ENVIRONMENT; then the must-run check. With `reach`, each
+    """test_parts' main for one part of the lane's suites, with ENVIRONMENT; then the must-run checks. With `reach`, each
     worker under the reach recorder and the part's reach written there."""
     parts = parts_module()
     parts.LANES = dict(parts.LANES, **{lane: suites(lane)})
@@ -243,7 +291,7 @@ def run_lane(lane: str, part, extra: list, outcomes: str | None, must: list, rea
                         document.get("files") or files(lane))
     if not part:
         document.setdefault("files", files(lane))
-    for line in unrun(document, must):
+    for line in unrun(document, must) + unbuilt(document):
         parts.say("::error title=rust lane %s::%s" % (lane, line))
         code = code or 1
     return code
@@ -255,7 +303,7 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
     parts = parts_module()
     os.environ.update(ENVIRONMENT)
     environment = {"tests": parts.STANDARD if lane == "standard" else parts.ADVANCED, "src/advanced/tests": parts.ADVANCED}
-    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "files": list(names)}
+    merged = {"outcomes": {}, "skips": {}, "seconds": {}, "counts": {}, "ok": True, "files": list(names)}
     scratch = tempfile.TemporaryDirectory(prefix="car-rust-files-") if reach else None
     kept = []
     worker = reach_worker(parts, Path(scratch.name), kept) if reach else parts.run_worker
@@ -270,6 +318,7 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
         code, _, record = worker(suite, mine, environment[suite], verbose)
         merged["ok"] = merged["ok"] and code == 0 and record.get("ok") is True
         merged["outcomes"].update(record.get("outcomes", {}))
+        merged["skips"].update(record.get("skips", {}))
         merged["seconds"].update(record.get("seconds", {}))
         for name, value in record.get("counts", {}).items():
             merged["counts"][name] = merged["counts"].get(name, 0) + value
@@ -279,22 +328,22 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
         write_reach(reach, kept, merged["outcomes"], lane, None, list(names))
         scratch.cleanup()
     code = 0 if merged["ok"] and merged["counts"].get("run") else 1
-    for line in unrun(merged, must):
+    for line in unrun(merged, must) + unbuilt(merged):
         parts.say("::error title=rust lane %s::%s" % (lane, line))
         code = 1
     parts.say("files %s: %s" % (", ".join(names), "OK" if code == 0 else "FAILED"))
     return code
 
 
-# --- the release run (seat relrust) ----------------------------------------------------------------------------------
-# From the v0.6.27 first beta release.yml's test gate is rust.yml (maintainer, 2026-12-04, DECISIONS.md "첫베타"), and its `test`
+# --- the release run ----------------------------------------------------------------------------------
+# From the v0.6.27 first beta release.yml's test gate is rust.yml, and its `test`
 # job keeps what those jobs do not run of the Python release lane: computed here from what they run, never listed by hand.
 
 # The files rust.yml's proxy job runs besides the GREEN ones: its step "The advanced window test that reads the real MCP
 # launcher" (`--lane advanced --files ...`), in its last part. tests/test_rust_lanes.py holds the step to this.
 FILES_STEP = ("src/advanced/tests/test_advanced_page_standard.py",)
 # Of the release lane's files no Rust job runs, those that test only the Python reference, each with what it tests. Every
-# one still runs in release.yml's `test` job (a file may leave only when the main session decides it; when unsure it
+# one still runs in release.yml's `test` job (when unsure it
 # stays): this says only which of them a later decision could take out. A file not named is core-independent - the C#
 # window, the build and repository tooling, the pictures - or not yet classified, and must run.
 REFERENCE_ONLY = {
@@ -305,15 +354,14 @@ REFERENCE_ONLY = {
     "test_advanced_report_github.py": "the Python GhSession's job and processes; waits for a product seam "
                                       "(ledger RUN_WAITS)",
 }
-# The reference-only files the release no longer runs (seat t8; DECISIONS.md T8 "the 8 reference-only advanced files kept
-# until the final, then retired with dated entries", the maintainer's "yes" of 2026-12-06, brought into beta.8 by the
-# maintainer's answer of 2026-12-14 ~00:55 KST, "메모리 수정과 제품 코드를 안 바꾸는 항목만 넣자"): file -> its dated entry, the
+# The reference-only files the release no longer runs as of beta.8:
+# file -> its dated entry, the
 # date, the decision and the reason. Only a file whose subject the shipped Rust product does not have leaves: the file stays
 # in the tree unedited and still runs in python-lanes.yml's weekly advanced lane on the Python reference (src/ and
 # src/advanced/src stay the reference, T9); release.yml's `test` and test.yml's `rest` (dev's tree and main's) no longer run
 # it, and tests/held_ledger.json holds each of its test ids as RETIRED with the same word. Of T8's eight, test_advanced_keep_on
-# and the two usagestop legacy files left REFERENCE_ONLY earlier for the Rust lanes (seats keep_on, inthost's H3a), and
-# capability_pairs, manual_switch and report_github stay: each still covers what car-adv ships (the maintainer's to decide).
+# and the two usagestop legacy files left REFERENCE_ONLY earlier for the Rust lanes, and
+# capability_pairs, manual_switch and report_github stay: each still covers what car-adv ships.
 # tests/test_rust_lanes.py RetiredT8Tests holds every entry.
 RETIRED_T8 = {
     "test_advanced_courier_stream_headers.py": "2026-12-14, DECISIONS.md T8 (the maintainer's yes of 2026-12-06; into "
@@ -369,7 +417,7 @@ def rest_reason(path: str) -> str:
     if not path.startswith(deal.PROXY_PREFIX):
         return "not in a Rust lane's suite"
     if ledger.page_file(name):
-        return "window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py)"
+        return "window module: drives the C# Advanced page; the proxy leaves it to ledger.py --pages"
     if name in ledger.RUN_WAITS:
         return "not GREEN in the proxy: waits for %s" % ledger.RUN_WAITS[name][0]
     return "not GREEN in the proxy"
@@ -700,7 +748,8 @@ def main(argv=None) -> int:
     parser.add_argument("--part", metavar="K/N", help="part K of N")
     parser.add_argument("--files", nargs="+", metavar="SUITE/FILE", help="with --lane: these files alone")
     parser.add_argument("--must-run", nargs="*", default=[], metavar="SUITE/FILE",
-                        help="files whose tests must run, not skip, where this run holds them")
+                        help="files whose tests must run, not skip, where this run holds them; `built`: every file that "
+                             "reads a build")
     parser.add_argument("--outcomes", metavar="FILE", help="every test id's outcome, as test_parts writes it")
     parser.add_argument("--seconds", metavar="FILE", help="this run's seconds per file, as test_parts writes them (--proxy: "
                                                         "what each file took on both lanes)")
@@ -773,11 +822,15 @@ def main(argv=None) -> int:
         return run_release_rest(part, args.verbose, args.annotate, args.outcomes, args.seconds)
     if args.proxy and (args.files or args.must_run):
         parser.error("--proxy takes --part, --report, --seconds, --outcomes and --reference-python only")
+    if BUILT in args.must_run:
+        args.must_run = sorted({*args.must_run, *MUST_RUN} - {BUILT})
     for path in args.must_run:
         if not (ROOT / path).is_file():
             parser.error("--must-run %s: no such file" % path)
-    for line in missing(args.must_run):
+    lacking = missing(args.must_run)
+    for line in lacking:
         print("::error title=rust lane::" + line)
+    if lacking:
         return 1
     if args.proxy:
         return run_proxy(part, args.report, args.reference_python, args.seconds, args.reach, args.outcomes)

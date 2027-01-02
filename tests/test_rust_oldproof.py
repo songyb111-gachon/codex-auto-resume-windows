@@ -1,4 +1,4 @@
-"""The two ends of the older-version claims the v0.6.27 final's notes make, run whole in scratch (seat oldproof).
+"""The two ends of the older-version claims the v0.6.27 final's notes make, run whole in scratch.
 
 tests/test_rust_oldup.py runs every earlier version's own update to the Rust core, but from v0.5.x only a put-back after a
 failed Rust setup, and tests/test_rust_updown.py goes down only to v0.6.26 (and converts the state for v0.6.14 and v0.6.10
@@ -46,6 +46,7 @@ for _folder in (ROOT / "scripts" / "build", ROOT / "tests"):
 import install_double  # noqa: E402
 import make_release  # noqa: E402
 import released  # noqa: E402
+from rustdiff import rust_settings  # noqa: E402
 import test_rust_install as base  # noqa: E402
 import test_rust_oldup as oldup  # noqa: E402
 import test_rust_updown as updown  # noqa: E402
@@ -193,7 +194,9 @@ class OlderEnds(unittest.TestCase):
         self.assertEqual(self.scratch.snapshot(), kept, "settings, state and logs carried unchanged")
         found = updown.reading(self.scratch, "standard", "rust", home)
         for name in expected:
-            self.assertEqual(found[name], expected[name], "the Rust core reads %s otherwise than v0.6.26" % name)
+            # The settings v0.6.26 has not are there, off, and nothing else is read otherwise (rust_settings.ADDITIONS).
+            read = rust_settings.project(found[name]) if name == "settings" else found[name]
+            self.assertEqual(read, expected[name], "the Rust core reads %s otherwise than v0.6.26" % name)
 
     def assert_filled(self, reading: dict, filled: dict) -> None:
         """v0.6.26's reading of the v0.5.7 home holds what v0.5.7's code put there - so that two equal readings are

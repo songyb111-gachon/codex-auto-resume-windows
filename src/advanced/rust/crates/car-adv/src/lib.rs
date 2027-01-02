@@ -1,4 +1,4 @@
-//! car-adv: the advanced edition's composition crate (D19), the one a program names. Mirrors the Python package
+//! car-adv: the advanced edition's composition crate, the one a program names. Mirrors the Python package
 //! `codex_auto_resume_advanced`, of which it keeps what is live: the engine's capabilities ([`engine`]), the runtime that
 //! asks them at the plug's points ([`runtime`], [`capabilities`]), the plug core reaches ([`plug`]), the measurements
 //! ([`measure`], [`evidence`]) and the installed edition's worlds ([`product`]).

@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use windows::Win32::Foundation::{HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
-use windows::Win32::System::Threading::{SYNCHRONIZATION_SYNCHRONIZE, WaitForMultipleObjects};
+use windows::Win32::System::Threading::SYNCHRONIZATION_SYNCHRONIZE;
 
 use crate::kernel::{Squatted, refuse_if_squatted};
 use crate::names;
@@ -119,7 +119,7 @@ impl Drop for Mutex {
 /// failure None), made on a thread of its own. A Windows mutex is recursive on the thread that owns it, so the same
 /// probe made on the watcher's own thread - the Rust core reads the popup's status in the watch loop, where the
 /// reference read it on the popup's worker thread - took the watcher's mutex again and answered "not running" while
-/// it ran (seat popfix, 2026-12-04: the installed alpha's popup said "needs your attention" with a grey light).
+/// it ran (2026-12-04: the installed alpha's popup said "needs your attention" with a grey light).
 pub fn held_elsewhere(name: &str) -> Option<bool> {
     let name = name.to_owned();
     let asked = std::thread::Builder::new()
@@ -144,7 +144,7 @@ pub fn held_elsewhere(name: &str) -> Option<bool> {
 }
 
 /// `SetEvent` on an event opened for modify only: false when no watcher currently holds it.
-fn signal_named(name: &str) -> bool {
+pub fn signal_named(name: &str) -> bool {
     let wide_name = wide(name);
     let Some(handle) = win::open_event(EVENT_MODIFY_STATE, false, &wide_name)
         .ok()
@@ -202,6 +202,21 @@ impl UpdateNotice {
     }
 }
 
+/// Only the installer holds this side. Always reset before releasing it.
+pub struct UpdateSignal(UpdateNotice);
+impl UpdateSignal {
+    pub fn raise(name: &str) -> Option<Self> {
+        let notice = UpdateNotice::listen(name)?;
+        win::set_event(notice.0.raw()).ok()?;
+        Some(Self(notice))
+    }
+}
+impl Drop for UpdateSignal {
+    fn drop(&mut self) {
+        let _ = win::reset_event(self.0.0.raw());
+    }
+}
+
 /// Manual-reset named event so `stop` can wake the watcher without killing it.
 pub struct StopEvent {
     pub name: String,
@@ -228,6 +243,17 @@ impl StopEvent {
         let (handle, existed) = create_event(&self.name, true, "stop_event_creation_failed")?;
         self.attach(handle, existed);
         Ok(())
+    }
+
+    /// The supervisor already cleared this event before starting this child.
+    pub fn enter_supervised(&mut self) -> Result<(), AdapterError> {
+        let (handle, _) = create_event(&self.name, true, "stop_event_creation_failed")?;
+        self.attach_supervised(handle);
+        Ok(())
+    }
+
+    fn attach_supervised(&mut self, handle: Handle) {
+        self.attach(handle, false);
     }
 
     fn attach(&mut self, handle: Handle, existed: bool) {
@@ -259,6 +285,21 @@ impl Drop for StopEvent {
     fn drop(&mut self) {
         self.exit();
     }
+}
+
+#[test]
+fn a_stop_signalled_after_spawn_survives_supervised_entry() {
+    let state = format!("car-child-stop-{}", std::process::id());
+    let mut parent = StopEvent::for_home("ExampleUser", &state);
+    parent.enter().unwrap();
+    assert!(!parent.wait(0.));
+    assert!(parent.signal());
+    let mut child = StopEvent::for_home("ExampleUser", &state);
+    child.attach_supervised(parent.handle.take().unwrap());
+    assert!(child.wait(0.));
+    let mut standalone = StopEvent::for_home("ExampleUser", &state);
+    standalone.attach(child.handle.take().unwrap(), true);
+    assert!(!standalone.wait(0.));
 }
 
 #[test]
@@ -378,8 +419,7 @@ pub fn wait_any(handles: &[Option<HANDLE>], seconds: f64) -> Option<usize> {
         std::thread::sleep(Duration::from_millis(u64::from(millis(seconds))));
         return None;
     }
-    // SAFETY: handles the caller owns, in a slice that outlives the call.
-    let result = unsafe { WaitForMultipleObjects(&live, false, millis(seconds)) };
+    let result = win::wait_handles(&live, millis(seconds));
     let index = result.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
     if index < live.len() {
         return handles
@@ -414,8 +454,12 @@ impl KeptMutex {
         }
     }
 
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// The kept handle, opened on first use. A squatted object is closed (the reference then closes its value a
-    /// second time, which can only fail or close an unrelated handle: seat R2 closes it once); one whose label could
+    /// second time, which can only fail or close an unrelated handle: here it is closed once); one whose label could
     /// not be read is closed, as the reference closes it.
     fn handle(&self) -> Result<HANDLE, Busy> {
         let mut held = self
@@ -436,8 +480,14 @@ impl KeptMutex {
 
     /// `take()`: taken on the calling thread without waiting; whether the holder before let it go by dying.
     pub fn take(&self) -> Result<bool, Busy> {
+        self.take_within(0.)
+    }
+
+    /// [`take`](Self::take), waiting in the queue for it. Windows gives a mutex that is let go to who waits first, so
+    /// nobody who only looks gets in between.
+    pub fn take_within(&self, seconds: f64) -> Result<bool, Busy> {
         let handle = self.handle()?;
-        let result = win::wait(handle, 0);
+        let result = win::wait(handle, millis(seconds));
         if result != WAIT_OBJECT_0 && result != WAIT_ABANDONED {
             return Err(Busy);
         }

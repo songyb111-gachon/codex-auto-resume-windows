@@ -1,13 +1,14 @@
-//! The setup program's progress window during a handover (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10;
-//! ACC-BETA-FINDINGS finding 2: codex-auto-resume-setup.exe showed no window while it installed).
+//! The setup program's progress window during a handover (v0.6.27-beta.4:
+//! codex-auto-resume-setup.exe showed no window while it installed).
 //!
 //! `progress_argv` names the archive's window program with `--setup-progress <mode>` (src/gui/InstallerFlow.cs,
 //! InstallerHandover), none for `-Silent` or an archive without it; `run_handed` hands the window every line the
-//! installer prints and, last, the installer's code, keeps the window's counts out of the log, asks install.ps1 for them,
-//! and waits for the window within its limits - ending it past them. The installer and the window here are Windows
-//! PowerShell 5.1 stand-ins of this test (never the product's window or installer), in a scratch folder; the log is the
+//! installation says and, last, its code, keeps the window's counts out of the log, asks for them, and waits for the
+//! window within its limits - ending it past them. The installation here is a function of this test and the window a
+//! Windows PowerShell 5.1 stand-in (never the product's own), in a scratch folder; the log is the
 //! test's own file, never the user's TEMP.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -20,8 +21,11 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-v0627-setupsmall-{name}-{}-{}",
+            "car-v0627-setupsmall-{name}-{}-{own}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -71,13 +75,19 @@ fn handover(mode: Option<&str>, silent: bool) -> Handover {
     }
 }
 
-const INSTALLER: &str = r#"[Console]::Out.WriteLine('Codex Auto Resume')
-[Console]::Out.WriteLine('  Stopping the running watcher so the new version takes over')
-[Console]::Out.WriteLine('counted: ' + [string]$env:CODEX_AUTO_RESUME_PROGRESS_LINES)
-[Console]::Out.WriteLine('progress: files 3/10')
-[Console]::Error.WriteLine('  [!]  one line on the error stream')
-exit 3
-"#;
+/// The installation, for this test: what it was asked with, a count and a line on each stream; it ends with 3.
+fn installs(environment: Vec<(OsString, OsString)>, said: &mut dyn FnMut(&str)) -> i32 {
+    let counted = environment
+        .iter()
+        .find(|(name, _)| name == "CODEX_AUTO_RESUME_PROGRESS_LINES")
+        .map_or("", |(_, value)| value.to_str().unwrap_or("?"));
+    said("Codex Auto Resume");
+    said("  Stopping the running watcher so the new version takes over");
+    said(&format!("counted: {counted}"));
+    said("progress: files 3/10");
+    said("  [!]  one line on the error stream");
+    3
+}
 
 // The window stand-in: everything it is handed, to window.txt, until its input ends.
 const WINDOW: &str = r#"$all = [Console]::In.ReadToEnd()
@@ -145,7 +155,7 @@ fn the_window_is_handed_every_line_and_the_code_last_and_the_log_keeps_all_but_t
     let scratch = Scratch::new("handed");
     let log = scratch.0.join("setup.log");
     let code = run_handed(
-        script(&scratch.0, "installer.ps1", INSTALLER),
+        &installs,
         &scratch.0,
         &log,
         Some(script(&scratch.0, "window.ps1", WINDOW)),
@@ -193,7 +203,7 @@ fn without_a_window_the_installer_is_asked_for_no_counts_and_runs_as_before() {
     let scratch = Scratch::new("none");
     let log = scratch.0.join("setup.log");
     let code = run_handed(
-        script(&scratch.0, "installer.ps1", INSTALLER),
+        &installs,
         &scratch.0,
         &log,
         None,
@@ -213,7 +223,7 @@ fn a_window_that_stays_past_its_limit_is_ended_and_the_installers_code_still_sta
     let log = scratch.0.join("setup.log");
     let started = Instant::now();
     let code = run_handed(
-        script(&scratch.0, "installer.ps1", INSTALLER),
+        &installs,
         &scratch.0,
         &log,
         Some(script(&scratch.0, "window.ps1", STUCK)),
@@ -237,7 +247,7 @@ fn a_window_that_cannot_be_started_costs_the_installation_nothing() {
     let scratch = Scratch::new("missing");
     let log = scratch.0.join("setup.log");
     let code = run_handed(
-        script(&scratch.0, "installer.ps1", INSTALLER),
+        &installs,
         &scratch.0,
         &log,
         Some(vec![

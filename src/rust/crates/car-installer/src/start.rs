@@ -16,6 +16,9 @@ pub const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
 pub const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 const COMPAT: &str = "__COMPAT_LAYER";
 
+mod place;
+pub use place::{PLACE, PLACES, Placed};
+
 pub struct Start {
     root: PathBuf,
     flags: Vec<String>,
@@ -79,6 +82,7 @@ impl Start {
                     OWNER,
                     PAGE,
                     COMPAT,
+                    PLACES,
                 ]
                 .iter()
                 .any(|s| k.eq_ignore_ascii_case(s))
@@ -99,6 +103,41 @@ impl Start {
         inspect: impl Fn(&Path, bool) -> bool,
     ) -> Option<Spawn> {
         let (path, words) = line.split_once(" -Handover ")?;
+        let args = self.words(words)?;
+        let folder = self.folder(temp);
+        let mut walked = folder.join("unpacked");
+        let inside = format!("{}\\", walked.to_str()?);
+        if !Path::new(path).is_absolute()
+            || !path.get(..inside.len())?.eq_ignore_ascii_case(&inside)
+            || !path.to_ascii_lowercase().ends_with(".exe")
+            || !inspect(&folder, false)
+            || !inspect(&walked, false)
+        {
+            return None;
+        }
+        let mut parts = path[inside.len()..].split('\\').peekable();
+        while let Some(part) = parts.next() {
+            if !segment(part) {
+                return None;
+            }
+            walked.push(part);
+            if !inspect(&walked, parts.peek().is_none()) {
+                return None;
+            }
+        }
+        Some(
+            Spawn::new(std::iter::once(walked.to_str()?).chain(args))
+                .with_program_quoted()
+                .with_cwd(walked.parent()?)
+                .with_env(self.env(std::env::vars_os())),
+        )
+    }
+    /// The one folder this run downloads into.
+    fn folder(&self, temp: &Path) -> PathBuf {
+        temp.join(format!("codex-auto-resume-{}", self.token))
+    }
+    /// What follows ` -Handover `, where the person agreed to just that.
+    fn words<'a>(&self, words: &'a str) -> Option<Vec<&'a str>> {
         let mut parts = words.split(' ').peekable();
         let kind = parts.next()?;
         let pick = self.flags.first().is_some_and(|s| s == "-Pick");
@@ -130,36 +169,7 @@ impl Start {
                 args.push(switch);
             }
         }
-        if parts.next().is_some() {
-            return None;
-        }
-        let folder = temp.join(format!("codex-auto-resume-{}", self.token));
-        let mut walked = folder.join("unpacked");
-        let inside = format!("{}\\", walked.to_str()?);
-        if !Path::new(path).is_absolute()
-            || !path.get(..inside.len())?.eq_ignore_ascii_case(&inside)
-            || !path.to_ascii_lowercase().ends_with(".exe")
-            || !inspect(&folder, false)
-            || !inspect(&walked, false)
-        {
-            return None;
-        }
-        let mut parts = path[inside.len()..].split('\\').peekable();
-        while let Some(part) = parts.next() {
-            if !segment(part) {
-                return None;
-            }
-            walked.push(part);
-            if !inspect(&walked, parts.peek().is_none()) {
-                return None;
-            }
-        }
-        Some(
-            Spawn::new(std::iter::once(walked.to_str()?).chain(args))
-                .with_program_quoted()
-                .with_cwd(walked.parent()?)
-                .with_env(self.env(std::env::vars_os())),
-        )
+        parts.next().is_none().then_some(args)
     }
     pub fn stop(&self, answer: impl FnOnce(&str)) {
         if !self.asked.swap(true, Ordering::AcqRel) {
@@ -211,7 +221,10 @@ impl Start {
         };
         match launch(&spawn) {
             Err(code) => {
-                for line in lines::refusal(&spawn.argv()[0], code, self.root.join("app").is_dir()) {
+                let [why, _, more @ ..] = lines::refusal(&spawn.argv()[0], code, true);
+                let there = car_platform::setup::answers::standing(Some(&self.root));
+                let there = there.iter().map(|line| format!("       {line}"));
+                for line in [why].into_iter().chain(there).chain(more) {
                     hear(&line)
                 }
                 answer("refused")
@@ -345,18 +358,23 @@ mod tests {
         assert!(held(&dir.path.join("gone.exe")).unwrap().is_none());
     }
     #[test]
-    fn live_outside_gates_are_identical_and_repair_first_holds_the_lock() {
+    fn the_scripts_leave_an_app_the_same_way_and_repair_first_holds_the_lock() {
         let bootstrap = include_str!("../../../../../scripts/bootstrap.ps1").replace("\r\n", "\n");
         let setup = include_str!("../../../../setup/rust/install.ps1").replace("\r\n", "\n");
-        fn gate(s: &str) -> &str {
-            s.split_once("$script:HostAppSource = @'")
-                .unwrap()
-                .1
-                .split_once("# <<< the outside gate")
-                .unwrap()
-                .0
+        // Who asks differs: the installer's script asks its setup program, so nothing in it is compiled.
+        fn body<'a>(s: &'a str, name: &str) -> &'a str {
+            let (_, body) = s.split_once(&format!("\nfunction {name} {{\n")).unwrap();
+            body.split_once("\n}\n").unwrap().0
         }
-        assert_eq!(gate(&bootstrap), gate(&setup));
+        for name in [
+            "Get-OutsideSource",
+            "Get-OutsideVariables",
+            "Send-OutsideLines",
+            "Invoke-Outside",
+        ] {
+            assert_eq!(body(&bootstrap, name), body(&setup, name), "{name}");
+        }
+        assert!(!setup.contains("Add-Type -TypeDefinition") && !setup.contains("HostAppSource"));
         let repair = bootstrap.split_once("Step 'Checking it over'").unwrap().1;
         let (_, after) = repair.split_once("$held = $lock.WaitOne(0)").unwrap();
         let (before, _) = after

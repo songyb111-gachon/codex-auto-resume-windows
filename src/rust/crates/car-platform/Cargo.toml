@@ -10,6 +10,8 @@ description = "The Windows layer: object names, command lines, process starting,
 workspace = true
 
 [features]
+# Private terminal transport. Absent from normal builds.
+pseudoconsole = []
 # Seat instfix (review install2 H1): the proof core's registry - `WinRegistry::current_user()` over the scratch hive
 # CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM (registry.rs `proof`). Only the proof build turns it on, with
 # CAR_PROOF_REGISTRY_BUILD=1 and a target folder of its own (tests/test_rust_instfix.py); a shipped build never has it.
@@ -39,10 +41,7 @@ ui = [
     "windows/Win32_Graphics_Dxgi",
     "windows/Win32_Graphics_Dxgi_Common",
     "windows/Win32_Graphics_Imaging",
-    "windows/Win32_System_Ole",
     "windows/Win32_System_SystemServices",
-    "windows/Win32_System_Wmi",
-    "windows/Win32_UI_Accessibility",
     "windows/Win32_UI_Controls",
     "windows/Win32_UI_HiDpi",
 ]
@@ -61,6 +60,7 @@ car-machine = { path = "../car-machine" }
 windows = { version = "0.62", features = [
     "ApplicationModel",
     "Data_Xml_Dom",
+    "UI_Notifications",
     "Management_Deployment",
     "Win32_Foundation",
     "Win32_Globalization",
@@ -89,6 +89,7 @@ windows = { version = "0.62", features = [
     "Win32_System_JobObjects",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
+    "Win32_System_Ole",
     "Win32_System_Pipes",
     "Win32_System_Power",
     "Win32_System_ProcessStatus",
@@ -102,6 +103,8 @@ windows = { version = "0.62", features = [
     "Win32_System_Variant",
     "Win32_System_WinRT",
     "Win32_System_WindowsProgramming",
+    "Win32_System_Wmi",
+    "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_PropertiesSystem",

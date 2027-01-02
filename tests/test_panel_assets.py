@@ -63,7 +63,11 @@ class AssetTests(unittest.TestCase):
         css = (ASSETS / "panel.css").read_text(encoding="utf-8")
         self.assertIn("@LIGHT@", css, "the file keeps the tokens; mcpui fills them in")
         self.assertNotIn("@LIGHT@", mcpui._STYLE)
-        self.assertEqual(mcpui._SCRIPT, (ASSETS / "panel.js").read_text(encoding="utf-8"))
+        published = srcscan.REFERENCE / ASSETS.relative_to(ROOT) / "panel.js"
+        self.assertEqual(mcpui._SCRIPT, published.read_text(encoding="utf-8"))
+        # d0da80e95 changed only the attribution in five comments.
+        self.assertEqual(mcpui._SCRIPT.replace("the owner", "the maintainer"),
+                         (ASSETS / "panel.js").read_text(encoding="utf-8"))
         self.assertGreater(len(mcpui._SCRIPT.splitlines()), 1000)
 
     def test_the_keys_are_read_out_of_the_script_file(self):

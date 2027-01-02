@@ -1,4 +1,4 @@
-"""The e-mail's time in all against the v0.6.26 tag (seat proxy5b): `channels.mail` against a loopback SMTP server that
+"""The e-mail's time in all against the v0.6.26 tag: `channels.mail` against a loopback SMTP server that
 answers every command at once but one - the second EHLO (after STARTTLS) or QUIT trickled a line every 0.1 s for 6 s,
 or nothing at all after the greeting - with MAIL_SECONDS at 1 s, as test_advanced_courier_mail_tls_time's server holds
 it. Both sides must say the same (a timeout, or "2xx" with QUIT cut) and end inside 3 s, each case a few times over: a cut
@@ -10,6 +10,9 @@ every time, and a trickle sometimes its whole 6 s. Fixed by a deadline the strea
 
 STARTTLS is taken by a stand-in context that wraps without TLS (the reference) and by car-adv's loopback wire, which
 is plain. Nothing reaches the network: both servers bind 127.0.0.1.
+
+What the session says for this PC is compared once, by itself: smtplib gives its name, car-adv the address literal
+[127.0.0.1] (intended.json, "mail-greeting-names-no-pc").
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k diffs_advcourier_mailtime
 """
@@ -27,6 +30,7 @@ class SlowReplyServer:
     def __init__(self, slow):
         self.slow = slow
         self.stopped = threading.Event()
+        self.greeted = []
         self.server = socket.create_server(("127.0.0.1", 0))
         self.port = self.server.getsockname()[1]
         threading.Thread(target=self._serve, daemon=True).start()
@@ -60,6 +64,7 @@ class SlowReplyServer:
                     return
                 verb = line.split(b" ", 1)[0].strip().upper()
                 if verb in (b"EHLO", b"HELO"):
+                    self.greeted.append(line.decode("ascii").strip())
                     if tls and self.slow == "ehlo_after_tls":
                         self._trickle(client, 250)
                     client.sendall(b"250-hello\r\n250 AUTH PLAIN\r\n" if tls else b"250-hello\r\n250 STARTTLS\r\n")
@@ -111,18 +116,35 @@ def timed(slow, whole):
                 said = channels.mail(SETTINGS, "test", "words")
             except http.Failed as exc:
                 said = {"failed": exc.word}
-            return {"said": said, "under": time.monotonic() - started < 3.0}
+            return {"said": said, "under": time.monotonic() - started < 3.0, "greeted": server.greeted}
     finally:
         server.stop()
+'''
+
+TIMES = r'''
+def said(slow):
+    found = timed(slow, 1.0)
+    return {"said": found["said"], "under": found["under"]}
 
 for slow in ("silent", "ehlo_after_tls", "quit"):
     for _ in range(3 if slow == "silent" else 4):
-        case("channels.mail_timed", SETTINGS, slow, 1.0, ref=lambda slow=slow: timed(slow, 1.0))
+        case("channels.mail_timed", SETTINGS, slow, 1.0, ref=lambda slow=slow: said(slow))
+'''
+
+GREETING = r'''
+def greeted():
+    with patch.object(smtplib.socket, "getfqdn", lambda *name: "pc.example.test"):
+        return timed("", 20.0)["greeted"]
+
+case("channels.mail_greeting", SETTINGS, ref=greeted)
 '''
 
 
 class CourierMailTimeDiff(advcourier.CourierDiff):
     def test_the_time_in_all_cuts_a_silent_or_trickling_server(self):
-        done = self.courier(MAILTIME + "\nfinish()\n", label="mailtime", expect_cases=11)
+        done = self.courier(MAILTIME + TIMES + "\nfinish()\n", label="mailtime", expect_cases=11)
         for result in done["results"]:
             self.assertTrue(result["ok"]["under"], result)
+
+    def test_the_greeting_names_no_pc(self):
+        self.courier(MAILTIME + GREETING + "\nfinish()\n", label="mailgreeting")

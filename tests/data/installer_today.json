@@ -1,0 +1,2870 @@
+{
+  "routes": {
+    "first": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: standard",
+        "  [ok] Found Codex",
+        "  Installing program files",
+        "  Copying the program files into place",
+        "  [ok] The program files are in place",
+        "  Registering the Codex plugin",
+        "  [ok] Codex plugin installed",
+        "  Setting up the watcher",
+        "    watcher: running",
+        "    state: <home>",
+        "  Checking the installation",
+        "    health check     : ok",
+        "",
+        "Installed and running.",
+        "Recommended settings are already on. Nothing else to do.",
+        "",
+        "To change anything: open Codex and ask \"open auto resume settings\",",
+        "or use Start Menu > Codex Auto Resume."
+      ],
+      "stderr": [],
+      "written": {
+        "./": "",
+        ".owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "app/": "",
+        "app/.codex-plugin/": "",
+        "app/.codex-plugin/plugin.json": "{\"name\": \"codex-auto-resume\", \"version\": \"0.6.28\"}",
+        "app/.mcp.json": "x",
+        "app/bin/": "",
+        "app/bin/car_core.dll": "x",
+        "app/bin/codex-auto-resume.exe": "x",
+        "app/bin/CodexAutoResume.exe": "x",
+        "app/mcp/": "",
+        "app/mcp/codex-auto-resume-mcp.exe": "x",
+        "app/scripts/": "",
+        "app/scripts/plugin_setup.py": "x",
+        "app/src/": "",
+        "app/src/codex_auto_resume/": "",
+        "app/src/codex_auto_resume/mcpserver.py": "x",
+        "codex-auto-resume.ico": "x",
+        "CodexAutoResumeSettings.exe": "x",
+        "config/": "",
+        "config/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "logs/": "",
+        "logs/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "runtime/": "",
+        "runtime/python.exe": "x",
+        "runtime/pythonw.exe": "x",
+        "uninstall/": "",
+        "uninstall/install.ps1": "<installer>",
+        "registry": "{\"entries\": {\"CodexAutoResume\": {\"InstallLocation\": \"<home>\", \"UninstallString\": \"\\\"<home>\\CodexAutoResumeSettings.exe\\\" \\\"--uninstall\\\" \\\"<home>\\uninstall\\install.ps1\\\"\"}}}"
+      },
+      "removed": [],
+      "trace": [
+        "engine claim-home",
+        "write <home>\\.owned-by-codex-auto-resume = Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "write <home>\\.codex-auto-resume-installing.writing = first stopped on ",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-installing.choice = new <filetime>",
+        "write <home>\\.codex-auto-resume-installing.writing = first stopped-new on ",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "remove <home>\\.codex-auto-resume-installing.choice",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "copy <archive>\\install\\install.ps1 -> <home>\\uninstall\\install.ps1.writing",
+        "move <home>\\uninstall\\install.ps1.writing -> <home>\\uninstall\\install.ps1",
+        "engine setup",
+        "write <home>\\config\\.owned-by-codex-auto-resume = Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "write <home>\\logs\\.owned-by-codex-auto-resume = Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "write <home>\\.codex-auto-resume-installing.writing = standard running on 0.6.28",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "engine doctor",
+        "remove <home>\\.codex-auto-resume-installing",
+        "remove <home>\\app\\.codex-auto-resume-installing"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ],
+        [
+          "setup"
+        ],
+        [
+          "doctor"
+        ]
+      ],
+      "codex": [
+        "plugin --help",
+        "plugin marketplace add <home>\\app",
+        "plugin marketplace list --json",
+        "plugin add codex-auto-resume@codex-auto-resume-windows"
+      ]
+    },
+    "repair": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: standard",
+        "  [ok] Found Codex",
+        "  Updating program files",
+        "  Copying the program files into place",
+        "  [ok] The program files are in place",
+        "  Registering the Codex plugin",
+        "  Setting up the watcher",
+        "    watcher: running",
+        "    state: <home>",
+        "  [ok] Codex plugin installed",
+        "  Checking the installation",
+        "    health check     : ok",
+        "",
+        "Repaired. Your settings and pending recoveries were kept.",
+        "Recommended settings are already on. Nothing else to do.",
+        "",
+        "To change anything: open Codex and ask \"open auto resume settings\",",
+        "or use Start Menu > Codex Auto Resume."
+      ],
+      "stderr": [],
+      "written": {},
+      "removed": [],
+      "trace": [
+        "engine claim-home",
+        "write <home>\\.codex-auto-resume-installing.writing = standard stopped on 0.6.28",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-install-journal.json.writing = {\"copied\": false, \"home\": \"<home>\", \"moved\": [{\"movedAside\": \"<home>\\app.old-<stamp>\", \"name\": \"app\", \"target\": \"<home>\\app\"}, {\"movedAside\": \"<home>\\runtime.old-<stamp>\", \"name\": \"runtime\", \"target\": \"<home>\\runtime\"}], \"version\": 1, \"written\": \"<time>\"}",
+        "move <home>\\.codex-auto-resume-install-journal.json.writing -> <home>\\.codex-auto-resume-install-journal.json",
+        "move <home>\\app -> <home>\\app.old-<stamp>",
+        "move <home>\\runtime -> <home>\\runtime.old-<stamp>",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-install-journal.json.writing = {\"copied\": true, \"home\": \"<home>\", \"moved\": [{\"movedAside\": \"<home>\\app.old-<stamp>\", \"name\": \"app\", \"target\": \"<home>\\app\"}, {\"movedAside\": \"<home>\\runtime.old-<stamp>\", \"name\": \"runtime\", \"target\": \"<home>\\runtime\"}], \"version\": 1, \"written\": \"<time>\"}",
+        "move <home>\\.codex-auto-resume-install-journal.json.writing -> <home>\\.codex-auto-resume-install-journal.json",
+        "copy <home>\\CodexAutoResumeSettings.exe -> <home>\\CodexAutoResumeSettings.exe.migrating.writing",
+        "move <home>\\CodexAutoResumeSettings.exe.migrating.writing -> <home>\\CodexAutoResumeSettings.exe.migrating",
+        "copy <home>\\codex-auto-resume.ico -> <home>\\codex-auto-resume.ico.migrating.writing",
+        "move <home>\\codex-auto-resume.ico.migrating.writing -> <home>\\codex-auto-resume.ico.migrating",
+        "copy <home>\\uninstall\\install.ps1 -> <home>\\uninstall\\install.ps1.migrating.writing",
+        "move <home>\\uninstall\\install.ps1.migrating.writing -> <home>\\uninstall\\install.ps1.migrating",
+        "copy <archive>\\install\\install.ps1 -> <home>\\uninstall\\install.ps1.writing",
+        "move <home>\\uninstall\\install.ps1.writing -> <home>\\uninstall\\install.ps1",
+        "engine setup --keep-state --watcher-was-stopped",
+        "remove <home>\\.codex-auto-resume-install-journal.json",
+        "remove <home>\\app.old-<stamp>",
+        "remove <home>\\runtime.old-<stamp>",
+        "remove <home>\\CodexAutoResumeSettings.exe.migrating",
+        "remove <home>\\codex-auto-resume.ico.migrating",
+        "remove <home>\\uninstall\\install.ps1.migrating",
+        "write <home>\\.codex-auto-resume-installing.writing = standard stopped on 0.6.28",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "engine doctor",
+        "remove <home>\\.codex-auto-resume-installing",
+        "remove <home>\\app\\.codex-auto-resume-installing"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ],
+        [
+          "setup",
+          "--keep-state",
+          "--watcher-was-stopped"
+        ],
+        [
+          "doctor"
+        ]
+      ],
+      "codex": [
+        "plugin --help",
+        "plugin marketplace add <home>\\app",
+        "plugin marketplace list --json",
+        "plugin add codex-auto-resume@codex-auto-resume-windows"
+      ]
+    },
+    "update": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: standard",
+        "  [ok] Found Codex",
+        "  Updating program files",
+        "  Copying the program files into place",
+        "  progress: files 1/10",
+        "  progress: files 2/10",
+        "  progress: files 3/10",
+        "  progress: files 4/10",
+        "  progress: files 5/10",
+        "  progress: files 6/10",
+        "  progress: files 7/10",
+        "  progress: files 8/10",
+        "  progress: files 9/10",
+        "  progress: files 10/10",
+        "  [ok] The program files are in place",
+        "  Registering the Codex plugin",
+        "  Setting up the watcher",
+        "    watcher: running",
+        "    state: <home>",
+        "  progress: plugin 1/3",
+        "  progress: plugin 2/3",
+        "  [ok] Codex plugin installed",
+        "  progress: plugin 3/3",
+        "  Checking the installation",
+        "    health check     : ok",
+        "",
+        "Updated. Your settings and pending recoveries were kept.",
+        "Recommended settings are already on. Nothing else to do.",
+        "",
+        "To change anything: open Codex and ask \"open auto resume settings\",",
+        "or use Start Menu > Codex Auto Resume."
+      ],
+      "stderr": [],
+      "written": {
+        "app/.codex-plugin/plugin.json": "{\"name\": \"codex-auto-resume\", \"version\": \"0.6.29\"}"
+      },
+      "removed": [],
+      "trace": [
+        "engine claim-home",
+        "write <home>\\.codex-auto-resume-installing.writing = standard stopped on 0.6.28",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-install-journal.json.writing = {\"copied\": false, \"home\": \"<home>\", \"moved\": [{\"movedAside\": \"<home>\\app.old-<stamp>\", \"name\": \"app\", \"target\": \"<home>\\app\"}, {\"movedAside\": \"<home>\\runtime.old-<stamp>\", \"name\": \"runtime\", \"target\": \"<home>\\runtime\"}], \"version\": 1, \"written\": \"<time>\"}",
+        "move <home>\\.codex-auto-resume-install-journal.json.writing -> <home>\\.codex-auto-resume-install-journal.json",
+        "move <home>\\app -> <home>\\app.old-<stamp>",
+        "move <home>\\runtime -> <home>\\runtime.old-<stamp>",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-install-journal.json.writing = {\"copied\": true, \"home\": \"<home>\", \"moved\": [{\"movedAside\": \"<home>\\app.old-<stamp>\", \"name\": \"app\", \"target\": \"<home>\\app\"}, {\"movedAside\": \"<home>\\runtime.old-<stamp>\", \"name\": \"runtime\", \"target\": \"<home>\\runtime\"}], \"version\": 1, \"written\": \"<time>\"}",
+        "move <home>\\.codex-auto-resume-install-journal.json.writing -> <home>\\.codex-auto-resume-install-journal.json",
+        "copy <home>\\CodexAutoResumeSettings.exe -> <home>\\CodexAutoResumeSettings.exe.migrating.writing",
+        "move <home>\\CodexAutoResumeSettings.exe.migrating.writing -> <home>\\CodexAutoResumeSettings.exe.migrating",
+        "copy <home>\\codex-auto-resume.ico -> <home>\\codex-auto-resume.ico.migrating.writing",
+        "move <home>\\codex-auto-resume.ico.migrating.writing -> <home>\\codex-auto-resume.ico.migrating",
+        "copy <home>\\uninstall\\install.ps1 -> <home>\\uninstall\\install.ps1.migrating.writing",
+        "move <home>\\uninstall\\install.ps1.migrating.writing -> <home>\\uninstall\\install.ps1.migrating",
+        "copy <archive>\\install\\install.ps1 -> <home>\\uninstall\\install.ps1.writing",
+        "move <home>\\uninstall\\install.ps1.writing -> <home>\\uninstall\\install.ps1",
+        "engine setup --keep-state --watcher-was-stopped",
+        "remove <home>\\.codex-auto-resume-install-journal.json",
+        "remove <home>\\app.old-<stamp>",
+        "remove <home>\\runtime.old-<stamp>",
+        "remove <home>\\CodexAutoResumeSettings.exe.migrating",
+        "remove <home>\\codex-auto-resume.ico.migrating",
+        "remove <home>\\uninstall\\install.ps1.migrating",
+        "write <home>\\.codex-auto-resume-installing.writing = standard stopped on 0.6.29",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "engine doctor",
+        "remove <home>\\.codex-auto-resume-installing",
+        "remove <home>\\app\\.codex-auto-resume-installing"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ],
+        [
+          "setup",
+          "--keep-state",
+          "--watcher-was-stopped"
+        ],
+        [
+          "doctor"
+        ]
+      ],
+      "codex": [
+        "plugin --help",
+        "plugin marketplace add <home>\\app",
+        "plugin marketplace list --json",
+        "plugin add codex-auto-resume@codex-auto-resume-windows"
+      ]
+    },
+    "keep": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "  Removing the watcher, autostart, notification identity and Start Menu entry",
+        "    removed: login autostart value",
+        "    uninstalled",
+        "  Asking Codex which plugins it has (this can take a few minutes)",
+        "  Removing the Codex plugin",
+        "  Removing the marketplace this installation registered",
+        "  Removing program files",
+        "  Removing the entry in Add or remove programs",
+        "",
+        "Removed. Settings and pending recoveries were kept.",
+        "They are in <home> - re-installing picks them up again.",
+        "Your Codex conversations were not touched."
+      ],
+      "stderr": [],
+      "written": {
+        "config/edition-left.txt": "standard\r\n",
+        "config/sign-in-left.txt": "on\r\n",
+        "registry": "{\"entries\": {}}"
+      },
+      "removed": [
+        ".owned-by-codex-auto-resume",
+        "CodexAutoResumeSettings.exe",
+        "app/",
+        "app/.codex-plugin/",
+        "app/.codex-plugin/plugin.json",
+        "app/.mcp.json",
+        "app/bin/",
+        "app/bin/CodexAutoResume.exe",
+        "app/bin/car_core.dll",
+        "app/bin/codex-auto-resume.exe",
+        "app/mcp/",
+        "app/mcp/codex-auto-resume-mcp.exe",
+        "app/scripts/",
+        "app/scripts/plugin_setup.py",
+        "app/src/",
+        "app/src/codex_auto_resume/",
+        "app/src/codex_auto_resume/mcpserver.py",
+        "codex-auto-resume.ico",
+        "runtime/",
+        "runtime/python.exe",
+        "runtime/pythonw.exe",
+        "uninstall/",
+        "uninstall/install.ps1"
+      ],
+      "trace": [
+        "engine verify-home",
+        "engine uninstall",
+        "write <home>\\config\\edition-left.txt = standard\r\n",
+        "write <home>\\config\\sign-in-left.txt = on\r\n",
+        "write <home>\\.codex-auto-resume-removing = An uninstall of Codex Auto Resume is under way here.\r\n",
+        "remove <home>\\runtime\\python.exe",
+        "remove <home>\\runtime\\pythonw.exe",
+        "remove <home>\\runtime",
+        "remove <home>\\app\\.codex-plugin",
+        "remove <home>\\app\\mcp",
+        "remove <home>\\app\\.mcp.json",
+        "remove <home>\\app\\scripts",
+        "remove <home>\\app\\src",
+        "remove <home>\\app\\bin",
+        "remove <home>\\app",
+        "unregister <home>",
+        "remove <home>\\uninstall",
+        "remove <home>\\CodexAutoResumeSettings.exe",
+        "remove <home>\\codex-auto-resume.ico",
+        "remove <home>\\.codex-auto-resume-removing",
+        "remove <home>\\.owned-by-codex-auto-resume"
+      ],
+      "engine": [
+        [
+          "verify-home"
+        ],
+        [
+          "uninstall"
+        ]
+      ],
+      "codex": [
+        "plugin list --json --marketplace codex-auto-resume-windows",
+        "plugin remove codex-auto-resume@codex-auto-resume-windows",
+        "plugin marketplace list --json",
+        "plugin marketplace remove codex-auto-resume-windows"
+      ]
+    },
+    "silent": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: standard",
+        "  [ok] Found Codex",
+        "  Installing program files",
+        "  Copying the program files into place",
+        "  [ok] The program files are in place",
+        "  Registering the Codex plugin",
+        "  [ok] Codex plugin installed",
+        "  Setting up the watcher",
+        "    watcher: running",
+        "    state: <home>",
+        "  Checking the installation",
+        "    health check     : ok",
+        "",
+        "Installed and running.",
+        "Recommended settings are already on. Nothing else to do.",
+        "",
+        "To change anything: open Codex and ask \"open auto resume settings\",",
+        "or use Start Menu > Codex Auto Resume."
+      ],
+      "stderr": [],
+      "written": {
+        "./": "",
+        ".owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "app/": "",
+        "app/.codex-plugin/": "",
+        "app/.codex-plugin/plugin.json": "{\"name\": \"codex-auto-resume\", \"version\": \"0.6.28\"}",
+        "app/.mcp.json": "x",
+        "app/bin/": "",
+        "app/bin/car_core.dll": "x",
+        "app/bin/codex-auto-resume.exe": "x",
+        "app/bin/CodexAutoResume.exe": "x",
+        "app/mcp/": "",
+        "app/mcp/codex-auto-resume-mcp.exe": "x",
+        "app/scripts/": "",
+        "app/scripts/plugin_setup.py": "x",
+        "app/src/": "",
+        "app/src/codex_auto_resume/": "",
+        "app/src/codex_auto_resume/mcpserver.py": "x",
+        "codex-auto-resume.ico": "x",
+        "CodexAutoResumeSettings.exe": "x",
+        "config/": "",
+        "config/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "logs/": "",
+        "logs/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "runtime/": "",
+        "runtime/python.exe": "x",
+        "runtime/pythonw.exe": "x",
+        "uninstall/": "",
+        "uninstall/install.ps1": "<installer>",
+        "registry": "{\"entries\": {\"CodexAutoResume\": {\"InstallLocation\": \"<home>\", \"UninstallString\": \"\\\"<home>\\CodexAutoResumeSettings.exe\\\" \\\"--uninstall\\\" \\\"<home>\\uninstall\\install.ps1\\\"\"}}}"
+      },
+      "removed": [],
+      "trace": [
+        "engine claim-home",
+        "write <home>\\.owned-by-codex-auto-resume = Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "write <home>\\.codex-auto-resume-installing.writing = first stopped on ",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-installing.choice = new <filetime>",
+        "write <home>\\.codex-auto-resume-installing.writing = first stopped-new on ",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "remove <home>\\.codex-auto-resume-installing.choice",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "copy <archive>\\install\\install.ps1 -> <home>\\uninstall\\install.ps1.writing",
+        "move <home>\\uninstall\\install.ps1.writing -> <home>\\uninstall\\install.ps1",
+        "engine setup",
+        "write <home>\\config\\.owned-by-codex-auto-resume = Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "write <home>\\logs\\.owned-by-codex-auto-resume = Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+        "write <home>\\.codex-auto-resume-installing.writing = standard running on 0.6.28",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "engine doctor",
+        "remove <home>\\.codex-auto-resume-installing",
+        "remove <home>\\app\\.codex-auto-resume-installing"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ],
+        [
+          "setup"
+        ],
+        [
+          "doctor"
+        ]
+      ],
+      "codex": [
+        "plugin --help",
+        "plugin marketplace add <home>\\app",
+        "plugin marketplace list --json",
+        "plugin add codex-auto-resume@codex-auto-resume-windows"
+      ]
+    },
+    "refused": {
+      "exit": 14,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: advanced",
+        "  [ok] Found Codex",
+        "",
+        "Standard edition -> Advanced edition; settings and pending recoveries are kept; every advanced feature starts off",
+        "  [x]  This archive is the advanced edition, and the standard edition is installed here.",
+        "       An edition is changed only when that is asked for, so nothing was changed.",
+        "       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange."
+      ],
+      "stderr": [],
+      "written": {},
+      "removed": [],
+      "trace": [
+        "engine claim-home"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ]
+      ],
+      "codex": [
+        "plugin --help"
+      ]
+    },
+    "change": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: advanced",
+        "  [ok] Found Codex",
+        "",
+        "Standard edition -> Advanced edition; settings and pending recoveries are kept; every advanced feature starts off",
+        "  [ok] Replacing the standard edition with the advanced edition, as asked",
+        "  Updating program files",
+        "  Copying the program files into place",
+        "  [ok] The program files are in place",
+        "  Registering the Codex plugin",
+        "  Setting up the watcher",
+        "    watcher: running",
+        "    state: <home>",
+        "  [ok] Codex plugin installed",
+        "  Checking the installation",
+        "    health check     : ok",
+        "",
+        "Updated. Your settings and pending recoveries were kept.",
+        "Recommended settings are already on. Nothing else to do.",
+        "",
+        "To change anything: open Codex and ask \"open auto resume settings\",",
+        "or use Start Menu > Codex Auto Resume."
+      ],
+      "stderr": [],
+      "written": {
+        "app/.codex-plugin/plugin.json": "{\"name\": \"codex-auto-resume\", \"version\": \"0.6.29\"}",
+        "app/src/codex_auto_resume_advanced/": "",
+        "app/src/codex_auto_resume_advanced/__init__.py": "x",
+        "registry": "{\"entries\": {\"CodexAutoResumeAdvanced\": {\"InstallLocation\": \"<home>\", \"UninstallString\": \"\\\"<home>\\CodexAutoResumeSettings.exe\\\" \\\"--uninstall\\\" \\\"<home>\\uninstall\\install.ps1\\\"\"}}}"
+      },
+      "removed": [],
+      "trace": [
+        "engine claim-home",
+        "write <home>\\.codex-auto-resume-installing.writing = standard stopped on 0.6.28",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-install-journal.json.writing = {\"copied\": false, \"home\": \"<home>\", \"moved\": [{\"movedAside\": \"<home>\\app.old-<stamp>\", \"name\": \"app\", \"target\": \"<home>\\app\"}, {\"movedAside\": \"<home>\\runtime.old-<stamp>\", \"name\": \"runtime\", \"target\": \"<home>\\runtime\"}], \"version\": 1, \"written\": \"<time>\"}",
+        "move <home>\\.codex-auto-resume-install-journal.json.writing -> <home>\\.codex-auto-resume-install-journal.json",
+        "move <home>\\app -> <home>\\app.old-<stamp>",
+        "move <home>\\runtime -> <home>\\runtime.old-<stamp>",
+        "create <home>\\app\\.codex-auto-resume-installing",
+        "write <home>\\.codex-auto-resume-install-journal.json.writing = {\"copied\": true, \"home\": \"<home>\", \"moved\": [{\"movedAside\": \"<home>\\app.old-<stamp>\", \"name\": \"app\", \"target\": \"<home>\\app\"}, {\"movedAside\": \"<home>\\runtime.old-<stamp>\", \"name\": \"runtime\", \"target\": \"<home>\\runtime\"}], \"version\": 1, \"written\": \"<time>\"}",
+        "move <home>\\.codex-auto-resume-install-journal.json.writing -> <home>\\.codex-auto-resume-install-journal.json",
+        "copy <home>\\CodexAutoResumeSettings.exe -> <home>\\CodexAutoResumeSettings.exe.migrating.writing",
+        "move <home>\\CodexAutoResumeSettings.exe.migrating.writing -> <home>\\CodexAutoResumeSettings.exe.migrating",
+        "copy <home>\\codex-auto-resume.ico -> <home>\\codex-auto-resume.ico.migrating.writing",
+        "move <home>\\codex-auto-resume.ico.migrating.writing -> <home>\\codex-auto-resume.ico.migrating",
+        "copy <home>\\uninstall\\install.ps1 -> <home>\\uninstall\\install.ps1.migrating.writing",
+        "move <home>\\uninstall\\install.ps1.migrating.writing -> <home>\\uninstall\\install.ps1.migrating",
+        "copy <archive>\\install\\install.ps1 -> <home>\\uninstall\\install.ps1.writing",
+        "move <home>\\uninstall\\install.ps1.writing -> <home>\\uninstall\\install.ps1",
+        "engine setup --keep-state --edition-from standard --watcher-was-stopped",
+        "remove <home>\\.codex-auto-resume-install-journal.json",
+        "remove <home>\\app.old-<stamp>",
+        "remove <home>\\runtime.old-<stamp>",
+        "remove <home>\\CodexAutoResumeSettings.exe.migrating",
+        "remove <home>\\codex-auto-resume.ico.migrating",
+        "remove <home>\\uninstall\\install.ps1.migrating",
+        "write <home>\\.codex-auto-resume-installing.writing = advanced stopped on 0.6.29",
+        "publish <home>\\.codex-auto-resume-installing.writing -> <home>\\.codex-auto-resume-installing",
+        "engine doctor",
+        "remove <home>\\.codex-auto-resume-installing",
+        "remove <home>\\app\\.codex-auto-resume-installing"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ],
+        [
+          "setup",
+          "--keep-state",
+          "--edition-from",
+          "standard",
+          "--watcher-was-stopped"
+        ],
+        [
+          "doctor"
+        ]
+      ],
+      "codex": [
+        "plugin --help",
+        "plugin marketplace add <home>\\app",
+        "plugin marketplace list --json",
+        "plugin add codex-auto-resume@codex-auto-resume-windows"
+      ]
+    },
+    "purge": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "  Removing the watcher, autostart, notification identity and Start Menu entry",
+        "    removed: login autostart value",
+        "    uninstalled",
+        "  Asking Codex which plugins it has (this can take a few minutes)",
+        "  Removing the Codex plugin",
+        "  Removing the marketplace this installation registered",
+        "  Removing program files",
+        "  progress: remove_files 1/10",
+        "  progress: remove_files 2/10",
+        "  progress: remove_files 3/10",
+        "  progress: remove_files 4/10",
+        "  progress: remove_files 5/10",
+        "  progress: remove_files 6/10",
+        "  progress: remove_files 7/10",
+        "  progress: remove_files 8/10",
+        "  progress: remove_files 9/10",
+        "  progress: remove_files 10/10",
+        "  Removing the entry in Add or remove programs",
+        "",
+        "Removed, including settings and recovery history.",
+        "Your Codex conversations were not touched."
+      ],
+      "stderr": [],
+      "written": {
+        "registry": "{\"entries\": {}}"
+      },
+      "removed": [
+        "./",
+        ".owned-by-codex-auto-resume",
+        "CodexAutoResumeSettings.exe",
+        "app/",
+        "app/.codex-plugin/",
+        "app/.codex-plugin/plugin.json",
+        "app/.mcp.json",
+        "app/bin/",
+        "app/bin/CodexAutoResume.exe",
+        "app/bin/car_core.dll",
+        "app/bin/codex-auto-resume.exe",
+        "app/mcp/",
+        "app/mcp/codex-auto-resume-mcp.exe",
+        "app/scripts/",
+        "app/scripts/plugin_setup.py",
+        "app/src/",
+        "app/src/codex_auto_resume/",
+        "app/src/codex_auto_resume/mcpserver.py",
+        "app/src/codex_auto_resume_advanced/",
+        "app/src/codex_auto_resume_advanced/__init__.py",
+        "codex-auto-resume.ico",
+        "config/",
+        "config/.owned-by-codex-auto-resume",
+        "logs/",
+        "logs/.owned-by-codex-auto-resume",
+        "runtime/",
+        "runtime/python.exe",
+        "runtime/pythonw.exe",
+        "uninstall/",
+        "uninstall/install.ps1"
+      ],
+      "trace": [
+        "engine verify-home",
+        "engine uninstall --purge",
+        "write <home>\\.codex-auto-resume-removing = purge\r\n",
+        "remove <home>\\runtime\\python.exe",
+        "remove <home>\\runtime\\pythonw.exe",
+        "remove <home>\\runtime",
+        "remove <home>\\app\\.codex-plugin",
+        "remove <home>\\app\\mcp",
+        "remove <home>\\app\\.mcp.json",
+        "remove <home>\\app\\scripts",
+        "remove <home>\\app\\src",
+        "remove <home>\\app\\bin",
+        "remove <home>\\app",
+        "unregister <home>",
+        "remove <home>\\uninstall",
+        "remove <home>\\CodexAutoResumeSettings.exe",
+        "remove <home>\\codex-auto-resume.ico",
+        "remove <home>\\.codex-auto-resume-removing",
+        "remove <home>\\.owned-by-codex-auto-resume"
+      ],
+      "engine": [
+        [
+          "verify-home"
+        ],
+        [
+          "uninstall",
+          "--purge"
+        ]
+      ],
+      "codex": [
+        "plugin list --json --marketplace codex-auto-resume-windows",
+        "plugin remove codex-auto-resume@codex-auto-resume-windows",
+        "plugin marketplace list --json",
+        "plugin marketplace remove codex-auto-resume-windows"
+      ]
+    },
+    "second": {
+      "exit": 1,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: standard",
+        "  [ok] Found Codex",
+        "Running two watchers could resume the same task twice, so setup stopped. Remove the other installation first, then run setup again.",
+        "  <scratch>\\profile\\other"
+      ],
+      "stderr": [],
+      "written": {},
+      "removed": [],
+      "trace": [
+        "engine claim-home"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ]
+      ],
+      "codex": [
+        "plugin --help"
+      ]
+    },
+    "unreadable": {
+      "exit": 1,
+      "stdout": [
+        "",
+        "Codex Auto Resume",
+        "",
+        "edition: standard",
+        "  [ok] Found Codex",
+        "  [x]  This directory holds files no installation of ours has claimed; nothing was installed.",
+        "       <home>",
+        "       Installing here would move those aside and then delete them. Point",
+        "       CODEX_AUTO_RESUME_PLUGIN_HOME at an empty location, or remove them",
+        "       yourself first if they really are a broken installation of ours."
+      ],
+      "stderr": [],
+      "written": {},
+      "removed": [],
+      "trace": [
+        "engine claim-home"
+      ],
+      "engine": [
+        [
+          "claim-home"
+        ]
+      ],
+      "codex": [
+        "plugin --help"
+      ]
+    },
+    "quiet": {
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "A parameter cannot be found that matches parameter name 'Quiet'.",
+        "NamedParameterNotFound,install.ps1"
+      ],
+      "written": {},
+      "removed": [],
+      "trace": [],
+      "engine": [],
+      "codex": []
+    },
+    "force": {
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "A parameter cannot be found that matches parameter name 'Force'.",
+        "NamedParameterNotFound,install.ps1"
+      ],
+      "written": {},
+      "removed": [],
+      "trace": [],
+      "engine": [],
+      "codex": []
+    },
+    "bootstrap -Force": {
+      "exit": 0,
+      "stdout": [
+        "",
+        "Codex Auto Resume - setting up",
+        "",
+        "Standard edition -> Advanced edition; settings and pending recoveries are kept; every advanced feature starts off",
+        "edition: advanced",
+        "  Using the archive you provided: <bootstrap>\\advanced.zip",
+        "  SHA-256 <digest>... - NOT checked against anything.",
+        "  This version has no pinned digest, and a local file has no published",
+        "  checksum to fetch. Only the contents checks below apply.",
+        "  [ok] Archive contents verified as Codex Auto Resume v9.9.9",
+        "  Installing",
+        ""
+      ],
+      "stderr": [],
+      "written": {},
+      "removed": [],
+      "trace": [],
+      "engine": [],
+      "codex": [],
+      "bound": {
+        "PluginName": "codex-auto-resume",
+        "AllowEditionChange": "True"
+      }
+    }
+  },
+  "tags": {
+    "v0.6.10": "2d65b345e878205d3101b2fd7dadb4abe4e91865",
+    "v0.6.10-alpha": "5898c0048bf6f4d859937430ee5591402f367aeb",
+    "v0.6.11": "d35a7f9d5b9bdbe627b421e6857876f54730aa01",
+    "v0.6.11-alpha": "29171243ce323528e9703bd67612e36c42e123ab",
+    "v0.6.11-beta": "ddbbcb2272c2edc857063f843ffaa1993e154f9d",
+    "v0.6.11-beta.2": "f99918d2a9cf83d8f0a452f866c399e67cc56fcc",
+    "v0.6.11-beta.3": "ecfa2a749be41dc795068162710301a7415ef914",
+    "v0.6.12": "5df3a871429c9504f03a4a9279bfcdab21d9e5f1",
+    "v0.6.12-alpha": "483f761e73060930460f9ca6dab96d47995f790f",
+    "v0.6.12-alpha.2": "e12657fab4e4bd36a9b6dc10a9967970da0b1176",
+    "v0.6.13": "a58448c9926d099e53846dd099c457be35ed4d01",
+    "v0.6.13-beta": "8ee3f97b65de029654197a384d2208d479d332b3",
+    "v0.6.14": "a50a5f0dac0bd0ec2d00d0618e8bfebc766ff460",
+    "v0.6.15": "6f5611a8662b3d0726783ca5d4547cfb11b8f5b5",
+    "v0.6.15-beta": "2e3cacac23a8e601e1b47dcbd70371de747e68fe",
+    "v0.6.16": "1b82c8685df2711074d0bf16a504353b6c8ec254",
+    "v0.6.16-beta": "6859fcfff7b18501703b7da58d65f2a302f19065",
+    "v0.6.16-beta.2": "126b84e4a775ce35efc364660ac2962bc4a6bc99",
+    "v0.6.16-beta.3": "6e1c6cb5ab9c69b2569401ee098d5ad2595a7785",
+    "v0.6.16-beta.4": "6fffc60961e6aa8dd195918ba62d30e1e6534131",
+    "v0.6.17": "f520c6036669d04266d6492c9a66e2ebae46abbc",
+    "v0.6.18": "d7fd1d20e16c06206fc115d954997ec85257d3a5",
+    "v0.6.19": "93f82131e00ab3af899bd710ec4fb0078a5a56ae",
+    "v0.6.19-beta": "383b27b7e250bc5161bfe13f725a098f4bbe8a2e",
+    "v0.6.19-beta.2": "78844259c69cfc417990000466a661bddce61588",
+    "v0.6.19-beta.3": "6a401dc5b0f8d509a94c59390e1c518b498c9fc6",
+    "v0.6.19-beta.4": "b0dd3f555066f7f86e05bd379da2eb1e988e1b78",
+    "v0.6.20": "ce561fee9e377ea42cd0f3e06cf8067956deafda",
+    "v0.6.20-beta": "6dc12d881fea4f90a50c9029704a92b4832339ba",
+    "v0.6.20-beta.2": "076e22f4f9c438258e36b40ac2ab133bd1bbc147",
+    "v0.6.20-beta.3": "0254e957103020ede2ac5a4e8ef2972c7880bb3e",
+    "v0.6.20-beta.4": "86724983e17a8ce1160d3f4e65dd596daf57ef73",
+    "v0.6.21": "9eafbf21cac7681041b82325f7bf76960873a7e5",
+    "v0.6.22": "81c8fe34cafba09939545cf24b08c13523b59946",
+    "v0.6.22-beta": "e0ba42dbafdb2cf80d46eb2daf0e4e8935538dc6",
+    "v0.6.22-beta.2": "963890b290f30ce23aa8bd71c2b453598796c9cb",
+    "v0.6.23": "9541fa60a72c6a295be932c0dbabf57f2d142ac1",
+    "v0.6.23-beta": "f0e581670f584e2b612372b5012c99226f7525cf",
+    "v0.6.23-beta.2": "94b01d90878f0c586b9b1e4d052a722d8b1b19cc",
+    "v0.6.24": "df6efb5eff6ea4205c6680bb798029676417b082",
+    "v0.6.24-beta": "e197fb8fd67fc8354c1decfc8d6fa33787883852",
+    "v0.6.24-beta.2": "079eda8bb97713bbaa8a523c5f124dbe127d3084",
+    "v0.6.25": "03604f20f94bffb1002c29c511d5415ddf2795e8",
+    "v0.6.26": "36aef7db4634b3d49a1a7467189c11393f3905cf",
+    "v0.6.26-beta": "0134108cd081f339d2ee35a55167f7de3ba0e844",
+    "v0.6.26-beta.2": "2427c74233d32845c542e85b14a1030a5b9dcfd1",
+    "v0.6.27": "bc560ffbdf5ab619b3b65884baeb6376bff2de57",
+    "v0.6.27-alpha": "dad65e91a9d218024bb9c2486fd8e58c28924987",
+    "v0.6.27-beta": "31bb6c9396320be91cb0c06c362a48642649b144",
+    "v0.6.27-beta.2": "febd552c157029a78409016f7d4e97e96e062785",
+    "v0.6.27-beta.3": "8c793b585026ac0da3208d69615155360b517d61",
+    "v0.6.27-beta.4": "ca3c5a1f29578eaac9abfacfccf391a085f296c3",
+    "v0.6.27-beta.5": "dcd51e2d2e1a1295c1a15bee88debd102a17d822",
+    "v0.6.27-beta.6": "fd9d312fedd3f34d8b64dd94105441ef68389b08",
+    "v0.6.27-beta.7": "b82f9a7e509d3db629a9e36e5ef3fe7251634a90",
+    "v0.6.27-beta.8": "21de5cef9b0aada9e7d3b546cf0dd93bbc3d6bd8",
+    "v0.6.27-beta.9": "febb250dca5a57195d38545cd5a457466f43f837",
+    "v0.6.28": "36910f36085c5441800b641677f5fc9cda2f3b19",
+    "v0.6.28-beta": "87dac163911229a6358f7b3aec6292c6c1f910b3",
+    "v0.6.28-beta.2": "e9e15e441b813b4830c6aaa26c94ae55ead03a94",
+    "v0.6.29": "061dc126bf3d095cadef61f676368775ba02edd9",
+    "v0.6.29-beta": "59d60ef853ed535273599e40d14c9f4bc04e9d45",
+    "v0.6.29-beta.2": "4ca8a32dba292b80c99b548ddee3b927d67aac34",
+    "v0.6.29-beta.3": "aa178843a1d042d8d1854480a4c5732b957043da",
+    "v0.6.29-beta.4": "44b64d75ede0224085e3cc9b489599fb1b679a66",
+    "v0.6.8": "9e260940b7ee7bcb407ab824ffe31e0d5ad08118",
+    "v0.6.9": "74fe24e9b95337d0f0acc7c1f48cee7086e107bb",
+    "v0.6.9-alpha": "47698d105f1eeb5d9bd63136d8e94facbd225400"
+  },
+  "published": [
+    {
+      "path": "build/install/Install.cmd",
+      "versions": [
+        "v0.6.10"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" %*"
+      ]
+    },
+    {
+      "path": "build/install/Install.cmd",
+      "versions": [
+        "v0.6.11-alpha..v0.6.29-beta.2"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" %*",
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -AllowEditionChange %*"
+      ]
+    },
+    {
+      "path": "build/install/Uninstall.cmd",
+      "versions": [
+        "v0.6.10..v0.6.29-beta.2"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -Uninstall %*"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.10"
+      ],
+      "source": [
+        "& $Python $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "$code = Invoke-Setup $setupArgs",
+        "$code = Invoke-Setup $setupArgs"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.11-alpha..v0.6.16-beta.4"
+      ],
+      "source": [
+        "& $Python $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "$code = Invoke-Setup $setupArgs",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "$code = Invoke-Setup $setupArgs"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.17"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "& $Python $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null }"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.18..v0.6.19-beta.2"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null }"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.19-beta.3..v0.6.21"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null }"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.26-beta..v0.6.29-beta.2"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.23..v0.6.25"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.22-beta..v0.6.23-beta.2"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null }"
+      ]
+    },
+    {
+      "path": "build/install/install.ps1",
+      "versions": [
+        "v0.6.16"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "& $Python $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "$code = Invoke-Setup $setupArgs"
+      ]
+    },
+    {
+      "path": "build/rust_install/install.ps1",
+      "versions": [
+        "v0.6.29-beta..v0.6.29-beta.2"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "$code = Invoke-Setup $setupArgs -Program $verifier",
+        "} else { $code = Invoke-InstalledEngine $setupArgs }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "build/rust_install/install.ps1",
+      "versions": [
+        "v0.6.27-beta.5..v0.6.28"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-InstalledEngine $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "build/rust_install/install.ps1",
+      "versions": [
+        "v0.6.27-alpha..v0.6.27-beta.4"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-InstalledEngine $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "build/setup/Setup.cs",
+      "versions": [
+        "v0.6.11-beta.2..v0.6.16-beta.4"
+      ],
+      "source": [
+        "return hook ? 0 : Install(folder.Path, arguments);",
+        "string script = Path.Combine(folder, \"Install.cmd\");",
+        "\"Install.cmd.\", true);",
+        "start.Arguments = \"/d /s /c \\\"\\\"\" + script + \"\\\"\" +",
+        "return Say.Stopped(Codes.NotStarted, \"This setup program stops here: Install.cmd could not be \" +",
+        "\"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, \" +"
+      ]
+    },
+    {
+      "path": "build/setup/Setup.cs",
+      "versions": [
+        "v0.6.27-beta.6..v0.6.28-beta"
+      ],
+      "source": [
+        "return hook ? 0 : Install(folder.Path, arguments, null);",
+        "int code = InstallFrom(archive, switches, log.Keeping(heard), unpacked);",
+        "static int InstallFrom(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)",
+        "int code = Install(folder.Path, switches, heard);",
+        "string script = Path.Combine(folder, \"Install.cmd\");",
+        "const string none = \"This setup program stops here: the archive it carries has no Install.cmd.\";",
+        "start.Arguments = \"/d /s /c \\\"\\\"\" + script + \"\\\"\" +",
+        "(arguments.Count > 0 ? \" \" + string.Join(\" \", arguments) : \"\") + \"\\\"\";",
+        "string said = \"This setup program stops here: Install.cmd could not be started (\" + error.Message + \").\";",
+        "\"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, \" +"
+      ]
+    },
+    {
+      "path": "build/setup/Setup.cs",
+      "versions": [
+        "v0.6.28-beta.2..v0.6.29-beta.2"
+      ],
+      "source": [
+        "return hook ? 0 : Install(folder.Path, arguments, null);",
+        "int code = InstallFrom(archive, switches, log.Keeping(heard), unpacked);",
+        "static int InstallFrom(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)",
+        "int code = Install(folder.Path, switches, heard);",
+        "string script = Path.Combine(folder, \"Install.cmd\");",
+        "const string none = \"This setup program stops here: the archive it carries has no Install.cmd.\";",
+        "start.Arguments = \"/d /s /c \\\"\\\"\" + script + \"\\\"\" +",
+        "(arguments.Count > 0 ? \" \" + string.Join(\" \", arguments) : \"\") + \"\\\"\";",
+        "string said = \"This setup program stops here: Install.cmd could not be started (\" + error.Message + \").\";",
+        "if (CodexAutoResume.InstallerFlow.Has(arguments, \"-Uninstall\") || !File.Exists(program))",
+        "\"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, \" +"
+      ]
+    },
+    {
+      "path": "build/setup/Setup.cs",
+      "versions": [
+        "v0.6.23-beta..v0.6.27-beta.5"
+      ],
+      "source": [
+        "return hook ? 0 : Install(folder.Path, arguments, null);",
+        "return InstallFrom(archive, switches, heard, unpacked);",
+        "static int InstallFrom(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)",
+        "int code = Install(folder.Path, switches, heard);",
+        "string script = Path.Combine(folder, \"Install.cmd\");",
+        "const string none = \"This setup program stops here: the archive it carries has no Install.cmd.\";",
+        "start.Arguments = \"/d /s /c \\\"\\\"\" + script + \"\\\"\" +",
+        "(arguments.Count > 0 ? \" \" + string.Join(\" \", arguments) : \"\") + \"\\\"\";",
+        "string said = \"This setup program stops here: Install.cmd could not be started (\" + error.Message + \").\";",
+        "\"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, \" +"
+      ]
+    },
+    {
+      "path": "build/setup/Setup.cs",
+      "versions": [
+        "v0.6.16..v0.6.22"
+      ],
+      "source": [
+        "return hook ? 0 : Install(folder.Path, arguments, null);",
+        "return InstallFrom(archive, switches, heard, unpacked);",
+        "static int InstallFrom(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)",
+        "return Install(folder.Path, switches, heard);",
+        "string script = Path.Combine(folder, \"Install.cmd\");",
+        "const string none = \"This setup program stops here: the archive it carries has no Install.cmd.\";",
+        "start.Arguments = \"/d /s /c \\\"\\\"\" + script + \"\\\"\" +",
+        "(arguments.Count > 0 ? \" \" + string.Join(\" \", arguments) : \"\") + \"\\\"\";",
+        "string said = \"This setup program stops here: Install.cmd could not be started (\" + error.Message + \").\";",
+        "\"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, \" +"
+      ]
+    },
+    {
+      "path": "build/setup/SetupWindow.cs",
+      "versions": [
+        "v0.6.16..v0.6.29-beta.2"
+      ],
+      "source": [
+        "return install(answered.Switches(arguments), heard, unpacked);",
+        "string mode = InstallerFlow.Has(arguments, \"-Uninstall\") ? InstallerFlow.Uninstall : InstallerFlow.Install;",
+        "cases.Add(Case(\"uninstall\", new InstallerFlow(InstallerFlow.Uninstall, home, InstallerFlow.Standard, InstallerFlow.Standard, \"0.6.16\")));"
+      ]
+    },
+    {
+      "path": "gui/DashboardMaintenance.cs",
+      "versions": [
+        "v0.6.17..v0.6.29-beta.2"
+      ],
+      "source": [
+        "string folder = Path.Combine(here, \"uninstall\");",
+        "string script = Path.Combine(folder, \"install.ps1\");"
+      ]
+    },
+    {
+      "path": "gui/InstallerFlow.cs",
+      "versions": [
+        "v0.6.16..v0.6.21"
+      ],
+      "source": [
+        "internal const string Uninstall = \"uninstall\";",
+        "internal List<string> Switches(IEnumerable<string> given)",
+        "switches.Add(\"-Uninstall\");",
+        "if (Purge) switches.Add(\"-Purge\");",
+        "if (!Upgrade && !StartAtSignIn) switches.Add(\"-SkipStartup\");",
+        "if (EditionChange && ChangeEdition) switches.Add(\"-AllowEditionChange\");",
+        "foreach (string word in given)",
+        "switches.Add(word);",
+        "switches.Add(\"-Silent\");",
+        "foreach (string answered in new[] { \"-SkipStartup\", \"-AllowEditionChange\", \"-Silent\", \"-Uninstall\", \"-Purge\" })"
+      ]
+    },
+    {
+      "path": "gui/InstallerFlow.cs",
+      "versions": [
+        "v0.6.22-beta.2..v0.6.29-beta.2"
+      ],
+      "source": [
+        "internal const string Uninstall = \"uninstall\";",
+        "internal List<string> Switches(IEnumerable<string> given)",
+        "switches.Add(\"-Uninstall\");",
+        "if (Purge) switches.Add(\"-Purge\");",
+        "if (!Upgrade && !StartAtSignIn) switches.Add(\"-SkipStartup\");",
+        "if (EditionChange && ChangeEdition) switches.Add(\"-AllowEditionChange\");",
+        "if (EditionChange && ChangeEdition && OffersAccountDeletion && DeleteSavedAccounts) switches.Add(\"-DeleteSavedAccounts\");",
+        "foreach (string word in given)",
+        "switches.Add(word);",
+        "switches.Add(\"-Silent\");",
+        "foreach (string answered in new[] { \"-SkipStartup\", \"-AllowEditionChange\", \"-DeleteSavedAccounts\", \"-Silent\", \"-Uninstall\",",
+        "\"-Purge\" })",
+        "return !string.IsNullOrEmpty(given) ? given : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);"
+      ]
+    },
+    {
+      "path": "gui/InstallerFlow.cs",
+      "versions": [
+        "v0.6.22-beta"
+      ],
+      "source": [
+        "internal const string Uninstall = \"uninstall\";",
+        "internal void KnowDesktopShortcut(bool there, IEnumerable<string> given)",
+        "internal List<string> Switches(IEnumerable<string> given)",
+        "switches.Add(\"-Uninstall\");",
+        "if (Purge) switches.Add(\"-Purge\");",
+        "if (!Upgrade && !StartAtSignIn) switches.Add(\"-SkipStartup\");",
+        "if (EditionChange && ChangeEdition) switches.Add(\"-AllowEditionChange\");",
+        "if (EditionChange && ChangeEdition && OffersAccountDeletion && DeleteSavedAccounts) switches.Add(\"-DeleteSavedAccounts\");",
+        "if (MakeDesktopShortcut) switches.Add(\"-DesktopShortcut\");",
+        "else if (DesktopShortcutThere) switches.Add(\"-NoDesktopShortcut\");",
+        "foreach (string word in given)",
+        "switches.Add(word);",
+        "switches.Add(\"-Silent\");",
+        "foreach (string answered in new[] { \"-SkipStartup\", \"-AllowEditionChange\", \"-DeleteSavedAccounts\", \"-Silent\", \"-Uninstall\",",
+        "\"-Purge\", \"-DesktopShortcut\", \"-NoDesktopShortcut\" })",
+        "return !string.IsNullOrEmpty(given) ? given : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);"
+      ]
+    },
+    {
+      "path": "gui/SettingsApp.cs",
+      "versions": [
+        "v0.6.16..v0.6.29-beta.2"
+      ],
+      "source": [
+        "if (SettingsRemove.IsAsked(argv)) return SettingsRemove.Run(argv);"
+      ]
+    },
+    {
+      "path": "gui/SettingsRemove.cs",
+      "versions": [
+        "v0.6.16..v0.6.22"
+      ],
+      "source": [
+        "internal const string Asked = \"--uninstall\";",
+        "internal const string Copied = \"--uninstall-from\";",
+        "internal const string FolderPrefix = \"CodexAutoResume-Uninstall-\";",
+        "string kept = Path.GetFullPath(Path.Combine(Path.Combine(home, \"uninstall\"), \"install.ps1\"));",
+        "start.Arguments = Copied + \" \" + Bridge.Quote(home) + \" \" +",
+        "Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);",
+        "string kept = KeptScript(home, Path.Combine(Path.Combine(home, \"uninstall\"), \"install.ps1\"));",
+        "return Uninstall(home, kept, answered.Switches(null), heard);",
+        "private static int Uninstall(string home, string kept, List<string> switches, Action<string> heard)",
+        "start.Arguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \" + Bridge.Quote(kept) +",
+        "\" \" + string.Join(\" \", switches.ToArray());",
+        "\"if ((Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*' -and (Split-Path -Parent $f) -eq $t) \" +",
+        "start.Arguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \" + Bridge.Quote(TidyScript);",
+        "start.EnvironmentVariables[\"CODEX_AR_UNINSTALL_PID\"] = Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);"
+      ]
+    },
+    {
+      "path": "gui/SettingsRemove.cs",
+      "versions": [
+        "v0.6.23-beta..v0.6.29-beta.2"
+      ],
+      "source": [
+        "internal const string Asked = \"--uninstall\";",
+        "internal const string Copied = \"--uninstall-from\";",
+        "internal const string FolderPrefix = \"CodexAutoResume-Uninstall-\";",
+        "string kept = Path.GetFullPath(Path.Combine(Path.Combine(home, \"uninstall\"), \"install.ps1\"));",
+        "start.Arguments = Copied + \" \" + Bridge.Quote(home) + \" \" +",
+        "string kept = KeptScript(home, Path.Combine(Path.Combine(home, \"uninstall\"), \"install.ps1\"));",
+        "return Uninstall(home, kept, answered.Switches(null), heard);",
+        "private static int Uninstall(string home, string kept, List<string> switches, Action<string> heard)",
+        "start.Arguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \" + Bridge.Quote(kept) +",
+        "\" \" + string.Join(\" \", switches.ToArray());",
+        "\"if ((Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*' -and (Split-Path -Parent $f) -eq $t) \" +",
+        "start.Arguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \" + Bridge.Quote(TidyScript);"
+      ]
+    },
+    {
+      "path": "gui/SetupHandover.cs",
+      "versions": [
+        "v0.6.27-beta.5..v0.6.29-beta.2"
+      ],
+      "source": [
+        "Font font = SettingsRemove.Look(home);",
+        "string language = InstallerLanguages.Resolve(SettingsRemove.StoredLanguage(home), InstallerLanguages.Preferred());",
+        "var words = new InstallerWords(SettingsRemove.Catalog(app, language), language);",
+        "SettingsRemove.Present(window);",
+        "return InstallerFlow.VersionOf(SettingsRemove.Read(Path.Combine(Path.Combine(app, \".codex-plugin\"), \"plugin.json\"))) ?? \"\";"
+      ]
+    },
+    {
+      "path": "install/Install.cmd",
+      "versions": [
+        "v0.6.10-alpha"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" %*"
+      ]
+    },
+    {
+      "path": "install/Uninstall.cmd",
+      "versions": [
+        "v0.6.10-alpha"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -Uninstall %*"
+      ]
+    },
+    {
+      "path": "install/install.ps1",
+      "versions": [
+        "v0.6.10-alpha"
+      ],
+      "source": [
+        "& $Python $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "$code = Invoke-Setup $setupArgs",
+        "$code = Invoke-Setup $setupArgs"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/cli.rs",
+      "versions": [
+        "v0.6.27-alpha..v0.6.29-beta.2"
+      ],
+      "source": [
+        "\"uninstall\" => cmd_uninstall(machine, &global, args, io),"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/lib.rs",
+      "versions": [
+        "v0.6.28-beta.2..v0.6.29-beta.2"
+      ],
+      "source": [
+        "if handover.answers && handover.mode.is_some() {",
+        "pub fn installer_switches(handover: &Handover) -> Vec<String> {",
+        "let mut switches = vec![\"-Silent\".to_string()];",
+        "if handover.skip_startup {",
+        "switches.push(\"-SkipStartup\".into());",
+        "if handover.allow_edition_change {",
+        "switches.push(\"-AllowEditionChange\".into());",
+        "if handover.delete_saved_accounts {",
+        "switches.push(\"-DeleteSavedAccounts\".into());",
+        ".join(\"install.ps1\")",
+        "if handover.mode.is_none() && !handover.answers {",
+        "if handover.answers {",
+        "let installer = root.join(\"install\").join(\"install.ps1\");",
+        "installer_argv(&powershell, &installer, &handover),",
+        "fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {",
+        "let switches = installer_switches(handover);",
+        "no_logo: true,",
+        "non_interactive: true,",
+        "pwsh::Run::File(&installer.to_string_lossy(), &arguments),"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/lib.rs",
+      "versions": [
+        "v0.6.27-alpha..v0.6.27-beta.2"
+      ],
+      "source": [
+        "pub fn installer_switches(handover: &Handover) -> Vec<String> {",
+        "let mut switches = vec![\"-Silent\".to_string()];",
+        "if handover.skip_startup {",
+        "switches.push(\"-SkipStartup\".into());",
+        "if handover.allow_edition_change {",
+        "switches.push(\"-AllowEditionChange\".into());",
+        "if handover.delete_saved_accounts {",
+        "switches.push(\"-DeleteSavedAccounts\".into());",
+        ".join(\"install.ps1\")",
+        "if handover.mode.is_none() {",
+        "let installer = root.join(\"install\").join(\"install.ps1\");",
+        "\"-NoLogo\".into(),",
+        "\"-NoProfile\".into(),",
+        "\"-NonInteractive\".into(),",
+        "\"-ExecutionPolicy\".into(),",
+        "\"Bypass\".into(),",
+        "\"-File\".into(),",
+        "argv.extend(installer_switches(&handover));"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/lib.rs",
+      "versions": [
+        "v0.6.27-beta.5..v0.6.28-beta"
+      ],
+      "source": [
+        "pub fn installer_switches(handover: &Handover) -> Vec<String> {",
+        "let mut switches = vec![\"-Silent\".to_string()];",
+        "if handover.skip_startup {",
+        "switches.push(\"-SkipStartup\".into());",
+        "if handover.allow_edition_change {",
+        "switches.push(\"-AllowEditionChange\".into());",
+        "if handover.delete_saved_accounts {",
+        "switches.push(\"-DeleteSavedAccounts\".into());",
+        ".join(\"install.ps1\")",
+        "if handover.mode.is_none() {",
+        "let installer = root.join(\"install\").join(\"install.ps1\");",
+        "installer_argv(&powershell, &installer, &handover),",
+        "fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {",
+        "let switches = installer_switches(handover);",
+        "no_logo: true,",
+        "non_interactive: true,",
+        "pwsh::Run::File(&installer.to_string_lossy(), &arguments),"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/lib.rs",
+      "versions": [
+        "v0.6.27-beta.3..v0.6.27-beta.4"
+      ],
+      "source": [
+        "pub fn installer_switches(handover: &Handover) -> Vec<String> {",
+        "let mut switches = vec![\"-Silent\".to_string()];",
+        "if handover.skip_startup {",
+        "switches.push(\"-SkipStartup\".into());",
+        "if handover.allow_edition_change {",
+        "switches.push(\"-AllowEditionChange\".into());",
+        "if handover.delete_saved_accounts {",
+        "switches.push(\"-DeleteSavedAccounts\".into());",
+        ".join(\"install.ps1\")",
+        "if handover.mode.is_none() {",
+        "let installer = root.join(\"install\").join(\"install.ps1\");",
+        "let code = run_logged(installer_argv(&powershell, &installer, &handover), &root);",
+        "fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {",
+        "let switches = installer_switches(handover);",
+        "no_logo: true,",
+        "non_interactive: true,",
+        "pwsh::Run::File(&installer.to_string_lossy(), &arguments),"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/setup.rs",
+      "versions": [
+        "v0.6.27-alpha..v0.6.29-beta.2"
+      ],
+      "source": [
+        "let mut argv = vec![\"--quiet\", \"uninstall\"];",
+        "argv.push(\"--keep-logs\");",
+        "\"uninstall\" => cmd_uninstall(machine, args, io),"
+      ]
+    },
+    {
+      "path": "rust/crates/car-bin/src/setup/claim.rs",
+      "versions": [
+        "v0.6.29-beta.2"
+      ],
+      "source": [
+        "\"uninstall\",",
+        ".is_some_and(|name| name.eq_ignore_ascii_case(\"uninstall\"))",
+        "name.eq_ignore_ascii_case(\"install.ps1\")",
+        "|| name.eq_ignore_ascii_case(\"install.ps1.writing\")"
+      ]
+    },
+    {
+      "path": "rust/crates/car-legacy/src/lib.rs",
+      "versions": [
+        "v0.6.27-alpha..v0.6.29-beta.2"
+      ],
+      "source": [
+        "console!(Command, 1, [SETUP, \"uninstall\"]),",
+        "console!(Command, 1, [SETUP, \"uninstall\", \"--purge\"]),"
+      ]
+    },
+    {
+      "path": "rust/crates/car-platform/src/addremove.rs",
+      "versions": [
+        "v0.6.27-alpha..v0.6.27-beta.2"
+      ],
+      "source": [
+        "pub const KEPT_FOLDER: &str = \"uninstall\";",
+        "pub const KEPT_SCRIPT: &str = \"install.ps1\";",
+        "pub const WINDOW_SWITCH: &str = \"--uninstall\";",
+        "plain(&home.join(KEPT_FOLDER), true) && plain(&kept_script(home), false)",
+        "let _ = unlink(&kept_script(home)).and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));",
+        "!kept_script(home).exists()",
+        "WINDOW_SWITCH.to_string(),",
+        "text(&kept_script(home)),",
+        "\"-NoLogo\".into(),",
+        "\"-NoProfile\".into(),",
+        "\"-ExecutionPolicy\".into(),",
+        "\"Bypass\".into(),",
+        "\"-File\".into(),",
+        "text(&kept_script(home)),",
+        "\"-Uninstall\".into(),",
+        "argv.push(\"-Silent\".into());",
+        "Value::Str(uninstall_command(home, false)),",
+        "Value::Str(uninstall_command(home, true)),",
+        "let script = text(&kept_script(home));"
+      ]
+    },
+    {
+      "path": "rust/crates/car-platform/src/addremove.rs",
+      "versions": [
+        "v0.6.27-beta.3..v0.6.29-beta.2"
+      ],
+      "source": [
+        "pub const KEPT_FOLDER: &str = \"uninstall\";",
+        "pub const KEPT_SCRIPT: &str = \"install.ps1\";",
+        "pub const WINDOW_SWITCH: &str = \"--uninstall\";",
+        "plain(&home.join(KEPT_FOLDER), true) && plain(&kept_script(home), false)",
+        "let _ = unlink(&kept_script(home)).and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));",
+        "!kept_script(home).exists()",
+        "WINDOW_SWITCH.to_string(),",
+        "text(&kept_script(home)),",
+        "no_logo: true,",
+        "non_interactive: false,",
+        "&[\"-Uninstall\", \"-Silent\"]",
+        "&[\"-Uninstall\"]",
+        "let script = text(&kept_script(home));",
+        "pwsh::Run::File(&script, arguments),",
+        "Value::Str(uninstall_command(home, false)),",
+        "Value::Str(uninstall_command(home, true)),",
+        "let script = text(&kept_script(home));"
+      ]
+    },
+    {
+      "path": "rust/crates/car-platform/src/pwsh.rs",
+      "versions": [
+        "v0.6.27-beta.3..v0.6.29-beta.2"
+      ],
+      "source": [
+        "child.push((",
+        "line.push(\"-NoLogo\".to_owned());",
+        "line.push(\"-NoProfile\".to_owned());",
+        "line.push(\"-NonInteractive\".to_owned());",
+        "line.push(\"-Command\".to_owned());",
+        "line.push(script.to_owned());",
+        "Run::File(path, arguments) => {",
+        "line.extend([\"-ExecutionPolicy\", \"Bypass\", \"-File\"].map(str::to_owned));",
+        "line.push(path.to_owned());",
+        "line.extend(arguments.iter().map(|each| (*each).to_owned()));"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.10-alpha..v0.6.10"
+      ],
+      "source": [
+        "$arguments = @($setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @()",
+        "if ($NoStartup) { $arguments += '-SkipStartup' }",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.11-alpha..v0.6.12-alpha.2"
+      ],
+      "source": [
+        "$arguments = @($setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.12..v0.6.17"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$arguments = @($setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.18..v0.6.19-beta.2"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "if ($WasStopped) { $arguments += '--watcher-was-stopped' }",
+        "$arguments = @($setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.28-beta.2..v0.6.29"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "if ($WasStopped) { $arguments += '--watcher-was-stopped' }",
+        "$arguments = @('-X', 'disable-remote-debug', $setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$handed = @('-Handover', $mode, '-Edition', $targetEdition)",
+        "if ($NoStartup) { $handed += '-SkipStartup' }",
+        "if ($plan.Verdict -eq 'change') { $handed += '-AllowEditionChange' }",
+        "$handed += '-DeleteSavedAccounts'",
+        "$byDashboard = Request-DashboardStart -Program $setupProgram -Handed $handed -Work $work",
+        "try { $setupRun = Start-Process -FilePath $setupProgram -ArgumentList $handed -WorkingDirectory (Split-Path -Parent $setupProgram) -PassThru }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "$arguments['DeleteSavedAccounts'] = $true",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.26..v0.6.28-beta"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "if ($WasStopped) { $arguments += '--watcher-was-stopped' }",
+        "$arguments = @('-X', 'disable-remote-debug', $setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$handed = @('-Handover', $mode, '-Edition', $targetEdition)",
+        "if ($NoStartup) { $handed += '-SkipStartup' }",
+        "if ($plan.Verdict -eq 'change') { $handed += '-AllowEditionChange' }",
+        "$handed += '-DeleteSavedAccounts'",
+        "try { $setupRun = Start-Process -FilePath $setupProgram -ArgumentList $handed -WorkingDirectory (Split-Path -Parent $setupProgram) -PassThru }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "$arguments['DeleteSavedAccounts'] = $true",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.22..v0.6.26-beta.2"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "if ($WasStopped) { $arguments += '--watcher-was-stopped' }",
+        "$arguments = @('-X', 'disable-remote-debug', $setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "$arguments['DeleteSavedAccounts'] = $true",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "v0.6.19-beta.3..v0.6.22-beta.2"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "if ($WasStopped) { $arguments += '--watcher-was-stopped' }",
+        "$arguments = @('-X', 'disable-remote-debug', $setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/plugin_setup.py",
+      "versions": [
+        "v0.6.17..v0.6.29"
+      ],
+      "source": [
+        "flags = [] if getattr(args, \"purge\", False) else [\"--keep-state\", \"--keep-logs\"]",
+        "code = _cli(home, [\"--quiet\", \"uninstall\"] + flags)"
+      ]
+    },
+    {
+      "path": "scripts/plugin_setup.py",
+      "versions": [
+        "v0.6.10-alpha..v0.6.16"
+      ],
+      "source": [
+        "flags = [] if getattr(args, \"purge\", False) else [\"--keep-state\"]",
+        "code = _cli(home, [\"--quiet\", \"uninstall\"] + flags)"
+      ]
+    },
+    {
+      "path": "src/codex_auto_resume/addremove.py",
+      "versions": [
+        "v0.6.16..v0.6.29"
+      ],
+      "source": [
+        "KEPT_FOLDER = \"uninstall\"",
+        "KEPT_SCRIPT = \"install.ps1\"",
+        "WINDOW_SWITCH = \"--uninstall\"",
+        "def kept_script(home) -> Path:",
+        "return _plain(Path(home) / KEPT_FOLDER, True) and _plain(kept_script(home), False)",
+        "kept_script(home).unlink()",
+        "return not kept_script(home).exists()",
+        "def uninstall_command(home, silent: bool = False) -> str:",
+        "for argument in (str(window), WINDOW_SWITCH, str(kept_script(home))))",
+        "argv = [str(powershell()), \"-NoLogo\", \"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-File\",",
+        "str(kept_script(home)), \"-Uninstall\"]",
+        "argv.append(\"-Silent\")",
+        "\"QuietUninstallString\": uninstall_command(home, silent=True),",
+        "argv = startup.parse_command(command)",
+        "return any(startup._same_path(argument, kept_script(home)) for argument in argv[1:])"
+      ]
+    },
+    {
+      "path": "src/gui/DashboardMaintenance.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "string folder = Path.Combine(here, \"uninstall\");",
+        "string script = Path.Combine(folder, \"install.ps1\");"
+      ]
+    },
+    {
+      "path": "src/gui/InstallerFlow.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "internal const string Uninstall = \"uninstall\";",
+        "internal List<string> Switches(IEnumerable<string> given)",
+        "switches.Add(\"-Uninstall\");",
+        "if (Purge) switches.Add(\"-Purge\");",
+        "if (!Upgrade && !StartAtSignIn) switches.Add(\"-SkipStartup\");",
+        "if (EditionChange && ChangeEdition) switches.Add(\"-AllowEditionChange\");",
+        "if (EditionChange && ChangeEdition && OffersAccountDeletion && DeleteSavedAccounts) switches.Add(\"-DeleteSavedAccounts\");",
+        "foreach (string word in given)",
+        "switches.Add(word);",
+        "switches.Add(\"-Silent\");",
+        "foreach (string answered in new[] { \"-SkipStartup\", \"-AllowEditionChange\", \"-DeleteSavedAccounts\", \"-Silent\", \"-Uninstall\",",
+        "\"-Purge\" })",
+        "return !string.IsNullOrEmpty(given) ? given : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);"
+      ]
+    },
+    {
+      "path": "src/gui/SettingsApp.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "if (SettingsRemove.IsAsked(argv)) return SettingsRemove.Run(argv);"
+      ]
+    },
+    {
+      "path": "src/gui/SettingsRemove.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "internal const string Asked = \"--uninstall\";",
+        "internal const string Copied = \"--uninstall-from\";",
+        "internal const string FolderPrefix = \"CodexAutoResume-Uninstall-\";",
+        "string kept = Path.GetFullPath(Path.Combine(Path.Combine(home, \"uninstall\"), \"install.ps1\"));",
+        "start.Arguments = Copied + \" \" + Bridge.Quote(home) + \" \" +",
+        "string kept = KeptScript(home, Path.Combine(Path.Combine(home, \"uninstall\"), \"install.ps1\"));",
+        "return Uninstall(home, kept, answered.Switches(null), heard);",
+        "private static int Uninstall(string home, string kept, List<string> switches, Action<string> heard)",
+        "start.Arguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \" + Bridge.Quote(kept) +",
+        "\" \" + string.Join(\" \", switches.ToArray());",
+        "\"if ((Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*' -and (Split-Path -Parent $f) -eq $t) \" +",
+        "start.Arguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \" + Bridge.Quote(TidyScript);"
+      ]
+    },
+    {
+      "path": "src/gui/SetupHandover.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "Font font = SettingsRemove.Look(home);",
+        "string language = InstallerLanguages.Resolve(SettingsRemove.StoredLanguage(home), InstallerLanguages.Preferred());",
+        "var words = new InstallerWords(SettingsRemove.Catalog(app, language), language);",
+        "SettingsRemove.Present(window);",
+        "return InstallerFlow.VersionOf(SettingsRemove.Read(Path.Combine(Path.Combine(app, \".codex-plugin\"), \"plugin.json\"))) ?? \"\";"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/cli.rs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29-beta.4"
+      ],
+      "source": [
+        "\"uninstall\" => cmd_uninstall(machine, &global, args, io),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/cli.rs",
+      "versions": [
+        "v0.6.29"
+      ],
+      "source": [
+        "\"uninstall\" => {"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/lib.rs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "if handover.answers && handover.mode.is_some() {",
+        "pub fn installer_switches(handover: &Handover) -> Vec<String> {",
+        "let mut switches = vec![\"-Silent\".to_string()];",
+        "if handover.skip_startup {",
+        "switches.push(\"-SkipStartup\".into());",
+        "if handover.allow_edition_change {",
+        "switches.push(\"-AllowEditionChange\".into());",
+        "if handover.delete_saved_accounts {",
+        "switches.push(\"-DeleteSavedAccounts\".into());",
+        ".join(\"install.ps1\")",
+        "if handover.mode.is_none() && !handover.answers {",
+        "if handover.answers {",
+        "let installer = root.join(\"install\").join(\"install.ps1\");",
+        "installer_argv(&powershell, &installer, &handover),",
+        "fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {",
+        "let switches = installer_switches(handover);",
+        "no_logo: true,",
+        "non_interactive: true,",
+        "pwsh::Run::File(&installer.to_string_lossy(), &arguments),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/setup.rs",
+      "versions": [
+        "v0.6.29"
+      ],
+      "source": [
+        "let code = cli::uninstall(machine, Some(&home), purge, !purge, io);",
+        "\"uninstall\" => cmd_uninstall(machine, args, io),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/setup.rs",
+      "versions": [
+        "v0.6.29-beta.3"
+      ],
+      "source": [
+        "let mut argv = vec![\"--quiet\", \"uninstall\"];",
+        "argv.push(\"--keep-logs\");",
+        "\"uninstall\" => cmd_uninstall(machine, args, io),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/setup.rs",
+      "versions": [
+        "v0.6.29-beta.4"
+      ],
+      "source": [
+        "let mut argv = vec![\"--quiet\", \"uninstall\"];",
+        "argv.push(\"--purge\");",
+        "\"uninstall\" => cmd_uninstall(machine, args, io),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/setup/claim.rs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "\"uninstall\",",
+        ".is_some_and(|name| name.eq_ignore_ascii_case(\"install.ps1.writing\"))",
+        ".is_some_and(|name| name.eq_ignore_ascii_case(\"uninstall\"))",
+        "(name.eq_ignore_ascii_case(\"install.ps1\")",
+        "|| name.eq_ignore_ascii_case(\"install.ps1.writing\"))",
+        "if name.eq_ignore_ascii_case(\"uninstall\")",
+        "&& let Some(script) = [\"install.ps1\", \"install.ps1.writing\"]"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/carrier.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "pub(crate) const REFUSED: &str = \"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, digits and hyphens, such as -SkipStartup - and was given something else.\";",
+        "| \"-uninstall\""
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/flow.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "let mode = if has(args, \"-Uninstall\") {",
+        "(self.facts.shortcut != self.answers.shortcut).then_some(if self.answers.shortcut {",
+        "out.push(\"-Uninstall\");",
+        "if self.answers.purge {",
+        "out.push(\"-Purge\")",
+        "if !self.upgrade() && !self.answers.sign_in {",
+        "out.push(\"-SkipStartup\")",
+        "if self.edition_change() && self.answers.change {",
+        "out.push(\"-AllowEditionChange\");",
+        "if self.offers_deletion() && self.answers.delete_accounts {",
+        "out.push(\"-DeleteSavedAccounts\")",
+        "\"-SkipStartup\",",
+        "\"-AllowEditionChange\",",
+        "\"-DeleteSavedAccounts\",",
+        "\"-Silent\",",
+        "\"-Uninstall\",",
+        "\"-Purge\",",
+        "if !has(&answered, arg) && !has(&out, arg) {",
+        "out.push(arg)",
+        "out.push(\"-Silent\");"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/install.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "if args.iter().any(|s| s.eq_ignore_ascii_case(\"-Uninstall\")) || !exe.is_file() {",
+        "if !folder.join(\"Install.cmd\").is_file() {",
+        "\"This setup program stops here: the archive it carries has no Install.cmd.\",",
+        "let spawn = match Spawn::install_cmd(folder, args) {",
+        "&format!(\"This setup program stops here: Install.cmd could not be started ({e}).\"),",
+        "&format!(\"This setup program stops here: Install.cmd could not be started ({e}).\"),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/live.rs",
+      "versions": [
+        "v0.6.29-beta.4"
+      ],
+      "source": [
+        "archive.logged(&answered.switches(&refs(&args)), &mut |d| updates.tell(d))"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/live.rs",
+      "versions": [
+        "v0.6.29"
+      ],
+      "source": [
+        "let args = answered.switches(&refs(&args));"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/look.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        ".switches(&[])",
+        "for switches in [&[][..], &[\"-Uninstall\"][..]] {",
+        "!f.switches(switches)"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/remove.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "const PREFIX: &str = \"CodexAutoResume-Uninstall-\";",
+        "const SCRIPT: &str = r\"uninstall\\install.ps1\";",
+        "\"if ((Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*' -and (Split-Path -Parent $f) -eq $t) \",",
+        "&& look::ordinary(&home.join(\"uninstall\"), false)",
+        "\"--uninstall-from\",",
+        "home.to_string_lossy().as_ref(),",
+        "&std::process::id().to_string(),",
+        "no_logo: true,",
+        "non_interactive: true,",
+        "std::process::id().to_string().into(),",
+        "let args = flow.switches(&[]);",
+        "let words = args.iter().map(String::as_str).collect::<Vec<_>>();",
+        "pwsh::Run::File(script, &words),",
+        "let other = temp.path.join(\"install.ps1\");",
+        "let own = std::process::id().to_string();",
+        "\"-Uninstall\".into(),",
+        "std::process::id().to_string().into()"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-legacy/src/lib.rs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "console!(Command, 1, [SETUP, \"uninstall\"]),",
+        "console!(Command, 1, [SETUP, \"uninstall\", \"--purge\"]),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/addremove.rs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29-beta.4"
+      ],
+      "source": [
+        "pub const KEPT_FOLDER: &str = \"uninstall\";",
+        "pub const KEPT_SCRIPT: &str = \"install.ps1\";",
+        "pub const WINDOW_SWITCH: &str = \"--uninstall\";",
+        "plain(&home.join(KEPT_FOLDER), true) && plain(&kept_script(home), false)",
+        "let _ = unlink(&kept_script(home)).and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));",
+        "!kept_script(home).exists()",
+        "WINDOW_SWITCH.to_string(),",
+        "text(&kept_script(home)),",
+        "no_logo: true,",
+        "non_interactive: false,",
+        "&[\"-Uninstall\", \"-Silent\"]",
+        "&[\"-Uninstall\"]",
+        "let script = text(&kept_script(home));",
+        "pwsh::Run::File(&script, arguments),",
+        "Value::Str(uninstall_command(home, false)),",
+        "Value::Str(uninstall_command(home, true)),",
+        "let script = text(&kept_script(home));"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/addremove.rs",
+      "versions": [
+        "v0.6.29"
+      ],
+      "source": [
+        "pub const KEPT_FOLDER: &str = \"uninstall\";",
+        "pub const KEPT_SCRIPT: &str = \"install.ps1\";",
+        "pub const WINDOW_SWITCH: &str = \"--uninstall\";",
+        "plain(&home.join(KEPT_FOLDER), true) && plain(&kept_script(home), false)",
+        "let _ = unlink(&kept_script(home)).and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));",
+        "!kept_script(home).exists()",
+        "WINDOW_SWITCH.to_string(),",
+        "text(&kept_script(home)),",
+        "no_logo: true,",
+        "non_interactive: false,",
+        "&[\"-Uninstall\", \"-Silent\"]",
+        "&[\"-Uninstall\"]",
+        "let script = text(&kept_script(home));",
+        "pwsh::Run::File(&script, arguments),",
+        "Value::Str(uninstall_command(home, false)),",
+        "Value::Str(uninstall_command(home, true)),",
+        "|| old[0].1 != Value::Str(uninstall_command(home, false))",
+        "let script = text(&kept_script(home));",
+        "&& flag == WINDOW_SWITCH",
+        "&& uninstall == \"-Uninstall\""
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/pwsh.rs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29-beta.4"
+      ],
+      "source": [
+        "child.push((",
+        "line.push(\"-NoLogo\".to_owned());",
+        "line.push(\"-NoProfile\".to_owned());",
+        "line.push(\"-NonInteractive\".to_owned());",
+        "line.push(\"-Command\".to_owned());",
+        "line.push(script.to_owned());",
+        "Run::File(path, arguments) => {",
+        "line.extend([\"-ExecutionPolicy\", \"Bypass\", \"-File\"].map(str::to_owned));",
+        "line.push(path.to_owned());",
+        "line.extend(arguments.iter().map(|each| (*each).to_owned()));"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/pwsh.rs",
+      "versions": [
+        "v0.6.29"
+      ],
+      "source": [
+        "child.push((",
+        "line.push(\"-NoLogo\".to_owned());",
+        "line.push(\"-NoProfile\".to_owned());",
+        "line.push(\"-NonInteractive\".to_owned());",
+        "line.push(\"-Command\".to_owned());",
+        "line.push(script.to_owned());",
+        "Run::File(path, arguments) => {",
+        "line.extend([\"-ExecutionPolicy\", \"Bypass\", \"-File\"].map(str::to_owned));",
+        "line.push(path.to_owned());",
+        "line.extend(arguments.iter().map(|each| (*each).to_owned()));",
+        "let full = argv(shell, switches, Run::File(file, arguments));"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/spawn/install.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "Spawn::install_cmd(Path::new(name), &[])",
+        "line.push(' ');",
+        "line.push_str(&list2cmdline(rest));",
+        "pub fn install_cmd(folder: &Path, args: &[String]) -> io::Result<Self> {",
+        "let script = folder.join(\"Install.cmd\");",
+        "let mut line = format!(r#\"\"{exe}\" /d /s /v:off /c \"\"{file}\"\"#);",
+        "for word in args {",
+        "line.push(' ');",
+        "line.push_str(word)",
+        "line.push('\"');",
+        "[exe, \"/d\", \"/s\", \"/v:off\", \"/c\", file]",
+        ".chain(args.iter().map(String::as_str)),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-window/src/start.rs",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "[a, root] if a == \"--uninstall\" => {",
+        "[a, root, pid] if a == \"--uninstall-from\" && pid.bytes().all(|b| b.is_ascii_digit()) => {",
+        "[a, ..] if a == \"--uninstall\" || a == \"--uninstall-from\" => {"
+      ]
+    },
+    {
+      "path": "src/setup/python/Install.cmd",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" %*",
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -AllowEditionChange %*"
+      ]
+    },
+    {
+      "path": "src/setup/python/Uninstall.cmd",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -Uninstall %*"
+      ]
+    },
+    {
+      "path": "src/setup/python/install.ps1",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "src/setup/rust/install.ps1",
+      "versions": [
+        "v0.6.29-beta.4..v0.6.29"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "$setupArgs += '--purge'",
+        "$code = Invoke-Setup $setupArgs -Program $verifier",
+        "} else { $code = Invoke-InstalledEngine $setupArgs }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "src/setup/rust/install.ps1",
+      "versions": [
+        "v0.6.29-beta.3"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "$code = Invoke-Setup $setupArgs -Program $verifier",
+        "} else { $code = Invoke-InstalledEngine $setupArgs }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "src/setup/window/Setup.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "return hook ? 0 : Install(folder.Path, arguments, null);",
+        "int code = InstallFrom(archive, switches, log.Keeping(heard), unpacked);",
+        "static int InstallFrom(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)",
+        "int code = Install(folder.Path, switches, heard);",
+        "string script = Path.Combine(folder, \"Install.cmd\");",
+        "const string none = \"This setup program stops here: the archive it carries has no Install.cmd.\";",
+        "start.Arguments = \"/d /s /c \\\"\\\"\" + script + \"\\\"\" +",
+        "(arguments.Count > 0 ? \" \" + string.Join(\" \", arguments) : \"\") + \"\\\"\";",
+        "string said = \"This setup program stops here: Install.cmd could not be started (\" + error.Message + \").\";",
+        "if (CodexAutoResume.InstallerFlow.Has(arguments, \"-Uninstall\") || !File.Exists(program))",
+        "\"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, \" +"
+      ]
+    },
+    {
+      "path": "src/setup/window/SetupWindow.cs",
+      "versions": [
+        "v0.6.29-beta.3..v0.6.29"
+      ],
+      "source": [
+        "return install(answered.Switches(arguments), heard, unpacked);",
+        "string mode = InstallerFlow.Has(arguments, \"-Uninstall\") ? InstallerFlow.Uninstall : InstallerFlow.Install;",
+        "cases.Add(Case(\"uninstall\", new InstallerFlow(InstallerFlow.Uninstall, home, InstallerFlow.Standard, InstallerFlow.Standard, \"0.6.16\")));"
+      ]
+    }
+  ],
+  "tree": [
+    {
+      "path": "scripts/bootstrap.ps1",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "$arguments = @('setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "if ($WasStopped) { $arguments += '--watcher-was-stopped' }",
+        "$arguments = @('-X', 'disable-remote-debug', $setup, 'setup', '--keep-state')",
+        "if ($NoStartup) { $arguments += '--no-startup' }",
+        "$handed = @('-Handover', $mode, '-Edition', $targetEdition)",
+        "if ($NoStartup) { $handed += '-SkipStartup' }",
+        "if ($plan.Verdict -eq 'change') { $handed += '-AllowEditionChange' }",
+        "$handed += '-DeleteSavedAccounts'",
+        "$placed = Request-DashboardPlace -Unpacked $unpacked -Handed $handed",
+        "$byDashboard = Request-DashboardStart -Program $setupProgram -Handed $handed -Work $work",
+        "try { $setupRun = Start-Process -FilePath $setupProgram -ArgumentList $handed -WorkingDirectory (Split-Path -Parent $setupProgram) -PassThru }",
+        "$installer = Join-Path $unpacked 'install\\install.ps1'",
+        "$arguments = @{}",
+        "if ($NoStartup) { $arguments['SkipStartup'] = $true }",
+        "if ($plan.Verdict -eq 'change') { $arguments['AllowEditionChange'] = $true }",
+        "$arguments['DeleteSavedAccounts'] = $true",
+        "& $installer @arguments"
+      ]
+    },
+    {
+      "path": "scripts/plugin_setup.py",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "flags = [] if getattr(args, \"purge\", False) else [\"--keep-state\", \"--keep-logs\"]",
+        "code = _cli(home, [\"--quiet\", \"uninstall\"] + flags)"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/cli/command.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"uninstall\" => {"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "if handover.answers && handover.mode.is_some() {",
+        "pub fn installer_switches(handover: &Handover) -> Vec<String> {",
+        "let mut switches = vec![\"-Silent\".to_string()];",
+        "if handover.skip_startup {",
+        "switches.push(\"-SkipStartup\".into());",
+        "if handover.allow_edition_change {",
+        "switches.push(\"-AllowEditionChange\".into());",
+        "if handover.delete_saved_accounts {",
+        "switches.push(\"-DeleteSavedAccounts\".into());",
+        ".join(\"install.ps1\")",
+        "if handover.mode.is_none() && !handover.answers {",
+        "if handover.answers {",
+        "script: root.join(\"install\").join(\"install.ps1\"),",
+        "switches: installer_switches(&handover),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/script.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        ".any(|word| word.eq_ignore_ascii_case(\"-Uninstall\"))",
+        "script: root.join(\"install\").join(\"install.ps1\"),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/setup.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "let code = cli::uninstall(machine, Some(&home), purge, !purge, io);",
+        "\"uninstall\" => cmd_uninstall(machine, args, io),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-bin/src/setup/claim.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"uninstall\",",
+        ".is_some_and(|name| name.eq_ignore_ascii_case(\"install.ps1.writing\"))",
+        ".is_some_and(|name| name.eq_ignore_ascii_case(\"uninstall\"))",
+        "(name.eq_ignore_ascii_case(\"install.ps1\")",
+        "|| name.eq_ignore_ascii_case(\"install.ps1.writing\"))",
+        "if name.eq_ignore_ascii_case(\"uninstall\")",
+        "&& let Some(script) = [\"install.ps1\", \"install.ps1.writing\"]"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/cores.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "Role::Uninstall(Removal::Keep) => say(&[\"uninstall\"]),",
+        "Role::Uninstall(Removal::Purge) => say(&[\"uninstall\", \"--purge\"]),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/forward.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "for dir in [\"\", \"config\", \"uninstall\", \"logs\"] {"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/home.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "if name.eq_ignore_ascii_case(\"install.ps1.writing\") {",
+        "if !name.eq_ignore_ascii_case(\"install.ps1\") {",
+        "if key == \"uninstall\" {",
+        "\"uninstall\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/output.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "AllowChange => \"       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.\",",
+        "BindingId => \"NamedParameterNotFound,install.ps1\",",
+        "ExtraId => \"PositionalParameterNotFound,install.ps1\",",
+        "AmbiguousId => \"AmbiguousParameter,install.ps1\",",
+        "DuplicateId => \"ParameterAlreadyBound,install.ps1\",",
+        "MissingId => \"MissingArgument,install.ps1\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/records.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "pub const KEPT: &str = r\"uninstall\\install.ps1\";",
+        "self.ensure_directory(Path::new(\"uninstall\"))",
+        "r\"uninstall\\install.ps1.migrating\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/records/backup.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "uninstall_folder: directory(self.home, \"uninstall\")?,"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/removal/entry.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "[rest @ .., last] if last.eq_ignore_ascii_case(\"-Uninstall\") => (rest, true),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/removal/programs.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"config\" | \"logs\" | \"accounts\" | \"uninstall\" | \"usage-checks\" | \"advanced\""
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/removal/proof.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"uninstall\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/request.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"Uninstall\",",
+        "\"Uninstall\" => f.uninstall = true,"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/carrier.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "pub(crate) const REFUSED: &str = \"This setup program stops here: it passes on to Install.cmd only switches and plain words - letters, digits and hyphens, such as -SkipStartup - and was given something else.\";",
+        "| \"-uninstall\""
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/flow.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "let mode = if has(args, \"-Uninstall\") {",
+        "(self.facts.shortcut != self.answers.shortcut).then_some(if self.answers.shortcut {",
+        "out.push(\"-Uninstall\");",
+        "if self.answers.purge {",
+        "out.push(\"-Purge\")",
+        "if !self.upgrade() && !self.answers.sign_in {",
+        "out.push(\"-SkipStartup\")",
+        "if self.edition_change() && self.answers.change {",
+        "out.push(\"-AllowEditionChange\");",
+        "if self.offers_deletion() && self.answers.delete_accounts {",
+        "out.push(\"-DeleteSavedAccounts\")",
+        "\"-SkipStartup\",",
+        "\"-AllowEditionChange\",",
+        "\"-DeleteSavedAccounts\",",
+        "\"-Silent\",",
+        "\"-Uninstall\",",
+        "\"-Purge\",",
+        "if !has(&answered, arg) && !has(&out, arg) {",
+        "out.push(arg)",
+        "out.push(\"-Silent\");"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/install.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "if !args.iter().any(|s| s.eq_ignore_ascii_case(\"-Uninstall\")) {",
+        "if !folder.join(\"Install.cmd\").is_file() {",
+        "\"This setup program stops here: the archive it carries has no Install.cmd.\",",
+        "let spawn = match Spawn::install_cmd(folder, args) {",
+        "&format!(\"This setup program stops here: Install.cmd could not be started ({e}).\"),",
+        "&format!(\"This setup program stops here: Install.cmd could not be started ({e}).\"),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/live.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "let args = answered.switches(&refs(&args));"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/look.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        ".switches(&[])",
+        "for switches in [&[][..], &[\"-Uninstall\"][..]] {",
+        "!f.switches(switches)"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/remove.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "const SCRIPT: &str = r\"uninstall\\install.ps1\";",
+        "&& look::ordinary(&home.join(\"uninstall\"), false)",
+        "no_logo: true,",
+        "non_interactive: true,",
+        "let args = flow.switches(&[]);",
+        "let words = args.iter().map(String::as_str).collect::<Vec<_>>();",
+        "pwsh::Run::File(script, &words),",
+        "let other = temp.path.join(\"install.ps1\");",
+        "let own = std::process::id().to_string();",
+        "\"-Uninstall\".into(),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-installer/src/start/place.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "ordinary(&folder.join(\"install\").join(\"install.ps1\"), true).then_some(Placed {"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-legacy/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "console!(Command, 1, [SETUP, \"uninstall\"]),",
+        "console!(Command, 1, [SETUP, \"uninstall\", \"--purge\"]),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-place/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "script: archive.root.join(\"install\").join(\"install.ps1\"),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/addremove.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "pub const KEPT_FOLDER: &str = \"uninstall\";",
+        "pub const KEPT_SCRIPT: &str = \"install.ps1\";",
+        "pub const WINDOW_SWITCH: &str = \"--uninstall\";",
+        "plain(&home.join(KEPT_FOLDER), true) && plain(&kept_script(home), false)",
+        "let _ = unlink(&kept_script(home)).and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));",
+        "!kept_script(home).exists()",
+        "WINDOW_SWITCH.to_string(),",
+        "text(&kept_script(home)),",
+        "no_logo: true,",
+        "non_interactive: false,",
+        "&[\"-Uninstall\", \"-Silent\"]",
+        "&[\"-Uninstall\"]",
+        "let script = text(&kept_script(home));",
+        "pwsh::Run::File(&script, arguments),",
+        "Value::Str(uninstall_command(home, false)),",
+        "Value::Str(uninstall_command(home, true)),",
+        "|| old[0].1 != Value::Str(uninstall_command(home, false))",
+        "let script = text(&kept_script(home));",
+        "&& flag == WINDOW_SWITCH",
+        "&& uninstall == \"-Uninstall\""
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/pwsh.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "child.push((",
+        "line.push(\"-NoLogo\".to_owned());",
+        "line.push(\"-NoProfile\".to_owned());",
+        "line.push(\"-NonInteractive\".to_owned());",
+        "line.push(\"-Command\".to_owned());",
+        "line.push(script.to_owned());",
+        "Run::File(path, arguments) => {",
+        "line.extend([\"-ExecutionPolicy\", \"Bypass\", \"-File\"].map(str::to_owned));",
+        "line.push(path.to_owned());",
+        "line.extend(arguments.iter().map(|each| (*each).to_owned()));",
+        "let full = argv(shell, switches, Run::File(file, arguments));",
+        "let line = argv(\"\", quiet, Run::File(\"\", &[]));"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/spawn/install.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "Spawn::install_cmd(Path::new(name), &[])",
+        "line.push(' ');",
+        "line.push_str(&list2cmdline(rest));",
+        "pub fn install_cmd(folder: &Path, args: &[String]) -> io::Result<Self> {",
+        "let script = folder.join(\"Install.cmd\");",
+        "let mut line = format!(r#\"\"{exe}\" /d /s /v:off /c \"\"{file}\"\"#);",
+        "for word in args {",
+        "line.push(' ');",
+        "line.push_str(word)",
+        "line.push('\"');",
+        "[exe, \"/d\", \"/s\", \"/v:off\", \"/c\", file]",
+        ".chain(args.iter().map(String::as_str)),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/spawn/removal.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "pub const PREFIX: &str = \"CodexAutoResume-Uninstall-\";",
+        "let plan = Spawn::new([",
+        "image.to_str().ok_or(ErrorKind::InvalidData)?,",
+        "\"--uninstall-from\",",
+        "home.to_str().ok_or(ErrorKind::InvalidData)?,",
+        "&std::process::id().to_string(),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-setup/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        ".any(|word| word.eq_ignore_ascii_case(\"-Uninstall\"))",
+        "script: given.folder.join(\"install\").join(\"install.ps1\"),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-window/src/start.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "[a, root] if a == \"--uninstall\" => {",
+        "[a, root, pid] if a == \"--uninstall-from\" && pid.bytes().all(|b| b.is_ascii_digit()) => {",
+        "[a, ..] if a == \"--uninstall\" || a == \"--uninstall-from\" => {"
+      ]
+    },
+    {
+      "path": "src/setup/python/Install.cmd",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" %*",
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -AllowEditionChange %*"
+      ]
+    },
+    {
+      "path": "src/setup/python/Uninstall.cmd",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install\\install.ps1\" -Uninstall %*"
+      ]
+    },
+    {
+      "path": "src/setup/python/install.ps1",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "if ($Purge) { $setupArgs += '--purge' }",
+        "try { $code = Invoke-Setup $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }",
+        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
+        "try { $code = Invoke-Setup $setupArgs }"
+      ]
+    },
+    {
+      "path": "src/setup/rust/install.ps1",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
+        "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
+        "$code = Resolve-OutsideRun -Script $PSCommandPath -Switches $switches `",
+        "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
+        "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
+        "$setupArgs = @('uninstall')",
+        "$setupArgs += '--purge'",
+        "$code = Invoke-Setup $setupArgs -Program $verifier",
+        "} else { $code = Invoke-InstalledEngine $setupArgs }"
+      ]
+    }
+  ],
+  "order": [
+    "v0.6.10-alpha",
+    "v0.6.10",
+    "v0.6.11-alpha",
+    "v0.6.11-beta",
+    "v0.6.11-beta.2",
+    "v0.6.11-beta.3",
+    "v0.6.11",
+    "v0.6.12-alpha",
+    "v0.6.12-alpha.2",
+    "v0.6.12",
+    "v0.6.13-beta",
+    "v0.6.13",
+    "v0.6.14",
+    "v0.6.15-beta",
+    "v0.6.15",
+    "v0.6.16-beta",
+    "v0.6.16-beta.2",
+    "v0.6.16-beta.3",
+    "v0.6.16-beta.4",
+    "v0.6.16",
+    "v0.6.17",
+    "v0.6.18",
+    "v0.6.19-beta",
+    "v0.6.19-beta.2",
+    "v0.6.19-beta.3",
+    "v0.6.19-beta.4",
+    "v0.6.19",
+    "v0.6.20-beta",
+    "v0.6.20-beta.2",
+    "v0.6.20-beta.3",
+    "v0.6.20-beta.4",
+    "v0.6.20",
+    "v0.6.21",
+    "v0.6.22-beta",
+    "v0.6.22-beta.2",
+    "v0.6.22",
+    "v0.6.23-beta",
+    "v0.6.23-beta.2",
+    "v0.6.23",
+    "v0.6.24-beta",
+    "v0.6.24-beta.2",
+    "v0.6.24",
+    "v0.6.25",
+    "v0.6.26-beta",
+    "v0.6.26-beta.2",
+    "v0.6.26",
+    "v0.6.27-alpha",
+    "v0.6.27-beta",
+    "v0.6.27-beta.2",
+    "v0.6.27-beta.3",
+    "v0.6.27-beta.4",
+    "v0.6.27-beta.5",
+    "v0.6.27-beta.6",
+    "v0.6.27-beta.7",
+    "v0.6.27-beta.8",
+    "v0.6.27-beta.9",
+    "v0.6.27",
+    "v0.6.28-beta",
+    "v0.6.28-beta.2",
+    "v0.6.28",
+    "v0.6.29-beta",
+    "v0.6.29-beta.2",
+    "v0.6.29-beta.3",
+    "v0.6.29-beta.4",
+    "v0.6.29"
+  ],
+  "fixtures": {
+    "v0.6.8": "Oldest installed origin in the matrix, state 3.",
+    "v0.6.10-alpha": "Original install/ archive paths.",
+    "v0.6.10": "Last positional -SkipStartup under build/install.",
+    "v0.6.11-beta.2": "One-file setup and the second advanced reader. AdvancedStateSince = 2.",
+    "v0.6.16": "Retained uninstaller, GUI choices and --watcher-was-stopped.",
+    "v0.6.17": "Advanced state mark.",
+    "v0.6.22-beta": "First saved-account choice.",
+    "v0.6.23": "Direct bootstrap with the saved-account option and the older Python relay.",
+    "v0.6.26": "Python reference and setup handover.",
+    "v0.6.27-alpha": "First Rust payload and legacy forwarding.",
+    "v0.6.27-beta.3": "Shared PowerShell argument builder, before the logged handover changed.",
+    "v0.6.27": "First stable Rust release.",
+    "v0.6.29-beta.2": "Pre-move paths with the answers probe and archive verifier.",
+    "v0.6.29-beta.3": "Moved sources under src/setup.",
+    "v0.6.29-beta.4": "Native installer window.",
+    "v0.6.29": "Last published origin.",
+    "v0.6.16-beta": "StateSchemaSince = 5. AdvancedStateSince = 4.",
+    "v0.6.15": "StateSchemaSince = 4. AdvancedStateSince = 3.",
+    "v0.6.15-beta": "StateSchemaSince = 5. AdvancedStateSince = 4.",
+    "v0.6.11-beta": "StateSchemaSince = 4.",
+    "v0.6.20-beta.3": "AdvancedStateSince = 9.",
+    "v0.6.19-beta": "AdvancedStateSince = 8.",
+    "v0.6.16-beta.4": "AdvancedStateSince = 7.",
+    "v0.6.16-beta.3": "AdvancedStateSince = 5.",
+    "v0.6.14": "AdvancedStateSince = 3.",
+    "v0.6.11-alpha": "AdvancedStateSince = 1."
+  }
+}

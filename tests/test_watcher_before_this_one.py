@@ -13,6 +13,7 @@ Temporary state folders only; no mutex, stop event or watcher of this PC is touc
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import os
 from pathlib import Path
 import re
@@ -82,7 +83,7 @@ class BeforeThisOneTests(unittest.TestCase):
 
     def test_it_is_read_before_this_watcher_s_own_first_heartbeat(self):
         """The order in _loop: the line comes from the row the one before left, not from this watcher's own beat."""
-        source = (ROOT / "src" / "codex_auto_resume" / "runtime" / "loop.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "runtime" / "loop.py").read_text(encoding="utf-8")
         body = source[source.index("    def _loop("):]
         self.assertLess(body.index("self._predecessor(store, health)"), body.index("self._heartbeat("))
 
@@ -165,7 +166,7 @@ class RefusalPidTests(unittest.TestCase):
         self.pid_in(watcher.logger.lines[-1])
 
     def test_the_home_lock_refusal_names_the_pid(self):
-        source = (ROOT / "src" / "codex_auto_resume" / "runtime" / "loop.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "runtime" / "loop.py").read_text(encoding="utf-8")
         self.assertRegex(source, re.compile(r'"refusing to run \(pid %d\)", exc, os\.getpid\(\)\)'))
         self.assertEqual(source.count("refusing to run (pid %d)"), 3, "every refusing-to-run line")
 

@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5b2 (proxy completion part 5, the REST, continued): engine/remote.py's Resident and rules,
+"""The forwarders: engine/remote.py's Resident and rules,
 car-adv's through advserve's `p5b3` call (examples/advserve/ops_proxy5b3.rs), each with the reference's signature.
 
 **The Resident scoped-object seam.** `Resident(paths, capability, running=, launch=)` a test makes itself is car-adv's
@@ -13,7 +13,7 @@ The runtime's own local_api and telegram_remote codes ask the same of the test's
 (seams `p5b3_running`, `p5b3_launch`, registered in worlds.SEAMS below).
 
     engine.remote     setup_time, starts, stopped, Resident        (car_adv::engine::remote)
-    courier.resident  serve                                       (seat proxy5b3: car_adv::courier::resident::serve)
+    courier.resident  serve                                       (car_adv::courier::resident::serve)
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _seam(found, paths):
 
 
 def _world(owner, line):
-    """A world car-adv's own `launch::start` asks while a forwarder's errand runs (proxy4b4's `p4b4_launch`): the test's
+    """A world car-adv's own `launch::start` asks while a forwarder's errand runs (`p4b4_launch`): the test's
     patch of courier.launch.start called with the code's paths, else nothing started."""
     from . import worlds
     return worlds.SEAMS[line["seam"]](owner, line.get("capability"), None, *(line.get("args") or []))
@@ -177,7 +177,7 @@ def _running_seam(runtime, capability, code):
 
 def _launch_seam(runtime, capability, code):
     """`_launch(paths)`: the code's `_launch` the test set, else its patch of engine.remote._start, else car-adv's
-    `launch::start(paths, "--serve")` (proxy4b4's world: the test's patch of courier.launch.start, else nothing)."""
+    `launch::start(paths, "--serve")` (world: the test's patch of courier.launch.start, else nothing)."""
     return _seam(_code_hand(code, "_launch", "_start"), runtime.paths)
 
 
@@ -198,7 +198,7 @@ def _paused_seam(runtime, capability, code):
 
 def _push_launch_seam(runtime, capability, code, now):
     """push_notices' `_launch(paths, now)`: the code's `_launch` the test set, else its patch of engine.push._start, else
-    car-adv's `launch::start_due` (proxy4b4's world: the test's patch of courier.launch.start_due, else nothing)."""
+    car-adv's `launch::start_due` (world: the test's patch of courier.launch.start_due, else nothing)."""
     found = _push_hand(code, "_launch", "_start")
     if found is None:
         return {"default": True}
@@ -241,7 +241,7 @@ def _code_point(point):
     return method
 
 
-# ------------------------------------------------------------------ courier.resident.serve (seat proxy5b3)
+# ------------------------------------------------------------------ courier.resident.serve
 
 class ServeAsker:
     """The test's side of a resident's life (`serve`, `courier.main --serve`): its server factory, the servers it made

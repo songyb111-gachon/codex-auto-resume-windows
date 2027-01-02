@@ -7,8 +7,12 @@ raw error, $LASTEXITCODE kept the 0 of the call before and the run ended with a 
 * WordsTests - Get-StartRefusal, lifted out of src/setup/rust/install.ps1: the sentence for each way a program does not
   start, sure only where Windows names a virus, and nothing for any other error.
 * InstallerTests - the whole installer on a scratch PC (tests/test_rust_install.py's stages, stand-ins and double): the
-  program vanishes between the look and the start (a line added to the staged script removes it there), or its start is
-  refused (execution denied by its ACL), at each place it is started. What is said, that no raw error is, what is left.
+  program is gone, says nothing, or its start is refused (execution denied by its ACL). What is said, that no raw error
+  is, what is left. A program that goes between two of the installation's own steps is run in car-deploy, which has those
+  steps: `a_core_that_is_gone_is_said_once`, `a_new_core_that_cannot_run_leaves_the_installed_version_as_it_was`,
+  `a_first_installation_whose_core_cannot_run_takes_its_files_away`, `setup_refused_before_start_and_an_answered_failure_are_distinct`,
+  `a_health_check_that_does_not_start_is_never_a_success`; and whole, with a program Windows does not start, in
+  tests/test_native_install.py.
 * BootstrapTests - scripts/bootstrap.ps1's own start of the archive's setup program.
 
 Nothing real is touched, and nothing here looks like malware: a stand-in program is removed or denied, never detected.
@@ -99,25 +103,10 @@ class LaneTests(unittest.TestCase):
         self.assertIn("run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program", workflow)
 
 
-# Where each line is added to the staged script: text both the script before issue #80's change and this one have.
-BEFORE_CLAIM = "# 'Continue' for this call, as for verify-home above: the exit code decides, never a stderr line (M1).\n"
-AFTER_COPY = "    foreach ($stale in (Get-ChildItem -LiteralPath $OwnedHome -File -Filter '*.old-*' -ErrorAction SilentlyContinue)) {\n"
-BEFORE_SETUP = "    Step 'Setting up the watcher'\n"
-BEFORE_DOCTOR = "    Step 'Checking the installation'\n"
-# The call before left a 0, as Codex's answer did on the reporter's PC.
-TAKE = "$global:LASTEXITCODE = 0; Remove-Item -LiteralPath %s -Force\n"
-
-
 @unittest.skipIf(proofs.SKIP, proofs.SKIP or "")
 class InstallerTests(proofs.InstallerProofs):
-    def stage(self, anchor: str | None = None, line: str = "") -> Path:
-        stage = proofs.rust_stage(self.scratch.folder, "standard", self.scratch.lock)
-        if anchor:
-            script = stage / "install" / "install.ps1"
-            text = script.read_bytes().decode("utf-8").replace("\r\n", "\n")
-            self.assertEqual(text.count(anchor), 1, anchor)
-            script.write_bytes(text.replace(anchor, line + anchor).replace("\n", "\r\n").encode("utf-8"))
-        return stage
+    def stage(self) -> Path:
+        return proofs.rust_stage(self.scratch.folder, "standard", self.scratch.lock)
 
     def deny(self, program: Path) -> None:
         done = subprocess.run(["icacls", str(program), "/deny", "*S-1-1-0:(X)"], capture_output=True, creationflags=NO_WINDOW)
@@ -133,11 +122,6 @@ class InstallerTests(proofs.InstallerProofs):
         self.assertNotIn("could not be resolved", done.stdout)
         self.assertNotIn("no installation of ours has claimed", done.stdout)
         self.assertNotIn("Installed and running.", done.stdout)
-
-    def test_the_program_vanishes_before_claim_home(self):
-        done = self.scratch.install(self.stage(BEFORE_CLAIM, TAKE % "$PayloadCore"), "-Silent")
-        self.assert_said(done, GONE, "Nothing was installed or changed.")
-        self.assertFalse((self.scratch.home / "app").exists())
 
     def test_its_start_is_refused_over_an_installed_version_which_goes_on(self):
         self.v0626_installed("standard")
@@ -162,49 +146,6 @@ class InstallerTests(proofs.InstallerProofs):
                         stage / "payload" / "app" / "bin" / "codex-auto-resume.exe")
         done = self.scratch.install(stage, "-Silent")
         self.assert_said(done, MAY + "it ended without an answer (exit code ", "Nothing was installed or changed.")
-
-    def migration(self, anchor: str) -> None:
-        self.v0626_installed("standard")
-        kept = self.scratch.snapshot()
-        done = self.scratch.install(self.stage(anchor, TAKE % "$Core"), "-Silent")
-        self.assert_said(done, MAY, "[ok] The Python version that was installed here was put back as it was",
-                         "[ok] Its watcher was started again",
-                         "Nothing was changed: the version that was installed is installed again.")
-        self.assertTrue((self.scratch.home / "app" / "src" / "codex_auto_resume" / "__init__.py").is_file())
-        self.assertFalse((self.scratch.home / "app" / "bin").exists())
-        self.assertEqual(self.scratch.running_as(), "python")
-        self.assertEqual(self.scratch.snapshot(), kept)
-
-    def test_it_is_taken_after_the_copy_and_the_migration_puts_the_version_back(self):
-        self.migration(AFTER_COPY)
-
-    def test_it_is_taken_before_setup_and_the_migration_puts_the_version_back(self):
-        self.migration(BEFORE_SETUP)
-
-    def test_it_is_taken_before_setup_of_a_first_installation(self):
-        done = self.scratch.install(self.stage(BEFORE_SETUP, TAKE % "$Core"), "-Silent")
-        self.assert_said(done, GONE, "Setup did not complete.",
-                         "The files of this version were already in place by then, and it was not set up.")
-
-    def test_it_is_taken_after_the_copy_of_an_update_and_the_old_version_is_put_back(self):
-        self.assertEqual(self.scratch.install(self.stage(), "-Silent").returncode, 0)
-        done = self.scratch.install(self.stage(AFTER_COPY, TAKE % "$Core"), "-Silent")
-        self.assert_said(done, MAY + "it was copied into place and is gone.",
-                         "The version that was installed is put back now.",
-                         "Nothing was changed: the version that was installed is installed again.")
-        self.assertTrue((self.scratch.home / "app" / "bin" / "codex-auto-resume.exe").is_file())
-        self.assertEqual(self.scratch.running_as(), "rust")
-
-    def test_it_is_taken_after_the_copy_of_an_update_whose_old_version_is_gone(self):
-        self.assertEqual(self.scratch.install(self.stage(), "-Silent").returncode, 0)
-        gone = "$canRestore = $false\n" + TAKE % "$Core"
-        done = self.scratch.install(self.stage(AFTER_COPY, gone), "-Silent")
-        self.assert_said(done, MAY + "it was copied into place and is gone.",
-                         "The installed version had already been replaced, so nothing is being recovered now.")
-
-    def test_it_is_taken_before_the_health_check(self):
-        done = self.scratch.install(self.stage(BEFORE_DOCTOR, TAKE % "$Core"), "-Silent")
-        self.assert_said(done, GONE, "its program does not start any more", "Finished with problems. See the messages above.")
 
     def test_an_uninstall_whose_program_is_refused_removes_nothing(self):
         stage = self.stage()

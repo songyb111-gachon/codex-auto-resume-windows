@@ -21,7 +21,7 @@ import threading
 import weakref
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# The harness's own process start, taken as this module loads (seat proxy4a2): a test that patches `subprocess.Popen`
+# The harness's own process start, taken as this module loads: a test that patches `subprocess.Popen`
 # to prove the product starts no process (test_package_engine_bound's `no_process`) patches the product's, never the
 # start of the proxy's own advserve - which the reference lane does not have.
 _POPEN = subprocess.Popen
@@ -101,7 +101,7 @@ class Pipe:
         self.sessions = weakref.WeakValueDictionary()
         self.gone = []
         self.last = {}
-        # seat proxy5f3: who may write and read now (proxy5f3_floor.py) - a second thread nests while a world ask waits
+        # Who may write and read now (proxy5f3_floor.py) - a second thread nests while a world ask waits
         self.floor = __import__(__spec__.parent + ".proxy5f3_floor", fromlist=["x"]).Floor()
         # Every call made, by its kind: what the ledger reads to tell a file that reached car-adv from one that did not
         # (CODEX_AR_ADVPROXY_COUNT names a file each process appends its counts to as it ends).
@@ -109,9 +109,9 @@ class Pipe:
         self.warmed = False
 
     def warm(self):
-        """advserve started, and a request of nothing answered, as the edition's package loads - before any test runs
-        (seat proxy5b3). Its start is the proxy's, which the reference lane does not have: started at a test's first
-        call, it was timed by that test - 1.6 to 3.7 s under other seats' builds, where a test bounds a send of the
+        """advserve started, and a request of nothing answered, as the edition's package loads - before any test runs.
+        Its start is the proxy's, which the reference lane does not have: started at a test's first
+        call, it was timed by that test - 1.6 to 3.7 s under concurrent builds, where a test bounds a send of the
         courier by 3 s (test_advanced_courier_mail_time's first test, mail_tls_time's QUIT one). Not counted as a call;
         an advserve that is not built or will not start is left to the first call to say."""
         if self.warmed:
@@ -131,7 +131,7 @@ class Pipe:
             if not path.is_file():
                 raise Exited("advserve is not built: cargo build --release -p car-adv --example advserve "
                              "(in src/advanced/rust)")
-            # CODEX_AR_ADVSERVE_STDERR: a file advserve's own stderr is appended to (a seat's trace), else none
+            # CODEX_AR_ADVSERVE_STDERR: a file advserve's own stderr is appended to (for tracing), else none
             trace = os.environ.get("CODEX_AR_ADVSERVE_STDERR")
             errors = open(trace, "ab") if trace else subprocess.DEVNULL
             self.process = _POPEN([str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -174,18 +174,18 @@ class Pipe:
                 hooks = patched_hooks()
                 if hooks:
                     fields = dict(fields, patched=hooks)
-                called = __import__(__spec__.parent + ".proxy5f_codes", fromlist=["x"]).called_hooks()   # seat proxy5f
+                called = __import__(__spec__.parent + ".proxy5f_codes", fromlist=["x"]).called_hooks()
                 if called:
                     fields = dict(fields, called=called)
                 fields = __import__(__spec__.parent + ".proxy4b2_faults", fromlist=["x"]).with_class_faults(fields)
-                fields = __import__(__spec__.parent + ".proxy5f3_state", fromlist=["x"]).with_replaced(fields)   # proxy5f3
-                # seat proxy5a: the module values a test sets that car-adv reads (codex.headless' timing and
+                fields = __import__(__spec__.parent + ".proxy5f3_state", fromlist=["x"]).with_replaced(fields)
+                # The module values a test sets that car-adv reads (codex.headless' timing and
                 # EMPTY_REFUSED), on every request; what car-adv set of them is put back from the reply
                 synced = __import__(__spec__.parent + ".proxy5a_headless", fromlist=["x"])
                 fields = synced.with_module_values(fields, self.depth)
-                # seat proxy5h: the code methods a test replaced on their reference class (proxy5h_state.py)
+                # The code methods a test replaced on their reference class (proxy5h_state.py)
                 fields = __import__(__spec__.parent + ".proxy5h_state", fromlist=["x"]).with_methods(fields)
-                fields = dict(fields, l10n_environ=__import__(__spec__.parent + ".proxy5j2_locale",           # seat proxy5j2
+                fields = dict(fields, l10n_environ=__import__(__spec__.parent + ".proxy5j2_locale",
                                                               fromlist=["x"]).l10n_environ())
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
@@ -216,11 +216,11 @@ class Pipe:
 
 
 # The asks whose answer leaves the floor open (proxy5f3_floor.py `answering`): a world ask - a function of the test's own
-# that may wait on another thread (seat proxy5f3) - and seat proxy5c's asks, whose answer may wait for a thread of the
+# that may wait on another thread - and the account asks, whose answer may wait for a thread of the
 # test's own that calls car-adv meanwhile (a probe of the saved accounts' lock started from a session_for, another
-# switch started from a restart's hands: `p5c`, and the MALR restart's `p4b2`). proxy5c let the whole pipe go for every
-# ask; Integration 15 part 2 keeps that through the floor, which also holds each answer until its request is the
-# innermost again. An answer made on proxy5b4's pump thread (`advproxy-beside`: the asks of car-adv's own server and
+# switch started from a restart's hands: `p5c`, and the MALR restart's `p4b2`). The original proxy let the whole pipe go for every
+# ask; The proxy keeps that through the floor, which also holds each answer until its request is the
+# innermost again. An answer made on the pump thread (`advproxy-beside`: the asks of car-adv's own server and
 # poll threads) never opens it: opened there, the test's own requests ran between that ask and its answer, and
 # test_advanced_telegram's resident lost its poller (its follow read False).
 OPENING_ASKS = ("world", "p5c", "p4b2")
@@ -296,7 +296,7 @@ def patched_hooks() -> list:
                 found.append([capability, name, type(effect).__name__])
             elif isinstance(effect, type) and issubclass(effect, BaseException):
                 found.append([capability, name, effect.__name__])
-    # seat proxy5a2: a hook patched with a function of the test's own, asked of it (proxy5a2_hooked.py)
+    # A hook patched with a function of the test's own, asked of it (proxy5a2_hooked.py)
     found.extend(__import__(__spec__.parent + ".proxy5a2_hooked", fromlist=["x"]).function_hooks())
     return found
 

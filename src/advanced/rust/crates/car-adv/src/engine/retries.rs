@@ -1,4 +1,4 @@
-//! `codex_retry_settings`' code (seat S7.2e1; `engine/retries.py`): Codex's own retry settings, by a provider of our
+//! `codex_retry_settings`' code (`engine/retries.py`): Codex's own retry settings, by a provider of our
 //! own, on our own server only (v0.6.22; hidden until MB2 passes, `registry.WAITING`).
 //!
 //! A set of `-c` settings (`overrides`) the app server this product starts for its own turns takes
@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::View;
+use car_policy::plug::{Answer, Errand, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::headless::Opener;
 use crate::vocabulary::OptionKey;
 
@@ -79,8 +79,7 @@ fn config_of(read: &Value) -> Option<&Map> {
 }
 
 /// `codex/account.parse(reply)["kind"]`: the account's kind in lower case where it is one Codex names ("chatgpt",
-/// "apikey"), else None - S7.2b's `codex::account::parse` itself, as the tag imports it (`parse as parse_account`;
-/// Integration 10 pointed this here from the one field S7.2e1 read on its own).
+/// "apikey"), else None - `codex::account::parse` itself, as the tag imports it (`parse as parse_account`).
 pub fn account_kind(reply: &Value) -> Option<String> {
     match &crate::codex::account::parse(reply) {
         Value::Object(found) => match found.get("kind") {
@@ -110,11 +109,6 @@ pub fn fits(config_read: &Value, account_read: &Value) -> bool {
         Some(_) => return false,
     }
     account_kind(account_read).as_deref() == Some("chatgpt")
-}
-
-/// `in_force(now)`: the settings our own servers start with for this capability now, or none.
-pub fn in_force(now: Option<f64>) -> Vec<(String, String)> {
-    crate::codex::headless::retry_settings(now)
 }
 
 fn hold(settings: Vec<(String, String)>, now: f64) {
@@ -149,7 +143,7 @@ pub struct RetrySettings {
 }
 
 impl RetrySettings {
-    /// `session` opens the look's session (a live one on our own server where none is given: S7.3d's world), `clock`
+    /// `session` opens the look's session (a live one on our own server where none is given: the world), `clock`
     /// is the monotonic clock.
     pub fn new(paths: Paths, open: Arc<Mutex<Opener>>, clock: Monotonic) -> RetrySettings {
         RetrySettings {
@@ -195,7 +189,7 @@ impl Code for RetrySettings {
     }
 
     /// P8: look again whether the provider fits (at most once a LOOK_SECONDS) and keep the settings in force. DEFER.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let now = (self.clock)();
         if self
             .looked
@@ -224,7 +218,7 @@ impl Code for RetrySettings {
             Vec::new()
         };
         hold(settings, now);
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 

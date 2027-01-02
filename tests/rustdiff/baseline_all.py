@@ -201,8 +201,8 @@ class Worlds:
         self.bases.append(base)
         source = None
         if engine == "python":
-            import released
-            source = released.package(common.reference_tag(self.reference))
+            from rustdiff.reference import raw
+            source = raw(common.reference_tag(self.reference))
         elif self.host_exe is None:
             raise SystemExit("no car_core.dll in %s: build it (cargo build --release --locked in src/rust/) or name --core-dir"
                              % self.core_dir)

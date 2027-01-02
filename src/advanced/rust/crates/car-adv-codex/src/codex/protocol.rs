@@ -1,10 +1,9 @@
 //! `codex/protocol.py`'s tables and pure functions: which App Server methods each measurement and each capability may
-//! call, the methods never called, and the one reply this edition's session gives a request Codex makes of it (seat
-//! S7.2c).
+//! call, the methods never called, and the one reply this edition's session gives a request Codex makes of it.
 //!
 //! The one-turn `Session` over `codex app-server --stdio` (`Session`, `submitted`) is not ported here: it is the
-//! measurement harness's and the capabilities' channel (S7.2a's runtime, S7.2e1's routes), opened only where a person runs
-//! a measurement or core hands a capability a send. The tables are what `autocheck` and every route read.
+//! measurement harness's and the capabilities' channel, opened only where a person runs a measurement or core hands a
+//! capability a send. The tables are what `autocheck` and every route read.
 
 use std::collections::BTreeSet;
 
@@ -176,7 +175,7 @@ pub const MEASUREMENT_METHODS: &[(Measurement, &[&str])] = &[
         &["account/read", "account/rateLimits/read"],
     ),
     (Measurement::Mauto, &[]),
-    // m2b-try (v0.6.27 beta, seat GF5): M2b's calls and core's take-back, `thread/queue/delete` (already core's: no
+    // m2b-try (v0.6.27 beta): M2b's calls and core's take-back, `thread/queue/delete` (already core's: no
     // capability's allowed calls widen).
     (
         Measurement::M2bTry,
@@ -188,8 +187,8 @@ pub const MEASUREMENT_METHODS: &[(Measurement, &[&str])] = &[
             "thread/queue/delete",
         ],
     ),
-    // mqr (v0.6.27 beta.3, seat nu11p; NU11-13-DESIGN 1.6): the queue route's three methods - core's own add, its
-    // withdrawal and the queue's listing. No account method: MQR never touches a credit (the row is what proves it).
+    // mqr (v0.6.27 beta.3): the queue route's three methods - core's own add, its withdrawal and the queue's listing.
+    // No account method: MQR never touches a credit (the row is what proves it).
     (
         Measurement::Mqr,
         &[
@@ -259,6 +258,12 @@ pub const CAPABILITY_METHODS: &[(&str, &[&str])] = &[
         &["account/read", "account/rateLimits/read"],
     ),
 ];
+
+/// The Cloud capability's row, which v0.6.26 did not have: who is signed in and what is left, no more.
+const CLOUD_METHODS: (&str, &[&str]) = (
+    car_adv_policy::cloud::ID,
+    &["account/read", "account/rateLimits/read"],
+);
 
 /// `FORBIDDEN_METHODS`: never asked, whatever an allow-list says.
 pub const FORBIDDEN_METHODS: &[&str] = &[
@@ -443,6 +448,7 @@ pub fn methods_for_capability(capability: &str) -> BTreeSet<&'static str> {
     let measured = measured_methods();
     let mut allowed: BTreeSet<&'static str> = CAPABILITY_METHODS
         .iter()
+        .chain([&CLOUD_METHODS])
         .find(|(each, _)| *each == capability)
         .map(|(_, methods)| {
             methods
@@ -458,7 +464,7 @@ pub fn methods_for_capability(capability: &str) -> BTreeSet<&'static str> {
 }
 
 /// [`methods_for`] over a row a caller holds (`set(row) - FORBIDDEN_METHODS`, then `initialize`): the advanced proxy's
-/// seam for a test's patched `MEASUREMENT_METHODS` (seat proxy5d). The product reads its own table ([`methods_for`]).
+/// seam for a test's patched `MEASUREMENT_METHODS`. The product reads its own table ([`methods_for`]).
 pub fn methods_for_declared(row: &[String]) -> BTreeSet<String> {
     let mut allowed: BTreeSet<String> = row
         .iter()
@@ -471,7 +477,7 @@ pub fn methods_for_declared(row: &[String]) -> BTreeSet<String> {
 }
 
 /// [`methods_for_capability`] over a row a caller holds (`set(row) & MEASURED_METHODS - FORBIDDEN_METHODS`, then
-/// `initialize`): the advanced proxy's seam for a test's patched `CAPABILITY_METHODS` (seat proxy5d) - the rule is this
+/// `initialize`): the advanced proxy's seam for a test's patched `CAPABILITY_METHODS` - the rule is this
 /// one, the row the test's. The product reads its own table ([`methods_for_capability`]).
 pub fn methods_for_row(row: &[String]) -> BTreeSet<String> {
     let measured = measured_methods();

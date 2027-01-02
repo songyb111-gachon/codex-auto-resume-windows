@@ -8,22 +8,17 @@ const LATE_LOOKS: u8 = 8;
 
 impl WindowAnchor {
     /// `_past_weekly(why, reading, now)`.
-    pub(super) fn past_weekly(&self, why: &str, reading: &Value, now: f64) -> Answer<Option<f64>> {
-        let windows = match reading {
-            Value::Object(_) => field(reading, "windows").clone(),
-            other if !car_machine::pyval::truthy(other) => Value::Null,
-            _ => return Err(Raised::new("AttributeError")),
-        };
-        let (_five, weekly) = windows_of(&windows).map_err(Raised::new)?;
-        let reset = weekly
-            .as_ref()
-            .map_or(Value::Null, |weekly| field(weekly, "reset_at").clone());
-        Ok(match int_value(&reset) {
-            Some(reset) if why == RESET && (reset as f64) > now => {
-                Some((reset + WINDOW_SECONDS) as f64)
-            }
-            _ => None,
-        })
+    pub(super) fn past_weekly(&self, why: &str, reading: &Value, now: f64) -> Own<Option<f64>> {
+        let windows = reading_get(reading, "windows").map_err(Raised::new)?;
+        let weekly = select(windows).map_err(Raised::new)?.weekly;
+        Ok(
+            match weekly.and_then(|row| int_value(field(row, "reset_at"))) {
+                Some(reset) if why == RESET && (reset as f64) > now => {
+                    Some((reset + WINDOW_SECONDS) as f64)
+                }
+                _ => None,
+            },
+        )
     }
 
     /// `_skip(why, occurrence, reason, until)`.
@@ -33,7 +28,7 @@ impl WindowAnchor {
         occurrence: i64,
         reason: &'static str,
         until: Option<f64>,
-    ) -> Answer<()> {
+    ) -> Own<()> {
         let until = if reason == "ceiling" && why == RESET {
             Some((occurrence + DAY) as f64)
         } else {
@@ -47,7 +42,7 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn strftime(&self, at: f64) -> Answer<String> {
+    fn strftime(&self, at: f64) -> Own<String> {
         let moment = self
             .inner
             .local
@@ -101,7 +96,7 @@ impl WindowAnchor {
         let options = self.options().ok()?;
         let seen = self.stamped(OptionKey::AnchorSeenReset).ok()?;
         let done = self.stamped(OptionKey::AnchorResetDone).ok()?;
-        reset_due(&options, now, &seen, &done).ok()?
+        options.reset_due(now, &seen, &done).ok()?
     }
 
     /// `_held(why, occurrence, reason, longer)`: a passing failure, tried again in RETRY_EVERY while its span lasts.
@@ -116,7 +111,7 @@ impl WindowAnchor {
         occurrence: i64,
         reason: &'static str,
         longer: Option<f64>,
-    ) -> Answer<()> {
+    ) -> Own<()> {
         let now = self.now()?;
         let occasion = (why, occurrence);
         let span = if why == SLOT {
@@ -228,7 +223,7 @@ impl WindowAnchor {
     }
 
     /// `_span_ended(occasion, now)`: done, and its one journal line.
-    pub(super) fn span_ended(&self, occasion: (&'static str, i64), now: f64) -> Answer<()> {
+    pub(super) fn span_ended(&self, occasion: (&'static str, i64), now: f64) -> Own<()> {
         let reason = self
             .memory()
             .held_open
@@ -304,7 +299,7 @@ impl WindowAnchor {
 
     /// `_ceiling_frees(now)`: when its ceiling of starts a day lets a start go again, or None.
     fn ceiling_frees(&self, now: f64) -> Option<i64> {
-        // `except Exception: return None` - a panic too (D15).
+        // `except Exception: return None` - a panic too.
         car_machine::caught::catch(|| self.ceiling_frees_read(now))
             .ok()
             .flatten()

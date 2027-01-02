@@ -25,6 +25,8 @@ from pathlib import Path
 import sys
 import unittest
 
+import current_words
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 _HERE = str(Path(__file__).resolve().parent)
@@ -315,6 +317,7 @@ class ReachTests(unittest.TestCase):
             "panel": panel,
         }
 
+    @current_words.installed()
     def test_one_language_reaches_all_four(self):
         for language in ("en", "ko"):
             with self.subTest(language):
@@ -341,6 +344,7 @@ class ReachTests(unittest.TestCase):
                               "the panel's embedded catalog is in the wrong language")
                 self.assertEqual(surfaces["toast"], l10n.messages(language)["setup_done"])
 
+    @current_words.installed()
     def test_the_two_languages_actually_differ(self):
         """A guard against the catalogs being accidentally identical."""
         english = interface.STRINGS["en"]

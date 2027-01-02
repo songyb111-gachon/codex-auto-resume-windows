@@ -1,11 +1,12 @@
-//! `once_more_when_unsure`'s code (seat S7.2e1; `engine/oncemore.py`): at P7, RESEND for an uncertain submission core
+//! `once_more_when_unsure`'s code (`engine/oncemore.py`): at P7, RESEND for an uncertain submission core
 //! could send once more, that this edition never resent and no channel paid for.
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::plug::{Answer, ScheduleDecision, ScheduleQuestion};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
+use crate::runtime::field;
 
 pub const CAPABILITY: &str = "once_more_when_unsure";
 pub const UNKNOWN: &str = "submission_unknown";
@@ -60,18 +61,16 @@ impl Code for OnceMore {
     }
 
     /// P7: RESEND, or DEFER for everything else (a state that cannot be read resends nothing).
-    fn schedule(&mut self, record: &Value, _due: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
+        let record = q.record.as_value();
         let answer = binding.with(|scoped| {
             if !resendable(record, scoped.now()) {
                 return false;
             }
-            let key = match record {
-                Value::Object(map) => map.get("interruption_id").cloned().unwrap_or(Value::Null),
-                _ => Value::Null,
-            };
+            let key = field(q.record.as_value(), "interruption_id").clone();
             match scoped.resent(&key) {
                 Ok(true) => return false,
                 Ok(false) => {}
@@ -83,9 +82,9 @@ impl Code for OnceMore {
             matches!(scoped.channel_paid(&key, &at), Ok(false))
         });
         Ok(if answer == Some(true) {
-            Said::Word(Alternative::Resend)
+            Answer::Is(ScheduleDecision::Resend)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 }

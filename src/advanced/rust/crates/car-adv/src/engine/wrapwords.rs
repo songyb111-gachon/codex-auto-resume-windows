@@ -1,4 +1,4 @@
-//! `engine/wrapwords.py` (seat S7.2d): the wrap-up's words - what usage_wrap_up sends, exactly.
+//! `engine/wrapwords.py`: the wrap-up's words - what usage_wrap_up sends, exactly.
 //!
 //! A person picks the wording (`wrap_style`): 1 short, 2 standard, 3 detailed, 4 with the numbers, or 5 Custom - the
 //! person's own text for each window, checked as the custom continuation text is ([`check_custom`]), which gets the
@@ -11,6 +11,7 @@
 
 use crate::control::meter::{is_int, lookup, num_eq};
 use car_machine::json::Value;
+use car_machine::lax::{Fault, FaultKind};
 use car_machine::localclock::LocalClock;
 
 use crate::statement::Catalogs;
@@ -44,9 +45,6 @@ pub struct Words<'a> {
     pub catalogs: &'a Catalogs,
     pub clock: &'a dyn LocalClock,
 }
-
-/// What the reference raises out of `render` (the exception's class).
-pub type Raise = &'static str;
 
 /// Why a Custom wording is refused: one closed word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,7 +101,7 @@ pub fn check_custom(text: &Value) -> Result<String, WordingError> {
         return Err(WordingError::Empty);
     };
     let text = String::from_utf8_lossy(held.as_bytes()).into_owned();
-    if car_machine::pytext::strip(&text).is_empty() {
+    if car_machine::chars::strip(&text).is_empty() {
         return Err(WordingError::Empty);
     }
     if text.chars().count() > car_policy::classify::continuation::MAX_CUSTOM_LENGTH {
@@ -136,11 +134,11 @@ fn catalog_text(
     key: &str,
     locale: Option<&str>,
     fields: &[(&str, String)],
-) -> Result<Option<String>, Raise> {
+) -> Result<Option<String>, Fault> {
     words
         .catalogs
         .text(key, locale, fields)
-        .map_err(|_| crate::statement::Undecodable::CLASS)
+        .map_err(|_| Fault::new(FaultKind::Decoding, ""))
 }
 
 /// `window_words(minutes, locale)`: how the words name the window of `minutes`.
@@ -148,7 +146,7 @@ pub fn window_words(
     words: &Words<'_>,
     minutes: &Value,
     locale: Option<&str>,
-) -> Result<Option<String>, Raise> {
+) -> Result<Option<String>, Fault> {
     match lookup(&WINDOW_KEYS, minutes) {
         None => Ok(None),
         Some(key) => catalog_text(words, key, locale, &[]),
@@ -162,7 +160,7 @@ pub fn reset_words(
     reset_at: &Value,
     minutes: &Value,
     locale: Option<&str>,
-) -> Result<Option<String>, Raise> {
+) -> Result<Option<String>, Fault> {
     if !is_int(reset_at) {
         return Ok(None);
     }
@@ -175,7 +173,7 @@ pub fn reset_words(
         return Ok(Some(hour));
     }
     let seconds = car_store::value::number(reset_at).unwrap_or(0.0);
-    let moment = words.clock.localtime(seconds)?;
+    let moment = words.clock.localtime(seconds).map_err(Fault::from_class)?;
     catalog_text(
         words,
         DATE_KEY,
@@ -189,12 +187,12 @@ pub fn reset_words(
 }
 
 /// `int(value)` as `render` takes it: the error is `TypeError`/`ValueError` (answered None) or `OverflowError` (raised).
-fn py_int(value: &Value) -> Result<String, Raise> {
+fn py_int(value: &Value) -> Result<String, FaultKind> {
     match value {
         Value::Bool(flag) => Ok(i64::from(*flag).to_string()),
         Value::Int(int) => Ok(int.to_string()),
-        Value::Float(x) if x.is_nan() => Err("ValueError"),
-        Value::Float(x) if x.is_infinite() => Err("OverflowError"),
+        Value::Float(x) if x.is_nan() => Err(FaultKind::InvalidValue),
+        Value::Float(x) if x.is_infinite() => Err(FaultKind::NumberOverflow),
         Value::Float(x) => {
             let whole = x.trunc();
             Ok(if whole == 0.0 {
@@ -205,18 +203,18 @@ fn py_int(value: &Value) -> Result<String, Raise> {
         }
         Value::Str(text) => {
             let text = String::from_utf8_lossy(text.as_bytes()).into_owned();
-            match car_machine::pytext::parse_int(&text, 10) {
+            match car_machine::scalar::parse_int(&text, 10) {
                 Some(parsed) => match parsed.magnitude {
                     Some(magnitude) if parsed.negative && magnitude != 0 => {
                         Ok(format!("-{magnitude}"))
                     }
                     Some(magnitude) => Ok(magnitude.to_string()),
-                    None => Err("ValueError"),
+                    None => Err(FaultKind::InvalidValue),
                 },
-                None => Err("ValueError"),
+                None => Err(FaultKind::InvalidValue),
             }
         }
-        _ => Err("TypeError"),
+        _ => Err(FaultKind::WrongKind),
     }
 }
 
@@ -247,7 +245,7 @@ pub struct Ask<'a> {
 /// sent for a window at `used` percent, asking Codex to stop at `stop_at` percent - and, with `include_reset`, when
 /// that window resets - or None where they cannot be made (a window this does not know, or words core would refuse
 /// as a continuation).
-pub fn render(words: &Words<'_>, ask: &Ask<'_>) -> Result<Option<String>, Raise> {
+pub fn render(words: &Words<'_>, ask: &Ask<'_>) -> Result<Option<String>, Fault> {
     let Some(window) = window_words(words, ask.minutes, ask.locale)? else {
         return Ok(None);
     };
@@ -256,7 +254,7 @@ pub fn render(words: &Words<'_>, ask: &Ask<'_>) -> Result<Option<String>, Raise>
     }
     let percent = match py_int(ask.used) {
         Ok(percent) => percent,
-        Err("OverflowError") => return Err("OverflowError"),
+        Err(FaultKind::NumberOverflow) => return Err(Fault::new(FaultKind::NumberOverflow, "")),
         Err(_) => return Ok(None),
     };
     let stop_at = car_machine::pytext::py_str(ask.stop_at);
@@ -292,7 +290,7 @@ pub fn render(words: &Words<'_>, ask: &Ask<'_>) -> Result<Option<String>, Raise>
             let key = lookup(&RESET_KEYS, ask.minutes).unwrap_or(RESET_KEYS[0].1);
             match catalog_text(words, key, ask.locale, &[("reset", reset)])? {
                 Some(sentence) => made = Some(format!("{text} {sentence}")),
-                None => return Err("TypeError"),
+                None => return Err(Fault::new(FaultKind::WrongKind, "")),
             }
         }
         made

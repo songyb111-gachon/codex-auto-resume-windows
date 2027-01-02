@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5j2 (proxy completion part 5, the Stop hook's shared claim): call `p5j2`, `session`
-//! the forwarder's own (advproxy `proxy5j2_hookclaims`), which answers what car-adv asks back.
+//! advserve's calls (the Stop hook's shared claim): call `p5j2`, `session` the forwarder's own (advproxy
+//! `proxy5j2_hookclaims`), which answers what car-adv asks back.
 //!
 //! * `hookclaims.claim` - `hookclaims.claim(paths, failure, turn_key, now, registry=, busy=)`: car-adv's
 //!   `engine::hookclaims::claim` over the test's own paths and registry. Its world is asked of the test: the
@@ -10,8 +10,8 @@
 //!   (`live`): each statement it runs there comes back here (`live.sql`) and runs on car-adv's connection, inside the
 //!   claim's `BEGIN IMMEDIATE`. The local clock quiet hours are read by is this PC's (the reference's `time.localtime`).
 //! * `hookclaims.blocked_at` - car-adv's, read-only, on the test's paths.
-//! * `hookclaims.spent_on` - car-adv's on the connection handed: the test's own (asked statement by statement, seat
-//!   proxy5j's route) or the claim's connection a replaced `held_by_records` was handed (`live`).
+//! * `hookclaims.spent_on` - car-adv's on the connection handed: the test's own (asked statement by statement) or the
+//!   claim's connection a replaced `held_by_records` was handed (`live`).
 //! * `live.sql` - one statement of a test's function on the claim's connection it was handed: the rows back, or the
 //!   class SQLite raised.
 //!

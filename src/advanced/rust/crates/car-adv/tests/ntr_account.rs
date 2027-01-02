@@ -1,6 +1,5 @@
-//! Seat ntr (v0.6.27 beta.2 review, plans/v0627-rust/REVIEW-nt.md): seat nt-b's account_switch harness
-//! (`narrowtry_account.rs`, copied whole so its private helpers serve) with the review's finding NTR-4 at the end.
-//! Scratch homes under %TEMP%; the cards' world is scripted; no Codex is asked.
+//! The account_switch harness (`narrowtry_account.rs`, copied whole so its private helpers serve) with a restart whose
+//! read-back fails at the end. Scratch homes under %TEMP%; the cards' world is scripted; no Codex is asked.
 //!
 //! Run: `cargo test --locked -p car-adv --test ntr_account` (in src/advanced/rust).
 
@@ -237,6 +236,7 @@ fn arm(shared: &Shared, engine: Option<&str>) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -453,9 +453,9 @@ fn af1_af4_the_restart_is_read_back() {
     assert_eq!(restarted, "restarted");
 }
 
-// ---------------------------------------------------------------------------------------------------- finding NTR-4
+// ---------------------------------------------------------------------------------------------------- a read-back that fails
 
-/// Brief item (3): where the button is offered unmeasured, a restart whose read-back cannot read the account (Codex's
+/// Where the button is offered unmeasured, a restart whose read-back cannot read the account (Codex's
 /// app server not up yet right after the restart, a read that failed) ends NOT_FOLLOWED - the card then says "it still
 /// uses the account it had" (`page.account.restart.result.not_followed`) and offers no Restart, so the person is sent
 /// back to sign out and sign in again although nothing showed the old account.

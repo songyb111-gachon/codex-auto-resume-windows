@@ -1,9 +1,11 @@
 //! `codex/tokens.py`: the tokens a conversation used, read from its rollout - four numbers and a count, never a word
-//! (v0.6.20, usage_analytics; seat adv72d).
+//! (v0.6.20, usage_analytics).
 //!
 //! Only `token_count` and `task_started` events are parsed, and only a line at most [`LINE_BYTES`] that holds the bytes
 //! `"token_count"` or `"task_started"`; of them only the four counts and the local day the event fell on are kept. Each
-//! file is read `rb` from where the last pass stopped, at most [`FILE_BYTES`] of it (and the caller's budget). The
+//! file is read `rb` from where the last pass stopped, at most [`FILE_BYTES`] of it (and the caller's budget). One that
+//! got shorter is read on from its new end: what is left of it was counted, and what was cut off and written anew below
+//! the old end is missing - the days have no way to give a number back. The
 //! conversation is the one the file's first line names (car-codex's `session_meta`), its project the 16-hex digest of
 //! the folder that line names (car-policy's `projects::key_for`). Files: `.jsonl` under each watched home's
 //! `sessions`, changed in the last [`KEEP_DAYS`], never a link, never one resolving outside that folder.
@@ -31,22 +33,31 @@ use car_policy::settings::os::Os;
 /// Read of one file in one pass, at most.
 pub const FILE_BYTES: i64 = 2 * 1024 * 1024;
 
+#[cfg(feature = "proxy-test")]
 thread_local! {
-    /// The module's FILE_BYTES as a test has it patched (test seam, seat proxy5a); None in the product.
+    /// The module's FILE_BYTES as a test has it patched (test seam); None in the product.
     static FILE_BYTES_SET: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
 }
 
-/// Test seam (seat proxy5a): the advanced proxy hands the reference module's FILE_BYTES as a test patched it
+/// Test seam: the advanced proxy hands the reference module's FILE_BYTES as a test patched it
 /// (`mock.patch.object(tokens, "FILE_BYTES", ...)`) for the one `read` it forwards; the product never sets one.
+#[cfg(feature = "proxy-test")]
 pub fn set_file_bytes(value: Option<i64>) {
     FILE_BYTES_SET.with(|set| set.set(value));
 }
 
+#[cfg(feature = "proxy-test")]
 fn file_bytes() -> i64 {
     FILE_BYTES_SET
         .with(std::cell::Cell::get)
         .unwrap_or(FILE_BYTES)
 }
+
+#[cfg(not(feature = "proxy-test"))]
+fn file_bytes() -> i64 {
+    FILE_BYTES
+}
+
 /// Read of every file together in one pass, at most.
 pub const PASS_BYTES: i64 = 8 * 1024 * 1024;
 /// A longer line is passed over unparsed.
@@ -57,7 +68,7 @@ pub const LOOK_BACK: i64 = 256 * 1024;
 pub const KEEP_DAYS: i64 = 90;
 pub const TOKEN_BYTES: &[u8] = b"\"token_count\"";
 pub const TURN_BYTES: &[u8] = b"\"task_started\"";
-/// A turn's end, read for the runtime check only (beta.6, seat ntc): core's own word for it (`rollout::scan`).
+/// A turn's end, read for the runtime check only (beta.6): core's own word for it (`rollout::scan`).
 pub const ENDED_BYTES: &[u8] = b"\"task_complete\"";
 /// The four kinds kept, in the order a day holds them.
 pub const KINDS: [&str; 4] = [
@@ -94,15 +105,15 @@ pub const CHECK_KEYS: [&str; 5] = [
     "total_tokens",
 ];
 
-/// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.6 "UA"): what MTOK's automatic half would have seen of the bytes one
-/// pass read of one file - its token count events with a `total_token_usage` object, whether every one of them holds
-/// [`CHECK_KEYS`] as whole numbers, and whether `total_tokens` never went down from one to the next. Read beside the
-/// numbers, never instead of them: nothing the reader keeps or answers changes.
+/// v0.6.27 beta.2: what MTOK's automatic half would have seen of the bytes one pass read of one file - its token count
+/// events with a `total_token_usage` object, whether every one of them holds [`CHECK_KEYS`] as whole numbers, and
+/// whether `total_tokens` never went down from one to the next. Read beside the numbers, never instead of them: nothing
+/// the reader keeps or answers changes.
 ///
-/// v0.6.27 beta.6 (seat ntc; NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total equal to its
-/// `tokens_used`"): beside them the last `total_tokens` read (`last`), whether the turn ended after it in the bytes read
-/// (`ended`: a `task_complete` after the last count and no `task_started` since), and what the pass found comparing that
-/// total with Codex's own `threads.tokens_used` (`used_matches`, [`Check::compare_used`]; None where it was not compared).
+/// v0.6.27 beta.6: beside them the last `total_tokens` read (`last`), whether the turn ended after it in the bytes read
+/// (`ended`: a `task_complete` after the last count and no `task_started` since), and what the pass found comparing
+/// that total with Codex's own `threads.tokens_used` (`used_matches`, [`Check::compare_used`]; None where it was not
+/// compared).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Check {
     pub events: i64,
@@ -167,7 +178,7 @@ impl Check {
     }
 }
 
-/// Whether `line` is a turn's end (`event_msg` `task_complete`) - for the runtime check only (beta.6, seat ntc).
+/// Whether `line` is a turn's end (`event_msg` `task_complete`) - for the runtime check only (beta.6).
 fn turn_ended(line: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(line) else {
         return false;
@@ -195,7 +206,7 @@ pub struct Read {
     pub project_key: Option<String>,
     pub outcome: &'static str,
     pub consumed: i64,
-    /// What MTOK's automatic half would have seen of the bytes read (beta.2, seat nt-c): [`Check::NONE`] where none were.
+    /// What MTOK's automatic half would have seen of the bytes read (beta.2): [`Check::NONE`] where none were.
     pub check: Check,
 }
 
@@ -356,6 +367,32 @@ pub fn unchanged(rollout: &Rollout, known: Option<&Map>) -> Result<bool, &'stati
     }
     let offset = map.get("offset").cloned().unwrap_or(Value::from(0));
     Ok(!pyval::less(&offset, &size)?)
+}
+
+/// Whether the pass of `last` left something of `rollout` that is to be read: a file it did not come to, or a whole line
+/// past where it stopped. What was written since is the next pass's, and so is a line still being written. `known`: how
+/// far it was read, and the size it had then.
+pub fn left_unread(rollout: &Rollout, known: Option<(i64, i64)>, last: Option<i64>) -> bool {
+    let since = last.is_some_and(|last| rollout.changed_ns > i128::from(last) * 1_000_000_000);
+    let Some((offset, size)) = known else {
+        return !since && matches!(first(&rollout.path), Ok((Some(_), _)));
+    };
+    let end = if since {
+        size.min(rollout.size)
+    } else {
+        rollout.size
+    };
+    if offset >= end {
+        return false;
+    }
+    let most = (end - offset).min(file_bytes()) as u64;
+    let read = std::fs::File::open(&rollout.path).and_then(|mut stream| {
+        stream.seek(SeekFrom::Start(offset as u64))?;
+        let mut chunk = Vec::new();
+        stream.take(most).read_to_end(&mut chunk)?;
+        Ok(chunk)
+    });
+    read.is_ok_and(|chunk| chunk.contains(&b'\n') || chunk.len() as i64 >= file_bytes())
 }
 
 /// `_first(path)`: (the conversation id, the 16-hex digest of the folder) its first line names.
@@ -534,9 +571,10 @@ pub fn read(
     let mut offset = known_offset()?;
     let same_thread = known_get(known, "thread_id")
         .is_some_and(|said| pyval::eq(said, &Value::from(thread.as_str())));
-    if known.is_none() || !same_thread || rollout.size < offset {
+    if known.is_none() || !same_thread {
         offset = 0;
     }
+    offset = offset.min(rollout.size);
     let allowed = file_bytes().min(budget).max(0);
     if allowed == 0 || offset >= rollout.size {
         let outcome = if offset >= rollout.size {
@@ -559,8 +597,9 @@ pub fn read(
     };
     let Some(end) = chunk.iter().rposition(|byte| *byte == b'\n') else {
         let length = chunk.len() as i64;
-        let moved = if length >= allowed { length } else { 0 };
-        let outcome = if moved != 0 { CAPPED } else { UNCHANGED };
+        // A line that a whole read does not end is passed over. One this pass had too little left for is the next one's.
+        let moved = if length >= file_bytes() { length } else { 0 };
+        let outcome = if length >= allowed { CAPPED } else { UNCHANGED };
         return Ok(nothing(
             outcome,
             Some(thread),
@@ -578,7 +617,7 @@ pub fn read(
             && !contains(line, TURN_BYTES)
             && contains(line, ENDED_BYTES)
         {
-            // beta.6 (seat ntc): a turn's end, seen by the check alone; nothing the reader keeps changes.
+            // beta.6: a turn's end, seen by the check alone; nothing the reader keeps changes.
             if turn_ended(line) {
                 check.ended = true;
             }
@@ -648,3 +687,7 @@ pub fn read(
         check,
     })
 }
+
+#[cfg(test)]
+#[path = "tokens_tests.rs"]
+mod tests;

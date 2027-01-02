@@ -1,4 +1,4 @@
-//! `control/opencodex.py` (seat S7.3a): Open Codex on a notice (v0.6.18; v0.6.20: the notice itself, no button) - a
+//! `control/opencodex.py`: Open Codex on a notice (v0.6.18; v0.6.20: the notice itself, no button) - a
 //! click on a notice about one conversation shows it in the Codex app. An action: core never asks it anything. While
 //! it stands on and Windows has a handler for `codex:` - read, never written, from Software\Classes\codex under
 //! HKEY_CURRENT_USER, then HKEY_LOCAL_MACHINE, a key marked "URL Protocol" - the icon's surface says so

@@ -1,4 +1,4 @@
-"""Seat S7.2d: the codes - capacity_retry, early_reset, the usage meter (with the v0.6.26 final's SKIP_WAIT, the backend
+"""The codes - capacity_retry, early_reset, the usage meter (with the v0.6.26 final's SKIP_WAIT, the backend
 kept for the told engine and inuse.saw), the wrap-up, the pause and the forced stop, reset_credit and reset_message -
 each driven hook by hook on a pinned clock over a scripted world, its answers, the world's log (every session call,
 IPC request, guard answer and Codex read, in order), what the code keeps and the advanced state left held equal to the
@@ -311,7 +311,7 @@ class StopDiff(AdvUsageDiff):
         self.same("guard refuses", self.stop_ops(), world=stop_world(guard=False))
 
     def test_carry_reset_message(self):
-        """R2 / review V1: the stop's turn after the reset carries the person's reset message in its place."""
+        """The stop's turn after the reset carries the person's reset message in its place."""
         # A plain word is answered after the gate (the launch written); "!word" before it (nothing launched).
         for start in (["started"], ["unconfirmed"], ["!no_client"], ["raise"], ["no_client"], ["refused"],
                       ["broken"]):
@@ -341,7 +341,7 @@ def accounts(last=None, intent=None):
 
 
 class AccountSwitchDiff(AdvUsageDiff):
-    """Seat proxy5c2's port gap (test_advanced_usage_switch): after account_auto_switch put another account in, the
+    """Usage after a switch (test_advanced_usage_switch): after account_auto_switch put another account in, the
     forced stop marks nothing on the old account's reading and the wrap-up sends nothing - the product's own
     `_switched_at` over the saved accounts in the home (car-adv's usage World default), never a world's answer."""
 
@@ -398,6 +398,8 @@ class CreditDiff(AdvUsageDiff):
                {"switches": {"verdict": {"mr": "pass", "mu": "pass"}}},
                {"method": "add_reset_rule", "args": ["reset_credit", "codex", 300, ordinal],
                 "kwargs": {"ask_first": ask_first}}]
+        if not ordinal:  # as "Use a banked reset now" leaves it
+            ops.append({"method": "change_rule", "args": [1], "kwargs": {"state": "ready", "due_at": NOW}})
         for at in (0, 301, 901, 1802, 2703):
             ops += [clock(at), hook("c", "tick", None), run("c"), kept("c"), LOG,
                     {"method": "reset_rules", "kwargs": {"pending": None}}, {"method": "credit_spends"}]

@@ -1,10 +1,10 @@
-//! How advserve makes each shipped capability's code (completion part 2, step 0: safety first). Every code made in
-//! this process reaches nothing of this PC: its world is asked of the test ([`Made::Asked`], worlds.rs), its own hands
-//! refuse every reach outside the test's scratch paths ([`Made::Refused`], here), or car-adv's own `make` is used
-//! because its defaults reach nothing but those paths ([`Made::Bare`], each one read); a capability whose car-adv
-//! defaults reach this PC - a process started, a waitable timer, a named event, the registry, Credential Manager, the
-//! real Codex home or its app - and has no refusing world here yet gets no code under the proxy ([`Made::Withheld`]).
-//! An id none of the lists names is withheld: a new capability is safe before anybody reads its `make`.
+//! How advserve makes each shipped capability's code (safety first). Every code made in this process reaches nothing of
+//! this PC: its world is asked of the test ([`Made::Asked`], worlds.rs), its own hands refuse every reach outside the
+//! test's scratch paths ([`Made::Refused`], here), or car-adv's own `make` is used because its defaults reach nothing
+//! but those paths ([`Made::Bare`], each one read); a capability whose car-adv defaults reach this PC - a process
+//! started, a waitable timer, a named event, the registry, Credential Manager, the real Codex home or its app - and has
+//! no refusing world here yet gets no code under the proxy ([`Made::Withheld`]). An id none of the lists names is
+//! withheld: a new capability is safe before anybody reads its `make`.
 
 use std::path::{Path, PathBuf};
 
@@ -49,52 +49,52 @@ pub const ASKED: &[&str] = &[
     "subagent_parent",
     "goal_continuation",
     "prompt_queue",
-    // seat proxy3: core's `pwsh` and the `codex:` handler read asked of the test (worlds.rs `start_world`,
+    // Core's `pwsh` and the `codex:` handler read asked of the test (worlds.rs `start_world`,
     // `button_world`); an unpatched `pwsh` or no read of the test's refuses there, as refused.rs's hands did.
     "start_with_codex",
     "open_codex_button",
-    // seat proxy4a: the session, the told pair, core's Backend, begin, the log and the request (the test's Popen)
+    // The session, the told pair, core's Backend, begin, the log and the request (the test's Popen)
     // asked of the test (worlds_proxy4a.rs); an unpatched Popen or no session of the test's refuses there.
     "window_anchor",
-    // seat proxy4a2: keep_going's looks (its Codex home, turns, plan) asked of the test as empty_response's are
+    // keep_going's looks (its Codex home, turns, plan) asked of the test as empty_response's are
     "keep_going",
-    // seat proxy4a2: the failed turn's items, read only of the Codex home the test told (worlds.rs `told_items`)
+    // The failed turn's items, read only of the Codex home the test told (worlds.rs `told_items`)
     "unknown_failure_budget",
-    // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
+    // The courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
     // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
     "status_feed",
-    // seat proxy5a: the run kinds' session (the code's `_open`), follower, app look, turns and unheld look asked of the
+    // The run kinds' session (the code's `_open`), follower, app look, turns and unheld look asked of the
     // test (ops_proxy5a.rs `run_world`); none set: no session opens, every look raises - as the bare world
     "headless_run",
     "compact_continue",
     "model_fallback",
-    // seat proxy5a2: marker_free's session asked of the test (worlds.rs `open_of`: the code's `_session()`, a test's
+    // marker_free's session asked of the test (worlds.rs `open_of`: the code's `_session()`, a test's
     // patched one or its `_open`; the reference's default is guarded - never an engine outside the run)
     "marker_free_continuation",
-    // seat proxy5a3: the chat channel's session asked of the test (worlds.rs `open_of`: the code's `channel._open`, else
+    // The chat channel's session asked of the test (worlds.rs `open_of`: the code's `channel._open`, else
     // the reference's default over the guarded `inuse.backend` - never an engine outside the run)
     "codex_chat",
-    // seat proxy5b2: the resident's mutex and start asked - the code's `_running` / `_launch` the test set, else car-adv's
+    // The resident's mutex and start asked - the code's `_running` / `_launch` the test set, else car-adv's
     // mutex probe of the test's home and `launch::start`, which asks the test's patch of courier.launch.start and else
     // starts nothing (ops_proxy5b3.rs `resident`)
     "local_api",
     "telegram_remote",
-    // seat proxy5b2: whether recovery is paused and the courier's start asked - the code's `_paused` / `_launch` the test
-    // set, else car-adv's read of the test's home and `launch::start_due` (proxy4b4's world: nothing started unpatched)
+    // Whether recovery is paused and the courier's start asked - the code's `_paused` / `_launch` the test
+    // set, else car-adv's read of the test's home and `launch::start_due` (nothing started unpatched)
     "push_notices",
-    // seat proxy5c: the account read, the salt's Credential Manager, core's hold and the switch's record asked of the
+    // The account read, the salt's Credential Manager, core's hold and the switch's record asked of the
     // test (`code._read`, `_secrets`, `_hold`, `_ours`; ops_proxy5c.rs `account_world`): none of its own refuses
     "account_switch",
-    // seat proxy5e: the Codex home its declaration's upkeep writes into asked of the test (its `inuse.home`, inside the
+    // The Codex home its declaration's upkeep writes into asked of the test (its `inuse.home`, inside the
     // run's temp tree: ops_proxy5e_hook.rs `stop_hook`)
     "stop_hook_continuation",
-    // seat proxy5e2: the shipped report flow's hands asked of the test (ops_proxy5e_flow.rs `shipped`): its gh found as
+    // The shipped report flow's hands asked of the test (ops_proxy5e_flow.rs `shipped`): its gh found as
     // the test has find_gh, never started (the reference's run_process refuses here), its Codex home inside the run
     "compat_report",
-    // seat proxy5f3: steer_send's looks and its write asked of the test - an unpatched one refuses (no Codex home, no
+    // steer_send's looks and its write asked of the test - an unpatched one refuses (no Codex home, no
     // Restart Manager, no backend, no pipe of this PC: ops_proxy5f3.rs, advproxy proxy5f3_steer.py)
     "steer_send",
-    // seat proxy5g: the withheld codes' hands asked of the test (ops_proxy5g.rs) - the timer and the watch's start of
+    // The withheld codes' hands asked of the test (ops_proxy5g.rs) - the timer and the watch's start of
     // wake_for_reset, the check, the administrator's switch and the check's start of idle_update_check, the stop event
     // and the notice of crash_restart, the homes, source and clocks of usage_analytics; a hand the test set none of is
     // this module's refusing one (`NoTimer`, `NoFlag`, `refused_managed`, `refused_homes` ...), never car-adv's own
@@ -102,15 +102,15 @@ pub const ASKED: &[&str] = &[
     "idle_update_check",
     "crash_restart",
     "usage_analytics",
-    // seat proxy5k: its status, spawn, the worker's life, clock and guarded folders asked of the test, and every file
+    // Its status, spawn, the worker's life, clock and guarded folders asked of the test, and every file
     // call of car-adv's engine::fleet asked too (ops_proxy5k.rs): no file call of advserve's reaches a folder itself;
     // its refusing hands (`refusing_fleet`) are what `make` gives where no world is asked
     "fleet_view",
-    // seat proxy5h: core's records (the code's `_records`, else the module's `core_records` as patched) and the turn
+    // Core's records (the code's `_records`, else the module's `core_records` as patched) and the turn
     // history (the code's `_turns`, else `PowerAfterTasks.turns` as patched, else the run's own Codex home) asked of the
     // test (ops_proxy5h.rs `power_code`); no power action is ever taken here - P21 only answers whether tasks ended
     "power_after_tasks",
-    // seat proxy5i: open_to_send's idle time, handler, app look, link and loaded look asked of the test (ops_proxy5i.rs
+    // open_to_send's idle time, handler, app look, link and loaded look asked of the test (ops_proxy5i.rs
     // `open_world`); a hand the test did not replace is never called and answers as the bare world
     "open_to_send",
 ];
@@ -144,7 +144,10 @@ pub const BARE: &[&str] = &[
 /// The codes withheld, with what car-adv's default reaches (the record the tests hold to car-adv's `MADE`; `made` withholds
 /// every id the other lists do not name).
 #[cfg_attr(not(test), allow(dead_code))]
-pub const WITHHELD: &[(&str, &str)] = &[];
+pub const WITHHELD: &[(&str, &str)] = &[(
+    "cloud_continue",
+    "the Codex the watcher told: its usage, its list and one message",
+)];
 
 /// How `id`'s code is made here; an id no list names is withheld.
 pub fn made(id: &str) -> Made {
@@ -159,7 +162,7 @@ pub fn made(id: &str) -> Made {
     }
 }
 
-/// The refused code of `id` (one of [`REFUSED`]; seat proxy5g: also the four whose asked worlds fall back to these
+/// The refused code of `id` (one of [`REFUSED`]: also the four whose asked worlds fall back to these
 /// hands - wake_for_reset, idle_update_check, crash_restart, usage_analytics - made with every hand refused).
 pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
     match id {
@@ -199,7 +202,7 @@ pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
     }
 }
 
-// ------------------------------------------------------------------ seat proxy5g: the withheld codes' refusing hands
+// ------------------------------------------------------------------ the withheld codes' refusing hands
 
 fn refused_raise(class: &str) -> car_adv::capabilities::Raised {
     car_adv::capabilities::Raised::new(class)
@@ -444,7 +447,7 @@ impl autoswitch::Worldly for NoSwap {
     }
 }
 
-/// fleet_view's hands (seat proxy5k): its pass never starts - the spawn refuses, so no thread is made and nothing of
+/// fleet_view's hands: its pass never starts - the spawn refuses, so no thread is made and nothing of
 /// any folder is read or written; its status refuses (`no_status`); the folders it guards are the test's home alone
 /// (never `guarded_homes`, which reads the Codex home of this PC's environment); its clock is still.
 pub fn refusing_fleet(paths: &Paths) -> fleet::FleetView {
@@ -587,7 +590,7 @@ mod tests {
         assert!(world.system.env("USERPROFILE").is_none());
     }
 
-    /// start_with_codex and open_codex_button are asked (seat proxy3): their worlds hand car-adv a runner, an
+    /// start_with_codex and open_codex_button are asked: their worlds hand car-adv a runner, an
     /// availability, a registry read and a clock that ask the test - never car-platform's PowerShell, its registry or
     /// car-adv's own `make`, which reach this PC.
     #[test]
@@ -631,7 +634,7 @@ mod tests {
         }
     }
 
-    /// Seat proxy4a2: unknown_failure_budget's items are read only of the Codex home the test told (car-adv's
+    /// unknown_failure_budget's items are read only of the Codex home the test told (car-adv's
     /// registry, which only advproxy's `inuse.tell` fills under the proxy) - never the Codex home this PC's environment
     /// names; keep_going's looks are the asked look world's.
     #[test]
@@ -672,7 +675,7 @@ mod tests {
         );
     }
 
-    /// Seat proxy5g: the four codes withheld before are asked now, and every hand a test set none of is refused here -
+    /// The four codes withheld before are asked now, and every hand a test set none of is refused here -
     /// no waitable timer, no power setting, no named event, no registry, no process, no thread, no Codex home.
     #[test]
     fn the_withheld_codes_hands_refuse_and_reach_nothing() {
@@ -734,7 +737,7 @@ mod tests {
         let start = source
             .find("// ------------------------------------------------------------------ seat proxy5g")
             .expect("the refusing hands");
-        let end = source.find("#[cfg(test)]").expect("the tests");
+        let end = start + source[start..].find("#[cfg(test)]").expect("the tests");
         for reach in [
             "SystemTimer",
             "SystemPower",
@@ -759,7 +762,7 @@ mod tests {
         }
     }
 
-    /// Seat proxy5g: the asked worlds of the four (ops_proxy5g.rs) hand car-adv's codes nothing of this PC's: each hand
+    /// The asked worlds of the four (ops_proxy5g.rs) hand car-adv's codes nothing of this PC's: each hand
     /// the test set none of falls back to a refusing hand of this module, and none of them builds car-adv's own default.
     #[test]
     fn the_asked_worlds_of_the_four_fall_back_to_the_refusing_hands() {
@@ -804,7 +807,7 @@ mod tests {
         }
     }
 
-    /// Seat proxy5k: the refused fleet_view starts no pass (no thread, no folder touched), reads no status, and guards
+    /// The refused fleet_view starts no pass (no thread, no folder touched), reads no status, and guards
     /// the test's home alone - never the Codex home of this PC's environment.
     #[test]
     fn the_refused_fleet_starts_no_pass_and_reads_no_home() {
@@ -857,11 +860,11 @@ mod tests {
         impl car_policy::plug::View for NoView {}
         assert!(matches!(
             code.tick(&NoView),
-            Ok(car_adv::capabilities::Said::Defer)
+            Ok(car_policy::plug::Answer::Defer)
         ));
     }
 
-    /// Seat proxy5k: the asked fleet_view's hands and its file calls ask the test - never car-adv's own `make`, the
+    /// The asked fleet_view's hands and its file calls ask the test - never car-adv's own `make`, the
     /// product's file calls (`fleet::System`), its thread, its clock or the Codex home of this PC's environment.
     #[test]
     fn the_asked_fleet_reaches_nothing_of_this_pc() {

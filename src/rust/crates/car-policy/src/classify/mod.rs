@@ -1,4 +1,4 @@
-//! The classifier and the policy that reads it (S2.1): what a failed turn was, what each kind is called and sent,
+//! The classifier and the policy that reads it: what a failed turn was, what each kind is called and sent,
 //! and the rules a waiting recovery is held, paced, postponed or let go by.
 //!
 //! | here | Python (v0.6.26-beta.2, `src/codex_auto_resume/`) |
@@ -14,11 +14,11 @@
 //! | [`power`] | `power.py` |
 //! | [`continuation`] | `continuation.py` |
 //! | [`permits`] | `compat/permits.py` |
-//! | [`selfcheck`] | `domain/public.py`'s `self_check` (cut C1: it reads `failures.TAG_SHAPE`) |
+//! | [`selfcheck`] | `domain/public.py`'s `self_check` (it reads `failures.TAG_SHAPE`) |
 //! | [`vocab_gen`] | every word list of the modules above, generated (`tests/rustdiff/gen_policy.py`) |
 //! | [`text`] | Python's `str.lower()` and `re`'s `\w`, over tables the same generator makes |
 //! | [`pyjson`] | `json.loads` where Python reads what serde refuses (NaN, a lone surrogate) |
-//! | `crate::settings::ownvalues`, `crate::plug` | what these modules read of `ownvalues.py` and `domain/plug.py` (S2.2's) |
+//! | `crate::settings::ownvalues`, `crate::plug` | what these modules read of `ownvalues.py` and `domain/plug.py` |
 //!
 //! The rule of the port: the Python's answer, never stricter and never looser. Each function takes the values the
 //! Python takes - a record, a settings dict, a structured error, as car-machine's Python-model [`Value`] - and

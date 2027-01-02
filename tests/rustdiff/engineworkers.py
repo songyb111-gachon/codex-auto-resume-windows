@@ -1,4 +1,4 @@
-"""CODEX_AR_CORE=rust: the P12 workers of car-engine's pool, on the Python side (seat proxy5h2; car-harness `workers.rs`).
+"""CODEX_AR_CORE=rust: the P12 workers of car-engine's pool, on the Python side (car-harness `workers.rs`).
 
 The reference's `LaunchPool._work` runs on a Python thread of its own beside the tick thread: the engine's
 `open_store()`, then `backend.send(thread, words, launch_guard=store.submission_guard(key))`, then `store.close()`.
@@ -86,8 +86,8 @@ def route(proxy, pipe, message):
 
 
 def finish(pipe, engine):
-    """Every worker of `engine` ended and joined once car-engine answered its call (seat coreharness's rule, kept at
-    Integration 16): car-engine's pool joined every worker before the tick returned, so none asks again, and no Python
+    """Every worker of `engine` ended and joined once car-engine answered its call:
+    car-engine's pool joined every worker before the tick returned, so none asks again, and no Python
     thread of a worker outlives the tick, as none of the reference's pool does (test_launch_pool's "no worker outlives
     the tick"). A worker that already ended (its store closed, or one that could not be opened) is only joined."""
     made = pipe.__dict__.get("made_workers") or []

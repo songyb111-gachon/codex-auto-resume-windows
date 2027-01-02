@@ -1,5 +1,5 @@
 //! A weekly update check while idle (`idle_update_check`, v0.6.18): the Dashboard's Check for updates, run by the
-//! watcher once a week (seat S7.2e2, `engine/updatecheck.py`).
+//! watcher once a week (`engine/updatecheck.py`).
 //!
 //! At most once in WEEK, only while no recovery is waiting, being sent or being watched, at P8 as an errand that starts
 //! the check on a thread of its own: this installation's `scripts\bootstrap.ps1 -CheckOnly`, run by Windows PowerShell
@@ -7,23 +7,25 @@
 //! the window reads it (`offer`). An administrator's DisableUpdateCheck means no check. What it offers is kept as
 //! stamps (`encode`) so a watcher that starts again shows it once in its life, until it is installed or put away. Each
 //! check that ends says what it did in the watcher's log in one English line (`said`). It never downloads or installs
-//! anything. It talks to GitHub through the script: a seat never runs it (P7-DESIGN 4); every diff hands `run`.
+//! anything. It talks to GitHub through the script: no test runs it; every diff hands `run`.
 
+use car_adv_codex::codex::session::Deadline;
 use car_platform::spawn::Child;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use car_config::Paths;
 use car_machine::caught::catch;
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
-use car_machine::vocab_gen::domain_states::{CLAIMED, IN_FLIGHT, OBSERVING, WAITING};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
+use super::resetwatch::core_records;
 use super::supervise::{Bound, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Own, Raised, Reply};
 use crate::vocabulary::OptionKey;
 
 mod versions;
@@ -77,7 +79,7 @@ pub const LOG_PREFIX: &str = "weekly update check: ";
 pub fn last(printed: &str, name: &str) -> Option<String> {
     let mut found = None;
     for line in printed.replace('\r', "").split('\n') {
-        let line = car_machine::pytext::strip(line);
+        let line = car_machine::chars::strip(line);
         if let Some(rest) = line.strip_prefix(name) {
             found = Some(rest.to_owned());
         }
@@ -199,7 +201,6 @@ pub fn script_of(paths: &Paths) -> PathBuf {
         .join("bootstrap.ps1")
 }
 
-// ---------------------------------------------------------------------------------------------- the check
 /// A child's exit code as Python's `returncode` (Windows' unsigned exit code).
 fn returncode(status: std::process::ExitStatus) -> i64 {
     status.code().map_or(-1, |code| i64::from(code as u32))
@@ -207,40 +208,11 @@ fn returncode(status: std::process::ExitStatus) -> i64 {
 
 /// `process.communicate(timeout=seconds)`: (exit code, stdout, stderr), or the child back where it has not ended in
 /// time (its pipes still drained by threads of their own, as `communicate` after a TimeoutExpired would). One limit
-/// covers the output and the exit (REVIEW-adv F3): a child that exited while one it started still holds its pipes has
+/// covers the output and the exit: a child that exited while one it started still holds its pipes has
 /// not ended.
 pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<Late>> {
-    let reader = |stream: Option<Box<dyn Read + Send>>| {
-        let kept = Arc::new(Mutex::new(Vec::new()));
-        let writing = kept.clone();
-        let handle = stream.map(|mut stream| {
-            std::thread::spawn(move || {
-                // D15: a panic ends the reading, as a read that failed does.
-                let _ = catch(|| {
-                    let mut buffer = [0u8; 8192];
-                    while let Ok(count) = stream.read(&mut buffer) {
-                        if count == 0 {
-                            break;
-                        }
-                        lock(&writing).extend_from_slice(&buffer[..count]);
-                    }
-                });
-            })
-        });
-        (kept, handle)
-    };
-    let out = reader(
-        child
-            .stdout
-            .take()
-            .map(|s| Box::new(s) as Box<dyn Read + Send>),
-    );
-    let err = reader(
-        child
-            .stderr
-            .take()
-            .map(|s| Box::new(s) as Box<dyn Read + Send>),
-    );
+    let out = Drain::start(child.stdout.take());
+    let err = Drain::start(child.stderr.take());
     Late {
         child,
         back: ReadBack { out, err },
@@ -248,7 +220,53 @@ pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<L
     .communicate(seconds)
 }
 
-type Drain = (Arc<Mutex<Vec<u8>>>, Option<std::thread::JoinHandle<()>>);
+// A second attempt must keep the first pipe even if the other one timed out.
+enum Drain {
+    Reading(Receiver<Vec<u8>>),
+    Ready(Vec<u8>),
+}
+
+impl Drain {
+    fn start(stream: Option<impl Read + Send + 'static>) -> Self {
+        let Some(mut stream) = stream else {
+            return Self::Ready(Vec::new());
+        };
+        let (send, receive) = sync_channel(1);
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            // Retain the prefix on either a read error or a panic.
+            let _ = catch(|| {
+                let mut buffer = [0u8; 8192];
+                while let Ok(count @ 1..) = stream.read(&mut buffer) {
+                    bytes.extend_from_slice(&buffer[..count]);
+                }
+            });
+            drop(stream);
+            let _ = send.send(bytes);
+        });
+        Self::Reading(receive)
+    }
+
+    fn ready(&mut self, deadline: Deadline) -> bool {
+        if let Self::Reading(reader) = self {
+            #[cfg(test)]
+            waits::WAKES.set(waits::WAKES.get() + 1);
+            *self = Self::Ready(match deadline.receive(reader) {
+                Ok(bytes) => bytes,
+                Err(RecvTimeoutError::Disconnected) => Vec::new(),
+                Err(RecvTimeoutError::Timeout) => return false,
+            });
+        }
+        true
+    }
+
+    fn finish(self) -> Vec<u8> {
+        match self {
+            Self::Ready(bytes) => bytes,
+            Self::Reading(reader) => reader.recv().unwrap_or_default(),
+        }
+    }
+}
 
 /// A child that ended: its exit code, what it printed, and what it wrote on stderr.
 pub(crate) type Ended = (i64, Vec<u8>, Vec<u8>);
@@ -266,56 +284,32 @@ pub(crate) struct ReadBack {
 }
 
 impl Late {
-    /// `communicate(timeout=seconds)` again (or the first time): the readers joined with the time left - stdout, then
+    /// `communicate(timeout=seconds)` again (or the first time): both pipes read with the time left - stdout, then
     /// stderr - then the exit waited for with what is left; the child back where either has not come in time. Waited
-    /// for outside the runtime's Gil, as `subprocess` waits with the GIL let go (seat advgil).
+    /// for with the runtime's turn let go.
     pub(crate) fn communicate(self, seconds: f64) -> Result<Ended, Box<Late>> {
-        car_adv_machine::outside_the_gil(move || self.waited(seconds))
+        car_adv_machine::without_runtime_turns(move || self.waited(seconds))
     }
 
     fn waited(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
-        let started = Instant::now();
-        let left = || seconds - started.elapsed().as_secs_f64();
-        for which in [0, 1] {
-            loop {
-                let pending = match which {
-                    0 => &self.back.out.1,
-                    _ => &self.back.err.1,
-                }
-                .as_ref()
-                .is_some_and(|handle| !handle.is_finished());
-                if !pending {
-                    break;
-                }
-                if left() <= 0.0 {
-                    return Err(Box::new(self));
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
+        let deadline = Deadline::seconds(seconds);
+        if !self.back.out.ready(deadline) || !self.back.err.ready(deadline) {
+            return Err(Box::new(self));
         }
-        loop {
-            match self.child.try_wait() {
-                Ok(Some(status)) => {
-                    let code = returncode(status);
-                    let (stdout, stderr) = self.back.finish();
-                    return Ok((code, stdout, stderr));
-                }
-                Ok(None) if left() > 0.0 => std::thread::sleep(Duration::from_millis(20)),
-                _ => return Err(Box::new(self)),
-            }
-        }
+        #[cfg(test)]
+        waits::WAKES.set(waits::WAKES.get() + 1);
+        let Ok(Some(status)) = deadline.wait(&mut self.child) else {
+            return Err(Box::new(self));
+        };
+        let (stdout, stderr) = self.back.finish();
+        Ok((returncode(status), stdout, stderr))
     }
 }
 
 impl ReadBack {
-    /// What the child printed once it ended (the readers joined).
+    /// A caller finishing a late child still waits for both pipes.
     pub(crate) fn finish(self) -> (Vec<u8>, Vec<u8>) {
-        for handle in [self.out.1, self.err.1].into_iter().flatten() {
-            let _ = handle.join();
-        }
-        let stdout = lock(&self.out.0).clone();
-        let stderr = lock(&self.err.0).clone();
-        (stdout, stderr)
+        (self.out.finish(), self.err.finish())
     }
 }
 
@@ -328,8 +322,7 @@ pub trait Checking: Send {
     fn leave(self: Box<Self>);
 }
 
-/// What `run_check` reaches (test seam, seat proxy5g: the advanced proxy hands the test's patched `pwsh.executable`,
-/// `os.environ` and `subprocess.Popen`; the product's are [`SystemHands`]).
+/// The system implementation uses PowerShell, the current environment and the platform starter.
 pub trait CheckHands {
     /// `pwsh.executable()`: Windows PowerShell's full path, or None.
     fn executable(&self) -> Result<Option<String>, Raised>;
@@ -358,7 +351,7 @@ impl Checking for SystemChecking {
                 let Late { child, back } = *late;
                 // Left to finish, as the window leaves a check it calls "running": what it prints is read and dropped.
                 std::thread::spawn(move || {
-                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    // What it prints is dropped anyway; a panic ends the wait.
                     let _ = catch(move || {
                         let mut child = child;
                         let _ = child.wait();
@@ -411,8 +404,7 @@ pub fn run_check(
     run_check_with(&SystemHands, script, home, seconds, said).unwrap_or(None)
 }
 
-/// [`run_check`] over the hands given (test seam, seat proxy5g); a raise of a hand other than the start's OSError and
-/// the wait's TimeoutExpired goes out, as the reference's does.
+/// A start or wait can also propagate an unexpected error from a scripted check.
 pub fn run_check_with(
     hands: &dyn CheckHands,
     script: &Path,
@@ -467,8 +459,8 @@ pub fn run_check_with(
     }
 }
 
-// ---------------------------------------------------------------------------------------------- the seams
 /// `run(script, home)`: a check, as `run_check` answers; the stand-in a test hands. `None` uses `run_check` itself.
+#[cfg(feature = "proxy-test")]
 pub type Run = Box<dyn Fn(&Path, &str) -> Result<Answered, Raised> + Send + Sync>;
 /// `managed()`: whether an administrator's DisableUpdateCheck is set (`False` lets a check start).
 pub type Managed = Box<dyn Fn() -> Result<Value, Raised> + Send + Sync>;
@@ -478,8 +470,7 @@ pub type Start = Box<dyn Fn(Box<dyn FnOnce() + Send>) -> Result<(), Raised> + Se
 pub type Installed = Box<dyn Fn() -> Result<Value, Raised> + Send + Sync>;
 /// One line in the watcher's log.
 pub type Log = Box<dyn Fn(&str) -> Result<(), Raised> + Send + Sync>;
-/// The whole check as `_check` makes it, `said` given (test seam, seat proxy5g): the advanced proxy asks the test's
-/// `_run`, else the module's `run_check` as the test has it (patched, or car-adv's over the test's hands).
+#[cfg(feature = "proxy-test")]
 pub type CheckWith =
     Box<dyn Fn(&Path, &str, &mut Vec<&'static str>) -> Result<Answered, Raised> + Send + Sync>;
 
@@ -499,7 +490,6 @@ pub fn thread_start(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
         .map_err(|_| Raised::new("RuntimeError"))
 }
 
-// ---------------------------------------------------------------------------------------------- the code
 #[derive(Default)]
 struct Held {
     offered: Option<(String, bool)>,
@@ -513,7 +503,9 @@ struct Held {
 struct Inner {
     paths: Paths,
     bound: Mutex<Option<Bound>>,
+    #[cfg(feature = "proxy-test")]
     run: Option<Run>,
+    #[cfg(feature = "proxy-test")]
     check_with: Option<CheckWith>,
     managed: Managed,
     start: Start,
@@ -524,18 +516,15 @@ struct Inner {
     loaded: Mutex<bool>,
 }
 
-/// `IdleUpdateCheck(paths, run=..., managed=..., start=..., installed=..., log=...)`.
 #[derive(Clone)]
 pub struct IdleUpdateCheck {
     inner: Arc<Inner>,
 }
 
-type Answer<T> = Result<T, Raised>;
-
 impl IdleUpdateCheck {
     pub fn new(
         paths: Paths,
-        run: Option<Run>,
+        #[cfg(feature = "proxy-test")] run: Option<Run>,
         managed: Managed,
         start: Start,
         installed: Installed,
@@ -545,7 +534,9 @@ impl IdleUpdateCheck {
             inner: Arc::new(Inner {
                 paths,
                 bound: Mutex::new(None),
+                #[cfg(feature = "proxy-test")]
                 run,
+                #[cfg(feature = "proxy-test")]
                 check_with: None,
                 managed,
                 start,
@@ -558,7 +549,7 @@ impl IdleUpdateCheck {
         }
     }
 
-    /// The code with the whole check handed (test seam, seat proxy5g): `check_with` is asked where `run` would be.
+    #[cfg(feature = "proxy-test")]
     pub fn with_check(
         paths: Paths,
         check_with: CheckWith,
@@ -579,54 +570,54 @@ impl IdleUpdateCheck {
         *lock(&self.inner.bound) = Some(bound);
     }
 
-    fn bound(&self) -> Answer<Bound> {
+    fn bound(&self) -> Own<Bound> {
         lock(&self.inner.bound)
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))
     }
 
-    /// `_line`: the log line of a check that ended, not yet written (test seam, seat proxy5g).
+    #[cfg(feature = "proxy-test")]
     pub fn line(&self) -> Option<String> {
         lock(&self.inner.held).line.clone()
     }
 
     /// P8: settle what a check came to, then - looked at every LOOK_EVERY - an errand where a check is due.
-    pub fn ticked(&self, view: &dyn View) -> Spoke {
+    pub fn ticked(&self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Ok(bound) = self.bound() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        // `try: self._settle() except Exception: pass` - a panic too (D15).
+        // `try: self._settle() except Exception: pass` - a panic too.
         let _ = catch(|| self.settle(&bound));
         // `try: ... except Exception: return DEFER`.
-        catch(|| {
+        catch(|| -> Reply<Box<dyn Errand>> {
             let Ok(now) = bound.now() else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             let looked = *lock(&self.inner.looked);
             if let Some(looked) = looked
                 && 0.0 <= now - looked
                 && now - looked < LOOK_EVERY
             {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             *lock(&self.inner.looked) = Some(now);
             match self.due(&bound, view, now) {
-                Ok(true) => Ok(Said::Errand(Box::new(CheckErrand(self.clone(), now)))),
-                _ => Ok(Said::Defer),
+                Ok(true) => Ok(Answer::Is(Box::new(CheckErrand(self.clone(), now)))),
+                _ => Ok(Answer::Defer),
             }
         })
-        .unwrap_or(Ok(Said::Defer))
+        .unwrap_or(Ok(Answer::Defer))
     }
 
     /// `_due(view, now)`.
-    fn due(&self, bound: &Bound, view: &dyn View, now: f64) -> Answer<bool> {
+    fn due(&self, bound: &Bound, view: &dyn View, now: f64) -> Own<bool> {
         if lock(&self.inner.held).running {
             return Ok(false);
         }
         let last = bound.read(|scoped| scoped.stamped(&word(OptionKey::LastCheck.as_str())))?;
         if let Value::Int(last) = &last
             && let Some(last) = last.as_i64()
-            // One ahead of the clock (it was set back) by less than a week holds its week, by more nothing (PROM-8).
+            // One ahead of the clock (it was set back) by less than a week holds its week, by more nothing.
             && (now - last as f64).abs() < WEEK as f64
         {
             return Ok(false);
@@ -641,7 +632,7 @@ impl IdleUpdateCheck {
     }
 
     /// The errand: the time of this check kept first, then the check started on a thread of its own.
-    pub fn start(&self, now: f64) -> Answer<()> {
+    pub fn start(&self, now: f64) -> Own<()> {
         let bound = self.bound()?;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         let kept = bound.read(|scoped| {
@@ -661,7 +652,7 @@ impl IdleUpdateCheck {
             held.running = true;
         }
         let checking = self.clone();
-        // `except Exception: running = False` - a start that panicked too (D15).
+        // `except Exception: running = False` - a start that panicked too.
         let started = catch(|| (self.inner.start)(Box::new(move || checking.check())));
         if !matches!(started, Ok(Ok(()))) {
             lock(&self.inner.held).running = false;
@@ -672,20 +663,18 @@ impl IdleUpdateCheck {
     /// `_check()`: the check, on its own thread - what it offers, kept at once, and its word for the next tick.
     pub fn check(&self) {
         let paths = &self.inner.paths;
-        // The reference's `try` spans the check and what is read of it; a panic there is its `except Exception` arm
-        // (D15), so `running` is cleared below whatever happened.
         let ended = catch(|| {
-            let mut why: Vec<&'static str> = Vec::new();
+            let script = script_of(paths);
+            let home = &paths.home;
+            let mut why = Vec::new();
+            #[cfg(feature = "proxy-test")]
             let answered = match (&self.inner.check_with, &self.inner.run) {
-                (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
-                (None, None) => Ok(run_check(
-                    &script_of(paths),
-                    &paths.home,
-                    CHECK_SECONDS,
-                    &mut why,
-                )),
-                (None, Some(run)) => run(&script_of(paths), &paths.home),
+                (Some(check), _) => check(&script, home, &mut why),
+                (None, None) => Ok(run_check(&script, home, CHECK_SECONDS, &mut why)),
+                (None, Some(run)) => run(&script, home),
             };
+            #[cfg(not(feature = "proxy-test"))]
+            let answered: Own<_> = Ok(run_check(&script, home, CHECK_SECONDS, &mut why));
             answered.map(|answered| {
                 let found = answered
                     .as_ref()
@@ -721,12 +710,12 @@ impl IdleUpdateCheck {
 
     /// `_settle()`: a check that ended counted and what it found kept; the kept offer read once; dropped where the
     /// version installed reached it or it was found before the capability last stood on.
-    fn settle(&self, bound: &Bound) -> Answer<()> {
+    fn settle(&self, bound: &Bound) -> Own<()> {
         let (said_word, found, line) = {
             let mut held = lock(&self.inner.held);
             (held.said.take(), held.found.take(), held.line.take())
         };
-        // Each `except Exception: pass`, a panic too (D15).
+        // Each `except Exception: pass`, a panic too.
         if let Some(line) = line {
             let _ = catch(|| (self.inner.log)(&line));
         }
@@ -785,7 +774,7 @@ impl IdleUpdateCheck {
         Ok(())
     }
 
-    fn keep(&self, bound: &Bound, found: (String, bool), now: i64) -> Answer<()> {
+    fn keep(&self, bound: &Bound, found: (String, bool), now: i64) -> Own<()> {
         let code = encode(&word(&found.0));
         {
             let mut held = lock(&self.inner.held);
@@ -809,7 +798,7 @@ impl IdleUpdateCheck {
         Ok(())
     }
 
-    fn drop_offer(&self, bound: &Bound) -> Answer<()> {
+    fn drop_offer(&self, bound: &Bound) -> Own<()> {
         {
             let mut held = lock(&self.inner.held);
             held.offered = None;
@@ -829,15 +818,15 @@ impl IdleUpdateCheck {
 
 /// `_busy(view)`: whether core holds a recovery that is waiting, being sent or watched - or its records cannot be read.
 fn busy(view: &dyn View) -> bool {
-    let wanted: Vec<&str> = WAITING
-        .iter()
-        .chain(CLAIMED)
-        .chain(IN_FLIGHT)
-        .chain(OBSERVING)
-        .copied()
-        .collect();
-    // `except Exception: return True` - a panic too (D15).
-    match catch(|| view.records_in(&wanted)) {
+    use RecordState as At;
+    let wanted = [
+        At::is_waiting,
+        At::is_claimed,
+        At::is_in_flight,
+        At::is_observing,
+    ];
+    // `except Exception: return True` - a panic too.
+    match catch(|| core_records(view, &wanted)) {
         Ok(Ok(rows)) => !rows.is_empty(),
         _ => true,
     }
@@ -855,7 +844,7 @@ impl Errand for CheckErrand {
 }
 
 impl Code for IdleUpdateCheck {
-    /// The surfaces (S7.3a) read the code's own view through this downcast.
+    /// The surfaces read the code's own view through this downcast.
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }
@@ -865,16 +854,17 @@ impl Code for IdleUpdateCheck {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked(view)
     }
 }
 
 /// `make(paths)`: the real check, core's policy, a daemon thread, the version and the log the entry points hand
-/// (S6.1/S7.3d: `config.version()` and core's logbook; until then none and nothing written).
+/// (`config.version()` and core's logbook; until then none and nothing written).
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(IdleUpdateCheck::new(
         paths.clone(),
+        #[cfg(feature = "proxy-test")]
         None,
         Box::new(managed_policy),
         Box::new(thread_start),
@@ -882,3 +872,6 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
         Box::new(|_line: &str| Ok(())),
     )))
 }
+
+#[cfg(test)]
+mod waits;

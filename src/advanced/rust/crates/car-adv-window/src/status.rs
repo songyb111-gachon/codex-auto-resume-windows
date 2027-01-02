@@ -5,7 +5,7 @@ use car_surface::wire::{Dashboard, Part};
 use car_ui::{theme::Token, tree::NodeId};
 use car_window::{
     data::Data,
-    display::{Words, number, object, text, yes},
+    display::{Words, number, numeric, object, text, yes},
     page::{Page, View},
     pages::PageSpec,
 };
@@ -36,9 +36,6 @@ fn time(c: &Catalog, d: &Data, n: f64) -> String {
         data: d,
     }
     .clock_time(n)
-}
-fn numeric(m: &Map, k: &str) -> bool {
-    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
 }
 impl Catalog {
     pub fn early_text(&self, m: &Map) -> String {

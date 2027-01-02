@@ -17,7 +17,8 @@ from pathlib import Path
 import re
 import unittest
 
-from codex_auto_resume import l10n
+import current_words
+
 from codex_auto_resume.control import wire
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,7 +72,7 @@ class WordsTests(unittest.TestCase):
                 self.assertEqual(catalog(RUST_LOCALES, locale)[KEY], catalog(LOCALES, locale)[KEY])
 
     def test_the_shipped_loader_finds_it_in_korean(self):
-        self.assertEqual(l10n.catalog("ko")[KEY], "현재 메모리")
+        self.assertEqual(current_words.read("ko")[KEY], "현재 메모리")
 
 
 class WindowTests(unittest.TestCase):
@@ -128,8 +129,10 @@ class WireTests(unittest.TestCase):
     def test_the_hosts_default_reads_nothing(self):
         host = (RUST / "car-control" / "src" / "host.rs").read_text(encoding="utf-8")
         self.assertRegex(host, r"fn watcher_memory\(&self, _pid: u32, _started_at: f64\) -> Option<u64> \{\s+None\s+\}")
-        self.assertIn('&["CodexAutoResume.exe"]', host)
-        self.assertNotIn("pythonw", host[host.index("fn watcher_memory(&self, pid"):][:400])
+        system = (RUST / "car-control" / "src" / "host" / "system.rs").read_text(encoding="utf-8")
+        body = system.split("fn watcher_memory(&self, pid: u32, started_at: f64) -> Option<u64> {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn('watcher_private_bytes(pid, started_at, &["CodexAutoResume.exe"])', body)
+        self.assertNotIn("pythonw", body)
 
 
 if __name__ == "__main__":

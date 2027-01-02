@@ -2,6 +2,11 @@
 //! changes is held to the code and the bot the state and the keeping hold when it comes back.
 
 use super::*;
+use crate::courier::mailbox::{Mailbox, Unread};
+use crate::courier::remote::field;
+
+/// How many messages Telegram's reply holds where no limit is asked for.
+const MOST: i64 = 100;
 
 /// The pairing of the code `digest` ended; whether it was still the one under way. Another code, a forgotten bot or
 /// another one leaves the row to whoever wrote it.
@@ -62,38 +67,26 @@ fn read_codes(
             if let Some(number) = update.get("update_id").and_then(crate::state::py::small)
                 && number >= offset
             {
-                offset = number + 1;
+                offset = number.saturating_add(1);
             }
-            let message = match update.get("message") {
-                Some(Value::Object(message)) => message.clone(),
-                _ => Map::new(),
-            };
-            let text = match message.get("text") {
-                Some(Value::Str(text)) => car_machine::pytext::strip(
-                    &as_text(&Value::Str(text.clone())).unwrap_or_default(),
-                )
-                .to_owned(),
-                _ => String::new(),
-            };
-            let chat = match message.get("chat") {
-                Some(Value::Object(chat)) => chat.get("id").cloned(),
-                _ => None,
-            };
-            let Some(chat @ Value::Int(_)) = chat else {
+            let message = sql::get(update, "message");
+            let text = as_text(field(message, "text")).unwrap_or_default();
+            let text = car_machine::chars::strip(&text);
+            let from = field(message, "chat");
+            let chat @ Value::Int(_) = field(from, "id") else {
                 continue;
             };
-            if !live || !keep::is_code(&text) {
+            if !live || !keep::is_code(text) {
                 continue;
             }
-            if sql::py_eq(&Value::from(keep::digest(&text)), digest) {
+            if sql::py_eq(&Value::from(keep::digest(text)), digest) {
                 // the name kept is the old chat's: it goes with it, and the new one's is written where it has one
-                let id = car_machine::pytext::py_str(&chat);
+                let id = car_machine::scalar::scalar_text(chat);
                 let own = [(keep::CHAT_NAME, None)];
                 match keep::change(secrets, ("telegram_chat", &id), &own) {
                     Ok(before) => {
                         chat_kept = Some(before);
-                        let named = message.get("chat").unwrap_or(&car_machine::json::NULL);
-                        keep::keep_chat_name(secrets, named);
+                        keep::keep_chat_name(secrets, from);
                     }
                     Err(_) => {
                         refused = true;
@@ -136,7 +129,7 @@ fn read_codes(
     });
     match done {
         Ok(read) => Ok(read),
-        Err(_) if refused => Err(Raised::Send(Failure::raised("SecretError"))),
+        Err(_) if refused => Err(Failure::from(Cause::Secret).into()),
         Err(error) => {
             if let Some(before) = chat_kept {
                 before.put_back(secrets);
@@ -149,7 +142,8 @@ fn read_codes(
 /// `_updates(reply)` / `telegram.readable`: the updates of a getUpdates reply, or None for one that cannot be read as
 /// one; `Err` is the RecursionError of a reply nested too deep.
 pub fn readable(reply: &[u8]) -> Result<Option<Vec<Map>>, ()> {
-    let Some(Value::Object(found)) = &crate::courier::feed::loads_bytes(reply)? else {
+    let Some(Value::Object(found)) = &crate::courier::feed::loads_bytes(reply).map_err(drop)?
+    else {
         return Ok(None);
     };
     if !matches!(found.get("ok"), Some(Value::Bool(true))) {
@@ -242,12 +236,14 @@ fn pair_one(
         states.is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Off)
     };
     let was_off = off();
+    let mut mailbox = Mailbox::new(MOST);
     while clock() < deadline && !over() {
         let wait = (deadline - clock()).clamp(1.0, PAIR_POLL) as i64;
-        let url = format!(
-            "{TELEGRAM_API}{token}/getUpdates?timeout={wait}&offset={}",
-            offset
-        );
+        let limit = match mailbox.limit() {
+            MOST => String::new(),
+            fewer => format!("&limit={fewer}"),
+        };
+        let url = format!("{TELEGRAM_API}{token}/getUpdates?timeout={wait}&offset={offset}{limit}");
         let reply = match http::get(&url, (wait + http::TIMEOUT) as f64, opener, http::MAX_REPLY) {
             Ok(reply) => reply,
             Err(Failure::Failed { word, status }) => {
@@ -262,11 +258,27 @@ fn pair_one(
                 sleep(2.0);
                 continue;
             }
-            Err(other) => return Err(Raised::Send(other)),
+            Err(other) => return Err(other.into()),
         };
-        let updates = readable(&reply)
-            .map_err(|()| Raised::Send(Failure::raised("RecursionError")))?
-            .unwrap_or_default();
+        let found = readable(&reply).map_err(|()| Failure::from(FaultKind::NestingLimit))?;
+        let mut waits = false;
+        let updates = match found {
+            Some(found) => {
+                mailbox.read(found.is_empty());
+                found
+            }
+            None => {
+                let next = mailbox.unread(offset, &reply);
+                waits = mailbox.wait(&reply, next != Unread::Stuck) > 0.0;
+                match next {
+                    // its number alone moves the place on, held to the code and the bot as any reply is
+                    Unread::PassOver(first) => {
+                        vec![[(Str::from("update_id"), Value::from(first))].into()]
+                    }
+                    Unread::Fewer | Unread::Stuck => Vec::new(),
+                }
+            }
+        };
         if !was_off && off() {
             return ended(offset, EXIT_REFUSED);
         }
@@ -281,6 +293,9 @@ fn pair_one(
                 return Ok(Some(EXIT_NOT_PAIRED));
             }
             Read::NotOurs => return Ok(None),
+        }
+        if waits {
+            sleep(2.0);
         }
     }
     ended(offset, EXIT_NOT_PAIRED)

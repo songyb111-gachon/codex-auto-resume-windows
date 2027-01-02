@@ -55,10 +55,12 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "build"))
+import ref26
 
-from codex_auto_resume import brand      # noqa: E402
+with ref26.tool_imports():
+    from codex_auto_resume import brand      # noqa: E402
+    from codex_auto_resume.ui import tray
 
 PAGE = ROOT / "build" / "dist" / "social.html"
 TARGET = ROOT / "docs" / "images" / "social-preview.png"
@@ -166,14 +168,12 @@ def page_text(svg: str) -> str:
 def watching_loop_ms() -> float:
     """One whole cycle of watching's motion, in ms: its breaths and its sweep's slot, each a monitoring breath -
     the arithmetic ui.tray.icon_turn runs on."""
-    from codex_auto_resume.ui import tray
     motion = tray.ICON_MOTION
     return float(brand.GLOW["monitoring_ms"]) * (motion["breaths"] + motion["sweep_breaths"])
 
 
 def rest_head() -> tuple:
     """(angle, colour) of the head at rest: in its place at the sweep's end, in watching's full colour."""
-    from codex_auto_resume.ui import tray
     return (round(brand.ICON_SHAPE["arc_end"], 6), tuple(tray.icon_head_colour("watching")))
 
 
@@ -184,7 +184,6 @@ def schedule(step_ms: int = STEP_MS) -> list:
     the same colour - only lengthens that one, so no two frames running are the same picture. The delays sum to the
     cycle exactly, and every one is a whole number of steps."""
     import motion_logo
-    from codex_auto_resume.ui import tray
     colour = tray.icon_head_colour("watching")
     out = []
     for delay, angle, dim in motion_logo.cycle("watching", step_ms):

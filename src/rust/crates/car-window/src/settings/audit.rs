@@ -80,7 +80,7 @@ impl Audit<'_> {
             d.section = name.into();
             let mut shell = self.layout(name == "advanced").build(d, &hero, &NoPlug);
             geometry::section(&mut shell, name, self.clock);
-            // W1 walks all children of a scroll page, including those below the
+            // The audit walks all children of a scroll page, including those below the
             // viewport. Check the pinned footer first, then unfold the page for
             // the linear focus-order check so every row precedes the footer.
             let scroll = shell.nodes.scroll.unwrap();

@@ -1,4 +1,4 @@
-"""CODEX_AR_CORE=rust: the watcher's `App` of `codex_auto_resume.app` as car-watcher's own App decides it (seat ui5).
+"""CODEX_AR_CORE=rust: the watcher's `App` of `codex_auto_resume.app` as car-watcher's own App decides it.
 
 `shim.install()` puts `App` below in place of `codex_auto_resume.app.App` as that module loads (`runtime.app.App`, the
 class the loop's own tests start, stays the reference's). It is the reference's class with the watcher's decisions asked
@@ -16,7 +16,7 @@ App queued for its host (its `settings` events), and at construction from its se
 A settings file the test made unreadable (it patches `Path.read_text` to raise for that path) is made unreadable for
 car-watcher too: the file is held open with no sharing while the step runs, so its own read meets a sharing violation
 (PermissionError, as the patch's error is). App's own log goes to this module's scratch folder (the reference's App
-with enable_logging=False writes none). The harness runs with a SystemRoot that holds no PowerShell: no toast can be
+with enable_logging=False writes none). The harness always sets CAR_NO_REAL_TOAST so no toast can be
 raised. CODEX_AR_APPPROXY=0 leaves App the reference's. Mutation checks only: CAR_APP_MUTATE (see `_mutated`).
 
 Not a test module (no `test_` prefix), and stdlib only at import.
@@ -68,7 +68,7 @@ def _mutated(name: str) -> bool:
     `defaults` - a step made while the file could not be read hands back the defaults; `adopt` - every refresh says it adopted; `applied` - the engine
     is handed the stored settings at every refresh; `gate` - the engine is built whatever car-watcher said; `theme` -
     the host is not told the settings; `shown` - an announce's answer flipped; `attached` - the inbox says attached.
-    Seat ui6: `notoast` - the toasts car-watcher raised are not run on the test's PowerShell; `noticekey` - a taken
+    `notoast` - the toasts car-watcher raised are not run on the test's PowerShell; `noticekey` - a taken
     notice loses its key; `absent` - the test's presence says the session is locked; `clock` - the test's times are midnight;
     `nostart` - the icon car-watcher started is not handed back; `nolog` - a press's log lines are not written."""
     return name in os.environ.get("CAR_APP_MUTATE", "").split(",")
@@ -101,7 +101,7 @@ class _Pipe:
             return self.next_session
 
     def request(self, call, asks=None, **fields):
-        """One call; a question the harness asks back before its reply (`{"ask": name, "args": [...]}`, seat ui6) is
+        """One call; a question the harness asks back before its reply (`{"ask": name, "args": [...]}`) is
         answered by `asks[name](*args)` - its value, or the class of what it raised, which is raised again here once the
         reply has come."""
         with self.lock:
@@ -151,9 +151,9 @@ class _Pipe:
 
 
 def _windows_language() -> dict:
-    """Seat ui6: the Windows user's most preferred UI language, as the test's process reads it, handed to the harness as
+    """The Windows user's most preferred UI language, as the test's process reads it, handed to the harness as
     the language override where the test's environment names none. car-watcher here asks no Windows reader yet (it hands
-    every `system` choice an empty list; car-v0627-portfixb's car-platform reader comes with Integration 14), and only
+    every `system` choice an empty list), and only
     the first language counts either way (l10n.from_system), so the override answers as that reader will."""
     from codex_auto_resume import l10n
     if (os.environ.get(l10n.ENV_LANG) or "").strip():
@@ -220,7 +220,7 @@ def install(module) -> None:
 
 def _make(Reference):
     from codex_auto_resume import l10n, notifier, settings as policy
-    # The reference's two writes through `engine.store`, as App was made (seat core5: `_writes_through`).
+    # The reference's two writes through `engine.store`, as App was made (`_writes_through`).
     own_writes = {name: getattr(Reference, name) for name in ("_observe_only", "_managed_pause")}
 
     class _RustInbox(notifier.Inbox):
@@ -300,7 +300,7 @@ def _make(Reference):
                 if first or values.get("interface_language") != kept.get("interface_language"):
                     l10n.set_preference(values.get("interface_language"))
                 kept = values
-            # seat core5: what car-watcher holds now, against which a test's later assignment is told (`_assigned`)
+            # What car-watcher holds now, against which a test's later assignment is told (`_assigned`)
             self._told = (dict(answer["settings"]), dict(answer["stored"]))
             handed = self._inbox._handed if isinstance(getattr(self, "_inbox", None), _RustInbox) else None
             for _ in range(int(answer.get("woken", 0))):
@@ -309,8 +309,8 @@ def _make(Reference):
             return answer
 
         def _assigned(self):
-            """What the test assigned of `settings` / `_stored` since car-watcher last answered (seat core5:
-            test_watcher_health's loop sets both before `run`), to be taken by car-watcher's App before the step."""
+            """What the test assigned of `settings` / `_stored` since car-watcher last answered
+            (test_watcher_health's loop sets both before `run`), to be taken by car-watcher's App before the step."""
             told = getattr(self, "_told", None) or ({}, {})
             changed = {}
             for name, value, before in (("settings", self.settings, told[0]), ("stored", self._stored, told[1])):
@@ -349,7 +349,7 @@ def _make(Reference):
             return True if _mutated("adopt") else adopted
 
         def _writes_through(self, engine) -> bool:
-            """Whether car-watcher's reload writes Observe only and the administrator's pause into the state (seat core5):
+            """Whether car-watcher's reload writes Observe only and the administrator's pause into the state:
             where the reference writes them, through `engine.store` - so only for an engine whose store is the state at
             this home's own state folder, and never where the test stood in for either write itself (`_observe_only`,
             `_managed_pause` patched on the instance or the class)."""
@@ -378,7 +378,7 @@ def _make(Reference):
             return super().engine(store, dispatch_lock=dispatch_lock)
 
         def _start_tray(self, stop):
-            """car-watcher's start_tray (seat ui6): whether the icon is wanted, and what its `surfaces` event carries; the
+            """car-watcher's start_tray: whether the icon is wanted, and what its `surfaces` event carries; the
             host's answer is the icon made here as the C# host makes it from that event (HostSurfaces.Start), with the
             wires the host's own sources give it (`_host_wires`), its start() the answer car-watcher waits for."""
             if getattr(self, "_rust", None) is None or os.name != "nt":
@@ -434,7 +434,7 @@ def _make(Reference):
             return tray.Tray(**kwargs)
 
         def _notice_action(self, uri):
-            """car-watcher's card press (seat ui6: surface::activate_with through car-harness app.notice_action): its one
+            """car-watcher's card press (surface::activate_with through car-harness app.notice_action): its one
             word; its log lines go to this App's log, the Dashboard and a chat are opened by the test's tray.open_dashboard
             and tray.open_chat (asked back), and a notice it announces meets the test's presence and PowerShell. A test
             that patched notifier.activate holds the reference's own wiring of it, so it is the reference's (super)."""
@@ -454,7 +454,7 @@ def _make(Reference):
 
         def _notifier(self, source):
             # The reference's own by name, not `super()`: a test calls `App._notifier(host, source)` unbound on a host of
-            # its own (test_notice_card's SimpleNamespace), which zero-argument super() refuses (Integration 16).
+            # its own (test_notice_card's SimpleNamespace), which zero-argument super() refuses.
             if getattr(self, "_rust", None) is None:
                 return Reference._notifier(self, source)
             reference = Reference._notifier(self, source)
@@ -468,7 +468,7 @@ def _make(Reference):
                     identity = source.identity(detail.get("thread_id"))
                 except Exception:
                     identity = None
-                # Seat ui6: the test's presence and PowerShell stand in for this PC's (car-watcher notices.rs
+                # The test's presence and PowerShell stand in for this PC's (car-watcher notices.rs
                 # StandIn): what `notifier._presence()` answers as the test has it, and whether `pwsh.executable()`
                 # finds one; each toast car-watcher raised is then run on the test's own `pwsh.run`.
                 from codex_auto_resume import pwsh
@@ -548,7 +548,7 @@ def _frozen(value):
 
 def _notice(notifier, value):
     """A notice car-watcher's inbox handed back (car-surface `Notice::to_value`) as the reference's notifier.Notice
-    (seat ui6): its actions and content tuples of pairs, as `build` freezes them."""
+    with its actions and content tuples of pairs, as `build` freezes them."""
     fields = dict(value)
     for name in ("actions", "content"):
         fields[name] = _frozen(fields.get(name, []))

@@ -9,7 +9,7 @@
 //! Not ported, because they are about the Python interpreter that ran the reference: `python_launcher` and
 //! `remote_debug_on`/`again_without_remote_debug` (PEP 768). The Rust core has no interpreter to find or to protect;
 //! the launcher a value names is a parameter, and the options the reference puts after it (`NO_REMOTE_DEBUG`) are
-//! one too, so a value written for an old install (D9's stand-ins) can still be made the same.
+//! one too, so a value written for an old install (the stand-ins under Python's names) can still be made the same.
 
 use std::path::{Path, PathBuf};
 
@@ -26,10 +26,17 @@ pub const AUMID: &str = "CodexAutoResume.Watcher";
 pub const AUMID_KEY: &str = "Software\\Classes\\AppUserModelId\\CodexAutoResume.Watcher";
 pub const AUMID_DISPLAY_NAME: &str = "Codex Auto Resume";
 /// The installed launchers a legacy registry command may name (`scripts/plugin_setup.bundled_python`).
-const BUNDLED_PYTHON: [&str; 2] = ["runtime", "python.exe"];
+pub const BUNDLED_PYTHON: [&str; 2] = ["runtime", "python.exe"];
 pub const BUNDLED_PYTHONW: [&str; 2] = ["runtime", "pythonw.exe"];
 /// `-X disable-remote-debug`: what the reference puts right after an interpreter (PEP 768), hyphens and all.
 pub const NO_REMOTE_DEBUG: [&str; 2] = ["-X", "disable-remote-debug"];
+
+/// File names only, to recognize a possible watcher in an older installation.
+pub fn bundled_runtime_name(name: &str) -> bool {
+    [BUNDLED_PYTHON, BUNDLED_PYTHONW]
+        .iter()
+        .any(|pair| pair[1].eq_ignore_ascii_case(name))
+}
 
 /// A static reason only.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +58,7 @@ pub fn bundled_pythonw(home: &Path) -> Option<PathBuf> {
     bundled.is_file().then_some(bundled)
 }
 
-/// The Rust installation's watcher, relative to its home: the host (PLAN 6.4), which `setup` starts and the sign-in
+/// The Rust installation's watcher, relative to its home: the host, which `setup` starts and the sign-in
 /// value names.
 pub const HOST_PROGRAM: [&str; 3] = ["app", "bin", "CodexAutoResume.exe"];
 
@@ -212,10 +219,8 @@ fn read_error(error: RegError, what: &'static str) -> Result<Option<()>, Startup
 
 /// A value read as a string only where it is one (`REG_SZ`); other types are no answer.
 fn string_of(typed: crate::registry::Typed) -> Option<String> {
-    match typed {
-        (Value::Str(text), kind) if kind == TYPE_SZ => Some(text),
-        _ => None,
-    }
+    let (value, kind) = typed;
+    value.text().filter(|_| kind == TYPE_SZ).map(str::to_owned)
 }
 
 /// The current display name and icon for our AUMID, or None if unregistered.
@@ -338,7 +343,7 @@ fn protocol_marked(registry: &dyn Registry) -> bool {
 }
 
 /// Register the per-user URL protocol. Idempotent; true when something was written. A registration of which only the
-/// command survived is made whole again (PLAT-4).
+/// command survived is made whole again.
 pub fn install_protocol(registry: &dyn Registry, command: &str) -> Result<bool, StartupError> {
     let error = StartupError("Cannot register the URL protocol for the current user");
     if let Some(old) = protocol_value(registry)? {
@@ -442,6 +447,16 @@ pub fn uninstall(registry: &dyn Registry) -> Result<bool, StartupError> {
 }
 
 // ------------------------------------------------------------------------------------------ a key's own values
+
+impl crate::registry::Value {
+    /// The text of a text value.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Str(text) => Some(text),
+            _ => None,
+        }
+    }
+}
 
 /// The values of `names` under the HKCU key `path` that exist, or None when the key does not.
 pub fn read_key(

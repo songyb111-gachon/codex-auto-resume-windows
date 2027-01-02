@@ -1,4 +1,4 @@
-//! car-adv-host: the advanced edition's `car_core.dll` (P6-DESIGN 1, the maintainer's Q3: one host exe for both editions,
+//! car-adv-host: the advanced edition's `car_core.dll` (one host exe for both editions,
 //! the edition differences in each edition's core DLL).
 //!
 //! car-host's six exports (`car_host_lib::export_core!`) over the advanced edition's [`Factory`]: the same bodies as
@@ -8,7 +8,7 @@
 //! The plug is `edition.load(paths)` of an advanced installation (car-adv's `product::plug`): NULL where the advanced
 //! package is not beside core's in `app\src`, else `plug.py`'s `AdvancedPlug` over the product's options - the shipped
 //! registry, Windows' policy keys, the package's catalogs, the product's edges and every capability's `make` with the
-//! installation's live world (seat S7.3d). With no capability on, every decision answers as NULL does ("an advanced
+//! installation's live world. With no capability on, every decision answers as NULL does ("an advanced
 //! installation with nothing on is the standard one", held by src/advanced/tests/test_advanced_package.py).
 //!
 //! [`Factory`]: car_host_lib::abi::Factory
@@ -22,7 +22,7 @@ pub fn advanced_plug(paths: &car_adv::product::Paths) -> Guarded {
 
 /// [`advanced_plug`] for the installation (or source tree) whose `app` is `project_root`.
 fn advanced_plug_in(paths: &car_adv::product::Paths, project_root: &std::path::Path) -> Guarded {
-    // Windows' preferred UI languages for the plug's cards and catalogs: the reader the standard core reads (portfixb),
+    // Windows' preferred UI languages for the plug's cards and catalogs: the reader the standard core reads,
     // installed before the plug is made.
     car_adv::product::install_windows_languages(car_platform::languages::preferred_ui_languages);
     car_adv::product::plug_in(paths, project_root)
@@ -46,12 +46,18 @@ mod tests {
 
     /// An `app` with no advanced package beside its `src` is no advanced installation: `edition.load` finds the
     /// standard edition, as an advanced core copied out of its archive would. The test program itself is no such
-    /// `app` any more: built in the source tree's cargo workspace, it finds the tree's `src\advanced\src` (seat smallbeh),
+    /// `app` any more: built in the source tree's cargo workspace, it finds the tree's `src\advanced\src`,
     /// so the factory's look is held on a scratch `app` of its own, and the exported factory on the program's own root.
     #[test]
     fn the_factory_is_edition_load() {
+        factory_in("app");
+        // An update that is under way asks this edition from where it has moved it.
+        factory_in("app.old-20261222101500");
+    }
+
+    fn factory_in(place: &str) {
         let (base, paths) = scratch("load");
-        let app = base.join("app");
+        let app = base.join(place);
         std::fs::create_dir_all(app.join("src")).expect("src");
         assert!(advanced_plug_in(&paths, &app).is_null());
         let package = app.join("src").join(car_adv::product::PACKAGE);
@@ -64,7 +70,7 @@ mod tests {
         assert_eq!(plug.held().damaged(), None);
         // The exported factory looks where the program's own root says: NULL exactly where no package is there.
         let root = car_adv::product::project_root();
-        let found = car_policy::plug::edition::beside(&car_adv::product::package_src(&root));
+        let found = car_adv::product::present(&car_adv::product::package_src(&root));
         assert_eq!(
             advanced_plug(&paths).is_null(),
             !found,

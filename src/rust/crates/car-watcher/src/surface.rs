@@ -14,6 +14,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use car_codex::source::LocalSource;
 use car_control::{Control, Failure};
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
+use car_machine::pyval::text;
 use car_surface::popup::model::{self, Ctx, PopupModel};
 use car_surface::popup::view::Readiness;
 use car_surface::seam::{PopupControl, Raised};
@@ -42,9 +44,9 @@ pub fn catalog() -> Catalog {
 
 pub(crate) fn language(settings: &Map) -> &'static str {
     car_words::interface::resolve(
-        settings
-            .get("interface_language")
-            .and_then(car_machine::pyval::text),
+        car_policy::settings::keys::interface_language()
+            .lookup(settings)
+            .and_then(text),
         &|name: &str| std::env::var(name).ok(),
         &car_platform::languages::preferred_ui_languages,
     )
@@ -82,7 +84,9 @@ pub fn names(host: &dyn car_control::host::Host, split_chains_file: &str) -> Opt
 
 fn raised(failure: Failure) -> Raised {
     match failure {
-        Failure::Control(error) => Raised::coded("ControlError", Value::from(error.code.as_str())),
+        Failure::Control(error) => {
+            Raised::coded(FaultKind::Control.class(), error.code.as_str().into())
+        }
         Failure::Other(class) => Raised::new(&class),
     }
 }
@@ -94,21 +98,18 @@ pub(crate) use read::{Acted, tick_view, unavailable};
 /// Read the failure flags and the power action, its batch nonce and countdown together.
 /// An unreadable power document cannot confirm the countdown has ended.
 pub fn icon_answers(control: &Control, snapshot: &mut Map) {
-    let marks = snapshot
-        .get("failures")
-        .filter(|found| car_machine::pyval::truthy(found))
-        .cloned();
-    let (failed, unconfirmed) = match &marks {
-        Some(Value::Object(marks)) => (
+    let (failed, unconfirmed) = match snapshot.get("failures") {
+        Some(Value::Object(marks)) if !marks.is_empty() => (
             control.failure_unseen(Some(marks)) == Ok(true),
             control.unconfirmed_unseen(Some(marks)) == Ok(true),
         ),
         _ => (false, false),
     };
+    let action = control.read_power_action();
     snapshot.insert("failure_unseen".into(), Value::Bool(failed));
     snapshot.insert("unconfirmed_unseen".into(), Value::Bool(unconfirmed));
     use car_policy::settings::poweraction::{READ_OK, READ_UNREADABLE};
-    let power = match control.read_power_action() {
+    let power = match action {
         Ok((why, doc)) if why == READ_OK => Some(doc),
         Ok((why, _)) if why != READ_UNREADABLE => None,
         _ => {
@@ -118,34 +119,20 @@ pub fn icon_answers(control: &Control, snapshot: &mut Map) {
             return;
         }
     };
-    let nonce = power.as_ref().and_then(|doc| {
-        let Value::Object(doc) = doc else { return None };
-        let Value::Object(armed) = doc.get("armed")? else {
-            return None;
-        };
-        armed.get("nonce").cloned()
-    });
-    snapshot.insert("power_nonce".into(), nonce.unwrap_or(Value::Null));
-    let counting = matches!(&power,Some(Value::Object(view)) if matches!(view.get("shown"),
-        Some(Value::Object(shown)) if shown.get("phase")==Some(&Value::from("grace"))));
-    snapshot.insert("power_countdown".into(), counting.into());
-    snapshot.insert("power_armed".into(), power_armed(power));
-}
-
-fn power_armed(power: Option<Value>) -> Value {
-    let Some(Value::Object(view)) = &power else {
-        return Value::Null;
-    };
-    let Some(Value::Object(armed)) = view.get("armed") else {
-        return Value::Null;
-    };
-    match armed.get("action") {
-        Some(Value::Str(word)) => match word.as_str() {
-            Some(word) if POWER_OFF_WORDS.contains(&word) => Value::from(word),
-            _ => Value::Null,
+    let cell = |part: &str, name: &str| match &power {
+        Some(Value::Object(document)) => match document.get(part) {
+            Some(Value::Object(found)) => found.get(name),
+            _ => None,
         },
-        _ => Value::Null,
-    }
+        _ => None,
+    };
+    let armed = cell("armed", "action")
+        .and_then(text)
+        .filter(|word| POWER_OFF_WORDS.contains(word));
+    let counting = cell("shown", "phase").and_then(text) == Some("grace");
+    snapshot.insert("power_nonce".into(), cell("armed", "nonce").cloned().into());
+    snapshot.insert("power_countdown".into(), counting.into());
+    snapshot.insert("power_armed".into(), armed.into());
 }
 
 /// perform's action kind for one of the ten `CONTROL_CALLS` (the two reads are the popup's `read`).
@@ -187,7 +174,7 @@ pub fn held(popup: &Popup) -> MutexGuard<'_, Shared> {
 }
 
 /// The watch loop's turn at the popup after a tick (`update_tray`): the popup's read and view, and the tick's snapshot
-/// kept for a click's - or None at once, nothing read, while a click holds the popup (REVRACE F3). A click's action
+/// kept for a click's - or None at once, nothing read, while a click holds the popup. A click's action
 /// holds it across its store writes, which can wait out SQLite's busy time; the tick does not wait behind them: the
 /// click sends a snapshot of its own when it is done (`Watcher::snapshot_now`), and the next tick draws all of it again.
 pub fn tray_view(
@@ -198,7 +185,7 @@ pub fn tray_view(
 ) -> Option<Value> {
     let mut shared = turn(popup)?;
     shared.read(control, now);
-    Some(shared.draw(snapshot, now))
+    Some(shared.draw(snapshot.clone(), now))
 }
 
 fn turn(popup: &Popup) -> Option<MutexGuard<'_, Shared>> {
@@ -225,9 +212,9 @@ pub(crate) fn refresh_words(
     };
     popup.adopt(&catalog);
     events.queue_strings(&catalog);
-    if let Some(last) = popup.snapshot.clone() {
+    if popup.snapshot.is_some() {
         let field = Value::Object(popup.field(crate::clock::wall()).map);
-        events.queue_snapshot(Value::Object(last), field);
+        events.queue_retained(&popup, field);
     }
 }
 
@@ -242,9 +229,9 @@ pub struct Field {
 }
 
 impl Shared {
-    fn draw(&mut self, snapshot: &Map, now: f64) -> Value {
+    fn draw(&mut self, snapshot: Map, now: f64) -> Value {
         let field = self.field(now);
-        self.snapshot = Some(snapshot.clone());
+        self.snapshot = Some(snapshot);
         Value::Object(field.map)
     }
 
@@ -278,7 +265,7 @@ impl Shared {
     pub fn field(&mut self, now: f64) -> Field {
         let clock = car_platform::localclock::Crt;
         let ctx = Ctx {
-            current: &self.language.clone(),
+            current: &self.language,
             clock: &clock,
         };
         let mut view = match self.model.view(&ctx, &Value::Float(now)) {
@@ -296,7 +283,7 @@ impl Shared {
                     .strings
                     .get("pending.unavailable")
                     .cloned()
-                    .unwrap_or(Value::Null),
+                    .into(),
             );
             found.insert("toggle_busy".into(), true.into());
             if let Some(Value::Array(tasks)) = found.get_mut("tasks") {
@@ -313,9 +300,7 @@ impl Shared {
         {
             for task in tasks {
                 let id = match task {
-                    Value::Object(task) => {
-                        task.get("interruption_id").cloned().unwrap_or(Value::Null)
-                    }
+                    Value::Object(task) => task.get("interruption_id").cloned().into(),
                     _ => Value::Null,
                 };
                 let menu = self
@@ -359,26 +344,25 @@ impl Shared {
         args: &Value,
         now: f64,
     ) -> Value {
-        let mut answer = Map::new();
+        let answer = |ok: bool, outcome: Option<Vec<Value>>| {
+            Value::Object(Map::from([
+                ("ok".into(), Value::Bool(ok)),
+                ("outcome".into(), outcome.into()),
+            ]))
+        };
         let Some(kind) = kind_of(call) else {
-            answer.insert("ok".into(), Value::Bool(false));
-            answer.insert("outcome".into(), Value::Null);
-            return Value::Object(answer);
+            return answer(false, None);
         };
         if kind == "read" {
             self.read(control, now);
-            answer.insert("ok".into(), Value::Bool(!self.model.read_failed));
-            answer.insert("outcome".into(), Value::Null);
-            return Value::Object(answer);
+            return answer(!self.model.read_failed, None);
         }
         let mut action = vec![Value::from(kind)];
         if let Value::Array(items) = args {
             action.extend(items.iter().cloned());
         }
         if self.model.read_failed || !self.model.begin(&action).unwrap_or(false) {
-            answer.insert("ok".into(), Value::Bool(false));
-            answer.insert("outcome".into(), Value::Null);
-            return Value::Object(answer);
+            return answer(false, None);
         }
         let (verdict, payload) = model::perform(&action, control, None, None);
         let said = outcome(&verdict, payload);
@@ -386,9 +370,7 @@ impl Shared {
         if self.model.wants_read {
             self.read(control, now);
         }
-        answer.insert("ok".into(), Value::Bool(verdict == "ok"));
-        answer.insert("outcome".into(), Value::Array(said.to_vec()));
-        Value::Object(answer)
+        answer(verdict == "ok", Some(said.to_vec()))
     }
 }
 
@@ -431,8 +413,8 @@ pub fn activate(
 }
 
 /// What a card's press reaches beyond the control layer: the watcher's log, its events' card inbox, and the openers of
-/// the Dashboard and of a conversation's chat (`activate` hands the watcher's own; car-harness `app.notice_action`, seat
-/// ui6, hands a test's).
+/// the Dashboard and of a conversation's chat (`activate` hands the watcher's own; car-harness `app.notice_action`,
+/// hands a test's).
 pub struct Press<'a> {
     pub log: &'a dyn Fn(&str),
     pub events: &'a crate::events::Events,
@@ -637,9 +619,10 @@ mod tests {
         }
     }
 
+    mod odd;
     mod readiness;
 
-    /// REVRACE F3: while a click's action waits on a store write holding the popup, the watch loop's turn at it
+    /// While a click's action waits on a store write holding the popup, the watch loop's turn at it
     /// (`update_tray`) gives up at once and reads nothing; once the click is done, the turn reads, draws and keeps the
     /// tick's snapshot.
     #[test]

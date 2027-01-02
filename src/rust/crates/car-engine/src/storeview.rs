@@ -2,12 +2,82 @@
 //!
 //! car-policy's [`View`] is the trait a hook is handed at P2, P8 and P22 (and an errand of P8's when it runs); NULL
 //! reads nothing through it. Each read is the store's own, made when it is used, on this engine's own home alone
-//! (`records_in` and `claimed_on_thread` with its home key), and `last_usage` is the engine's own last usage reading.
+//! (`read_records` and `read_claimed` with its home key), and `usage_reading` is the engine's own last usage reading.
 
+use car_machine::domain::ids;
+use car_machine::domain::newtypes::{HomeKey, InterruptionId};
+use car_machine::domain::record::{Record, RecordRef};
+use car_machine::domain::states::RecordState;
+use car_machine::domain::usage::LastUsage;
 use car_machine::json::Value;
+use car_machine::lax::{Fault, Lax, Number};
+use car_policy::plug::{Read, SessionSettings as ViewSettings};
 use car_policy::plug::{ReadFailed, View};
 
-use crate::seam::{RecordFacts, Store};
+use crate::py::get;
+use crate::seam::{RecordFacts, Row, Session, SessionSettings, Store};
+
+impl<R> RecordFacts<R> {
+    pub fn map<T>(self, f: impl FnOnce(R) -> T) -> RecordFacts<T> {
+        RecordFacts {
+            record: self.record.map(f),
+            thread_enabled: self.thread_enabled,
+        }
+    }
+}
+
+/// A detection keeps every original column until registration checks it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Detection(Record);
+
+impl Detection {
+    pub fn from_row(row: Row) -> Self {
+        Self(Record::from_row(row))
+    }
+    pub fn as_ref(&self) -> RecordRef<'_> {
+        self.0.as_ref()
+    }
+    pub fn as_value(&self) -> &Value {
+        self.0.as_value()
+    }
+    pub fn into_row(self) -> Row {
+        self.0.into_row()
+    }
+    /// The same failure under the id its home gives it. The column keeps its place.
+    pub(crate) fn known_as(self, id: &str) -> Self {
+        let mut row = self.into_row();
+        row.insert("interruption_id".into(), id.into());
+        Self::from_row(row)
+    }
+    /// The same failure as `home` knows it. A home without a name keeps the id it came with. The id is made of the four
+    /// columns as they are: a missing one counts as null, and a wrong kind is refused.
+    pub(crate) fn in_home(self, home: &str) -> Result<Self, ReadFailed> {
+        if home.is_empty() {
+            return Ok(self);
+        }
+        let row = self.as_ref().to_row();
+        let key = ids::interruption_id(
+            get(row, "thread_id"),
+            get(row, "turn_id"),
+            get(row, "completed_at"),
+            get(row, "ordinal"),
+            &Value::from(home),
+        )
+        .map_err(ReadFailed)?;
+        Ok(self.known_as(&key))
+    }
+}
+
+impl From<Session> for SessionSettings {
+    fn from(session: Session) -> Self {
+        Self::from_row(Row::from([
+            ("enabled".into(), session.enabled.into()),
+            ("armed_at".into(), session.armed_at),
+            ("poll_seconds".into(), session.poll_seconds),
+            ("observe_only".into(), session.observe_only.into()),
+        ]))
+    }
+}
 
 /// Consent and the existing record for this admission alone. A snapshot failure
 /// has no error class of its own here. Replay the ordinary reads in order,
@@ -16,13 +86,14 @@ pub(crate) fn admission(
     store: &dyn Store,
     key: &str,
     thread: &str,
-) -> car_machine::pyval::Py<RecordFacts> {
-    if let Some(Ok(facts)) = store.record_facts(key, thread) {
+) -> Result<RecordFacts<Record>, Fault> {
+    if let Some(Ok(facts)) = store.try_record_facts(key, thread) {
         return Ok(facts);
     }
-    let thread_enabled = store.thread_enabled(thread)?;
+    let thread_enabled = store.thread_enabled(thread).map_err(Fault::from_class)?;
     let record = if thread_enabled {
-        store.get(key)?
+        let found = store.get(key).map_err(Fault::from_class)?;
+        found.map(Record::from_row)
     } else {
         None
     };
@@ -32,24 +103,11 @@ pub(crate) fn admission(
     })
 }
 
-/// What a plug is shown of the store, at P2, P8 and P22.
-pub const VIEW_READS: &[&str] = &[
-    "get",
-    "records_in",
-    "settings",
-    "thread_enabled",
-    "others_in_flight",
-    "recent_claims",
-    "recent_claim_count",
-    "claimed_on_thread",
-    "last_usage",
-];
-
 /// The view a hook is handed: `StoreView(store, now, last_usage, home_key=home_key)`.
 pub struct StoreView<'a> {
     store: &'a dyn Store,
     now: f64,
-    last_usage: Value,
+    last_usage: Option<LastUsage>,
     home_key: &'a str,
 }
 
@@ -61,10 +119,7 @@ impl<'a> StoreView<'a> {
         last_usage: Option<(f64, Vec<Value>)>,
         home_key: &'a str,
     ) -> StoreView<'a> {
-        let last_usage = match last_usage {
-            Some((at, windows)) => Value::Array(vec![Value::Float(at), Value::Array(windows)]),
-            None => Value::Null,
-        };
+        let last_usage = last_usage.map(|(at, windows)| LastUsage { at, windows });
         StoreView {
             store,
             now,
@@ -74,59 +129,52 @@ impl<'a> StoreView<'a> {
     }
 }
 
-fn read<T>(found: car_machine::pyval::Py<T>) -> Result<T, ReadFailed> {
-    found.map_err(ReadFailed)
-}
-
 impl View for StoreView<'_> {
     fn now(&self) -> f64 {
         self.now
     }
 
-    fn get(&self, interruption_id: &str) -> Result<Value, ReadFailed> {
-        Ok(read(self.store.get(interruption_id))?.map_or(Value::Null, Value::Object))
+    fn read_record(&self, id: &str) -> Read<Option<Record>> {
+        self.store.record(&InterruptionId::new(id.into()))
     }
 
-    fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        Ok(read(
-            self.store
-                .records_where(states, Some(self.home_key), &mut |_| true),
-        )?
-        .into_iter()
-        .map(Value::Object)
-        .collect())
+    fn read_records(&self, states: &[RecordState]) -> Read<Vec<Record>> {
+        self.store
+            .records_with(states, Some(&HomeKey::new(self.home_key.into())))
     }
 
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        read(self.store.settings()).map(Value::Object)
+    fn read_settings(&self) -> Read<ViewSettings> {
+        self.store
+            .session_settings()
+            .map(|settings| ViewSettings::from_value(Value::Object(settings.into_row())))
     }
 
-    fn thread_enabled(&self, thread_id: &str) -> Result<bool, ReadFailed> {
-        read(self.store.thread_enabled(thread_id))
+    fn read_thread_enabled(&self, thread: &str) -> Read<bool> {
+        self.store.try_thread_enabled(thread)
     }
 
-    fn others_in_flight(&self, thread_id: &str, exclude: &str) -> Result<i64, ReadFailed> {
-        read(self.store.others_in_flight(thread_id, exclude))
+    fn read_others_in_flight(&self, thread: &str, exclude: &str) -> Read<i64> {
+        self.store.try_others_in_flight(thread, exclude)
     }
 
-    fn recent_claims(&self, thread_id: &str, since: f64) -> Result<Vec<Value>, ReadFailed> {
-        read(self.store.recent_claims(thread_id, since))
+    fn read_claims(&self, thread: &str, since: f64) -> Read<Vec<Lax<Number>>> {
+        self.store.try_recent_claims(thread, since)
     }
 
-    fn recent_claim_count(&self, thread_id: &str, since: f64) -> Result<i64, ReadFailed> {
-        read(self.store.recent_claim_count(thread_id, since))
+    fn read_claim_count(&self, thread: &str, since: f64) -> Read<i64> {
+        self.store.try_recent_claim_count(thread, since)
     }
 
-    fn claimed_on_thread(&self, thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
-        let home = self.home_key;
-        Ok(read(self.store.claimed_on_thread(thread_id))?
+    fn read_claimed(&self, thread: &str) -> Read<Vec<Record>> {
+        Ok(self
+            .store
+            .try_claimed_on_thread(thread)?
             .into_iter()
-            .filter(|row| matches!(row.get("home_key"), Some(Value::Str(key)) if key.as_str() == Some(home)))
-            .map(Value::Object)
+            .filter(|row| row.as_ref().home_key().as_str() == Some(self.home_key))
             .collect())
     }
 
-    fn last_usage(&self) -> Value {
+    fn usage_reading(&self) -> Option<LastUsage> {
         self.last_usage.clone()
     }
 }

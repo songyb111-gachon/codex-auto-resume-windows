@@ -1,4 +1,4 @@
-//! One Dashboard after an update that closed one (v0.6.27 final; beta.6's live acceptance, result 2, R5): the update's
+//! One Dashboard after an update that closed one (v0.6.27 final; beta.6): the update's
 //! install.ps1 opened the closed Dashboard again where it was (Open-ClosedDashboard, `--after-update`) just before it
 //! ended, and the setup program (`codex-auto-resume-setup.exe`, car_bin::setup_main) started one more half a second later.
 //! Neither was on screen yet, so neither handed over to the other, and two Dashboards stood on one rectangle. The setup
@@ -6,7 +6,7 @@
 //! process of that very program - with no window yet - is left to show itself, and only otherwise is one started.
 //!
 //! The runs here are the built setup program in a scratch archive whose install.ps1 is a stand-in around the REAL
-//! Open-ClosedDashboard, read from src/setup/rust/install.ps1, with a reopen record in a scratch home; the Dashboard
+//! Open-ClosedDashboard, read from tests/data/last_script_installer.ps1, with a reopen record in a scratch home; the Dashboard
 //! there is a windowless stand-in of this test (compiled by Windows' own C# compiler) that writes what it was started
 //! with and waits. Every start of ours by the setup program and every open request to a window is refused by the launch
 //! guard (CAR_NO_REAL_LAUNCH, a file here) and recorded; the stand-ins this test started are ended by their process ids.
@@ -23,9 +23,10 @@ use std::time::{Duration, Instant};
 use car_bin::{DashboardOpen, dashboard_runs, open_dashboard_in};
 
 const NO_WINDOW: u32 = 0x0800_0000;
-const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
+/// The setup program with this test's own install.ps1 in the installation's place (src/bin/setup_proof.rs).
+const SETUP: &str = env!("CARGO_BIN_EXE_car-setup-proof");
 const DASHBOARD: &str = "CodexAutoResumeSettings.exe";
-/// What the closed Dashboard wrote for its reopen (WindowReopen.ReopenArguments), as R5's was.
+/// What the closed Dashboard wrote for its reopen (WindowReopen.ReopenArguments).
 const REOPEN: &str = "--page=diagnostics --section=general --bounds=10,20,800,600";
 
 /// The process environment is one for every test here: one at a time.
@@ -55,8 +56,11 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-v0627-dup2-{name}-{}-{}",
+            "car-v0627-dup2-{name}-{}-{own}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -148,11 +152,12 @@ fn stand_in_dashboard(home: &Path) -> PathBuf {
     program
 }
 
-/// The real install.ps1's Open-ClosedDashboard, as the update runs it at its end.
+/// Open-ClosedDashboard of the last install.ps1 that installed by itself: what opens the window again at an update's end
+/// here, in place of the installation.
 fn open_closed_dashboard() -> String {
     let text = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../../src/setup/rust/install.ps1"
+        "/../../../../tests/data/last_script_installer.ps1"
     ));
     let start = text
         .find("function Open-ClosedDashboard {")

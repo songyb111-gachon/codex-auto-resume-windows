@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import textwrap
 import unittest
 
 from rustdiff import rust_settings as delta
@@ -24,7 +25,14 @@ class RustSettingsTests(unittest.TestCase):
             return text.split("pub fn coerce(", 1)[1].split("\n}", 1)[0]
 
         reader = coerce(tagged("mod.rs"))
-        self.assertEqual(reader, coerce((ROOT / "src/rust/crates/car-policy/src/settings/mod.rs").read_text("utf-8")))
+        settings = ROOT / "src/rust/crates/car-policy/src/settings"
+        self.assertEqual(coerce((settings / "mod.rs").read_text("utf-8")).split("{", 1)[1].strip(),
+                         "Settings::read(os, raw).into_map()")
+        typed = (settings / "typed.rs").read_text("utf-8")
+        body = typed.split("pub fn read(os: &dyn Os, raw: &Value) -> Self {", 1)[1].split("\n    }", 1)[0]
+        self.assertEqual(textwrap.dedent(body).strip().removesuffix("Self { values }"),
+                         textwrap.dedent(reader.split("{", 1)[1]).strip().removesuffix("values"))
+        self.assertRegex(typed, r"pub fn into_map\(self\) -> Map \{\s*self\.values\s*\}")
         self.assertIn("for field in FIELDS", reader)
         for name, default, _, _, _ in delta.ADDITIONS:
             self.assertNotIn(name, tagged("fields.rs"))

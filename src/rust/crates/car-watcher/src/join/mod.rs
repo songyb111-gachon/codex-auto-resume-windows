@@ -1,4 +1,4 @@
-//! The engine join (P6 step 2, seat S6.2b2): `App.backend()`, `App.engine()`, `engine_moved`, `_served_elsewhere`,
+//! The engine join: `App.backend()`, `App.engine()`, `engine_moved`, `_served_elsewhere`,
 //! `engine_state`, `_compatibility_tick`, `_layout_look`, `home_backend`, `home_engine` and `_recovery_facts` over
 //! car-engine, car-codex's discovery, transport, Compatibility Registry evaluator and layout watch. [`codex`] holds the
 //! engine's adapters over car-codex (its `Source` and `Backend`), which car-engine itself does not name (B17).
@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::logbook::Logbook;
 use car_machine::json::{Map, NULL, Value};
+use car_machine::lax::Decode;
 
 use crate::clock::LogClock;
 use crate::fail::{Fault, Res};
@@ -102,20 +103,12 @@ impl SharedLog {
 /// is asked only once the settings let the event be shown (`source.identity(thread_id)`, None where it fails).
 pub type Announce = Arc<dyn Fn(&str, &Map, &dyn Fn() -> Value) -> Res<bool> + Send + Sync>;
 
-/// A text value's text (`isinstance(value, str)`).
-pub fn text(value: &Value) -> Option<&str> {
-    match value {
-        Value::Str(found) => found.as_str(),
-        _ => None,
-    }
-}
+/// A text cell's text.
+pub use car_machine::pyval::text;
 
-/// An int value that fits (`isinstance(value, int)`; a bool is not one here).
+/// An int cell's number where it fits (a bool is not one).
 pub fn int(value: &Value) -> Option<i64> {
-    match value {
-        Value::Int(found) => found.as_i64(),
-        _ => None,
-    }
+    i64::decode(value)
 }
 
 /// What App hands the maker as it is made.
@@ -148,7 +141,7 @@ pub fn record_failure(log: &SharedLog, error_log: &str, label: &str, failed: &Fa
             .create(true)
             .append(true)
             .open(&path)?;
-        let when = crate::app::stamp_now();
+        let when = crate::clock::stamp_now();
         let text = format!("{when}{label}\n{failed}\n");
         stream.write_all(text.replace('\n', "\r\n").as_bytes())?;
         drop(stream);

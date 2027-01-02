@@ -1,4 +1,4 @@
-//! Seat proxy4a: a shipped capability's code a test made itself (`CapacityRetry(None)`, `EarlyReset(None)`), car-adv's,
+//! A shipped capability's code a test made itself (`CapacityRetry(None)`, `EarlyReset(None)`), car-adv's,
 //! one per forwarder (advproxy `proxy4a_codes.py`), by the forwarder's session: `{"call": "proxy4a", "method": "new" |
 //! "bind" | "hook" | "attr"}`.
 //!
@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Binding, Code, Raised, Said};
 use car_adv::engine::earlyreset::EarlyReset;
 use car_adv::engine::{admitted, capacity, foropen, oncemore, parallel, sessions};
@@ -39,11 +40,11 @@ pub const MADE: &[&str] = &[
     "sign_in_retry",
     "once_more_when_unsure",
     "early_reset",
-    // seat proxy4a2: BARE in refused.rs, answered from the record and the scope alone
+    // BARE in refused.rs, answered from the record and the scope alone
     "other_sessions",
     "parallel_dispatch",
     "queue_for_open",
-    // seat proxy5f: BARE in refused.rs, answered from the request the test's Scoped holds
+    // BARE in refused.rs, answered from the request the test's Scoped holds
     "send_now",
 ];
 
@@ -197,18 +198,22 @@ fn nth(args: &[Value], index: usize) -> Value {
 
 pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
     match name {
-        "admission" => code.admission(&nth(args, 0)).map(said).map_err(raised),
-        "gate" => code
+        "admission" => Asked(code)
+            .admission(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "gate" => Asked(code)
             .gate(&nth(args, 0), &nth(args, 1), &nth(args, 2))
             .map(said)
             .map_err(raised),
-        "schedule" => code
+        "schedule" => Asked(code)
             .schedule(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "rule_for" => optional(code.rule_for(&nth(args, 0), &nth(args, 1))),
+        "rule_for" => optional(Asked(code).rule_for(&nth(args, 0), &nth(args, 1))),
         "not_taken" => optional(
-            code.not_taken(&nth(args, 0))
+            Asked(code)
+                .not_taken(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),
         ),
         "taken" => {
@@ -217,31 +222,47 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
                 .ok_or_else(|| Fault::class("ValueError"))?;
             let rest: Vec<Value> = args.iter().skip(2).cloned().collect();
             let rest: Vec<&Value> = rest.iter().collect();
-            optional(code.taken(point, &nth(args, 1), &rest))
+            optional(Asked(code).taken(point, &nth(args, 1), &rest))
         }
-        // seat proxy4a2: the hooks of a plain value
-        "unloaded" => code.unloaded(&nth(args, 0)).map(said).map_err(raised),
-        "sessions" => code.sessions().map(said).map_err(raised),
-        "eligibility" => code.eligibility().map(said).map_err(raised),
-        "partition" => code.partition(&nth(args, 0)).map(said).map_err(raised),
-        "delivery" => code.delivery(&nth(args, 0)).map(said).map_err(raised),
-        "notice" => code.notice(&nth(args, 0)).map(said).map_err(raised),
-        "power" => code.power(&nth(args, 0)).map(said).map_err(raised),
-        "supervise" => code.supervise(&nth(args, 0)).map(said).map_err(raised),
-        "text" => code
+        // The hooks of a plain value
+        "unloaded" => Asked(code)
+            .unloaded(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "sessions" => Asked(code).sessions().map(said).map_err(raised),
+        "eligibility" => Asked(code).eligibility().map(said).map_err(raised),
+        "partition" => Asked(code)
+            .partition(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "delivery" => Asked(code)
+            .delivery(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "notice" => Asked(code).notice(&nth(args, 0)).map(said).map_err(raised),
+        "power" => Asked(code).power(&nth(args, 0)).map(said).map_err(raised),
+        "supervise" => Asked(code)
+            .supervise(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "text" => Asked(code)
             .text(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "sender" => code.sender(&nth(args, 0)).map(said).map_err(raised),
-        "outcome" => code
+        "sender" => Asked(code).sender(&nth(args, 0)).map(said).map_err(raised),
+        "outcome" => Asked(code)
             .outcome(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "start_route" => code.start_route(&nth(args, 0)).map(said).map_err(raised),
-        "carries" => optional(code.carries(&nth(args, 0))),
-        "holds" => optional(code.holds(&nth(args, 0))),
+        "start_route" => Asked(code)
+            .start_route(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "carries" => optional(Asked(code).carries(&nth(args, 0))),
+        "holds" => optional(Asked(code).holds(&nth(args, 0))),
         "words_sent" => optional(
-            code.words_sent(&nth(args, 0))
+            Asked(code)
+                .words_sent(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),
         ),
         _ => Err(Fault::class("AttributeError")),
@@ -278,7 +299,7 @@ fn optional_number(value: &Value) -> Result<Option<f64>, Fault> {
     }
 }
 
-/// Seat proxy5i: what a test sets on EarlyReset's probe (the attributes `attribute` reads), set on car-adv's fields - a
+/// What a test sets on EarlyReset's probe (the attributes `attribute` reads), set on car-adv's fields - a
 /// set as its members (`{"set": [...]}` or a list).
 fn set_attribute(made: &mut Made, name: &str, value: Value) -> Result<Value, Fault> {
     let Made::Early(code) = made else {
@@ -343,7 +364,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let name = word(field(line, "name")).unwrap_or_default().to_owned();
             with_code(session, |made| attribute(made, &name))
         }
-        // seat proxy5i: a test's `early.probe_at, early.released = ...` on the code it made, car-adv's fields set
+        // A test's `early.probe_at, early.released = ...` on the code it made, car-adv's fields set
         "set" => {
             let name = word(field(line, "name")).unwrap_or_default().to_owned();
             let value = field(line, "value").clone();
@@ -366,7 +387,7 @@ fn with_code(
     found
 }
 
-/// The pure module functions of this seat's families a test calls by name (advproxy `proxy4a_codes.py`): `{"call":
+/// The pure module functions of these families a test calls by name (advproxy `proxy4a_codes.py`): `{"call":
 /// "op", "op": "proxy4a.<name>"}`.
 pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
     match op {
@@ -421,16 +442,16 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
                 car_adv_codex::codex::protocol::methods_for_capability(""),
             )),
         },
-        // seat proxy4a2: `keepgoing.allowed(count, measured)` - its count, or `min(count, UNMEASURED_COUNT)`
+        // `keepgoing.allowed(count, measured)` - its count, or `min(count, UNMEASURED_COUNT)`
         "proxy4a.keepgoing.allowed" => keepgoing_allowed(&nth(args, 0), &nth(args, 1)),
-        // seat proxy4a2: `analytics.pace(samples, row, now)`
+        // `analytics.pace(samples, row, now)`
         "proxy4a.analytics.pace" => car_adv_control::control::analytics::rules::pace(
             &list(&nth(args, 0)),
             &nth(args, 1),
             time_of(&nth(args, 2))?,
         )
         .map_err(Fault::class),
-        // seat proxy4a2: `usage.acting(options)`; `options.get` of what is not a dict raises AttributeError
+        // `usage.acting(options)`; `options.get` of what is not a dict raises AttributeError
         "proxy4a.usage.acting" => match &nth(args, 0) {
             Value::Object(options) => Ok(Value::Array(
                 car_adv_control::control::meter::acting(options)
@@ -440,9 +461,9 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
             )),
             _ => Err(Fault::class("AttributeError")),
         },
-        // seat proxy4a2: `codex.turns.Turns(home)`'s reads and `booted_of(paths)`
+        // `codex.turns.Turns(home)`'s reads and `booted_of(paths)`
         op if op.starts_with("proxy4a.turns.") => turns_op(&op["proxy4a.turns.".len()..], args),
-        // seat proxy4a2: what the watcher told (the plug's `codex`), kept in car-adv's registry as in the reference's
+        // What the watcher told (the plug's `codex`), kept in car-adv's registry as in the reference's
         "proxy4a.inuse.tell" => {
             let os = car_config::Os::here(false, Arc::new(crate::Links));
             car_adv_codex::codex::inuse::tell(
@@ -604,13 +625,13 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
             let locale = locale_of(&nth(args, 3))?;
             wrapwords::window_words(&words, &nth(args, 2), locale.as_deref())
                 .map(optional_text)
-                .map_err(Fault::class)
+                .map_err(|fault| Fault::class(fault.class()))
         }
         "reset_words" => {
             let locale = locale_of(&nth(args, 4))?;
             wrapwords::reset_words(&words, &nth(args, 2), &nth(args, 3), locale.as_deref())
                 .map(optional_text)
-                .map_err(Fault::class)
+                .map_err(|fault| Fault::class(fault.class()))
         }
         "render" => {
             let ask = nth(args, 2);
@@ -629,7 +650,7 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
                 },
             )
             .map(optional_text)
-            .map_err(Fault::class)
+            .map_err(|fault| Fault::class(fault.class()))
         }
         _ => Err(Fault::class("UnknownOp")),
     }

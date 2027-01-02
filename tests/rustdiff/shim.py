@@ -12,16 +12,16 @@ Installed by tests/sitecustomize.py (runs with tests/ on PYTHONPATH, and their c
 scripts/test_parts.py's lanes (PYTHONPATH=src: sitecustomize is not on their path). Without the variable
 neither imports this file: a strict no-op.
 
-S4.2: `codex_auto_resume.engine` passes the same finder, and as it loads its `Engine` becomes engineproxy.py's
+`codex_auto_resume.engine` passes the same finder, and as it loads its `Engine` becomes engineproxy.py's
 (loaded by path, beside this file): car-engine in a `car-harness serve` of its own, whose store, source and backend
 are the test's own Python objects, asked back over the pipe. The Store and LocalSource stay Python's: what the
 engine decides is Rust's, what it reads and writes is the test's.
 
-S7.2a3 (maintainer Q3 (c)): every `codex_auto_resume_advanced.*` module passes the same finder too, and as it loads the
+every `codex_auto_resume_advanced.*` module passes the same finder too, and as it loads the
 advanced proxy (tests/rustdiff/advproxy/, loaded by path as `rustdiff_advproxy`) replaces the names its table forwards
 to car-adv's `advserve`; a module the table does not forward is the reference's own.
 
-Seat corefix: what the stub and the proxies start is the lane's, never the product's. Their own process start is
+what the stub and the proxies start is the lane's, never the product's. Their own process start is
 `subprocess.Popen` as subprocess loads (`lane_popen()`, before any test runs), so a test that patches `subprocess.Popen` to
 refuse, count or stand in for the product's starts (wiregolden's ProcessRefused) patches the product's alone, as on the
 Python lane where the entry point, the engine and the popup are calls, not processes. And the stub runs on a machine
@@ -31,17 +31,17 @@ Python patches the Rust core cannot see, so where they would reach this PC the s
 refusal handed to tests/no_real_toast.py, which fails the test as it does on the Python lane), the Desktop's IPC
 refused, and scratch folders for the Codex home, the product's home, the roaming AppData and the Desktop, wherever
 the test has not named its own.
-Seat ui5: `codex_auto_resume.app` passes the same finder, and as it loads its `App` becomes appproxy.py's: the reference's
+`codex_auto_resume.app` passes the same finder, and as it loads its `App` becomes appproxy.py's: the reference's
 class with the settings' adoption, the engine's gate, the announce and the card inbox asked of car-watcher's own App
 (CODEX_AR_APPPROXY=0 leaves it the reference's).
 
-Seat coreproxy-store (TESTS-RUST-DESIGN 8 row 3a): every module tests/rustdiff/coreproxy/table.py names passes the same
+every module tests/rustdiff/coreproxy/table.py names passes the same
 finder too, and as it loads the core proxy (coreproxy/, loaded by path as `rustdiff_coreproxy`) replaces the names its row
 forwards (the store's `Store`: car-store over `car-harness serve`) - OPT-IN: only where CODEX_AR_COREPROXY=1 (coreproxy/
 ledger.py's Rust lanes set it); unset or anything else leaves them the reference's, so the rust-core and rust-proxy lanes
 run the store as they did before the proxy (dev 192e56166: a default of on took every store test, the proxy's limits too).
 
-Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
+Not yet here: a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
 finder (no test starts the product that way today). Self-contained: stdlib only, nothing else of rustdiff,
 so it loads by path before anything is on sys.path.
@@ -55,10 +55,10 @@ from pathlib import Path
 import sys
 
 VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
-# Seat coreharness, for seat coreport2's guards: car-platform realworld.rs refuses a power action (CAR_NO_REAL_POWER) and a
+# car-platform realworld.rs refuses a power action (CAR_NO_REAL_POWER) and a
 # launch of a window of ours (CAR_NO_REAL_LAUNCH) wherever either is set, and appends what it refused to the file either
 # names - for the stub, these files of its machine folder, beside the toasts' (the proxies' servers and the lane's
-# workers are given "1": refused, nothing kept). Seat guardfix (REVIEW-gate2 FIX 3): the same for this PC's Credential
+# workers are given "1": refused, nothing kept). The same for this PC's Credential
 # Manager (CAR_NO_REAL_SECRETS) and the network beyond 127.0.0.1, gh among it (CAR_NO_REAL_NETWORK), which the advanced
 # lane's stub reaches through car-adv's plug.
 REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt",
@@ -68,24 +68,24 @@ PROCESSES = "CAR_NO_REAL_PROCESSES"
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}
-# S4.2: the package whose `Engine` becomes the proxy (engineproxy.py).
+# The package whose `Engine` becomes the proxy (engineproxy.py).
 ENGINE = "codex_auto_resume.engine"
-# S7.2a3: the advanced package, each of whose modules the advanced proxy patches as it loads (advproxy/table.py).
+# The advanced package, each of whose modules the advanced proxy patches as it loads (advproxy/table.py).
 ADVANCED = "codex_auto_resume_advanced"
-# S6.4: the popup's pure half (words and view model), as car-surface (surfaceproxy.py).
+# The popup's pure half (words and view model), as car-surface (surfaceproxy.py).
 SURFACE = ("codex_auto_resume.ui.popup.words", "codex_auto_resume.ui.popup.model", "codex_auto_resume.ui.words",
            "codex_auto_resume.ui.tray.model", "codex_auto_resume.ui.tray.words", "codex_auto_resume.ui.tray.menu", "codex_auto_resume.ui.tray.motion",
            "codex_auto_resume.ui.tray.dashboard")
-# S6.4f: the drawing half's plans and motion, as the C# host's (planproxy.py, loaded by path); patched after SURFACE's.
+# The drawing half's plans and motion, as the C# host's (planproxy.py, loaded by path); patched after SURFACE's.
 PLAN = ("codex_auto_resume.ui.tray.motion", "codex_auto_resume.ui.popup.motion", "codex_auto_resume.ui.popup.placement",
         "codex_auto_resume.ui.popup.elevation", "codex_auto_resume.ui.popup.layout", "codex_auto_resume.ui.popup.renderer", "codex_auto_resume.notice_card",
         "codex_auto_resume.ui.popup.fonts", "codex_auto_resume.ui.popup.theme", "codex_auto_resume.ui.popup.layers", "codex_auto_resume.ui.popup.gdiplus", "codex_auto_resume.ui.tray.tipcard",
         "codex_auto_resume.ui.popup.menuwindow", "codex_auto_resume.ui.tray.tipplan", "codex_auto_resume.ui.popup.menuplan")
-# Seat ui5: the watcher's App of the front module, as car-watcher's own App decides it (appproxy.py, loaded by path).
+# The watcher's App of the front module, as car-watcher's own App decides it (appproxy.py, loaded by path).
 APP = "codex_auto_resume.app"
 STDIN_ARGUMENT = "-"
 NO_WINDOW = 0x08000000                  # subprocess.CREATE_NO_WINDOW, without importing subprocess here
-# The lane's own process start (seat corefix), taken as subprocess loads - before any test can patch it - as
+# The lane's own process start, taken as subprocess loads - before any test can patch it - as
 # advproxy/pipe.py takes its own: the stub's and the proxies' servers are started with it, so a test's patch of
 # subprocess.Popen is the product's alone. This file imports no subprocess itself (tests/test_no_real_toast.py holds
 # that a run imports nothing the toast guard guards before it is imported): the finder below records Popen as
@@ -114,7 +114,7 @@ def wanted() -> bool:
 def executable() -> Path:
     """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build - or, in the
     advanced lane (CODEX_AR_EDITION=advanced, test_parts' ADVANCED), the advanced workspace's stub of the same body with
-    the advanced edition's plug (seat coreharness: src/advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
+    the advanced edition's plug (src/advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
     advanced edition's codex-auto-resume.exe hands car-bin car-adv's factory where the standard one hands NULL."""
     named = os.environ.get("CODEX_AR_CORE_EXE")
     if named:
@@ -167,9 +167,9 @@ def stub_environment(arguments, environ=None) -> dict:
     folder = _machine_folder()
     environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
     environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
-    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC, and no window or program of ours
+    # Process guards (car-platform realworld.rs): no power action of this PC, and no window or program of ours
     # started where the core reaches them - the test's patches of powerdown, the Dashboard's opener and subprocess are
-    # Python's, which the stub cannot see. CAR_NO_REAL_LAUNCH refuses (seat guardfix) the Dashboard's hand-over, its and
+    # Python's, which the stub cannot see. CAR_NO_REAL_LAUNCH refuses the Dashboard's hand-over, its and
     # the chat's opener (start_inheriting_nothing), every start that outlives its caller (start_detached: the watcher of
     # `start-watcher`, the Dashboard's Start and setup, the launcher's child, the link handler's core, MW's helper) and a
     # card's link (launch); NOT the helpers the core waits for or reads (start_listed/start_listed_guarded/run:
@@ -179,7 +179,7 @@ def stub_environment(arguments, environ=None) -> dict:
     for name, record in REAL_WORLD.items():
         if not os.path.isabs(environment.get(name) or ""):
             environment[name] = str(folder / record)
-    # Seat guardfix (after seat coreharness round 3): the process lookups of discovery, the pairing and the doctor answer
+    # The process lookups of discovery, the pairing and the doctor answer
     # from a stand-in list, never this PC's processes (the doctor read the maintainer's open ChatGPT app): the machine
     # folder's processes.txt, which nothing writes - nothing runs - unless the test named a list of its own.
     if not os.path.isabs(environment.get(PROCESSES) or ""):
@@ -187,7 +187,7 @@ def stub_environment(arguments, environ=None) -> dict:
     environment["CAR_NO_REAL_IPC"] = "1"
     environment["CAR_NO_REAL_ENGINE"] = "1"
     # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
-    # where target/ is a junction (a seat's build on D:), the program's own folder is not under the repository.
+    # where target/ is a junction (a build on D:), the program's own folder is not under the repository.
     if not environment.get("CODEX_AR_PROJECT_ROOT"):
         environment["CODEX_AR_PROJECT_ROOT"] = str(ROOT)
     if not environment.get("CODEX_HOME"):
@@ -204,8 +204,8 @@ def stub_environment(arguments, environ=None) -> dict:
 
 def _refused_toasts() -> None:
     """Each toast the stub was refused since the last look, handed to tests/no_real_toast.py as an attempt of the
-    running test's (which then fails it, as a real toast reached from Python does). Seat guardfix (REVIEW-gate2 NOTE 3):
-    so is each power action, start of a program of ours, secret and network reach the stub was refused (REAL_WORLD's
+    running test's (which then fails it, as a real toast reached from Python does).
+    So is each power action, start of a program of ours, secret and network reach the stub was refused (REAL_WORLD's
     records) - a test that reached one went through to this PC but for the guard, as a toast it did not patch away
     does; each is also said on stderr, by its recorded line, since no_real_toast's failure names only the toast."""
     guard = sys.modules.get("no_real_toast")
@@ -231,12 +231,12 @@ def _refused_toasts() -> None:
                                  "test\n" % ("toast" if key == "toasts" else "action"))
 
 
-# Seat coreharness (round 3): the package's bundled data a test may point elsewhere by patching the module constant that
+# The package's bundled data a test may point elsewhere by patching the module constant that
 # names it, and where the Rust core reads that file below its installation (car-control host.rs `compat_view`:
 # `<project root>/src/codex_auto_resume/data/<name>`). Module -> (constant, the file's name in data/).
 BUNDLED_DATA = {"codex_auto_resume.compat.reported": ("BUNDLED", "reported.json")}
 
-# Seat core5: the advanced lane's stub is told which plug the test's own `edition.plug` answers (car-adv-bin's example
+# The advanced lane's stub is told which plug the test's own `edition.plug` answers (car-adv-bin's example
 # car-core-stub.rs STUB_PLUG), as the reference's command line asks it. Not patched: "installation", the reference's
 # `edition.load` over the core's src - NULL in the repository, which holds no advanced package beside the core's -; a
 # test's NULL: "null"; any other answer (a test's advanced plug, or a stand-in the stub cannot see): "advanced".
@@ -260,7 +260,8 @@ def _data_patched() -> dict:
     """{data file name: the path a test named} for each bundled data file whose module constant a test has patched away
     from the package's own file (a module not loaded is not patched)."""
     found = {}
-    data = ROOT / "src" / "codex_auto_resume" / "data"
+    source = getattr(sys.modules.get("codex_auto_resume"), "__file__", None)
+    data = (Path(source).parent if source else ROOT / "src/codex_auto_resume") / "data"
     for module, (constant, name) in BUNDLED_DATA.items():
         named = getattr(sys.modules.get(module), constant, None)
         if named is not None and Path(named) != data / name:
@@ -287,9 +288,20 @@ def _place(source: Path, at: Path) -> None:
             shutil.copy2(source, at)
 
 
-def overlay_root(patched: dict) -> Path:
-    """An installation for the stub that is this repository but for the data files a test patched (seat coreharness,
-    round 3): every top-level entry, every entry of `src/` and of the package, and every data file a junction or a link
+def advanced_package(src: Path) -> None:
+    """Give the stub the published package marker and the catalogs shipped today."""
+    import shutil
+    from scripts.build import ref26
+
+    package = src / ADVANCED
+    package.mkdir(parents=True)
+    shutil.copyfile(ref26.roots(True)[1] / ADVANCED / "__init__.py", package / "__init__.py")
+    shutil.copytree(ROOT / "src/advanced/src" / ADVANCED / "locales", package / "locales")
+
+
+def overlay_root(patched: dict, *, advanced=False) -> Path:
+    """An installation for the stub that is this repository but for the data files a test patched:
+    every top-level entry, every entry of `src/` and of the package, and every data file a junction or a link
     to the repository's own, and each patched data file the test's own file instead. The test's patch names the file the
     product reads; this is the same file where the Rust core reads it. A fresh folder of the machine folder each run."""
     import tempfile
@@ -299,7 +311,9 @@ def overlay_root(patched: dict) -> Path:
             _place(entry, root / entry.name)
     (root / "src").mkdir()
     for entry in (ROOT / "src").iterdir():
-        if entry.name != "codex_auto_resume":
+        if advanced and entry.name == "advanced":
+            advanced_package(root / "src/advanced/src")
+        elif entry.name != "codex_auto_resume":
             _place(entry, root / "src" / entry.name)
     package = root / "src" / "codex_auto_resume"
     package.mkdir()
@@ -328,11 +342,10 @@ def run_stub(argv, stdin: bytes = b""):
     if not environment.get(STUB_PLUG):
         environment[STUB_PLUG] = stub_plug()
     patched, overlay = _data_patched(), None
-    if patched:
-        # Seat coreharness (round 3): a test pointed a bundled data file elsewhere; the stub answers for an installation
-        # whose file it is (overlay_root), the rest the repository's. Removed after the run (shutil.rmtree takes a
-        # junction away without following it).
-        overlay = overlay_root(patched)
+    advanced = environment.get("CODEX_AR_EDITION") == "advanced" and environment[STUB_PLUG] == "advanced"
+    if patched or advanced:
+        # Keep the published marker and patched data in a private installation.
+        overlay = overlay_root(patched, advanced=advanced)
         environment["CODEX_AR_PROJECT_ROOT"] = str(overlay)
     with tempfile.TemporaryFile(dir=str(folder)) as out, tempfile.TemporaryFile(dir=str(folder)) as err:
         process = lane_popen()(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
@@ -367,7 +380,7 @@ def rust_main(entry: str, python_main):
         _write(sys.stdout, done.stdout)
         _write(sys.stderr, done.stderr)
         if entry == "bridge" and done.returncode == 2:
-            # (proxy4b) the reference's controlcli answers 0 or 1 and leaves with 2 only through argparse's
+            # The reference's controlcli answers 0 or 1 and leaves with 2 only through argparse's
             # SystemExit(2) - a one-shot command its parser does not know (test_advanced_surfaces): raised the same
             raise SystemExit(2)
         return done.returncode
@@ -474,7 +487,7 @@ def advanced(name: str) -> bool:
     return name == ADVANCED or name.startswith(ADVANCED + ".")
 
 
-# A tagged release's package (seat corefix): tests/released.py takes a tag's `src` out of git into a folder of its own,
+# A tagged release's package: tests/released.py takes a tag's `src` out of git into a folder of its own,
 # `released-<tag>-*`, and test_released_calls runs it as the reference in a child that inherits CODEX_AR_CORE. That
 # package is left the reference it is: only this tree's product is what the Rust core stands for.
 TAGGED = re.compile(r"^released-v\d")

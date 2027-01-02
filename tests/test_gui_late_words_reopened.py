@@ -18,7 +18,7 @@ class SourceTests(unittest.TestCase):
     def test_both_reply_paths_take_the_words_before_deciding_whether_to_reopen(self):
         app = (WINDOW / "app.rs").read_text(encoding="utf-8")
         self.assertRegex(app, r"data\.complete\(Read::Strings, answer, ms\);\s*follow\.late_words\(&data\);")
-        self.assertRegex(app, r"data\.complete\(read, answer, ms\);\s*if read == Read::Strings \{\s*"
+        self.assertRegex(app, r"data\.receive\(read, answer, ms\);\s*if read == Read::Strings \{\s*"
                               r"follow\.late_words\(&data\);")
 
     def test_manual_update_and_theme_reopens_all_have_the_same_language_chance(self):

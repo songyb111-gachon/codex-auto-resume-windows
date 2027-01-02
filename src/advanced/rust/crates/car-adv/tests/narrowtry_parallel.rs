@@ -1,13 +1,12 @@
-//! Seat nt-b (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.2, DECISIONS.md "The seven narrowed capabilities" Q-E: "the person's
-//! Workers choice at once", not the ramp): parallel_dispatch's P12 on a Codex MQ did not pass on. Where MQ neither passed
-//! nor failed there (a FAIL made on another Codex no longer narrows, Q-B) the Workers option stands as chosen; a FAIL on
+//! v0.6.27 beta.2: parallel_dispatch's P12 on a Codex MQ did not pass on. Where MQ neither passed
+//! nor failed there (a FAIL made on another Codex no longer narrows) the Workers option stands as chosen; a FAIL on
 //! the Codex in force, a table that cannot be read and a world with no narrowing keep v0.6.26's two at most.
 //!
 //! Run: `cargo test --locked -p car-adv --test narrowtry_parallel` (in src/advanced/rust).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Binding, Said};
+use car_adv::capabilities::Binding;
 use car_adv::engine::localproof::{LocalProof, MemoryFile};
 use car_adv::engine::narrowed::Narrowing;
 use car_adv::engine::parallel;
@@ -20,7 +19,9 @@ use car_adv_store::state::calls::Call;
 use car_adv_store::state::scoped::Scoped;
 use car_adv_store::state::seam::Tokens;
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
+use car_policy::plug::{Answer, PartitionQuestion};
 
 const NOW: f64 = 1_764_000_000.0;
 const ENGINE: &str = "0.170.0";
@@ -146,9 +147,10 @@ fn partition(
     }
     .expect("the code");
     let _ = code.bind(binding);
-    let records = Value::Array(vec![Value::Object(Map::new()), Value::Object(Map::new())]);
-    match code.partition(&records) {
-        Ok(Said::Value(value)) => value,
+    let record = Value::Object(Map::new());
+    let record = RecordRef::from_value(&record).expect("a record");
+    match code.partition(PartitionQuestion::new(&[record, record])) {
+        Ok(Answer::Is(count)) => count.into(),
         _ => panic!("P12 answered no number"),
     }
 }

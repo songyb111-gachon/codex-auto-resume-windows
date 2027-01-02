@@ -1,16 +1,24 @@
 //! Only the displayed rows move. The catalog keeps its original order.
 use super::{Features, List, Token, View, Where, get};
 use car_platform::ui::popup::compare;
-use car_ui::list::Row;
+use car_ui::list::{
+    Row,
+    order::{self, Order, turned},
+};
 
 /// The place of the chosen feature among the rows as they stand.
 pub(super) fn chosen(list: &List) -> Option<usize> {
     let key = &list.selected()?.key;
     list.rows().iter().position(|r| r.key == *key)
 }
+/// The row at the top of what is seen, unless the list is at its start.
+pub(crate) fn top_key(list: &List) -> Option<String> {
+    let first = usize::try_from(list.first_row()).ok().filter(|&i| i > 0)?;
+    list.rows().get(first).map(|r| r.key.clone())
+}
 #[derive(Default)]
 pub(crate) struct Bookmark {
-    order: Option<(usize, bool)>,
+    order: Order,
     selected: String,
 }
 impl Bookmark {
@@ -90,26 +98,20 @@ impl Features {
                 } else {
                     left.cmp(right)
                 };
-                if down { cmp.reverse() } else { cmp }
+                turned(cmp, down)
             });
         }
         rows.into_iter().map(|(_, row)| row).collect()
     }
     pub(super) fn headings(&self, list: &mut List) {
-        for (i, col) in list.columns.iter_mut().enumerate() {
-            col.descending = self.order.filter(|&(j, _)| i == j).map(|(_, down)| down);
-        }
+        list.mark(self.order);
     }
     pub(super) fn remember_top(&mut self, list: &List, scrolling: bool) {
         let first = list.first_row();
         if scrolling {
             self.list_row = None;
         }
-        self.list_anchor = if self.order.is_some() && first > 0 {
-            list.rows().get(first as usize).map(|r| r.key.clone())
-        } else {
-            None
-        };
+        self.list_anchor = top_key(list).filter(|_| self.order.is_some());
         self.list_top = Some(first);
     }
 
@@ -172,10 +174,7 @@ impl Features {
         true
     }
     pub(super) fn sort(&mut self, list: &mut List, pos: Where<'_>, i: usize) {
-        self.order = match self.order {
-            Some((j, down)) if i == j => (!down).then_some((i, true)),
-            _ => Some((i, false)),
-        };
+        self.order = order::press(self.order, i);
         self.remember_view();
         self.headings(list);
         list.replace(pos, self.feature_rows());

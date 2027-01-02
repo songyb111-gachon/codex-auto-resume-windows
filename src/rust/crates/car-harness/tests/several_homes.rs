@@ -1,4 +1,4 @@
-//! What one watcher does once for every Codex home it recovers in (FLOW-1, CORE-6): a person's usage requests and a sleep.
+//! What one watcher does once for every Codex home it recovers in: a person's usage requests and a sleep.
 //! Scratch databases and stand-ins only: no lock of Windows', no Codex, no clock but the test's.
 
 #[path = "repeat/world.rs"]
@@ -662,3 +662,6 @@ mod stops;
 
 #[path = "several/retired.rs"]
 mod retired;
+
+#[path = "several/readded.rs"]
+mod readded;

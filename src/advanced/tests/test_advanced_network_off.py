@@ -8,6 +8,7 @@ test_advanced_resident's NothingWhileOffTests hold the same for the status serve
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import os
 from pathlib import Path
 import socket
@@ -46,7 +47,7 @@ class NothingOfTheNetworkWhileOffTests(ac.AdvancedCase):
         root = Path(__file__).resolve().parents[3]
         found = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                                env=dict(os.environ, CODEX_AR_EDITION="advanced",
-                                        PYTHONPATH="%s;%s" % (root / "src", root / "src" / "advanced" / "src")),
+                                        PYTHONPATH="%s;%s" % tuple(ref26.roots(True))),
                                creationflags=NO_WINDOW)
         self.assertEqual((found.returncode, found.stderr), (0, ""))
         loaded = set(found.stdout.split())

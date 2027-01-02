@@ -1,4 +1,4 @@
-"""Seat proxy5a3: the chat's channel and the prompt queue's picture channel - car-adv's (advserve `p5a3`,
+"""The chat's channel and the prompt queue's picture channel - car-adv's (advserve `p5a3`,
 ops_proxy5a3.rs).
 
 Both reference classes subclass engine.markerfree's MarkerFreeContinuation, which is car-adv's forwarder
@@ -78,8 +78,8 @@ class _ChannelOf:
         thing = self.__dict__.get("_thing")
         if thing is not None and (launch_guard is None or isinstance(launch_guard, contextlib.nullcontext)):
             # car-adv's channel the code named: core hands it no guard (car-policy's Channel::send takes none) - or,
-            # through core's engine proxy since seat corefix, the guard core already entered and let go
-            # (`nullcontext(True)`, Integration 15 part 2)
+            # through core's engine proxy, the guard core already entered and let go
+            # (`nullcontext(True)`)
             return thing.send(thread_id, prompt, client_id)
         self._guard = launch_guard
         try:
@@ -201,7 +201,7 @@ def _remember(code):
     return remember
 
 
-# Integration 15 part 2: codex_chat's P5 `sender(record, backend)` and P15 `delivery(record)` called on the code
+# codex_chat's P5 `sender(record, backend)` and P15 `delivery(record)` called on the code
 # (test_advanced_chat RecoveryTests) are car-adv's too
 MADE = {CHAT: {"channel": _code_channel, "sender": _sender}, QUEUE: {"sender": _sender, "watched_due": _watched_due},
         "usage_pause": {"_remember": _remember, "_scoped": _code_scoped}}

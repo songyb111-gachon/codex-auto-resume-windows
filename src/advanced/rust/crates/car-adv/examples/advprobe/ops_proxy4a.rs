@@ -1,4 +1,4 @@
-//! `proxy4a.*` (seat proxy4a2): the pure functions the advanced proxy forwards for the engine families, one case each -
+//! `proxy4a.*`: the pure functions the advanced proxy forwards for the engine families, one case each -
 //! engine/chat's `handed`, `watched` and `paused_by_stop`, engine/resetmessage's `handed`, engine/analytics' `pace`,
 //! engine/wrapwords' `check_custom` and engine/usage's `acting` - against the tag's (tests/rustdiff/diffs_proxy4a_pure.py).
 

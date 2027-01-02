@@ -65,7 +65,6 @@ OTHER_STARTERS = {"create_subprocess_exec", "create_subprocess_shell", "CreatePr
 # Flags that make Windows ignore CREATE_NO_WINDOW when they are given with it.
 VOIDING = re.compile(r"DETACHED_PROCESS|CREATE_NEW_CONSOLE")
 
-
 def _app_trees() -> tuple:
     """scripts/build/make_release.py's APP_TREES, read rather than imported: the scan reaches exactly
     what the release copies, and a tree added there is scanned without an edit here."""
@@ -99,7 +98,7 @@ def _advanced_trees() -> tuple:
 # Listed once, at collection, before any test patches subprocess (srcscan does the same).
 APP_TREES = _app_trees()
 ADVANCED_TREES = _advanced_trees()
-SHIPPED = _tracked(*APP_TREES) + _tracked(*ADVANCED_TREES)
+SHIPPED = tuple(srcscan.with_python(_tracked(*APP_TREES) + _tracked(*ADVANCED_TREES), standard=True, advanced=True))
 SHIPPED_PY = tuple(name for name in SHIPPED if name.endswith(".py"))
 # The installer ships beside the payload (make_release.LAUNCHER_FILES), and bootstrap.ps1 in it.
 POWERSHELL = tuple(name for name in SHIPPED + _tracked("src/setup/python") if name.endswith(".ps1"))
@@ -107,7 +106,7 @@ CMD = tuple(name for name in _tracked("src/setup/python") if name.endswith((".cm
 
 
 def _read(name: str) -> str:
-    return (ROOT / name).read_text(encoding="utf-8")
+    return srcscan.source(name).read_text(encoding="utf-8")
 
 
 def _parse(name: str) -> ast.Module:
@@ -532,7 +531,7 @@ class WindowStartTests(unittest.TestCase):
     def test_the_scan_finds_the_windows_starts(self):
         self.assertEqual({name for name, text in self.sources.items() if "SystemStarter" in text}, {
             "car-installer/src/contracts.rs", "car-installer/src/carrier/tests.rs", "car-installer/src/dashboard.rs",
-            "car-installer/src/install.rs", "car-installer/src/remove.rs",
+            "car-installer/src/install.rs",
             "car-window/src/app/replacement.rs", "car-window/src/bootstrap.rs", "car-window/src/bootstrap/scratch.rs",
             "car-window/src/bootstrap/tests.rs", "car-window/src/bridge/process.rs", "car-window/src/maintenance/worker.rs",
         })
@@ -647,7 +646,7 @@ class SetupStartTests(unittest.TestCase):
     def setUp(self):
         self.builder = _read("scripts/build/make_setup.py")
         # v0.6.29: the setup program a release ships is cargo's (car-installer), started by rust_release.standard_build.
-        self.carrier = _read("src/rust/crates/car-installer/src/bin/car-setup-carrier.rs")
+        self.carrier = _read("src/rust/crates/car-setup/src/bin/car-setup-carrier.rs")
         cargo = _read("scripts/build/rust_release.py")
         self.cargo_build = cargo[cargo.index("def standard_build("):cargo.index("def build(edition")]
         self.no_window = 'NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)' in cargo
@@ -655,7 +654,7 @@ class SetupStartTests(unittest.TestCase):
     def test_it_is_a_windows_program_the_person_starts(self):
         self.assertIn('\n#![windows_subsystem = "windows"]\n', self.carrier.replace("\r\n", "\n"))
         self.assertEqual(self.carrier.count("windows_subsystem"), 1)
-        self.assertIn('"-p", "car-installer", "--bin", "car-setup-carrier"', self.builder)
+        self.assertIn('"-p", "car-setup", "--bin", "car-setup-carrier"', self.builder)
         # And the built file is read before it is kept: WindowImage takes the Windows subsystem alone.
         self.assertIn("pe = rust_release.WindowImage(image)", self.builder)
         with mock.patch.object(sys, "path", [str(ROOT / "scripts" / "build"), *sys.path]):
@@ -670,7 +669,13 @@ class SetupStartTests(unittest.TestCase):
         install = _read("src/rust/crates/car-installer/src/install.rs")
         self.assertIn("Spawn::install_cmd(folder, args)", install)
         self.assertIn("SystemStarter.launch(spawn)?", install)
-        self.assertIn('Spawn::new([program.as_ref(), "-Answers"])', install)
+        self.assertEqual(install.split("#[cfg(test)]\nmod ")[0].count("Spawn::"), 1)
+        # What it asks of the archive's core it asks itself, by a start no window can come of.
+        answers = _read("src/rust/crates/car-platform/src/setup/answers.rs")
+        self.assertIn("question.ask(&setup::closing)", install)
+        self.assertIn("run_tree_until(&spawn, ANSWER_LIMIT, stopped)", answers)
+        job = _read("src/rust/crates/car-platform/src/job.rs")
+        self.assertIn("SystemStarter.start_listed(&suspended)?", job)
         dashboard = _read("src/rust/crates/car-installer/src/dashboard.rs")
         self.assertIn("Spawn::new(args).with_program_quoted().with_cwd(home)", dashboard)
         self.assertRegex(dashboard, r"SystemStarter\s*\.launch\(start\)")

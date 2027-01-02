@@ -1,4 +1,4 @@
-//! tools/metaseed.rs, the rustc wrapper of the advanced workspace's checked builds (seat reprofix): the same unit gets
+//! tools/metaseed.rs, the rustc wrapper of the advanced workspace's checked builds: the same unit gets
 //! the same `-C metadata` from any checkout folder, different units get different ones, and everything cargo hashes
 //! stably already runs unchanged. The end-to-end proof is tools/check_rebuild.sh with CAR_REBUILD_ADVANCED_ELSEWHERE=1.
 
@@ -6,7 +6,7 @@
 #[path = "../../../tools/metaseed.rs"]
 mod metaseed;
 
-use metaseed::{Fnv, Plan, plan, split, under};
+use metaseed::{Fnv, Plan, generated, plan, split, under};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -124,6 +124,54 @@ fn a_resource_a_build_script_links_in_is_known_by_its_name() {
     switch.extend(["-C".into(), "link-arg=/DEBUG:NONE".into()]);
     let plain = planned(root, &standard_call(root, "0385f5e901568766", "aaaa"));
     assert_ne!(planned(root, &switch).metadata, plain.metadata);
+}
+
+/// rustc itself, on a source that includes what its build script wrote: a panic there names no folder of the build.
+#[test]
+fn what_a_build_script_wrote_is_named_without_its_folder() {
+    let folder = std::env::temp_dir().join(format!("car-metaseed-{}", std::process::id()));
+    let made = folder.join("target").join("0123456789abcdef").join("out");
+    std::fs::create_dir_all(&made).unwrap();
+    std::fs::write(
+        made.join("made.rs"),
+        "#[inline(never)] pub fn at(a: &[u8], i: usize) -> u8 { a[i] }",
+    )
+    .unwrap();
+    let source = folder.join("lib.rs");
+    std::fs::write(
+        &source,
+        "include!(concat!(env!(\"OUT_DIR\"), \"/made.rs\"));",
+    )
+    .unwrap();
+    let object = folder.join("made.o");
+    let mut rustc = std::process::Command::new("rustc");
+    metaseed::no_window(&mut rustc);
+    let done = rustc
+        .env("OUT_DIR", &made)
+        .args([
+            "--edition=2024",
+            "--crate-type=lib",
+            "--emit=obj",
+            "-Copt-level=3",
+            "-o",
+        ])
+        .arg(&object)
+        .arg(format!("--remap-path-prefix={}=/build", folder.display()))
+        .arg(generated(Some(made.into_os_string())).unwrap())
+        .arg(&source)
+        .status()
+        .unwrap();
+    assert!(done.success());
+    let bytes = std::fs::read(&object).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    let holds = |text: &str| {
+        bytes
+            .windows(text.len())
+            .any(|part| part == text.as_bytes())
+    };
+    assert!(holds("/out"));
+    assert!(!holds("0123456789abcdef"));
+    assert_eq!(generated(None), None);
 }
 
 #[test]

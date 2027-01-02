@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5a2 (the engine families, completion part 5 continued), forwarded by advproxy's
-//! `proxy5a2_*.py`. Call `p5a2` with `method`:
+//! advserve's calls (the engine families, continued), forwarded by advproxy's `proxy5a2_*.py`. Call `p5a2` with
+//! `method`:
 //!
 //! * `goal.new` / `goal.hook` / `goal.resume` / `goal.send` - a `GoalContinuation(paths, session=, home=, view=,
 //!   measured=, clock=)` a test makes itself: car-adv's, its world (the session, the goal read, M2b and the clock)
@@ -21,6 +21,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::goal::GoalContinuation;
 use car_adv::engine::markerfree::{self, GuardRaised, LaunchGuard, Look, Open};
@@ -62,7 +63,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             word(field(line, "hook")).unwrap_or_default(),
         )
         .map_err(|class| Fault::class(&class)),
-        // seat inthost (H3a): usage_pause's own method an older version's replaced method calls on the code
+        // usage_pause's own method an older version's replaced method calls on the code
         Some(("hooked", "method")) => crate::hooked::method_call(
             word(field(line, "capability")).unwrap_or_default(),
             word(field(line, "name")).unwrap_or_default(),
@@ -124,9 +125,9 @@ fn hook_of(code: &mut dyn Code, line: &Value) -> Result<Value, Fault> {
     let args = list(field(line, "args"));
     let first = args.first().cloned().unwrap_or(Value::Null);
     let found = match hook.as_str() {
-        "unloaded" => code.unloaded(&first),
-        "sender" => code.sender(&first),
-        "delivery" => code.delivery(&first),
+        "unloaded" => Asked(code).unloaded(&first),
+        "sender" => Asked(code).sender(&first),
+        "delivery" => Asked(code).delivery(&first),
         _ => return crate::ops_proxy4a::hook(code, &hook, &args),
     };
     found

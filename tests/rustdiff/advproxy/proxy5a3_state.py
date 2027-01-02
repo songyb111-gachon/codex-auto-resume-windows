@@ -1,4 +1,4 @@
-"""Seat proxy5a3: a state read a test replaced on the runtime's state itself (`runtime.state.continuations_in_flight =
+"""A state read a test replaced on the runtime's state itself (`runtime.state.continuations_in_flight =
 lambda: [...]`, test_advanced_records_order) - what car-adv's `Runtime::records` reads is the test's function, asked
 at each read (advserve runtime call `replace`, `{"ask": "replaced"}`; car-adv test seam `Faults::replace`), until the
 test takes it away. A Mock that raises stays a fault (runtime.py `StateProxy.__setattr__`)."""

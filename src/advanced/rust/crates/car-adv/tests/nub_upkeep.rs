@@ -1,13 +1,13 @@
-//! v0.6.27 beta.2, seat nu-b, as a person meets it through car-adv's real runtime over a scratch home (no Codex, no
+//! v0.6.27 beta.2, as a person meets it through car-adv's real runtime over a scratch home (no Codex, no
 //! registry, no network); the world is the test's `Edges`, which says what the automatic check has come to on the new
 //! Codex (`engine_checked`) and what old compatibility data is kept (`compat_data_old`) - and the product's own
 //! `SystemEdges`, over the same kind of scratch home, reading `autocheck.json` and the advanced data's files.
 //!
-//! * NU9 (DECISIONS.md "The no-upkeep plan's questions" Q7): a capability on, not kept on, acknowledged for one Codex
-//!   version, stays on across an update with the `engine_changed` notice where the check ran on the new version and
-//!   nothing trips; it is held (stored on, read off, nothing written) while that check is to come; it turns off as in
-//!   v0.6.26 where the check cannot tell and in every world but the product's.
-//! * NU7 (Q4): Diagnostics' `compat_data` row only where an old document is kept; the product adopts an expired, newer
+//! * A capability on, not kept on, acknowledged for one Codex version, stays on across an update with the
+//!   `engine_changed` notice where the check ran on the new version and nothing trips; it is held (stored on, read off,
+//!   nothing written) while that check is to come; it turns off as in v0.6.26 where the check cannot tell and in every
+//!   world but the product's.
+//! * Diagnostics' `compat_data` row only where an old document is kept; the product adopts an expired, newer
 //!   download and labels it.
 
 use std::path::{Path, PathBuf};
@@ -143,7 +143,7 @@ impl Edges for TestEdges {
     }
 }
 
-/// v0.6.26's world: Edges whose NU7/NU9 methods are the trait's defaults.
+/// v0.6.26's world: Edges whose methods for these are the trait's defaults.
 struct TagEdges(TestEdges);
 
 impl Edges for TagEdges {
@@ -294,7 +294,7 @@ fn definition(shared: &Shared, id: &str) -> CapabilityDef {
 }
 
 fn listed(shared: &Shared, id: &str) -> Value {
-    let listing = shared.enter(|runtime| runtime.arming().listing());
+    let listing = shared.enter(|runtime| runtime.arming().listing().unwrap());
     match get(&listing, "capabilities") {
         Some(Value::Array(items)) => items
             .iter()
@@ -336,6 +336,7 @@ fn arm(shared: &Shared, version: &str, keep_on: bool) {
                 keep_on: Value::Bool(keep_on),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -343,7 +344,7 @@ fn arm(shared: &Shared, version: &str, keep_on: bool) {
 
 fn read_states(shared: &Shared) {
     shared.enter(|runtime| {
-        let _ = runtime.arming().read(None, None, &[]);
+        runtime.arming().read(None, None, &[]).unwrap();
     });
 }
 
@@ -444,9 +445,9 @@ fn checked_clean_it_stays_on_with_the_notice_and_says_so_once() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// Seat nufix (REVIEW-nu NUR-1, DECISIONS.md "REVIEW-nu's findings"): a warning the person confirmed when turning it on
-/// for the old Codex never keeps it on where the new one trips it - off with the tripping reason, as with nothing
-/// confirmed, whatever the automatic check's word (v0.6.26's world: off as a changed version).
+/// A warning the person confirmed when turning it on for the old Codex never keeps it on where the new one trips it -
+/// off with the tripping reason, as with nothing confirmed, whatever the automatic check's word (v0.6.26's world: off
+/// as a changed version).
 #[test]
 fn a_warning_confirmed_on_the_old_version_still_turns_it_off_on_the_new_one() {
     for reack in [
@@ -564,14 +565,14 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
     let base = home("diagnostics");
     let world = world(NEW, None);
     let shared = runtime(&base, &world);
-    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
+    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap());
     assert_eq!(shown.get("compat_data"), None);
     let label = object(&[
         ("label", Value::from("old")),
         ("sequence", Value::from(5_i64)),
     ]);
     *lock(&world.old) = Some(label.clone());
-    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
+    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap());
     assert_eq!(shown.get("compat_data"), Some(&label));
     drop(shared);
     let tag = runtime_with(
@@ -580,7 +581,7 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
         Box::new(TagEdges(TestEdges(Arc::clone(&world)))),
     );
     assert_eq!(
-        tag.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime))
+        tag.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap())
             .get("compat_data"),
         None,
         "v0.6.26's world says nothing of it"
@@ -636,7 +637,7 @@ fn the_product_reads_the_automatic_checks_record() {
             record(Some(NEW), "{\"m1\": \"pass\"}", now - 9_000.0),
             Reacknowledge::Checked,
         ),
-        // Seat nufix (REVIEW-nu NUR-N3): graded nothing could not tell (it was Off).
+        // Graded nothing could not tell (it was Off).
         (
             record(Some(NEW), "{}", now - 9_000.0),
             Reacknowledge::CouldNotTell,
@@ -705,8 +706,9 @@ fn the_product_adopts_an_expired_newer_download_and_labels_it_old() {
 
 // ------------------------------------------------------------------------------------------------------ the words
 
-/// The turn-on question's version line says what NU9 does, in every language, and the window's English fallback is the
-/// catalog's English; the kept-on line the page shows for it (`page.kept.engine_changed`) is in every language already.
+/// The turn-on question's version line says what an update does to it, in every language, and the window's English
+/// fallback is the catalog's English; the kept-on line the page shows for it (`page.kept.engine_changed`) is in every
+/// language already.
 #[test]
 fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() {
     let folder = locales();
@@ -716,7 +718,7 @@ fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() 
         .expect("the English line")
         .clone();
     assert!(said.contains("automatic check"), "{said}");
-    // Seat nufix (REVIEW-nu NUR-4): a check that runs but cannot tell keeps it on, and the line says so.
+    // A check that runs but cannot tell keeps it on, and the line says so.
     assert!(
         said.contains("cannot tell, it stays on") && said.contains("not been measured"),
         "{said}"

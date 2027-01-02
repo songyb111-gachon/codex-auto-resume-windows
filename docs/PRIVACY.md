@@ -146,7 +146,7 @@ include conversation UUIDs, recovery counts and local paths.
 This is a property of the code rather than a policy: from v0.6.27 the watcher is the Rust core,
 and the standard edition's binaries carry no networking code - they import no networking library,
 and the core's only HTTPS code is called by the advanced edition's courier alone - so the
-watcher opens no connection of its own. The Python sources under `src/`, the
+watcher opens no connection of its own. The Python packages at tag `v0.6.26`, the
 reference the core is tested against, import no networking module either, but for the advanced
 edition's courier, and a test fails if an import statement names one. The same test reads
 `scripts/*.py`, where one file may: `codex_early.py`, a check of new Codex versions that runs on
@@ -243,9 +243,8 @@ file signed by anyone else: up to v0.6.26 the bundled Python interpreter (`pytho
 and its DLLs) kept the Python Software Foundation's signature, and two Visual C++ runtime DLLs
 Microsoft's.
 
-The watcher itself contacts no GitHub host. In the standard edition the code that reaches the network is the
-PowerShell installer. The Rust core imports no networking library, and a test keeps
-networking modules out of the Python sources, with the exceptions given above. The update check and the compatibility refresh are that same installer,
+The watcher itself contacts no GitHub host. In the standard edition the code that reaches the network is one
+PowerShell script, `scripts\bootstrap.ps1`. The Rust core imports no networking library. The update check and the compatibility refresh are that same script,
 run by a button rather than on a schedule, and never by the watcher. A Codex
 process, including one this tool starts, may refresh Git marketplaces of its own accord;
 that is Codex's behaviour, and once installing has
@@ -437,8 +436,10 @@ already there:
   it would have read from the database;
 - short `codex --version` and `codex queue --help` probes, to confirm it is driving the
   interface it expects;
-- Windows PowerShell, by its full path under `System32` and with fixed scripts, to raise a
-  notification. The Restart Manager is called directly, not through PowerShell, and so is the
+- Windows PowerShell, by its full path under `System32` and with one fixed script, for a notification Windows
+  does not take from the program directly. From v0.6.31 the program hands a notification to Windows' own interface
+  in its own process, and starts PowerShell, once, only when Windows answers that the interface is not
+  registered or that it rejected the call; until v0.6.30 PowerShell raised every one. The Restart Manager is called directly, not through PowerShell, and so is the
   list of running ChatGPT and Codex processes: from v0.6.24 it is one snapshot taken by Windows'
   Toolhelp calls inside the program's own process, which starts no process. From v0.6.28 the Start
   Menu and Desktop shortcuts are made and read the same way, through Windows' own shortcut
@@ -452,8 +453,11 @@ a conversation, project or folder name containing a curly quote could run as a c
 through v0.5.6 the Start Menu shortcut's paths were written into its script the same way;
 those come from where the tool is installed rather than from a conversation. v0.5.7 fixed
 both. The Rust core starts processes with argument lists. Only the install batch file uses a command line
-through the system cmd.exe. Installing, uninstalling and the plugin's setup use PowerShell
-scripts as well (`install\install.ps1`, `scripts\bootstrap.ps1`), and the installer runs
+through the system cmd.exe. From v0.6.31 the setup program installs in its own process, and starts that batch file
+only for a removal or inside an app installed as a package; the Dashboard, too, puts an update to a newer version in
+place in its own process. The archive's `install\install.ps1` passes an
+installation on to the setup program and removes an installation; the plugin's setup is a PowerShell script too
+(`scripts\bootstrap.ps1`). The installer runs
 the `codex plugin` commands listed above. The update check and, from v0.6.5, the compatibility
 refresh are `scripts\bootstrap.ps1` too, started from the window by Windows PowerShell's full
 path; the refresh then runs this installation's own validator once, to check what it
@@ -805,8 +809,11 @@ installation; Codex then removes its own copy.
 
 While the uninstall that Settings > Apps starts runs (v0.6.16), a copy of the Dashboard program is in a new folder
 of its own in your temporary folder, `CodexAutoResume-Uninstall-<random>`, so that the installation can be deleted
-while the window shows it. It holds the program and nothing of yours, and the folder is removed once the copy has
-ended.
+while the window shows it. It holds the program and nothing of yours. Beside it, a small note is in your local app data
+folder, `CodexAutoResume-Uninstall-<random>.pending`. It holds the name of that folder and the numbers Windows gave the
+folder and the copy. If the note cannot be written, the uninstall goes on without it, and the folder stays until you delete it. Windows does not delete a program that runs, so from v0.6.31 both stay when the uninstall is done, and nothing
+else is started to remove them. If you install again, the watcher reads the note as it starts and removes only what it names (or the empty folder or empty copy
+of an uninstall that was cut off before it had noted the numbers), and so does the next uninstall. You can delete both yourself at any time.
 
 Uninstalling keeps the state directory by default so a reinstall does not lose pending
 recoveries; `Uninstall.cmd -Purge` removes it. You can delete it yourself at any time.
@@ -907,11 +914,11 @@ and is never offered: the product is no longer Python.
   (api.telegram.org) or an SMTP server. It says what happened, the task's place in Pending
   (`task 3`), the failure's category word and the time, and the edition - never a conversation's
   title or words, a project, a path, an id, an error's text or an account. Each service sees this PC's
-  address, and those reached over HTTPS the courier's User-Agent. An SMTP server is also told this
-  computer's name in the greeting that opens the connection: its full DNS name where Windows has one,
-  else its Windows name. On port 465 the connection is encrypted before that greeting; on port 587 the
-  greeting, name included, goes first and unencrypted, and the sign-in and the message only once the
-  connection is encrypted. With *Show OpenAI's service status* on, the courier reads
+  address, and those reached over HTTPS the courier's User-Agent. From v0.6.31
+  an SMTP server is greeted with the fixed `[127.0.0.1]` and is not told this computer's name. Up to v0.6.30
+  the greeting held its full DNS name or else its Windows name, on port 587 also unencrypted. On port 465 the
+  connection is encrypted before the greeting; on port 587 only the greeting goes before the encryption, and the
+  sign-in and the message only once the connection is encrypted. With *Show OpenAI's service status* on, the courier reads
   status.openai.com's public summary while a recovery waits for a usage limit or a connection failure,
   and keeps two words and a count; that page sees this PC's address and the time. The addresses,
   tokens and passwords you type are kept in Windows Credential Manager, never in a file, a log or
@@ -960,9 +967,9 @@ and is never offered: the product is no longer Python.
   *Switch the Codex account* asks Codex which account is signed in, its plan and address, when the watcher starts, every
   30 minutes and while its card is open.
 - **What it runs.** While start with Codex is on, when Codex starts the plugin's MCP server and
-  Codex's job would end what the server starts: one constant PowerShell script, by its full path,
-  that asks WMI (`Win32_Process.Create`) to start this installation's own launcher, windowless, and
-  writes the new process's id to a temporary file it reads back and deletes. Where the job would not
+  Codex's job would end what the server starts, the server asks WMI (`Win32_Process.Create`) to start this
+  installation's own launcher, windowless. From v0.6.31 it asks in its own process, starting nothing else and
+  writing no file; until v0.6.30 a fixed PowerShell script asked, with a short-lived temporary file. Where the job would not
   end it, the server starts the launcher itself, as *Start watcher* does. While the marker-free or the
   goal continuation is on: `codex app-server --stdio` sessions of their own, started as the standard
   edition starts its own - the same client name, the same analytics and telemetry settings, the same
@@ -1098,8 +1105,8 @@ instead, as all your Codex conversations do.
 
 **The services you choose for push notices**, in the advanced edition, once you turn *Send notices
 to your phone or inbox* on: the ntfy topic, the webhook, the Telegram bot or the e-mail server you
-set up, each sent only the short closed message described under *What the courier sends*, above, and an e-mail server
-this computer's name with it. **Telegram**, once you turn
+set up, each sent only the short closed message described under *What the courier sends*, above (up to v0.6.30 an
+e-mail server was told this computer's name as well). **Telegram**, once you turn
 *Control recovery from Telegram* on as well: the commands your paired chat sends and the closed answers, described above.
 
 **Other marketplace hosts**, through Codex's marketplace refresh at install: a surviving
@@ -1113,10 +1120,10 @@ Beyond these, and a host that a GitHub redirect might send the download request 
 make certificate checks of its own during the download. What runs is
 the programs built from this repository — from v0.6.27 the Rust core (`codex-auto-resume.exe`,
 `car_core.dll` and the programs beside them), the watcher host, the settings window and the MCP
-launcher —
-Windows PowerShell, the .NET C# compiler Windows PowerShell uses to build the small helper with which
-the installer sees whether it was started from inside another app (until v0.6.27 the helper that made the
-shortcuts too), `cmd.exe` (with `chcp.com`, which sets the
+launcher, and during an uninstall that Settings > Apps starts the copy of the Dashboard program in your
+temporary folder —
+Windows PowerShell, the .NET C# compiler Windows PowerShell uses to build the small helpers of the update and
+plugin setup script (`scripts\bootstrap.ps1`; from v0.6.31 the installer compiles nothing), `cmd.exe` (with `chcp.com`, which sets the
 console to UTF-8) for `Install.cmd` and `Uninstall.cmd`, and the Codex installation already
 on your machine.
 

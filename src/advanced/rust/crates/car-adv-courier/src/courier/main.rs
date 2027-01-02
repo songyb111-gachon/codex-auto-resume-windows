@@ -1,5 +1,5 @@
-//! `courier/__main__.py` (seat S7.3b): the courier process - `codex-auto-resume.exe courier --home <home> [--feed |
-//! --test <channel> | --pair | --serve | --check]` (the alpha's start, PLAN 1.7, in place of `pythonw.exe -c
+//! `courier/__main__.py`: the courier process - `codex-auto-resume.exe courier --home <home> [--feed |
+//! --test <channel> | --pair | --serve | --check]` (the alpha's start, in place of `pythonw.exe -c
 //! <BOOTSTRAP> ...`).
 //!
 //! It takes this home's courier mutex first - a second courier for the same home exits at once with [`EXIT_BUSY`] -
@@ -107,7 +107,7 @@ pub fn parse(argv: &[String]) -> Option<Found> {
 }
 
 /// What a round needs beyond its arguments: the entry point's world (the runtime over the home, the secrets' backend,
-/// the senders, whether recovery is paused, the clock). S7.3d hands the product's; a test its own.
+/// the senders, whether recovery is paused, the clock). The program hands the product's; a test its own.
 pub trait World {
     /// `Runtime(paths, clock=clock)`; `Err` where it cannot be made.
     fn runtime(&self, paths: &Paths) -> Result<SharedRuntime, ()>;
@@ -236,21 +236,24 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
         return channels::pair(runtime.as_ref(), &secrets, opener.as_ref(), &clock, &sleep)
             .map_err(|_| ());
     }
+    let mut drained = Ok(());
     if push == ArmingState::Armed && paused == Some(false) {
         let go_on = || {
             world.paused(paths) == Some(false) && !keep::pairing_now(runtime.state(), world.clock())
         };
-        channels::drain_while(
+        // told after the feed: neither waits for the other
+        drained = channels::drain_while(
             runtime.as_ref(),
             &secrets,
             &seams,
             Some(world.clock()),
             &go_on,
         )
-        .map_err(|_| ())?;
+        .map(|_| ())
+        .map_err(|_| ());
     } else if has_push && let Ok(dropped) = outbox::expire(runtime.state(), world.clock()) {
         for channel in dropped {
-            let code = format!("dropped_{}", car_machine::pytext::py_str(&channel));
+            let code = format!("dropped_{}", car_machine::scalar::scalar_text(&channel));
             let _ = runtime.state().counted(
                 &crate::state::sql::string(PUSH),
                 &crate::state::sql::string(&code),
@@ -266,5 +269,5 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
     {
         feed::refresh(runtime.as_ref(), opener.as_ref(), Some(world.clock())).map_err(|_| ())?;
     }
-    Ok(EXIT_DONE)
+    drained.map(|()| EXIT_DONE)
 }

@@ -5,7 +5,7 @@ use super::*;
 /// What an account read raised, kept to be carried out of `swap::switch_reading` as it was raised (an AdapterError with
 /// its code): the switch passes it on as a [`Fault`] of the same class.
 #[derive(Default)]
-pub(super) struct Carried(RefCell<Option<Raised>>);
+pub(super) struct Carried(RefCell<Option<ProbeFault>>);
 
 impl Carried {
     pub(super) fn read(&self, read: Res<Value>) -> Result<Value, Fault> {
@@ -16,7 +16,7 @@ impl Carried {
         })
     }
 
-    pub(super) fn out(&self, fault: Fault) -> Raised {
+    pub(super) fn out(&self, fault: Fault) -> ProbeFault {
         match self.0.borrow_mut().take() {
             Some(error) if error.class() == fault.class => error,
             _ => fault_raised(fault),

@@ -93,6 +93,10 @@ LIBS = ("car-machine", "car-brand", "car-words", "car-config", "car-platform", "
 STANDARD_GRAPH = {
     "car-machine": set(),
     "car-brand": set(),
+    "car-deploy": {"car-machine", "car-platform"},
+    # An archive put in its place by the process that has it unpacked, with the store's look at a database above car-deploy.
+    # Below the control layer, Codex's readers, the engine and the watcher: the Dashboard stands on it.
+    "car-place": {"car-deploy", "car-machine", "car-platform", "car-store"},
     "car-words": {"car-machine"},
     "car-config": {"car-machine"},
     "car-platform": {"car-machine"},
@@ -104,24 +108,28 @@ STANDARD_GRAPH = {
     "car-engine": {"car-machine", "car-policy", "car-scheduler", "car-words"},
     "car-surface": {"car-brand", "car-machine", "car-platform", "car-policy", "car-words"},
     "car-ui": {"car-brand", "car-platform", "car-words"},
-    # W4a uses machine JSON, catalog words and the shared Windows drawing stack, below car-window.
+    # Below car-window, car-installer uses machine JSON, catalogs and Windows drawing.
     "car-installer": {"car-brand", "car-machine", "car-platform", "car-ui", "car-words"},
-    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words. The setup
+    # car-window uses car-ui and brand for drawing, machine JSON for the wire, platform peers and catalogs. The setup
     # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
     # car-installer's.
-    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
-    # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
+    # The Dashboard puts a downloaded version in this installation's place with car-place.
+    "car-window": {"car-brand", "car-installer", "car-machine", "car-place", "car-platform", "car-surface", "car-ui", "car-words"},
+    # car-tray draws from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
                     "car-surface", "car-words"},
     "car-watcher": {"car-codex", "car-config", "car-control", "car-engine", "car-machine", "car-platform", "car-policy",
                     "car-scheduler", "car-store", "car-surface", "car-words"},
-    "car-bin": {"car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
+    "car-bin": {"car-config", "car-control", "car-deploy", "car-machine", "car-place", "car-platform", "car-policy", "car-store",
+                "car-surface",
                 "car-watcher", "car-words"},
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
     # Dev only (publish = false, "Dev-only differential harness"): it drives every crate for tests/rustdiff, and no crate
-    # depends on it - held below. car-host since seat R0's `bench host` (4781debcf, RUSTIFY-DESIGN 3.3), as
+    # depends on it - held below. car-host since `bench host` (4781debcf), as
     # check_groundwork.py has it.
+    # The one-file Setup: car-installer's window and silent run over the installation car-bin binds.
+    "car-setup": {"car-bin", "car-installer", "car-machine", "car-platform"},
     "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
                     "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface",
                     "car-watcher", "car-words"},
@@ -153,13 +161,13 @@ ADVANCED_GRAPH = {
 # decision (3); the engine and the control layer (4); the watcher that holds them (5); the programs and the host (6);
 # the dev harness (7). Advanced composition (8) sits above its libraries and below its programs (9).
 RANK = {
-    "car-machine": 0, "car-brand": 0,
+    "car-machine": 0, "car-brand": 0, "car-deploy": 2,
     "car-words": 1, "car-config": 1, "car-platform": 1,
     "car-policy": 2, "car-legacy": 2,
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
-    "car-engine": 4, "car-control": 4,
+    "car-engine": 4, "car-control": 4, "car-place": 4,
     "car-watcher": 5, "car-installer": 5,
-    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
+    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-setup": 7, "car-harness": 7,
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
@@ -169,13 +177,13 @@ DEV_ONLY = {"car-harness"}
 ENGINE_FORBIDDEN_CRATES = {"rusqlite", "car-store", "car-platform", "windows", "windows-sys"}
 ENGINE_FORBIDDEN_WORDS = {"rusqlite", "car_store", "car_platform", "unsafe", "extern"}
 # B17 as written: the engine reaches Codex only through its injected adapters and names no Codex-reading crate - no
-# dependency on car-codex of any kind, and no file of car-engine that names car_codex. Seat a1b17 moved the three that did
+# dependency on car-codex of any kind, and no file of car-engine that names car_codex. The split moved the three that did
 # (seam.rs's reader over LocalSource and transport.rs's backend went to car-watcher's join/codex.rs, where the engine is
 # wired; detect.rs asks its Source for car-codex's pure payload readers), so the set is empty and any file is a finding.
 ENGINE_CODEX_CRATES = {"car-codex"}
 ENGINE_CODEX_FILES: set[str] = set()
 # B17: car-machine "depends on no crate of ours, only on indexmap, serde_json and serde, which serde_json is built on"
-# (serde since seat R1's one-pass JSON reader; amended by the maintainer on 2026-12-07).
+# (serde for the one-pass JSON reader).
 MACHINE_THIRD_PARTY = {"indexmap", "serde", "serde_json"}
 
 
@@ -196,7 +204,7 @@ def b17_findings(tree: Tree) -> list[str]:
             if crate in RANK and dep in RANK and RANK[dep] >= RANK[crate]:
                 found.append("%s (layer %d) depends upward or sideways on %s (layer %d)"
                              % (crate, RANK[crate], dep, RANK[dep]))
-    # No crate of the standard workspace names the advanced one (D2), and nothing depends on the dev harness.
+    # No crate of the standard workspace names the advanced one, and nothing depends on the dev harness.
     for crate in std:
         for dep in sorted(d for d in std[crate] if d.startswith("car-adv")):
             found.append("%s depends on %s: the standard workspace never names the advanced one" % (crate, dep))
@@ -251,7 +259,7 @@ def b17_findings(tree: Tree) -> list[str]:
     for _crate, rel, src in tree.product(STD, only={"car-machine"}):
         for word in sorted(w for w in src.words() if w.startswith("car_")):
             found.append("car-machine/%s names %s" % (short(rel), word))
-    # Windows' own calls: only car-platform declares them (D3), here by manifest as the other crates never name the crates.
+    # Windows' own calls: only car-platform declares them, here by manifest as the other crates never name the crates.
     for workspace in (STD, ADV):
         for crate, folder in tree.crates(workspace).items():
             if crate == "car-platform":
@@ -312,9 +320,9 @@ DISPATCH_ENTRIES = {
     "car-engine measurement.rs Engine::dispatch_measurement",
     "car-engine plugrecords.rs Engine::dispatch_record",
 }
-# Send sites no dispatch entry reaches, by design, each with why. None now: seat b3int let MQR's add (Backend::send_within on
-# the sitting's throwaway conversation, the second route it measures) stand outside every dispatch entry; seat mqrdisp
-# (2026-12-10, DEFERRED 0-3) hands it on by Engine::dispatch_measurement, as m2b-try's is - through measure_route_send.rs's
+# Send sites no dispatch entry reaches, by design, each with why. None now: MQR's add (Backend::send_within on
+# the probe's throwaway conversation, the second route it measures) now has a dispatch entry.
+# It goes through Engine::dispatch_measurement, as m2b-try's is - through measure_route_send.rs's
 # RoutePlug, whose one channel is that Backend. Only shrinks: an entry that is no longer a send site fails.
 UNDISPATCHED_BY_DESIGN: dict[str, str] = {}
 # Where a function named `send` that takes a `thread_id` is defined (the code a send path runs through): car-codex's Backend,
@@ -330,14 +338,18 @@ SEND_DEFINERS = {
     "car-adv measure_route_send.rs RouteChannel::send",
 }
 # The plug is asked for its sender (P5) by the dispatch entries alone, once each; the rest are the hook's own delegations:
-# Guarded::sender is the plug's guard around the question, the advanced runtime's hook asks the armed capability, and
+# Guarded::sender_question is the plug's guard around the question, AdvancedPlug hands it to its runtime, whose hook asks the
+# armed capability, and
 # measure.rs's TriedPlug is the one-capability plug a measurement hands Engine::dispatch_measurement.
+# The plug's question and the capability's own.
+SENDER_CALLS = {"sender_question", "sender"}
 SENDER_ASKED = DISPATCH_ENTRIES | {
-    "car-policy plug/mod.rs Guarded::sender", "car-adv runtime/ask.rs hook", "car-adv measure.rs TriedPlug::sender",
+    "car-policy plug/typed.rs Guarded::sender_question", "car-adv plug/hooks.rs AdvancedPlug::sender_question",
+    "car-adv runtime/ask/question.rs SenderQuestion::put", "car-adv measure.rs TriedPlug::sender_question",
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
-NO_SEND_PATH = ("car-control", "car-surface", "car-ui", "car-installer", "car-window", "car-tray", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
+NO_SEND_PATH = ("car-deploy", "car-control", "car-surface", "car-ui", "car-installer", "car-window", "car-tray", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
                 "car-platform", "car-scheduler", "car-codex", "car-legacy")
 SEND_CAPABLE = {"car-engine", "car-adv", "car-adv-bin", "car-adv-host"}
 # Who may depend on car-engine: the watcher that runs it, the advanced crate that plugs into it, and the dev harness.
@@ -346,7 +358,7 @@ ENGINE_DEPENDENTS = {"car-watcher", "car-adv", "car-harness"}
 FORBIDDEN_EVERYWHERE = ("inject_items", "thread/inject_items", "thread/start")
 FORBIDDEN_IN_CORE = ("turn/start", "turn/steer", "thread/resume", "thread/queue/add", "thread/queue/list",
                      "thread/turns/list", "thread/items/list")
-# NU11-13-DESIGN 1.9 covers the queue route, schema and reports. The reader may only list.
+# The reader may only list.
 CORE_MAY_SPELL = {
     "car-codex appserver/reads.rs (item)": {"thread/turns/list", "thread/items/list", "thread/queue/list"},
     "car-codex appserver/mod.rs (item)": {"thread/queue/add"},
@@ -397,7 +409,8 @@ def definers(tree: Tree, workspace: str) -> set[str]:
 
 
 def sender_asks(tree: Tree, workspace: str) -> set[str]:
-    return set(grep(workspace, tree, r"\.sender\(", lambda c, r, s: [where(c, r, q) for _i, _n, _k, q in s.calls({"sender"})]))
+    return set(grep(workspace, tree, r"\.sender(_question)?\(",
+                    lambda c, r, s: [where(c, r, q) for _i, _n, _k, q in s.calls(SENDER_CALLS)]))
 
 
 def dispatch_entries(tree: Tree) -> set[str]:
@@ -405,7 +418,7 @@ def dispatch_entries(tree: Tree) -> set[str]:
     DISPATCH_ENTRIES must be, both ways (`dispatch_lock`, a field's reader, asks nothing)."""
     out = set()
     for crate, rel, src in tree.product(STD, only={"car-engine"}, containing=re.compile(r"fn dispatch")):
-        asks = {src.holder[i] for i, _n, _k, _q in src.calls({"sender"})}
+        asks = {src.holder[i] for i, _n, _k, _q in src.calls(SENDER_CALLS)}
         out |= {where(crate, rel, "Engine::" + fn.name) for number, fn in enumerate(src.fns)
                 if fn.owner == "Engine" and (fn.name == "dispatch" or fn.name.startswith("dispatch_")) and number in asks}
     return out
@@ -493,11 +506,11 @@ def a1_findings(tree: Tree) -> list[str]:
             found.append("Engine::dispatch is %d functions in dispatch.rs" % len(fns))
             continue
         body = src.tokens[fns[0].body_start:fns[0].body_end + 1]
-        # `let sender = self.plug.sender(..)` (or `let mut sender`): once, and from the plug.
+        # `let sender = self.plug.sender_question(..)` (or `let mut sender`): once, and from the plug.
         lets = [i for i, t in enumerate(body[:-2]) if t.text == "let" and "sender" in (body[i + 1].text, body[i + 2].text)]
         bound = " ".join(t.text for t in body[lets[0]:lets[0] + 12]) if lets else ""
-        if len(lets) != 1 or "self . plug . sender (" not in bound:
-            found.append("Engine::dispatch binds `sender` %d times, or not from self.plug.sender(..): %r" % (len(lets), bound))
+        if len(lets) != 1 or "self . plug . sender_question (" not in bound:
+            found.append("Engine::dispatch binds `sender` %d times, or not from self.plug.sender_question(..): %r" % (len(lets), bound))
     if not seen:
         found.append("car-engine has no dispatch.rs")
     # The crate graph gives the control layer, the surfaces and everything below no way to the engine or the advanced crate.
@@ -548,11 +561,11 @@ MESSAGE_SITES = {"car-codex transport/mod.rs (item)", "car-codex transport/mod.r
 PROTOCOL_METHODS = ["initialize", "account/rateLimits/read", "thread/queue/delete"]
 DELETE_SITES = {"car-codex appserver/mod.rs (item)", "car-codex transport/mod.rs Backend::delete_queue",
                 "car-codex compat/probes.rs api_checks",
-                # seat b3int (merging b3w's NU11 line): NU11's schema judge, which wants the engine's schema to offer the delete
+                # The queue schema judge, which wants the engine's schema to offer the delete
                 # beside the add (QUEUE_DELETE) before the second route is used
                 "car-codex schema/mod.rs (item)"}
 SEND_ENTRIES = {"send", "send_within", "send_shared"}
-# The way from the three entries to send_start (seat b3int, merging b3w's NU11 route with dev's REVRACE F2): send,
+# The way from the three entries to send_start: send,
 # send_within and send_shared make their start ready before the guard and run it in the guard: all go through ready_start,
 # the one caller of send_start (the CLI route; the App Server's add is its other arm).
 SEND_CHAIN = {"send_start": {"car-codex transport/route.rs Backend::ready_start"},
@@ -708,8 +721,8 @@ def a3_findings(tree: Tree) -> list[str]:
 # ---------------------------------------------------------------------------------------------------------------------
 # F6: the processes the product starts.
 # ---------------------------------------------------------------------------------------------------------------------
-# PowerShell command lines. F6: "PowerShell by its full path with constant scripts", said once (seat f6one, the maintainer's
-# word "fix the code", 2026-12-07): car-platform's pwsh.rs has ONE builder of every PowerShell command line, `argv` (the
+# PowerShell command lines. F6: "PowerShell by its full path with constant scripts", said once:
+# car-platform's pwsh.rs has ONE builder of every PowerShell command line, `argv` (the
 # `-Command <constant>` line, values in the environment, and the `-File <script this product ships>` lines of the Apps
 # entry's uninstall, the setup program's handover, the compatibility refresh and the advanced update check), and ONE
 # place PowerShell's path is spelled, `under` (Windows PowerShell 5.1 under a Windows folder; each caller names its folder
@@ -719,8 +732,7 @@ POWERSHELL_BUILDER = "car-platform pwsh.rs argv"
 POWERSHELL_LOOKUP = "car-platform pwsh.rs under"
 POWERSHELL_SWITCHES = {"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "-File", "-Command"}
 POWERSHELL_PATH_WORDS = {"windowspowershell", "powershell.exe"}
-PWSH_RUN_CALLS = {"car-surface seam.rs SystemPowerShell::run",
-                  "car-adv capabilities/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
+PWSH_RUN_CALLS: set[str] = set()  # none since v0.6.31: what they started is started through WMI itself
 
 
 def f6_findings(tree: Tree) -> list[str]:
@@ -788,8 +800,9 @@ PYTHON_FILE = re.compile(r"\bpythonw?(?:\.exe)?$", re.I)
 INTERPRETER_NAMES = {
     "car-bin setup.rs installed": "reads whether both stand-ins are in an installation",
     "car-control diagnostics.rs Control::installation": "lists them in the installation report",
-    "car-control host.rs SystemHost::python_launcher": "looks for the stand-in beside the program, and says so when it is not there",
+    "car-control host/system.rs SystemHost::python_launcher": "looks for the stand-in beside the program, and says so when it is not there",
     "car-legacy lib.rs Program::file_name": "the stand-ins' own names",
+    "car-deploy home.rs payload": "two compatibility files checked for presence only, never launched",
     "car-platform startup.rs (item)": "the path a value Windows runs later may still name (BUNDLED_PYTHONW)",
 }
 
@@ -889,7 +902,7 @@ WORKSPACES_ROOT = rustscan.WORKSPACES
 # ---------------------------------------------------------------------------------------------------------------------
 # I15: one scanner, imports downward (decided edges), the archives' sizes said.
 # ---------------------------------------------------------------------------------------------------------------------
-# I15 has no Rust module ceiling, and the maintainer's word on seat ruststruct (2026-12-07) keeps it so - but the list of
+# I15 has no Rust module ceiling, but the list of
 # shipped Rust files over the Python budget of 700 lines may only shrink: tests/data/rust_long_files.json pins each one
 # (its path from the root -> its lines, inline tests included, as they were). A file not on the list over 700 lines, or a
 # listed one past its pin, fails; a listed one that shrank passes, and the test says to lower its pin or take it off.
@@ -1156,7 +1169,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a1_findings(tree), "car-control lib.rs leak")
 
     def test_a1_a_send_in_the_engine_beside_the_dispatch_entries(self):
-        start = "    fn attempt_once(&mut self, rec: &Rec) -> Py<()> {\n"
+        start = "    fn attempt_once(&mut self, rec: &Rec) -> Res<()> {\n"
         tree = changed("src/rust/crates/car-engine/src/dispatch.rs", start,
                        start + '        let thread_id = rec.thread();\n'
                        '        let _ = self.backend.send(thread_id, &Str::from("x"), &MeasurementGuard);\n')
@@ -1175,7 +1188,7 @@ class ShownToFail(unittest.TestCase):
 
     def test_a1_a_dispatch_entry_the_rule_does_not_name(self):
         tree = changed("src/rust/crates/car-engine/src/plugrecords.rs", "    fn dispatch_record(&mut self",
-                       "    fn dispatch_other(&mut self, r: &Value) { let _ = self.plug.sender(r); }\n    fn dispatch_record(&mut self")
+                       "    fn dispatch_other(&mut self, r: &Value) { let _ = self.plug.sender_question(r.into()); }\n    fn dispatch_record(&mut self")
         self.assertFinding(a1_findings(tree), "Engine::dispatch_other is a dispatch entry the rule does not name")
 
     def test_a1_an_edge_from_the_control_layer_to_the_engine(self):
@@ -1188,7 +1201,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a1_findings(tree), "car-surface lib.rs", "turn/start")
 
     def test_a1_a_second_ask_of_the_plug(self):
-        tree = appended("src/rust/crates/car-watcher/src/lib.rs", "fn again(plug: &Plug, record: &Value) { plug.sender(record); }")
+        tree = appended("src/rust/crates/car-watcher/src/lib.rs", "fn again(plug: &Plug, record: &Value) { plug.sender_question(record.into()); }")
         self.assertFinding(a1_findings(tree), "the plug is asked for its sender")
 
     def test_a2_a_second_argv_for_the_queue(self):

@@ -40,7 +40,7 @@ The digest is the check.
 
 `CodexAutoResume-Setup-vX.Y.Z.exe` is the release archive in one file: it carries
 `CodexAutoResume-vX.Y.Z-win-x64.zip` byte for byte, unpacks it into a new folder of its own in
-your temporary folder, runs that archive's `Install.cmd` there and removes the folder. So checking
+your temporary folder, installs from there and removes the folder. So checking
 the setup program is checking what it carries. From the
 [releases page](https://github.com/songyb111-gachon/codex-auto-resume-windows/releases), download
 it and the `.sha256` file published beside it. Do not run it yet. In PowerShell, in the folder you
@@ -272,7 +272,8 @@ describes.
 
 From v0.6.2 there are two routes, and both end in the same installer with `--keep-state`:
 extracting the archive and running `Install.cmd`, or the Dashboard's update button, whose
-verification step v0.6.2 repaired. An installation still on v0.6.0 or v0.6.1 carries the
+verification step v0.6.2 repaired. In v0.6.31 and later the button makes the same
+installation without that installer: the Dashboard puts the checked files in place itself. An installation still on v0.6.0 or v0.6.1 carries the
 update script that could not verify what it downloaded, so move it by installing the
 archive the ordinary way.
 
@@ -579,13 +580,13 @@ What you may see because of that:
   checks above are what tell you it is the published file.
 - **SmartScreen, on the setup program.** Running the downloaded setup program may show the same
   *Windows protected your PC*; **More info**, then **Run anyway**, starts it. It is asked about
-  alone: what it unpacks carries no mark of the web, so its `Install.cmd` is not asked about again.
+  alone: what it unpacks carries no mark of the web, so nothing in it is asked about again.
 - **Smart App Control.** On a PC where it is on, it may block the unsigned programs and
   scripts, and it offers no exception for a single file. From v0.6.27 that includes the
   watcher's own process, the watcher host. A block applies to what it hits - for example the
-  setup program, the watcher host, the settings window, the plugin's tools and panel, `Install.cmd`, the installer's PowerShell scripts, or the
-  C# code that the installer compiles through PowerShell to see whether it runs inside another app (until
-  v0.6.27 also the code that created the Start Menu shortcut). That
+  setup program, the watcher host, the settings window, the plugin's tools and panel, `Install.cmd`, the archive's PowerShell scripts, or the
+  C# code that the update and plugin setup script compiles through PowerShell (until v0.6.30 the installer compiled
+  some too, to see whether it ran inside another app). That
   list has not been tested against Smart App Control. This project does not ask you to turn Smart App
   Control off.
 
@@ -593,7 +594,10 @@ What you may see because of that:
   When that happens to a program the installer is about to start, the installer names the file, says whether
   anything was changed, and stops or puts the earlier version back where it can. It says "may have" where Windows
   does not say what happened to the file. An update that stopped before it changed anything leaves the installed version
-  running. From v0.6.28, the release workflow scans both archives, unpacked too, and both setup programs with Windows
+  running. An update to a newer version begun in the Dashboard of v0.6.31 or later starts no program out of the temporary folder: the
+  Dashboard puts the files in their place itself, asks what it has to know of the core that is installed, and the first new program that starts is the new core, from
+  the installation's own folder. If the PC does not let it run, the earlier version is put back and goes on. A change of edition, an older version and the
+  same version again still start the setup program of that version from the temporary folder. From v0.6.28, the release workflow scans both archives, unpacked too, and both setup programs with Windows
   Defender before publishing, and publishes nothing unless the scan finds no threats. That is one scanner on one day, not a
   promise about any other. This project does not ask you to turn protection off or to add an exception.
 

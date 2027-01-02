@@ -21,9 +21,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use car_config::winpath;
+use car_machine::chars::{is_digit, is_space, strip};
 use car_machine::compat::{LoadsError, loads, raw_decode};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::{decimal_value, is_space, py_str, strip};
 use car_platform::spawn::{Child, Spawn, SpawnError, Stream, SystemStarter};
 use car_policy::settings::os::Os;
 
@@ -145,7 +145,7 @@ pub fn environment() -> Vec<(String, String)> {
     environment_from(std::env::vars())
 }
 
-/// `environment()` over the variables handed in. TEST SEAM (seat proxy5e): the product hands this process's own
+/// `environment()` over the variables handed in. TEST SEAM: the product hands this process's own
 /// (`environment`); the advanced proxy hands the test's `os.environ` as it stands at the call.
 pub fn environment_from(vars: impl IntoIterator<Item = (String, String)>) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
@@ -185,11 +185,11 @@ pub struct Call {
     pub flags: u32,
 }
 
-/// Why a runner did not answer: gh did not answer in time and was ended (`GhTimeout`), an `OSError`, `ValueError` or
-/// `subprocess.SubprocessError` (all of which are `gh_failed`), or any other exception, which goes on.
+/// Why a runner did not answer: nothing more may be asked, gh was ended at its time (`GhTimeout`), an `OSError`,
+/// `ValueError` or `subprocess.SubprocessError` (all `gh_failed`), or any other exception, which goes on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunError {
-    Refused(ReportRefusal),
+    Stopped(GhError),
     Timeout,
     Failed(&'static str),
     Raised(String),
@@ -244,33 +244,35 @@ fn runner_words(argv: &[String]) -> String {
 }
 
 /// A pipe of gh's, read to its end by a thread of its own (`communicate`'s reader threads).
-fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::sync::mpsc::Receiver<Vec<u8>> {
+    let (send, bytes_read) = std::sync::mpsc::sync_channel(1);
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        // D15: a panic ends the reader with what it had read
+        // A panic ends the reader with what it had read
         let _ = car_machine::caught::catch(|| stream.read_to_end(&mut bytes));
-        bytes
-    })
+        drop(stream);
+        let _ = send.send(bytes);
+    });
+    bytes_read
 }
 
 /// gh's input written whole and closed by a thread of its own, never waited for: one that gh does not read holds
 /// nothing but that thread, until gh ends and its pipe with it.
 fn fed(mut pipe: impl std::io::Write + Send + 'static, bytes: Vec<u8>) {
     std::thread::spawn(move || {
-        // D15: a panic ends the writer; its pipe is closed either way
+        // A panic ends the writer; its pipe is closed either way
         let _ = car_machine::caught::catch(|| pipe.write_all(&bytes));
     });
 }
 
 impl Runner for ProcessRunner {
-    /// `process.communicate(stdin, timeout=timeout)` (REVIEW-adv F3): one time limit over gh's output AND its exit -
-    /// the readers joined with the time left, then the exit waited for with what is left of it - so a gh that exited
+    /// `process.communicate(stdin, timeout=timeout)`: one time limit over gh's output AND its exit -
+    /// the outputs received with the time left, then the exit waited for with what is left of it - so a gh that exited
     /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, the exit
     /// reaped, then GhTimeout - what is left of the output is not waited for (the tag does, with no limit). A thread of
     /// its own writes the input whole and closes it: a gh that does not read it is held to the same limit, and ends it.
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
-        use std::time::{Duration, Instant};
-        // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the maintainer's
+        // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`): gh (this PC's
         // signed-in GitHub) and Codex's own sign-in and sign-out are not started; recorded by the program's file name
         // and first word, and answered as a gh that could not be started.
         if car_platform::realworld::network_refused(&runner_words(&call.argv)) {
@@ -302,56 +304,52 @@ impl Runner for ProcessRunner {
             let _ = child.wait();
             return Err(RunError::Failed("OSError"));
         }
-        let deadline = Instant::now() + Duration::from_secs(call.timeout);
-        let readers: Vec<_> = [
-            child.stdout.take().map(drained),
-            child.stderr.take().map(drained),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if let Some(pipe) = child.stdin.take() {
-            fed(pipe, call.stdin.clone().unwrap_or_default());
-        }
-        let settled = (|| {
-            for reader in &readers {
-                while !reader.is_finished() {
-                    if Instant::now() >= deadline {
-                        return Ok(None);
-                    }
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-            }
-            loop {
-                match child.try_wait() {
-                    Ok(Some(status)) => return Ok(Some(status)),
-                    Ok(None) if Instant::now() < deadline => {
-                        std::thread::sleep(Duration::from_millis(10));
-                    }
-                    Ok(None) => return Ok(None),
-                    Err(_) => return Err(RunError::Failed("OSError")),
-                }
-            }
-        })()?;
-        let mut outputs = readers
-            .into_iter()
-            .map(|reader| reader.join().unwrap_or_default());
-        let Some(status) = settled else {
-            // what gh started may hold its pipes for as long as it likes: the readers are left to end with it
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(RunError::Timeout);
-        };
-        let decode = |bytes: Vec<u8>| strip(&String::from_utf8_lossy(&bytes)).to_owned();
-        let out = decode(outputs.next().unwrap_or_default());
-        let err = decode(outputs.next().unwrap_or_default());
-        // `returncode`: Windows' exit code as the unsigned number it is (GetExitCodeProcess's DWORD).
-        Ok((
-            status.code().map_or(-1, |code| i64::from(code as u32)),
-            out,
-            err,
-        ))
+        collect(&mut child, call)
     }
+}
+
+fn collect(child: &mut Child, call: &Call) -> Result<Answer, RunError> {
+    use car_adv_codex::codex::session::Deadline;
+    use std::sync::mpsc::RecvTimeoutError;
+    let deadline = Deadline::after(std::time::Duration::from_secs(call.timeout));
+    let readers = [
+        child.stdout.take().map(drained),
+        child.stderr.take().map(drained),
+    ];
+    if let Some(pipe) = child.stdin.take() {
+        fed(pipe, call.stdin.clone().unwrap_or_default());
+    }
+    let mut outputs = [Vec::new(), Vec::new()];
+    let settled = 'wait: {
+        for (output, reader) in outputs.iter_mut().zip(readers.into_iter().flatten()) {
+            #[cfg(test)]
+            tests::WAKES.set(tests::WAKES.get() + 1);
+            match deadline.receive(&reader) {
+                Ok(bytes) => *output = bytes,
+                Err(RecvTimeoutError::Disconnected) => {}
+                Err(RecvTimeoutError::Timeout) => break 'wait None,
+            }
+        }
+        #[cfg(test)]
+        tests::WAKES.set(tests::WAKES.get() + 1);
+        deadline
+            .wait(child)
+            .map_err(|_| RunError::Failed("OSError"))?
+    };
+    let Some(status) = settled else {
+        // what gh started may hold its pipes for as long as it likes: the readers are left to end with it
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(RunError::Timeout);
+    };
+    let decode = |bytes: Vec<u8>| strip(&String::from_utf8_lossy(&bytes)).to_owned();
+    let [out, err] = outputs;
+    // `returncode`: Windows' exit code as the unsigned number it is (GetExitCodeProcess's DWORD).
+    Ok((
+        status.code().map_or(-1, |code| i64::from(code as u32)),
+        decode(out),
+        decode(err),
+    ))
 }
 
 // ------------------------------------------------------------------------------ asking
@@ -421,11 +419,10 @@ pub fn destination(codex_version: &Value, login: &Value) -> Gh<(String, String)>
         .map(|text| text.chars().skip("codex-cli ".len()).collect())
         .ok_or_else(|| GhError::Raised("UnicodeEncodeError".to_owned()))?;
     let file = format!("codex-cli-{version}.json");
-    let branch = format!(
-        "{BRANCH_PREFIX}{}",
-        file.strip_suffix(".json").unwrap_or(&file)
-    );
-    Ok((format!("{COMMUNITY}/{}/{file}", py_str(login)), branch))
+    let name = file.strip_suffix(".json").unwrap_or(&file);
+    let branch = format!("{BRANCH_PREFIX}{name}");
+    let folder = car_machine::scalar::scalar_text(login);
+    Ok((format!("{COMMUNITY}/{folder}/{file}"), branch))
 }
 
 /// `GhSession`: gh, by its full path, pinned to github.com, never prompting, each call in the job.
@@ -449,7 +446,7 @@ impl GhSession<'_> {
         };
         match self.runner.run(&call) {
             Ok(answer) => Ok(answer),
-            Err(RunError::Refused(reason)) => Err(GhError::Refused(reason)),
+            Err(RunError::Stopped(why)) => Err(why),
             Err(RunError::Timeout) => Err(GhError::refused(ReportRefusal::GhTimeout)),
             Err(RunError::Failed(_)) => Err(GhError::refused(ReportRefusal::GhFailed)),
             Err(RunError::Raised(class)) => Err(GhError::Raised(class)),
@@ -630,7 +627,7 @@ pub fn pull_in(text: &str, whole: bool) -> Option<String> {
         }
         let digits: Vec<char> = text[start + prefix.len()..]
             .chars()
-            .take_while(|each| decimal_value(*each).is_some())
+            .take_while(|each| is_digit(*each))
             .collect();
         let taken = digits.len().min(9);
         if taken == 0 {

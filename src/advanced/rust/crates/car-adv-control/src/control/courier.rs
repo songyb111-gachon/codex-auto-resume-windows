@@ -1,4 +1,4 @@
-//! `control/courier.py` (seat S7.3b): the courier's card on the Advanced features page - its bridge commands, the
+//! `control/courier.py`: the courier's card on the Advanced features page - its bridge commands, the
 //! Dashboard's alone.
 //!
 //! * advanced-courier - the card read: each channel's switch, whether its address and secret are saved (never what
@@ -161,28 +161,28 @@ pub fn view(runtime: &dyn Runtime, secrets: &Secrets<'_>) -> Value {
 
 /// How a pairing's code is drawn (`"%06d" % secrets.randbelow(10 ** 6)`) and a courier started (`launch.start`).
 pub struct Seams<'a> {
-    pub code: &'a dyn Fn() -> String,
+    pub code: &'a dyn Fn() -> crate::state::Result<String>,
     pub start: &'a dyn Fn(&[&str]) -> bool,
     pub run: &'a dyn Fn(&[&str], i64) -> Option<i32>,
 }
 
 /// `save(runtime, argument, secrets=, start=)`: one channel's address and secret checked and kept, or Telegram's
-/// pairing begun.
+/// pairing begun. Err: no code could be drawn, and nothing was changed.
 pub fn save(
     runtime: &dyn Runtime,
     argument: &Value,
     secrets: &Secrets<'_>,
     seams: &Seams<'_>,
-) -> Value {
+) -> crate::state::Result<Value> {
     if let Some(refusal) = standing(runtime, PUSH, true) {
-        return refused(refusal);
+        return Ok(refused(refusal));
     }
     let get = |key: &str| match argument {
         Value::Object(map) => map.get(key).cloned().unwrap_or(Value::Null),
         _ => Value::Null,
     };
     let Some(channel) = channel_of(&get("channel")) else {
-        return refused(Refusal::InvalidRequest);
+        return Ok(refused(Refusal::InvalidRequest));
     };
     let name = |text: &str| string(text);
     let kept = (|| -> Result<Option<Value>, Kept> {
@@ -202,7 +202,8 @@ pub fn save(
                 keep::change_webhook(runtime.state(), secrets, &url, token.as_deref())?;
             }
             "telegram" if matches!(get("pair"), Value::Bool(true)) => {
-                return Ok(Some(begin_pair(runtime, secrets, seams.code, seams.start)));
+                let paired = begin_pair(runtime, secrets, seams.code, seams.start);
+                return paired.map(Some).map_err(Kept::Undrawn);
             }
             "telegram" => {
                 let token = address::checked_token(&get("token"), Shape::TelegramToken)?;
@@ -224,7 +225,7 @@ pub fn save(
         }
         Ok(None)
     })();
-    match kept {
+    Ok(match kept {
         Ok(Some(paired)) => paired,
         Ok(None) => object([
             ("done", Value::Bool(true)),
@@ -234,13 +235,15 @@ pub fn save(
         Err(Kept::Address(word)) => refused_why(Refusal::AddressRefused, word),
         Err(Kept::Secret) => refused(Refusal::SecretUnavailable),
         Err(Kept::State) => refused(Refusal::StateUnavailable),
-    }
+        Err(Kept::Undrawn(why)) => return Err(why),
+    })
 }
 
 enum Kept {
     Address(&'static str),
     Secret,
     State,
+    Undrawn(crate::state::Error),
 }
 
 impl From<keep::Unchanged> for Kept {
@@ -264,36 +267,37 @@ impl From<crate::credentials::SecretError> for Kept {
     }
 }
 
-/// `_pair(runtime, secrets, start)`: Telegram's pairing begun - the code answered for the card, its digest kept.
+/// `_pair(runtime, secrets, start)`: Telegram's pairing begun - the code answered for the card, its digest
+/// kept. Err: no code could be drawn, and nothing was changed.
 pub fn begin_pair(
     runtime: &dyn Runtime,
     secrets: &Secrets<'_>,
-    code: &dyn Fn() -> String,
+    code: &dyn Fn() -> crate::state::Result<String>,
     start: &dyn Fn(&[&str]) -> bool,
-) -> Value {
+) -> crate::state::Result<Value> {
     if !has(secrets, "telegram_token") {
-        return refused(Refusal::NotSaved);
+        return Ok(refused(Refusal::NotSaved));
     }
-    let code = code();
+    let code = code()?;
     let now = runtime.clock();
     let state = runtime.state();
     let Ok(before) = keep::pairing(state) else {
-        return refused(Refusal::StateUnavailable);
+        return Ok(refused(Refusal::StateUnavailable));
     };
     if keep::begin_pairing(state, &Value::from(code.as_str()), now).is_err() {
-        return refused(Refusal::StateUnavailable);
+        return Ok(refused(Refusal::StateUnavailable));
     }
     if !start(&["--pair"]) {
         // no one listens for this code: the commands go on, and so does a code given before
         let _ = keep::undo_pairing(state, &code, before.as_ref());
-        return refused(Refusal::CourierUnavailable);
+        return Ok(refused(Refusal::CourierUnavailable));
     }
-    object([
+    Ok(object([
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
         ("code", Value::from(code)),
         ("expires_at", Value::Float(now + keep::PAIR_SECONDS)),
-    ])
+    ]))
 }
 
 /// `forget(runtime, channel, secrets=)`: one channel's address and secret taken out of Credential Manager.

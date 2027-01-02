@@ -1,11 +1,11 @@
-"""The compatibility report's reader held to its six goldens (seat S7.3c, car-adv `report/`).
+"""The compatibility report's reader held to its six goldens (car-adv `report/`).
 
 `src/advanced/tests/golden/report/` holds six files, written by codex-compat-reporter 1.5.0's own `build` over the homes
 `reportfixtures.SCENARIOS` makes. This runs the Rust reader on exactly those homes - built by the tag's own fixtures
 (Python, in a scratch folder) - and holds, for each one:
 
 * the reader's body, written by car-machine's writer (two-space indent, ASCII), equal **as bytes** to the golden's body
-  as `json.dumps(indent=2)` writes it - key order and all; no golden is regenerated (D12's rule, extended);
+  as `json.dumps(indent=2)` writes it - key order and all; no golden is regenerated;
 * what it left out equal to the golden's `left_out`;
 * the envelope `report/document.assemble` puts around the body naming this product has the golden's keys, in the golden's
   order, and the golden's `format`, `attribution` and `note`;

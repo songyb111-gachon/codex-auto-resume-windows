@@ -1,5 +1,5 @@
-//! Seat f6one (STANDARDS F6): the advanced update check's PowerShell line, pinned as `run_check_with` built it before
-//! the one builder (`car_platform::pwsh::argv`) took it over. The hands keep the argv and start nothing.
+//! The advanced update check's PowerShell line, pinned as `run_check_with` built it before the one builder
+//! (`car_platform::pwsh::argv`) took it over. The hands keep the argv and start nothing.
 
 use std::cell::RefCell;
 use std::ffi::OsString;

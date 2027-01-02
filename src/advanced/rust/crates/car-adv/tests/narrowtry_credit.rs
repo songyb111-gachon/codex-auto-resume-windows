@@ -1,7 +1,7 @@
-//! Seat nt-b (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.1 RC, DECISIONS.md "The seven narrowed capabilities" Q-C): reset_credit
-//! where MR did not pass on the Codex in force. A person's Use now there spends as in v0.6.26 and its effect is read
-//! back once - the count down by exactly one, the window moved, ordinary usage allowed - into the local evidence; after
-//! one such spend a due rule spends on its own (unless Ask me first); anything else keeps v0.6.26's "ask first".
+//! reset_credit where MR did not pass on the Codex in force. A person's Use now there spends as in v0.6.26 and its
+//! effect is read back once - the count down by exactly one, the window moved, ordinary usage allowed - into the local
+//! evidence; after one such spend a due rule spends on its own (unless Ask me first); anything else keeps v0.6.26's
+//! "ask first".
 //!
 //! The world is the advusage probe's scripted one (a session of scripted replies, core's view, core's errand guard) over
 //! a scratch home; nothing is started and no real Codex is asked.
@@ -29,6 +29,8 @@ use car_adv_store::state::calls::Call;
 use car_adv_store::state::scoped::Scoped;
 use car_adv_store::state::seam::Tokens;
 use car_config::Paths;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
 
 const NOW: f64 = 1_764_000_000.0;
@@ -175,6 +177,23 @@ impl Home {
             ],
             kwargs,
         );
+        if ordinal == 0 {
+            // As "Use a banked reset now" leaves it.
+            let mut due = Map::new();
+            due.insert("state".into(), Value::from("ready"));
+            due.insert("due_at".into(), Value::from(NOW));
+            let rules = self.call("reset_rules", Vec::new(), Map::new());
+            let rules = rules.into_array().expect("the rules");
+            let ids = rules.iter().filter_map(|rule| match rule {
+                Value::Object(rule) => match &rule["rule_id"] {
+                    Value::Int(id) => id.as_i64(),
+                    _ => None,
+                },
+                _ => None,
+            });
+            let made = ids.max().expect("the rule just made");
+            self.call("change_rule", vec![Value::from(made)], due);
+        }
     }
 
     fn spends(&self) -> Vec<Value> {
@@ -283,7 +302,7 @@ fn use_now(
     ]);
     let code = code(home, &shared, narrowed);
     look(&code, &shared);
-    // b2fix: the check 30 s on, where a window that lagged at the reading right after is read once more.
+    // The check 30 s on, where a window that lagged at the reading right after is read once more.
     home.at(30.0);
     look(&code, &shared);
     shared
@@ -443,7 +462,7 @@ fn ask_me_first_still_asks_on_a_proven_engine() {
 
 #[test]
 fn rf7_another_engines_evidence_opens_nothing() {
-    // Seat rcnow (Q-C revised 2026-12-04): an engine with nothing recorded is UNTRIED and its due rule tries on its own
+    // An engine with nothing recorded is UNTRIED and its due rule tries on its own
     // (rcnow_credit's rt7), so here the engine in force was NARROWED by a contradicted spend; another engine's verified
     // one does not open it.
     let home = home("rf7");
@@ -651,22 +670,23 @@ struct Going<'a> {
 }
 
 impl car_policy::plug::View for Going<'_> {
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, car_policy::plug::ReadFailed> {
+    fn read_records(&self, _states: &[RecordState]) -> car_policy::plug::Read<Vec<Record>> {
         let nth = self.asked.replace(self.asked.get() + 1);
         (self.after)(nth);
         Ok(if nth >= self.gone_at {
             Vec::new()
         } else {
-            vec![json(&format!(
+            let row = json(&format!(
                 r#"{{"category": "usage_limit", "state": "waiting_reset", "detected_at": {}}}"#,
                 1_764_000_000 - 50
-            ))]
+            ));
+            vec![Record::from_row(row.into_object().unwrap())]
         })
     }
 }
 
-/// v0.6.29 (the bug hunt's suspected item): the detailed reading before a spend can take long. A credit is not spent when
-/// the last recovery it was for, or the rule itself, went during it; nothing gone, it is spent as before.
+/// v0.6.29: the detailed reading before a spend can take long. A credit is not spent when the last recovery it was for,
+/// or the rule itself, went during it; nothing gone, it is spent as before.
 #[test]
 fn no_credit_is_spent_for_a_recovery_or_a_rule_that_went_during_the_reading() {
     let run = |name: &str, gone_at: usize, cancel: bool| {
@@ -864,4 +884,21 @@ fn a_retry_that_could_be_the_first_spend_checks_what_still_waits() {
             .unwrap();
         assert_eq!(submits(&second), 0, "{name}");
     }
+}
+
+/// A person's "Use a banked reset now" is ready from its first moment. One an older version left counting was refused
+/// before it was: nobody was told that it would spend, and a full window does not make it.
+#[test]
+fn a_use_now_that_never_became_ready_spends_nothing() {
+    let home = home("never-ready");
+    let family = ["reset_credit".into(), "codex".into(), 300.into(), 0.into()];
+    home.call("add_reset_rule", family.to_vec(), Map::new());
+    let shared = world(&[
+        reply(100, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        RESET.to_owned(),
+    ]);
+    look(&code(&home, &shared, None), &shared);
+    assert_eq!(submits(&shared), 0);
+    assert!(home.spends().is_empty());
 }

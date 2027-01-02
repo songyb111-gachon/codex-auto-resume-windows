@@ -84,7 +84,7 @@ impl Table {
         d.tree.get::<List>(self.id).unwrap()
     }
 
-    // Take the viewport from the same W1 provider that describes the visible rows.
+    // Take the viewport from the same provider that describes the visible rows.
     pub(super) fn following(&self, d: &Dialog, c: &Clock, rows: &[Row]) -> bool {
         let list = self.get(d);
         let Some(last) = (if list.columns[0].descending == Some(true) {
@@ -110,7 +110,10 @@ impl Table {
                 }
             }
         }
-        top.is_none_or(|key| !rows.iter().any(|r| r.key == key))
+        // When the oldest line falls out, List::replace starts at the first remaining line.
+        top.is_none_or(|key| {
+            list.columns[0].descending == Some(true) && !rows.iter().any(|r| r.key == key)
+        })
     }
     pub fn replace(
         &self,
@@ -153,7 +156,7 @@ impl Table {
             let first = l.rows().is_empty();
             let n = rows.len();
             l.replace(at, rows);
-            // W1 auto-selects the first record on initial fill. Neither dialog
+            // The list auto-selects the first record on initial fill. Neither dialog
             // has a chosen row until the user chooses one.
             if first && l.selected().is_some() {
                 l.modified(at, Nav::Space, true, false);

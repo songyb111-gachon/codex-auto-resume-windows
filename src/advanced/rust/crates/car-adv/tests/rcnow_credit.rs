@@ -1,12 +1,11 @@
-//! Seat rcnow (v0.6.27 beta.2; the maintainer's Q-C revised 2026-12-04, "일단 우리 앱이 바로 시도", DECISIONS.md "The
-//! narrowed-capability questions asked again"): reset_credit's automatic spend is TRIED on a Codex where MR neither passed
-//! nor failed. Per engine three states (`localproof`'s `Gate::Tried`): UNTRIED (nothing recorded) - a due rule spends on
-//! its own exactly as on a PROVEN engine, the attempt begun in the evidence before the consume, the answer verified by the
-//! same read a person's click gets (one detailed reading, a second 30 s later where only the window lags); PROVEN (the
-//! last spend verified) - later due rules spend on their own; NARROWED (a contradiction or an unknown since) - Ask first,
-//! until a verified spend (a person's Use now) opens it again. RT1-RT11 below, one test each.
+//! v0.6.27 beta.2: reset_credit's automatic spend is TRIED on a Codex where MR neither passed nor failed. Per engine
+//! three states (`localproof`'s `Gate::Tried`): UNTRIED (nothing recorded) - a due rule spends on its own exactly as on
+//! a PROVEN engine, the attempt begun in the evidence before the consume, the answer verified by the same read a
+//! person's click gets (one detailed reading, a second 30 s later where only the window lags); PROVEN (the last spend
+//! verified) - later due rules spend on their own; NARROWED (a contradiction or an unknown since) - Ask first, until a
+//! verified spend (a person's Use now) opens it again. RT1-RT11 below, one test each.
 //!
-//! The world is the advusage probe's scripted one (nt-b's `narrowtry_credit` harness) over scratch homes under %TEMP%;
+//! The world is the advusage probe's scripted one (`narrowtry_credit`'s harness) over scratch homes under %TEMP%;
 //! nothing is started, no real Codex is asked, no credit is spent.
 //!
 //! Run: `cargo test --locked -p car-adv --test rcnow_credit` (in src/advanced/rust).
@@ -179,6 +178,23 @@ impl Home {
             ],
             kwargs,
         );
+        if ordinal == 0 {
+            // As "Use a banked reset now" leaves it.
+            let mut due = Map::new();
+            due.insert("state".into(), Value::from("ready"));
+            due.insert("due_at".into(), Value::from(NOW));
+            let rules = self.call("reset_rules", Vec::new(), Map::new());
+            let rules = rules.into_array().expect("the rules");
+            let ids = rules.iter().filter_map(|rule| match rule {
+                Value::Object(rule) => match &rule["rule_id"] {
+                    Value::Int(id) => id.as_i64(),
+                    _ => None,
+                },
+                _ => None,
+            });
+            let made = ids.max().expect("the rule just made");
+            self.call("change_rule", vec![Value::from(made)], due);
+        }
     }
 
     fn spends(&self) -> Vec<Value> {
@@ -328,13 +344,9 @@ fn record(home: &Home) -> Option<(i64, i64, i64, i64)> {
         })
 }
 
-fn consumes(shared: &Arc<world::Shared>) -> usize {
-    let log = shared.take_log();
-    car_machine::json::to_string(&log, &car_machine::json::Options::new())
-        .unwrap()
-        .matches("\"session.submit\"")
-        .count()
-}
+#[path = "rcnow_credit/choices.rs"]
+mod choices;
+use choices::consumes;
 
 fn plant(home: &Home, engine: &str, outcome: Outcome) {
     assert!(
@@ -432,12 +444,13 @@ fn rt1_a_window_that_lags_is_read_once_more_thirty_seconds_on() {
     );
 }
 
-/// Seat gate1fix: the watcher reaches a credit's code only through its tick (P8), and once the due rule has spent no rule
+/// The watcher reaches a credit's code only through its tick (P8), and once the due rule has spent no rule
 /// of this capability waits any more - so while a second reading is owed the tick still hands an errand from its due
 /// time on (before it, DEFER as ever), or the check 30 s on never reads the lagging window and the try stays in flight.
 #[test]
 fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
-    use car_adv::capabilities::{Code, Said};
+    use car_adv::capabilities::Code;
+    use car_policy::plug::Answer;
 
     let home = home("rt1-tick");
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
@@ -459,11 +472,11 @@ fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
     let view = world::ScriptView(&shared);
     home.at(LOOKS[2] + SECOND - 1.0);
     assert!(
-        matches!(code.tick(&view), Ok(Said::Defer)),
+        matches!(code.tick(&view), Ok(Answer::Defer)),
         "not due yet: no errand"
     );
     home.at(LOOKS[2] + SECOND);
-    let Ok(Said::Errand(errand)) = code.tick(&view) else {
+    let Ok(Answer::Is(errand)) = code.tick(&view) else {
         panic!("a second reading owed and due: the tick hands an errand");
     };
     let mut guards = shared.guards();
@@ -475,7 +488,7 @@ fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
     );
     home.at(LOOKS[2] + SECOND + 60.0);
     assert!(
-        matches!(code.tick(&view), Ok(Said::Defer)),
+        matches!(code.tick(&view), Ok(Answer::Defer)),
         "nothing owed any more: DEFER as v0.6.26"
     );
 }
@@ -745,7 +758,7 @@ fn rt11_a_pending_attempt_blocks_every_other_automatic_spend() {
     }
 }
 
-/// b2fix (beta.2 review): a window that lags is read once more at a later check, never by holding up this one - the
+/// A window that lags is read once more at a later check, never by holding up this one - the
 /// errand runs inside the engine's check, and a 30 s wait there stalled the watcher's whole check. Until the second
 /// reading the attempt stays in flight (begun before the consume; a restart in between ends it unknown, RT4).
 #[test]

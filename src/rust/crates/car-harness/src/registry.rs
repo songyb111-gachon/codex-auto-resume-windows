@@ -279,7 +279,7 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
                 other => Some(number(&other)),
             };
             with_py(report::validate_report(&arg(0), now), |found| {
-                found.unwrap_or(Value::Null)
+                found.map_or(Value::Null, |report| report.to_value())
             })
         }
         "registry.build_report" => {
@@ -324,9 +324,10 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
                 Value::Array(vec![Value::from(standing), table_value(&table)])
             })
         }
-        "registry.reported_lookup" => {
-            with_py(reported::lookup(&arg(0), &text_of(&arg(1))), |found| found)
-        }
+        "registry.reported_lookup" => with_py(
+            reported::lookup(pyval::text(&arg(0)), &text_of(&arg(1))),
+            |found| found.to_value(),
+        ),
         "registry.read_capped" => {
             let limit = number(&arg(1)) as usize;
             match files::read_capped(&text_of(&arg(0)), limit) {
@@ -424,7 +425,7 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
             car_codex::appserver::set_results(results);
             ok(Value::Null)
         }
-        "registry.api_checks" => ok(Value::Object(probes::api_checks(system))),
+        "registry.api_checks" => ok(Value::Object(probes::api_checks(system).to_map())),
         "registry.protocol_check" => ok(Value::from(probes::protocol_check(&text_of(&arg(0))))),
         "registry.engine_part" => ok(Value::Object(probes::engine_part(&arg(0)))),
         "registry.engine_from_discovery" => {
@@ -463,11 +464,16 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
         )),
         "registry.read_report" => with_py(
             views::read_report(&text_of(&arg(0)), number(&arg(1))),
-            |(found, status)| Value::Array(vec![found.unwrap_or(Value::Null), Value::from(status)]),
+            |(found, status)| {
+                Value::Array(vec![
+                    found.map_or(Value::Null, |report| report.to_value()),
+                    Value::from(status),
+                ])
+            },
         ),
         "registry.watchers_server_check" => with_py(
             views::watchers_server_check(&text_of(&arg(0)), number(&arg(1)), None),
-            |found| found,
+            |found| Value::from(found.word()),
         ),
         "registry.binding" => {
             let registry = registry_of(&arg(0), Arc::clone(&world));
@@ -495,7 +501,11 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
         }
         "registry.reported_for" => {
             let registry = registry_of(&arg(0), Arc::clone(&world));
-            with_py(views::reported_for(&registry, &arg(1)), |found| found)
+            let view = arg(1);
+            let version = crate::facade::reported_version(&view);
+            with_py(reported::lookup(version, &registry.reported), |found| {
+                found.to_value()
+            })
         }
         "registry.assemble" => {
             let product = text_of(&arg(5));
@@ -603,7 +613,13 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
         }
         "registry.evaluator.state" => match case.registry.evaluator.as_ref() {
             Some(evaluator) => ok(object([
-                ("report", evaluator.report.clone().unwrap_or(Value::Null)),
+                (
+                    "report",
+                    evaluator
+                        .report
+                        .as_ref()
+                        .map_or(Value::Null, |report| report.to_value()),
+                ),
                 ("cache", evaluator.cache.to_value()),
                 ("bundled_state", Value::from(evaluator.bundled_state)),
                 ("acting", evaluator.acting.map_or(Value::Null, Value::from)),

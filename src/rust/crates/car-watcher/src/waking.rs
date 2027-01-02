@@ -4,7 +4,7 @@
 //! the PC awake; and when the watcher stops, to let go of everything. At the defaults it asks Windows nothing - no
 //! listener is registered, no clock is compared and no request is made. Keeping awake is a request the thread that
 //! ticks holds (SetThreadExecutionState), counted once per stretch of waiting; the PC's own power settings are never
-//! changed (F1).
+//! changed (standard F1).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::classify::power;
+use car_policy::plug::Guarded;
 use car_store::Store;
 
 use crate::fail::{Fault, Res};
@@ -86,6 +87,8 @@ pub struct Waking {
     port: Box<dyn PowerPort>,
     signal: Arc<dyn Fn() -> Res<()> + Send + Sync>,
     clock: Box<dyn Fn() -> f64>,
+    /// Keeps recoveries in a place of its own, which wait as core's do.
+    plug: Arc<Guarded>,
     woke: Arc<AtomicBool>,
     /// The two counts when Windows said this PC had woken from the last sleep it told of.
     woken_at: Arc<Mutex<Option<(f64, f64)>>>,
@@ -95,7 +98,8 @@ pub struct Waking {
     reading: Option<(f64, (f64, f64))>,
     /// Since when this PC is asked to stay awake, while it is.
     pub awake_since: Option<f64>,
-    stretch: Option<f64>,
+    stretch: Option<(f64, f64, Option<f64>)>,
+    deadline: Option<f64>,
     spent: bool,
 }
 
@@ -116,6 +120,28 @@ fn class(error: &'static str) -> Fault {
 }
 
 impl Waking {
+    /// This PC's, for the watcher of `state_dir`.
+    pub fn here(state_dir: String, plug: Arc<Guarded>) -> Waking {
+        let signal = move || {
+            if let Ok(wake) = car_platform::sync::WakeEvent::new(&state_dir) {
+                wake.signal();
+            }
+            Ok(())
+        };
+        Waking::new(
+            Box::new(ThisPower),
+            Arc::new(signal),
+            Box::new(crate::clock::wall),
+        )
+        .beside(plug)
+    }
+
+    /// With the recoveries `plug` keeps itself.
+    pub fn beside(mut self, plug: Arc<Guarded>) -> Waking {
+        self.plug = plug;
+        self
+    }
+
     pub fn new(
         port: Box<dyn PowerPort>,
         signal: Arc<dyn Fn() -> Res<()> + Send + Sync>,
@@ -126,12 +152,14 @@ impl Waking {
             port,
             signal,
             clock,
+            plug: Arc::new(Guarded::null()),
             woke: Arc::new(AtomicBool::new(false)),
             woken_at: Arc::default(),
             listener: None,
             reading: None,
             awake_since: None,
             stretch: None,
+            deadline: None,
             spent: false,
         }
     }
@@ -153,6 +181,10 @@ impl Waking {
         }
         self.listen();
         let Some(engine) = engine else {
+            // Keep the first baseline until an engine can hold work due during sleep.
+            if self.reading.is_none() {
+                self.reading = (self.counts)().map(|counts| ((self.clock)(), counts));
+            }
             return Ok(0.0);
         };
         // Taken before anything is looked at: a wake from here on is told at the next look, and so is this one if the
@@ -279,10 +311,15 @@ impl Waking {
             return Ok(self.let_go(log));
         }
         let waiting: Vec<String> = WAITING.iter().map(|each| (*each).to_owned()).collect();
+        let Some(kept) = self.plug.recoveries() else {
+            // A failed listing cannot prove that the continuous wait ended.
+            return Ok(self.let_go(log));
+        };
         let rows = Value::Array(
             store
                 .records_in(&waiting, None)?
                 .into_iter()
+                .chain(kept.iter().map(|each| each.row()))
                 .map(Value::Object)
                 .collect(),
         );
@@ -293,14 +330,7 @@ impl Waking {
             self.spent = false;
             return Ok(self.let_go(log));
         }
-        let stretch = *self.stretch.get_or_insert(now);
-        let cap = power::awake_cap(values);
-        if !self.spent && cap.is_some_and(|cap| now - stretch >= cap as f64) {
-            self.spent = true;
-            if self.awake_since.is_some() {
-                log("kept this PC awake for the hours chosen; it may sleep again");
-            }
-        }
+        self.update_limit(now, power::awake_cap(values));
         let mains = if mode == "on_ac" {
             match self.port.on_mains() {
                 Some(on) => Value::Bool(on),
@@ -322,11 +352,35 @@ impl Waking {
         Ok(self.awake_since)
     }
 
-    /// `let_go()`: take back the request to keep this PC awake, if one is held. None.
+    fn update_limit(&mut self, now: f64, cap: Option<i64>) {
+        let tick = crate::clock::monotonic();
+        let uptime = (self.counts)().map(|counts| counts.0);
+        let (wall, start, initial) = *self.stretch.get_or_insert((now, tick, uptime));
+        let elapsed = (now - wall)
+            .max(tick - start)
+            .max(uptime.zip(initial).map_or(0., |(end, begin)| end - begin));
+        self.deadline = cap.map(|limit| tick + (limit as f64 - elapsed));
+        self.spent |= self.deadline.is_some_and(|end| tick >= end);
+    }
+
+    pub(crate) fn cap_wait(&self, interval: f64) -> f64 {
+        match (self.awake_since, self.deadline) {
+            (Some(_), Some(end)) => interval.min((end - crate::clock::monotonic()).max(0.)),
+            _ => interval,
+        }
+    }
+
+    /// `let_go()`: take back the request to keep this PC awake, if one is held. A refusal leaves it outstanding.
     pub fn let_go(&mut self, log: &dyn Fn(&str)) -> Option<f64> {
+        self.deadline = None;
         if self.awake_since.is_some() {
+            if !self.port.keep_awake(false) {
+                return self.awake_since;
+            }
             self.awake_since = None;
-            self.port.keep_awake(false);
+            if self.spent {
+                log("kept this PC awake for the hours chosen; it may sleep again");
+            }
             log("no longer keeping this PC awake");
         }
         None
@@ -348,3 +402,6 @@ impl Waking {
         Arc::clone(&self.woke)
     }
 }
+
+#[cfg(test)]
+mod tests;

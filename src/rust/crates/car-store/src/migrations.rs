@@ -3,21 +3,18 @@
 //! Only a caller holding the watcher's single-instance mutex may run these, and a copy of the file is taken
 //! first (`Store::forensic_copy`). An upgraded database ends up the same file as a fresh one.
 
+use std::fs::File;
+use std::io::{self, BufReader, Read};
+use std::path::Path;
+
 use rusqlite::Connection;
 
-use crate::columns::{
-    SCHEMA_2_COLUMNS, SCHEMA_3_COLUMNS, SCHEMA_4_COLUMNS, SCHEMA_5_COLUMNS, V2_COLUMNS,
-    V4_WATCHER_COLUMNS, v3_columns, v4_record_columns,
-};
+use crate::columns::{SCHEMA_2_COLUMNS, SCHEMA_3_COLUMNS, SCHEMA_4_COLUMNS, SCHEMA_5_COLUMNS};
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
 use crate::machine::vocab::{STATES, TERMINAL};
-use crate::schema::{TABLES_V2, TABLES_V3, TABLES_V4, column_set, table_set, tables};
+use crate::schema::{TABLES_V2, column_set, table_set, tables};
 use crate::value::{execute, integer, marks, words_but};
-
-fn columns_are(connection: &Connection, table: &str, columns: &[&str]) -> Result<bool> {
-    Ok(column_set(connection, table)? == table_set(columns))
-}
 
 /// `_migrate_1_to_2`: the general-recovery columns on a schema-1 database.
 fn migrate_1_to_2(connection: &Connection) -> Result<()> {
@@ -112,12 +109,7 @@ pub fn add_schema_3(connection: &Connection) -> Result<()> {
 
 /// `_migrate_2_to_3`: the journal, the heartbeat and the chains, with their backfills.
 fn migrate_2_to_3(connection: &Connection, now: f64) -> Result<()> {
-    if tables(connection)? != table_set(TABLES_V2) {
-        return Err(Error::store("Unsupported or malformed state schema"));
-    }
-    if !columns_are(connection, "interruptions", V2_COLUMNS)? {
-        return Err(Error::store("Malformed state schema"));
-    }
+    crate::schema::validate_form(connection, 2)?;
     add_schema_3(connection)?;
     execute(
         connection,
@@ -189,23 +181,7 @@ fn migrate_3_to_4(
     clock: &dyn Fn() -> f64,
     migrated_from: i64,
 ) -> Result<()> {
-    if tables(connection)? != table_set(TABLES_V3) {
-        return Err(Error::store("Unsupported or malformed state schema"));
-    }
-    let v3 = v3_columns();
-    let shapes: [(&str, &[&str]); 3] = [
-        ("interruptions", &v3),
-        ("threads", &["thread_id", "enabled"]),
-        (
-            "settings",
-            &["singleton", "enabled", "armed_at", "poll_seconds"],
-        ),
-    ];
-    for (table, columns) in shapes {
-        if !columns_are(connection, table, columns)? {
-            return Err(Error::store("Malformed state schema"));
-        }
-    }
+    crate::schema::validate_form(connection, 3)?;
     add_schema_4(connection)?;
     if migrated_from == 3 {
         let count = integer(connection, "SELECT count(*) FROM interruptions", &[])?;
@@ -243,19 +219,7 @@ fn migrate_4_to_5(
     clock: &dyn Fn() -> f64,
     migrated_from: i64,
 ) -> Result<()> {
-    if tables(connection)? != table_set(TABLES_V4) {
-        return Err(Error::store("Unsupported or malformed state schema"));
-    }
-    let v4 = v4_record_columns();
-    let shapes: [(&str, &[&str]); 2] = [
-        ("interruptions", &v4),
-        ("watcher_status", V4_WATCHER_COLUMNS),
-    ];
-    for (table, columns) in shapes {
-        if !columns_are(connection, table, columns)? {
-            return Err(Error::store("Malformed state schema"));
-        }
-    }
+    crate::schema::validate_form(connection, 4)?;
     add_schema_5(connection)?;
     if migrated_from == 4 {
         let count = integer(connection, "SELECT count(*) FROM interruptions", &[])?;
@@ -294,4 +258,40 @@ pub fn migrate(connection: &Connection, version: i64, clock: &dyn Fn() -> f64) -
         migrate_4_to_5(connection, clock, from)?;
     }
     Ok(())
+}
+
+/// An upgrade that fails is tried again, and each try copies the state first. A copy that was there already and is the
+/// same, byte for byte, stands for the one just made. Where that cannot be told both stay.
+pub(crate) fn keep_one_copy(state_dir: &Path, version: i64, made: &Path) {
+    let start = format!("state.v{version}-backup-");
+    let Ok(entries) = std::fs::read_dir(state_dir) else {
+        return;
+    };
+    let there = entries.flatten().any(|entry| {
+        let name = entry.file_name();
+        let named = name
+            .to_str()
+            .is_some_and(|name| name.starts_with(&start) && name.ends_with(".sqlite"));
+        named
+            && made.file_name() != Some(&name)
+            && entry.metadata().is_ok_and(|found| found.is_file())
+            && same_bytes(&entry.path(), made).unwrap_or(false)
+    });
+    if there {
+        let _ = std::fs::remove_file(made);
+    }
+}
+
+fn same_bytes(one: &Path, other: &Path) -> io::Result<bool> {
+    let (one, other) = (File::open(one)?, File::open(other)?);
+    if one.metadata()?.len() != other.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut other = BufReader::new(other).bytes();
+    for byte in BufReader::new(one).bytes() {
+        if other.next().transpose()? != Some(byte?) {
+            return Ok(false);
+        }
+    }
+    Ok(other.next().is_none())
 }

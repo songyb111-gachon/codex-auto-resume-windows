@@ -1,5 +1,5 @@
 //! `codex/headless.py`: one turn of a conversation nothing holds, run here on our own app server, every approval
-//! declined (v0.6.16-beta.4; seat adv72d).
+//! declined (v0.6.16-beta.4).
 //!
 //! [`HeadlessRun::resume`] is the route core calls at P16, inside its launch guard: a session of the asking
 //! capability's own methods, `thread/resume` with no override, the saved settings checked against an allow-list
@@ -11,10 +11,10 @@
 //!
 //! The session is any [`Channel`] (car-adv's `session::Session` live, a stand-in in a test); the follower's clock and
 //! poll are its own, as the reference's are. The reference's `atexit` hook ([`stop_all`]) is the runtime's to call at
-//! exit (S7.2a): Rust has no `atexit`.
+//! exit: Rust has no `atexit`.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_machine::domain::ids;
@@ -26,6 +26,7 @@ use super::session::{Channel, SessionError};
 use crate::vocabulary::RunEnd;
 
 mod allowlist;
+mod handover;
 pub use allowlist::*;
 
 pub const SANDBOXES: [&str; 2] = ["readOnly", "workspaceWrite"];
@@ -48,41 +49,15 @@ pub const HEADLESS_CONFIG: [(&str, &str); 2] = [
 /// Whether Codex refused a turn with no input in this process (silent_continuation, M3B).
 pub static EMPTY_REFUSED: AtomicBool = AtomicBool::new(false);
 
-// ------------------------------------------------------------------ test seams (seat proxy5a; the product sets none)
-
-/// INTERRUPT_SECONDS and APP_LOOK_SECONDS as a test has the reference module's patched, as f64 bits (NONE: unpatched).
-static INTERRUPT_SET: AtomicU64 = AtomicU64::new(NONE);
-static APP_LOOK_SET: AtomicU64 = AtomicU64::new(NONE);
-const NONE: u64 = u64::MAX;
-/// How a wait on the caller's thread passes (`stop_all`'s): `std::thread::sleep` unless a harness set its own.
-static WAITER: OnceLock<fn(std::time::Duration)> = OnceLock::new();
-
-/// **Test seam** (seat proxy5a): the reference module's INTERRUPT_SECONDS and APP_LOOK_SECONDS as a test set them
-/// (`setattr(headless, "INTERRUPT_SECONDS", 0.5)`), None where it set none - read where the follower reads them.
-pub fn set_timing(interrupt: Option<f64>, app_look: Option<f64>) {
-    INTERRUPT_SET.store(interrupt.map_or(NONE, f64::to_bits), Ordering::SeqCst);
-    APP_LOOK_SET.store(app_look.map_or(NONE, f64::to_bits), Ordering::SeqCst);
-}
-
-fn timing(set: &AtomicU64, constant: f64) -> f64 {
-    match set.load(Ordering::SeqCst) {
-        NONE => constant,
-        bits => f64::from_bits(bits),
-    }
-}
-
-/// **Test seam** (seat proxy5a): how `stop_all` waits between its looks - a harness whose follower's thread asks the
-/// caller's thread back (advserve's pipe) answers those asks there. Set once; the product never sets it.
-pub fn set_waiter(waiter: fn(std::time::Duration)) {
-    let _ = WAITER.set(waiter);
-}
-
-fn wait(duration: std::time::Duration) {
-    match WAITER.get() {
-        Some(waiter) => waiter(duration),
-        None => std::thread::sleep(duration),
-    }
-}
+#[path = "../../tests/proxy/headless.rs"]
+#[cfg(feature = "proxy-test")]
+mod proxy;
+#[cfg(feature = "proxy-test")]
+use proxy::wait;
+#[cfg(feature = "proxy-test")]
+pub use proxy::{set_timing, set_waiter};
+#[cfg(not(feature = "proxy-test"))]
+use std::thread::sleep as wait;
 
 /// What `resume` answers.
 pub type Answer = Map;
@@ -226,8 +201,7 @@ impl Follower {
         (self.clock)()
     }
 
-    /// **Test seam** (seat proxy5a): the reference's `follower._run = {...}` as a test sets it - a live run of `shown`
-    /// (its stop asked or not) with no thread following it, or None.
+    #[cfg(feature = "proxy-test")]
     pub fn set_live(&self, run: Option<(Option<RunEnd>, Shown)>) {
         self.held().run = run.map(|(stop, shown)| Live { stop, shown });
     }
@@ -279,53 +253,17 @@ impl Follower {
         taken
     }
 
-    /// `start(session, ...)`: follow the session's turn on a thread of its own; the session handed back where a run is
-    /// live already (one at a time).
-    pub fn start(
-        self: &Arc<Self>,
-        session: Box<dyn Channel>,
-        run: Run,
-        wall: &dyn Fn() -> f64,
-    ) -> Result<(), Box<dyn Channel>> {
-        {
-            let mut state = self.held();
-            if state.run.is_some() {
-                return Err(session);
-            }
-            let now = wall();
-            state.run = Some(Live {
-                stop: None,
-                shown: Shown {
-                    key: run.key.clone(),
-                    capability: run.capability.clone(),
-                    thread_id: run.thread_id.clone(),
-                    started_at: now,
-                    ends_by: now + run.seconds,
-                },
-            });
-        }
-        let follower = Arc::clone(self);
-        let worker = car_machine::stack::try_spawn_deep("car-headless", move || {
-            // D15: what escapes the follower (`told`, as the reference calls it unguarded) ends its thread quietly
-            let _ = car_machine::caught::catch(|| follower.follow(session, run));
-        });
-        if worker.is_err() {
-            self.held().run = None;
-        }
-        Ok(())
-    }
-
     fn stopping(&self) -> Option<RunEnd> {
         self.held().run.as_ref().and_then(|run| run.stop)
     }
 
     fn follow(&self, mut session: Box<dyn Channel>, mut run: Run) {
-        // D15: a panic in the follower costs its own run, as the reference's `except Exception` does.
+        // A panic in the follower costs its own run, as the reference's `except Exception` does.
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.until_end(session.as_mut(), &mut run)
         }));
         let end = done.unwrap_or(RunEnd::Lost);
-        // the reference's `finally`, each step caught as it catches it (D15): `_restore`'s `except Exception: return
+        // the reference's `finally`, each step caught as it catches it: `_restore`'s `except Exception: return
         // False`, the unsubscribe's `except Exception: pass` and `_close`'s - so the run is always let go
         let restored = run.restore.as_deref().map(|model| {
             car_machine::caught::catch(|| restore(session.as_mut(), &run.thread_id, model))
@@ -345,6 +283,7 @@ impl Follower {
         let deadline = self.now() + run.seconds;
         let mut next_app = self.now();
         loop {
+            let ended = session.ended(); // asked first: what came before the end is still looked at
             let events = session.drain_events();
             if let Some(status) = completed(&events, &run.thread_id, run.turn_id.as_ref()) {
                 return match status {
@@ -353,12 +292,20 @@ impl Follower {
                     _ => RunEnd::Interrupted,
                 };
             }
+            if ended {
+                return RunEnd::Lost;
+            }
             let mut stop = self.stopping();
             if stop.is_none()
                 && let Some(look) = run.app_running.as_mut()
                 && self.now() >= next_app
             {
-                next_app = self.now() + timing(&APP_LOOK_SET, APP_LOOK_SECONDS);
+                let now = self.now();
+                #[cfg(feature = "proxy-test")]
+                let interval = proxy::app_look();
+                #[cfg(not(feature = "proxy-test"))]
+                let interval = APP_LOOK_SECONDS;
+                next_app = now + interval;
                 if let Ok(answer) = look()
                     && pyval::truthy(&answer)
                 {
@@ -388,9 +335,16 @@ impl Follower {
         {
             return RunEnd::Lost;
         }
-        let deadline = self.now() + timing(&INTERRUPT_SET, INTERRUPT_SECONDS);
+        let now = self.now();
+        #[cfg(feature = "proxy-test")]
+        let timeout = proxy::interrupt();
+        #[cfg(not(feature = "proxy-test"))]
+        let timeout = INTERRUPT_SECONDS;
+        let deadline = now + timeout;
         while self.now() < deadline {
-            if completed(&session.drain_events(), &run.thread_id, Some(turn)).is_some() {
+            let ended = session.ended();
+            let events = session.drain_events();
+            if ended || completed(&events, &run.thread_id, Some(turn)).is_some() {
                 return why;
             }
             std::thread::sleep(std::time::Duration::from_secs_f64(self.poll.max(0.0)));
@@ -748,13 +702,13 @@ struct Spent;
 
 impl Channel for Spent {
     fn enter(&mut self) -> Result<(), SessionError> {
-        Err(SessionError::Raised("ValueError"))
+        Err(car_machine::lax::FaultKind::InvalidValue.into())
     }
     fn submit(&mut self, _: &str, _: Option<Value>) -> Result<i64, SessionError> {
-        Err(SessionError::Raised("ValueError"))
+        Err(car_machine::lax::FaultKind::InvalidValue.into())
     }
     fn receive(&mut self, _: &str, _: i64, _: Option<&Value>) -> Result<Value, SessionError> {
-        Err(SessionError::Raised("ValueError"))
+        Err(car_machine::lax::FaultKind::InvalidValue.into())
     }
     fn drain_events(&mut self) -> Vec<Value> {
         Vec::new()
@@ -763,7 +717,7 @@ impl Channel for Spent {
 }
 
 /// The `config` every server `live_session` starts takes: HEADLESS_CONFIG, then the retry settings in force at `now`
-/// (this process's monotonic clock where None). A test seam too (seat proxy5i): the proxy's `live_session` asks it at
+/// (this process's monotonic clock where None). A test seam too: the proxy's `live_session` asks it at
 /// the reference's clock.
 pub fn live_config(now: Option<f64>) -> Vec<(String, String)> {
     let mut config: Vec<(String, String)> = HEADLESS_CONFIG
@@ -786,3 +740,6 @@ pub fn live_session(
             .map_err(|_| ())
     })
 }
+
+#[cfg(test)]
+mod tests;

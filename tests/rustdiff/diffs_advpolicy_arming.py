@@ -1,4 +1,4 @@
-"""S7.1b, arming: every decision `Arming` makes, over scenarios made in the reference process.
+"""arming: every decision `Arming` makes, over scenarios made in the reference process.
 
 A scenario (arming_scenarios.py says its shape) is a registry, an environment (the Compatibility Registry's view, the policy,
 the table of measurements, the automatic check's record), the advanced state as it stands and a list of steps - arm with every
@@ -323,7 +323,7 @@ class ArmingScenarioDiff(AdvDiff):
                                                        ", ".join("%s %d" % item for item in sorted(refusals.items()))))
 
     def test_over_the_real_state(self):
-        """Arming over `AdvancedState` itself, the tag's and car-adv's (Integration 5): each side on a home of its own, begun
+        """Arming over `AdvancedState` itself, the tag's and car-adv's: each side on a home of its own, begun
         empty, every step's answer and the state's own readers after them (arming, meta, options, wordings, rules, the
         journal, the last reading) equal; the edges' calls too (the state's calls are not logged, they are the state's)."""
         scale = int(os.environ.get("CODEX_AR_ARMING_REAL", "240"))

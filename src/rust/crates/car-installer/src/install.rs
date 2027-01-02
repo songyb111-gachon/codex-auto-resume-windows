@@ -1,14 +1,17 @@
-//! Ask only the unpacked release, then start the one batch file. The two
-//! streams are drained concurrently, including while waiting for -Answers.
+//! Ask what the unpacked release's core would answer, then install in this process. Where only the archive's script can,
+//! start its one batch file and drain its two streams concurrently.
 pub(crate) mod shortcut;
 use crate::{
     SCRIPT_MS, STILL_RUNNING,
-    carrier::{NOT_STARTED, Output, home},
-    lines,
+    carrier::{Confirmation, NOT_STARTED, Output, home},
+    own::{self, Given, Own, Work},
     progress::VARIABLE,
 };
 use car_platform::{
-    setup,
+    setup::{
+        self,
+        answers::{Answers, CLAIMED_HOME, CLAIMED_TOKEN, Question, is_answer},
+    },
     spawn::{Child, Spawn, SpawnError, Stream, SystemStarter},
 };
 use std::{
@@ -19,56 +22,33 @@ use std::{
     time::{Duration, Instant},
 };
 
-const CLAIMS: [&str; 3] = [
-    "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME",
-    "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE",
-    "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN",
-];
 pub(crate) const CONFIRM: &str = "CODEX_AR_REMOVE_CONFIRM";
 const ANSWERED: &str = "CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED";
-const ANSWER_MS: u64 = 240_000;
-const HEADER: &str = "answers: home, core, token";
 type Environment = Vec<(OsString, OsString)>;
 
 fn environment(
     inherited: impl IntoIterator<Item = (OsString, OsString)>,
     window: bool,
+    answer: Option<&Confirmation>,
 ) -> Environment {
     let mut env: Environment = inherited
         .into_iter()
         .filter(|(key, _)| {
-            !CLAIMS
-                .iter()
-                .chain([&VARIABLE, &ANSWERED, &CONFIRM])
-                .any(|name| key.eq_ignore_ascii_case(name))
+            !key.to_str().is_some_and(is_answer)
+                && ![VARIABLE, ANSWERED, CONFIRM]
+                    .iter()
+                    .any(|name| key.eq_ignore_ascii_case(name))
         })
         .collect();
     if window {
-        for key in [VARIABLE, ANSWERED] {
-            env.push((key.into(), "1".into()))
+        env.push((VARIABLE.into(), "1".into()));
+        match answer {
+            Some(Confirmation::SignIn) => env.push((ANSWERED.into(), "1".into())),
+            Some(Confirmation::Removal(value)) => env.push((CONFIRM.into(), value.into())),
+            None => {}
         }
     }
     env
-}
-
-fn answered(env: &mut Environment, code: i32, bytes: &[u8]) -> Result<(), Vec<String>> {
-    let text = String::from_utf8_lossy(bytes).replace('\r', "");
-    let parts: Vec<_> = text
-        .trim_start_matches('\u{feff}')
-        .trim_end_matches('\n')
-        .split('\n')
-        .collect();
-    if code == 0 && parts.len() == 4 && parts[0] == HEADER && !text.contains('\0') {
-        env.extend(
-            CLAIMS
-                .iter()
-                .zip(&parts[1..])
-                .map(|(&k, &v)| (k.into(), v.into())),
-        );
-    } else if code != 0 && lines::blocked_file(parts[0].trim()).is_some() {
-        return Err(parts.into_iter().map(str::to_owned).collect());
-    }
-    Ok(())
 }
 
 fn pump(
@@ -91,23 +71,17 @@ fn pump(
 
 #[derive(Clone, Copy, PartialEq)]
 enum Wait {
-    Answers,
     Silent,
     Window,
     Shortcut,
 }
 
-// Only the answers probe may be killed on timeout. A script still at work owns its directory.
+// A script still at work owns its directory, and is never killed.
 fn deadline(
     wait: Wait,
     now: Duration,
     closed: &mut Option<Duration>,
-    kill: impl FnOnce(),
 ) -> Option<Result<i32, SpawnError>> {
-    if wait == Wait::Answers && (setup::closing() || now >= Duration::from_millis(ANSWER_MS)) {
-        kill();
-        return Some(Err(SpawnError::Timeout));
-    }
     if setup::closing()
         && (now.saturating_sub(*closed.get_or_insert(now)) >= Duration::from_millis(1500)
             || setup::left() <= Duration::from_secs(2))
@@ -123,10 +97,9 @@ fn deadline(
     None
 }
 
-fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
+fn run(spawn: &Spawn, wait: Wait, got: impl FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
     let mut child = SystemStarter.launch(spawn)?;
     let (send, receive) = mpsc::sync_channel(16);
-    let started = Instant::now();
     let readers = |child: &mut Child| -> io::Result<()> {
         if let Some(pipe) = child.stdout.take() {
             pump(pipe, false, send.clone())?
@@ -137,13 +110,51 @@ fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i3
         Ok(())
     };
     if readers(&mut child).is_err() {
-        if wait == Wait::Answers {
-            let _ = child.kill();
-            return Err(SpawnError::Timeout);
-        }
         // A live installer must not lose its working directory.
         return Ok(STILL_RUNNING);
     }
+    listen(&receive, wait, got, || {
+        Ok(child.try_wait()?.map(|s| s.code().unwrap_or(1)))
+    })
+}
+
+/// The installation in this process, on a thread of its own, with the same waits. Where they end before it does, it goes
+/// on and this process stays for it ([`own::wait`]).
+fn here(work: Work, wait: Wait, got: &mut dyn FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
+    let (send, receive) = mpsc::sync_channel(16);
+    let thread = car_machine::stack::try_spawn_deep("setup installation", move || {
+        car_machine::caught::catch(|| {
+            work(&mut |err, bytes| {
+                let _ = send.send((err, bytes.to_vec()));
+            })
+        })
+        .unwrap_or(1)
+    })
+    .map_err(SpawnError::Os)?;
+    let mut thread = Some(thread);
+    let result = listen(&receive, wait, got, || {
+        Ok(match thread.take() {
+            Some(t) if t.is_finished() => Some(t.join().unwrap_or(1)),
+            t => {
+                thread = t;
+                None
+            }
+        })
+    });
+    if let Some(thread) = thread {
+        own::leave(thread)
+    }
+    result
+}
+
+/// What is said, until the code is there and both streams have ended, or `wait` gives up.
+fn listen(
+    receive: &mpsc::Receiver<(bool, Vec<u8>)>,
+    wait: Wait,
+    mut got: impl FnMut(bool, &[u8]),
+    mut code: impl FnMut() -> io::Result<Option<i32>>,
+) -> Result<i32, SpawnError> {
+    let started = Instant::now();
     let mut closed = None;
     let mut ended = None;
     let mut eof = false;
@@ -157,18 +168,15 @@ fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i3
                 return Ok(code);
             }
         } else {
-            match child.try_wait() {
-                Ok(Some(s)) => {
-                    ended = Some((s.code().unwrap_or(1), now));
+            match code() {
+                Ok(Some(code)) => {
+                    ended = Some((code, now));
                     continue;
                 }
-                Err(_) if wait != Wait::Answers => return Ok(STILL_RUNNING),
-                Err(e) => return Err(SpawnError::Os(e)),
+                Err(_) => return Ok(STILL_RUNNING),
                 Ok(None) => {}
             }
-            if let Some(result) = deadline(wait, now, &mut closed, || {
-                let _ = child.kill();
-            }) {
+            if let Some(result) = deadline(wait, now, &mut closed) {
                 return result;
             }
         }
@@ -190,35 +198,33 @@ fn launch(spawn: &Spawn, wait: Wait, sink: &mut dyn FnMut(bool, &[u8])) -> Resul
     run(spawn, wait, sink)
 }
 
+type Ask<'a> = dyn FnMut(&Path, &Path, Environment) -> Answers + 'a;
+
+// The archive's setup program is this build's too, and could be asked. Starting it for that is one more unknown program
+// out of the temporary folder, which security programs stop, so the same questions are asked here.
+fn ask(folder: &Path, installed: &Path, env: Environment, own: Option<Own>) -> Answers {
+    let here = own.map(|own| move |word: &str| (own.answers)(folder, word));
+    let question = Question {
+        root: folder,
+        home: Some(installed),
+        update: false,
+        env: Some(env),
+        here: here.as_ref().map(|here| here as _),
+    };
+    question.ask(&setup::closing)
+}
+
 fn asked(
     folder: &Path,
     args: &[String],
     env: &mut Environment,
     installed: &Path,
-    start: &mut Launch<'_>,
+    ask: &mut Ask<'_>,
 ) -> Result<(), Vec<String>> {
-    let exe = folder.join("payload/app/bin/codex-auto-resume-setup.exe");
-    if args.iter().any(|s| s.eq_ignore_ascii_case("-Uninstall")) || !exe.is_file() {
-        return Ok(());
+    if !args.iter().any(|s| s.eq_ignore_ascii_case("-Uninstall")) {
+        env.extend(ask(folder, installed, env.clone()).handed()?);
     }
-    let program = exe.to_string_lossy();
-    let spawn = Spawn::new([program.as_ref(), "-Answers"])
-        .with_cwd(folder)
-        .with_env(env.clone())
-        .with_streams(Stream::Null, Stream::Piped, Stream::Own);
-    let mut answer = Vec::new();
-    match start(&spawn, Wait::Answers, &mut |_, bytes| {
-        answer.extend_from_slice(bytes)
-    }) {
-        Ok(code) => answered(env, code, &answer),
-        Err(SpawnError::Os(e)) => Err(lines::refusal(
-            &program,
-            e.raw_os_error().unwrap_or(0),
-            installed.join("app").is_dir(),
-        )
-        .into()),
-        Err(SpawnError::Timeout) => Ok(()),
-    }
+    Ok(())
 }
 
 #[derive(Default)]
@@ -288,9 +294,31 @@ fn pass(
     code
 }
 
-pub(crate) fn install(folder: &Path, args: &[String], out: &mut Output<'_>) -> i32 {
+pub(crate) fn install(
+    folder: &Path,
+    args: &[String],
+    own: Option<Own>,
+    out: &mut Output<'_>,
+) -> i32 {
     setup::outlive_ctrl_c();
-    install_with(folder, args, out, &home(), &mut launch)
+    install_with(
+        folder,
+        args,
+        out,
+        &home(),
+        &mut |folder, installed, env| ask(folder, installed, env, own),
+        &mut |plan, wait, sink| {
+            let given = Given {
+                folder,
+                switches: args,
+                environment: plan.env().unwrap_or_default(),
+            };
+            match own.and_then(|own| (own.install)(&given)) {
+                Some(work) => here(work, wait, sink),
+                None => launch(plan, wait, sink),
+            }
+        },
+    )
 }
 
 // The answer belongs to this setup until a live installer takes it.
@@ -302,7 +330,7 @@ struct Claim<'a> {
 impl<'a> Claim<'a> {
     fn from_answer(home: &'a Path, env: &Environment) -> Option<Self> {
         let value = |name: &str| env.iter().find(|(k, _)| k == name)?.1.to_str();
-        let said = Path::new(value(CLAIMS[0])?);
+        let said = Path::new(value(CLAIMED_HOME)?);
         if !crate::look::ordinary(home, false)
             || home.canonicalize().ok()? != said.canonicalize().ok()?
         {
@@ -310,7 +338,7 @@ impl<'a> Claim<'a> {
         }
         Some(Self {
             home,
-            token: value(CLAIMS[2])?.to_owned(),
+            token: value(CLAIMED_TOKEN)?.to_owned(),
         })
     }
 }
@@ -326,6 +354,7 @@ fn install_with(
     args: &[String],
     out: &mut Output<'_>,
     installed: &Path,
+    ask: &mut Ask<'_>,
     start: &mut Launch<'_>,
 ) -> i32 {
     if !folder.join("Install.cmd").is_file() {
@@ -343,11 +372,8 @@ fn install_with(
             );
         }
     };
-    let mut env = environment(std::env::vars_os(), out.window());
-    if let Some(value) = &out.confirmation {
-        env.push((CONFIRM.into(), value.into()));
-    }
-    if let Err(refusal) = asked(folder, args, &mut env, installed, start) {
+    let mut env = environment(std::env::vars_os(), out.window(), out.confirmation.as_ref());
+    if let Err(refusal) = asked(folder, args, &mut env, installed, ask) {
         for line in refusal {
             out.line(&line)
         }
@@ -389,32 +415,20 @@ pub(crate) mod stand_in;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use car_platform::setup::answers::CLAIMED_CORE;
     #[test]
-    fn only_the_archives_complete_answer_can_claim() {
-        let inherited = CLAIMS
+    fn nothing_inherited_is_an_answer() {
+        let inherited = [CLAIMED_HOME, CLAIMED_CORE, CLAIMED_TOKEN]
             .into_iter()
             .chain([ANSWERED, VARIABLE])
             .map(|k| (k.to_lowercase().into(), "old".into()))
             .collect::<Vec<_>>();
-        assert!(environment(inherited.clone(), false).is_empty());
-        let mut env = environment(inherited, true);
-        assert_eq!(env.len(), 2);
-        let good = format!("{HEADER}\r\nhome\r\ncore\r\ntoken\r\n");
-        answered(&mut env, 1, good.as_bytes()).unwrap();
-        answered(&mut env, 0, format!("{good}extra").as_bytes()).unwrap();
-        assert_eq!(env.len(), 2);
-        let refused = lines::refusal("setup.exe", 225, true);
+        assert!(environment(inherited.clone(), false, None).is_empty());
+        let window = [VARIABLE, ANSWERED].map(|k| (k.into(), "1".into()));
         assert_eq!(
-            answered(&mut env, 1, refused.join("\n").as_bytes()),
-            Err(refused.to_vec())
+            environment(inherited, true, Some(&Confirmation::SignIn)),
+            window
         );
-        answered(&mut env, 0, good.as_bytes()).unwrap();
-        for (i, key) in CLAIMS.iter().enumerate() {
-            assert_eq!(
-                env[i + 2],
-                ((*key).into(), ["home", "core", "token"][i].into())
-            );
-        }
     }
     #[test]
     fn only_a_full_script_name_and_plain_words_reach_cmd() {

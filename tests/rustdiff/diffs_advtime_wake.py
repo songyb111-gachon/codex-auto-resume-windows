@@ -1,4 +1,4 @@
-"""S7.2e2: `engine/wake.py` (wake_for_reset, P8) as the v0.6.26 final has it, held equal to car-adv's `engine::wake`.
+"""`engine/wake.py` (wake_for_reset, P8) as the v0.6.26 final has it, held equal to car-adv's `engine::wake`.
 
 A case is one WakeForReset over a scratch home's real advanced state - reset rules with and without a due time, meter
 rows with a pause held (or held for another reset), window_anchor's stamps and choices, its own lead, its arming row -
@@ -112,7 +112,7 @@ class WakeDiff(unittest.TestCase):
     def test_walks(self):
         rng = random.Random(7222)
         cases = [walk(rng) for _ in range(500)]
-        # v0.6.29 (ADVE-4, in intended.json): a held window or a reset rule is a reason only while its own capability is
+        # v0.6.29 (in intended.json): a held window or a reset rule is a reason only while its own capability is
         # on. The walks have those on, so that they hold equal; the last case below has them off.
         others = ["usage_pause", "reset_message", "reset_credit"]
         for case in cases:

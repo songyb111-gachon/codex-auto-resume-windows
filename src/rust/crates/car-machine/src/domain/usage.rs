@@ -4,97 +4,96 @@
 //! window_minutes, reset_at) and nothing else; one that holds anything else, or is not what these rules make,
 //! is no reading at all.
 
-use crate::json::{Map, Options, Str, Value, from_str, to_string};
-use crate::pyval::{self, Py, in_tuple, is_finite, is_int, is_number, less};
-use crate::vocab_gen::domain_usage::{BUCKETS, KEYS, SLOTS};
+use crate::json::Value::{self, Array, Int, Null, Object, Str as Text};
+use crate::json::{Map, Str, from_str};
+use crate::lax::Fault;
+use crate::pyval::{self, Py};
+use crate::vocab_gen::domain_usage::{KEYS, SLOTS};
 
-use super::states::{EPOCH_USAGE, epoch};
+use super::states::EPOCH_USAGE;
+
+mod answer;
+mod stored;
+pub use answer::{
+    AvailableWindows, Bucket, UsageAnswer, UsageDecision, UsagePercent, UsageWindow, WindowSlot,
+};
+pub use stored::{StoredWindows, UsageReading};
+
+/// A rejected shape leaves the original available. A failed numeric check keeps its cause.
+#[derive(Debug, PartialEq)]
+pub enum UsageError<'a> {
+    Malformed(&'a Value),
+    Fault(Fault),
+}
+
+impl From<Fault> for UsageError<'_> {
+    fn from(fault: Fault) -> Self {
+        Self::Fault(fault)
+    }
+}
+
+/// Keep even a malformed response intact until a consumer decides what to read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsageReply(pub Value);
+
+impl UsageReply {
+    pub fn answer(&self) -> Result<UsageAnswer<'_>, UsageError<'_>> {
+        UsageAnswer::try_from(&self.0)
+    }
+
+    /// The cache projects only windows, even when the availability fields are malformed.
+    pub fn last_usage(&self, at: f64) -> Result<Option<LastUsage>, Fault> {
+        Ok(windows_of(&self.0)?.map(|windows| LastUsage { at, windows }))
+    }
+}
+
+/// Keyed requests keep their original order and values.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UsageRequests(pub Map);
+
+/// The last projected windows and the engine's own clock reading.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LastUsage {
+    pub at: f64,
+    pub windows: Vec<Value>,
+}
+
+fn field<'a>(source: &'a Value, key: &str) -> Option<&'a Value> {
+    match source {
+        Object(row) => row.get(key),
+        _ => None,
+    }
+}
 
 pub const MAX_WINDOWS: usize = 8;
 pub const MAX_TEXT: usize = 2048;
 pub const WEEK_MINUTES: i64 = 7 * 24 * 60;
 
-/// One window as it is kept, or `None` when it is not exactly one.
-fn window(value: &Value) -> Py<Option<Value>> {
-    let Value::Object(map) = value else {
-        return Ok(None);
-    };
-    if map.len() != KEYS.len() || !KEYS.iter().all(|key| map.contains_key(*key)) {
-        return Ok(None);
-    }
-    let (used, minutes, reset) = (
-        &map["used_percent"],
-        &map["window_minutes"],
-        &map["reset_at"],
-    );
-    if !in_tuple(&map["bucket"], BUCKETS) || !in_tuple(&map["window"], SLOTS) {
-        return Ok(None);
-    }
-    if !is_number(used)
-        || !is_finite(used)?
-        || less(used, &Value::from(0))?
-        || pyval::greater(used, &Value::from(10000))?
-    {
-        return Ok(None);
-    }
-    if !matches!(minutes, Value::Null) {
-        let allowed = is_int(minutes)
-            && less(&Value::from(0), minutes)?
-            && pyval::less_or_equal(minutes, &Value::from(10 * WEEK_MINUTES))?;
-        if !allowed {
-            return Ok(None);
-        }
-    }
-    if !matches!(reset, Value::Null) && !epoch(reset, EPOCH_USAGE.0, EPOCH_USAGE.1, true, false)? {
-        return Ok(None);
-    }
-    let mut kept = Map::new();
-    for key in KEYS {
-        kept.insert(Str::from(*key), map[*key].clone());
-    }
-    Ok(Some(Value::Object(kept)))
-}
-
-/// `windows_of(reply)`: the windows of one usage reply as they are kept, or `None`.
+/// Project only the windows, even when other fields of the reply are unreadable.
 pub fn windows_of(reply: &Value) -> Py<Option<Vec<Value>>> {
-    let Value::Object(map) = reply else {
+    let Some(windows) = field(reply, "windows") else {
         return Ok(None);
     };
-    let Some(Value::Array(found)) = map.get("windows") else {
-        return Ok(None);
-    };
-    if found.is_empty() || found.len() > MAX_WINDOWS {
-        return Ok(None);
-    }
-    let mut kept = Vec::new();
-    for entry in found {
-        match window(entry)? {
-            Some(each) => kept.push(each),
-            None => return Ok(None),
-        }
-    }
-    Ok(Some(kept))
+    kept(windows)
 }
 
-fn wrapped(windows: Value) -> Value {
-    let mut reply = Map::new();
-    reply.insert(Str::from("windows"), windows);
-    Value::Object(reply)
+fn kept(windows: &Value) -> Py<Option<Vec<Value>>> {
+    StoredWindows::read(windows)
+        .map(|found| found.map(StoredWindows::ordered))
+        .map_err(|fault| fault.class())
 }
 
-/// `encode(windows)`: the windows as the heartbeat stores them: compact JSON, or `None` when they are not a reading.
+/// Compact heartbeat text for a reading within the storage limits.
 pub fn encode(windows: &Value) -> Py<Option<String>> {
-    let Some(kept) = windows_of(&wrapped(windows.clone()))? else {
+    let Some(checked) = StoredWindows::read(windows).map_err(|fault| fault.class())? else {
         return Ok(None);
     };
-    let options = Options::new().separators(",", ":");
-    let written = to_string(&Value::Array(kept), &options).map_err(|_| "ValueError")?;
-    Ok((written.chars().count() <= MAX_TEXT).then_some(written))
+    checked.encode().map_err(|fault| fault.class())
 }
 
 /// `decode(text)`: the windows the heartbeat stored, or `None` for anything that is not exactly a reading.
 pub fn decode(stored: &Value) -> Py<Option<Vec<Value>>> {
-    let Value::Str(text) = stored else {
+    let Text(text) = stored else {
         return Ok(None);
     };
     let Some(text) = text.as_str() else {
@@ -106,12 +105,12 @@ pub fn decode(stored: &Value) -> Py<Option<Vec<Value>>> {
     let Ok(value) = from_str(text) else {
         return Ok(None);
     };
-    windows_of(&wrapped(value))
+    kept(&value)
 }
 
 // ------------------------------------------------------------------------------- the v0.6.26 final's additions
-// `newest` and `meter_windows` came with the v0.6.26 final (car-surface's S6.0 ported them beside this beta.2 port as a
-// seam; Integration 7 moved them here unchanged). The small Python helpers they read are this module's own.
+// `newest` and `meter_windows` came with the v0.6.26 final.
+// The small Python helpers they read are this module's own.
 
 /// `newest(reading, added)`: the watcher's own `reading`, or the advanced edition's meter's where it read later and
 /// its shape is one `windows_of` keeps (v0.6.26 final).
@@ -124,36 +123,34 @@ pub fn newest(reading: &Value, added: &Value) -> Py<Value> {
 /// where it answered the very `reading` it was given. Equality would not do: a reading whose `read_at` is `true` equals
 /// a meter's `1` in Python and is still not the object the rule hands back.
 pub fn newest_made(reading: &Value, added: &Value) -> Py<Option<Value>> {
-    let meter = match added {
-        Value::Object(map) => map.get("meter").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    let Value::Object(fields) = &meter else {
+    let Some(meter) = field(added, "meter") else {
         return Ok(None);
     };
-    let (Some(Value::Array(found)), Some(read_at)) = (fields.get("windows"), fields.get("read_at"))
+    let (Some(found @ Array(_)), Some(read_at)) =
+        (field(meter, "windows"), field(meter, "read_at"))
     else {
         return Ok(None);
     };
     if !pyval::is_number(read_at) {
         return Ok(None);
     }
-    if let Value::Object(own) = reading
-        && let Some(own_at) = own.get("read_at")
+    if let Some(own_at) = field(reading, "read_at")
         && pyval::is_number(own_at)
         && !pyval::less(own_at, read_at)?
         && pyval::order(own_at, read_at)?.is_some()
     {
         return Ok(None);
     }
-    Ok(
-        meter_windows(&Value::Array(found.clone()), reading)?.map(|windows| {
-            object_of([
-                ("read_at", read_at.clone()),
-                ("windows", Value::Array(windows)),
-            ])
-        }),
-    )
+    Ok(meter_windows(found, reading)?.map(|windows| {
+        Object(
+            [
+                (Str::lit("read_at"), read_at.clone()),
+                (Str::lit("windows"), Array(windows)),
+            ]
+            .into_iter()
+            .collect(),
+        )
+    }))
 }
 
 /// A dict keyed by a pair of values, as Python keys one.
@@ -165,28 +162,28 @@ fn find<'a, T>(entries: &'a [((Value, Value), T)], key: &(Value, Value)) -> Opti
 }
 
 fn get(window: &Value, key: &str) -> Value {
-    match window {
-        Value::Object(map) => map.get(key).cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    }
+    field(window, key).cloned().unwrap_or(Null)
 }
 
 /// `meter_windows(found, reading)`: the meter's windows as core keeps a window, or None.
 pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
-    let Value::Array(found) = found else {
+    let Array(found) = found else {
         return Ok(None);
     };
-    let own = match reading {
-        Value::Object(map) => map.get("windows").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
+    // Only array elements can be rows. Characters and object keys never supply slots.
+    let own = match field(reading, "windows") {
+        Some(Array(items)) => items.as_slice(),
+        None | Some(Text(_) | Object(_)) => &[],
+        Some(value) if !pyval::truthy(value) => &[],
+        _ => return Err("TypeError"),
     };
     let mut known: Vec<((Value, Value), Value)> = Vec::new();
-    for window in items_of(or_else(&own, &Value::Array(Vec::new())))? {
-        if let Value::Object(_) = window {
-            let key = (get(&window, "bucket"), get(&window, "window_minutes"));
+    for window in own {
+        if let Object(_) = window {
+            let key = (get(window, "bucket"), get(window, "window_minutes"));
             pyval::hashable(&key.0)?;
             pyval::hashable(&key.1)?;
-            let slot = get(&window, "window");
+            let slot = get(window, "window");
             match known
                 .iter_mut()
                 .find(|((a, b), _)| pyval::eq(a, &key.0) && pyval::eq(b, &key.1))
@@ -198,7 +195,7 @@ pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
     }
     let mut lengths: Vec<(Value, Vec<Value>)> = Vec::new();
     for window in found {
-        if !matches!(window, Value::Object(_)) {
+        if !matches!(window, Object(_)) {
             return Ok(None);
         }
         let bucket = get(window, "bucket");
@@ -218,7 +215,7 @@ pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
         let minutes = get(window, "window_minutes");
         let mut slot = find(&known, &(bucket.clone(), minutes.clone()))
             .cloned()
-            .unwrap_or(Value::Null);
+            .unwrap_or(Null);
         if !SLOTS.iter().any(|each| pyval::is(&slot, each)) {
             let listed = lengths
                 .iter()
@@ -227,9 +224,9 @@ pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
                 .ok_or("KeyError")?;
             // `sorted(lengths, key=lambda each: (each is None, each if type(each) is int else 0))`.
             let key = |each: &Value| -> (i64, Value) {
-                let none = i64::from(matches!(each, Value::Null));
+                let none = i64::from(matches!(each, Null));
                 let number = match each {
-                    Value::Int(_) => each.clone(),
+                    Int(_) => each.clone(),
                     _ => Value::from(0),
                 };
                 (none, number)
@@ -250,31 +247,9 @@ pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
         made.insert(Str::from("used_percent"), get(window, "used_percent"));
         made.insert(Str::from("window_minutes"), minutes);
         made.insert(Str::from("reset_at"), get(window, "reset_at"));
-        shaped.push(Value::Object(made));
+        shaped.push(Object(made));
     }
-    windows_of(&object_of([("windows", Value::Array(shaped))]))
-}
-
-/// `iter(value)` as a list: a list's items, a text's characters, a dict's keys; anything else is not iterable.
-fn items_of(value: &Value) -> Py<Vec<Value>> {
-    match value {
-        Value::Array(found) => Ok(found.clone()),
-        Value::Str(text) => Ok(text
-            .code_points()
-            .map(|point| Value::Str(Str::from_code_points([point]).unwrap_or_default()))
-            .collect()),
-        Value::Object(map) => Ok(map.keys().map(|key| Value::Str(key.clone())).collect()),
-        _ => Err("TypeError"),
-    }
-}
-
-/// `value or fallback`.
-fn or_else<'a>(value: &'a Value, fallback: &'a Value) -> &'a Value {
-    if pyval::truthy(value) {
-        value
-    } else {
-        fallback
-    }
+    kept(&Array(shaped))
 }
 
 /// `sorted(items, key=...)`: stable, comparing keys with `<` only, as CPython's sort does; a comparison that raises
@@ -304,15 +279,6 @@ fn tuple_less(a: &[Value], b: &[Value]) -> Py<bool> {
         }
     }
     Ok(a.len() < b.len())
-}
-
-/// A `Map` from pairs, in order.
-fn object_of<const N: usize>(pairs: [(&str, Value); N]) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(Str::from(key), value);
-    }
-    Value::Object(map)
 }
 
 #[cfg(test)]

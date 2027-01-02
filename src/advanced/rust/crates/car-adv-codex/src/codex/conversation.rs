@@ -1,5 +1,5 @@
-//! `codex/conversation.py`: a conversation's messages and replies, read-only, for the Dashboard's Chat page alone (seat
-//! S7.2c): the last TURNS turns, each turn's status, the text of its `userMessage` and `agentMessage` items (each cut at
+//! `codex/conversation.py`: a conversation's messages and replies, read-only, for the Dashboard's Chat page alone:
+//! the last TURNS turns, each turn's status, the text of its `userMessage` and `agentMessage` items (each cut at
 //! ITEM_BYTES, a view at VIEW_BYTES, this product's marker taken out) and how many commands, file changes and tool calls
 //! it made, as counts.
 
@@ -8,7 +8,7 @@ use car_machine::compat::loads;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
 
-use super::turns::{Read, SharedOs, connect, thread_id_text, unavailable};
+use super::turns::{Read, SharedOs, Turns, connect, thread_id_text, unavailable};
 
 pub const TURNS: i64 = 20;
 pub const ITEM_BYTES: usize = 16 * 1024;
@@ -45,7 +45,7 @@ pub const STATUSES: [&str; 4] = ["completed", "failed", "interrupted", "inProgre
 /// them would leave a space where the bracket must be.
 fn without_marker(words: &[u32]) -> Vec<u32> {
     strip_marker(words, |point| {
-        char::from_u32(point).is_some_and(car_machine::pytext::is_space)
+        char::from_u32(point).is_some_and(car_machine::chars::is_space)
     })
 }
 
@@ -143,12 +143,13 @@ pub struct Conversation {
 }
 
 impl Conversation {
-    /// `view(thread_id)`: the conversation's last TURNS turns, oldest first.
+    /// `view(thread_id)`: the conversation's last TURNS turns, oldest first, whichever of its ids Codex kept them under.
     pub fn view(&self, thread_id: &Value) -> Read<Vec<Value>> {
         if !ids::is_uuid(thread_id) {
             return Err(unavailable("not a conversation"));
         }
         let thread = thread_id_text(thread_id);
+        let chain = Turns::new(&self.home, self.os.clone()).chain(&thread)?;
         let connection = connect(
             self.os.as_ref(),
             &self.home,
@@ -159,15 +160,19 @@ impl Conversation {
             ],
         )?;
         let failed = |_| unavailable("the conversation cannot be read");
-        let turns = sql::query(
-            &connection,
-            LAST_TURNS,
-            &[Param::Text(&thread), Param::Int(TURNS)],
-        )
-        .map_err(failed)?;
+        let mut turns = Vec::new();
+        for (part, _) in chain.iter().rev() {
+            let left = TURNS - turns.len() as i64;
+            if left <= 0 {
+                break;
+            }
+            let query = [Param::Text(part), Param::Int(left)];
+            let rows = sql::query(&connection, LAST_TURNS, &query).map_err(failed)?;
+            turns.extend(rows.into_iter().map(|row| (part, row)));
+        }
         let mut shown = Vec::new();
         let mut budget = VIEW_BYTES;
-        for turn in &turns {
+        for (part, turn) in &turns {
             let turn_id = turn.at(0);
             let mut messages = Vec::new();
             let texts = if budget <= 0 {
@@ -177,7 +182,7 @@ impl Conversation {
                     &connection,
                     TEXTS,
                     &[
-                        Param::Text(&thread),
+                        Param::Text(part),
                         turn_id.param(),
                         Param::Text(TEXT_KINDS[0]),
                         Param::Text(TEXT_KINDS[1]),
@@ -211,12 +216,8 @@ impl Conversation {
                 messages.push(Value::Object(message));
             }
             let mut counts: Vec<(&str, i64)> = COUNTED.iter().map(|(_, name)| (*name, 0)).collect();
-            for row in sql::query(
-                &connection,
-                COUNTS,
-                &[Param::Text(&thread), turn_id.param()],
-            )
-            .map_err(failed)?
+            for row in sql::query(&connection, COUNTS, &[Param::Text(part), turn_id.param()])
+                .map_err(failed)?
             {
                 if let Cell::Text(kind) = row.at(0)
                     && let Some((_, name)) = COUNTED.iter().find(|(each, _)| each == kind)

@@ -1,8 +1,8 @@
-//! car-surface's calls (S6.0): `surface.batch` takes `cases`, a list of `[name, arg, ...]`, and answers one entry per
+//! car-surface's calls: `surface.batch` takes `cases`, a list of `[name, arg, ...]`, and answers one entry per
 //! case, `{"ok": value}` or `{"error": "ExceptionName"}`, as tests/rustdiff/surface.py's reference side writes them.
 //!
 //! The stand-ins are the ones that file describes, written here a second time: PowerShell and explorer.exe record what
-//! would have been started (car-platform's own `pwsh::run` builds the request, a recording `Starter` takes it), the
+//! would have been started (the harness rebuilds the old command, a recording `Starter` takes it), the
 //! presence answers and the card host's wakes are the case's, Windows' preferred languages are `["en-US"]`, and the
 //! clock is car-platform's `Crt`. Nothing here starts a process, raises a notification or shows a window.
 
@@ -24,8 +24,7 @@ use car_surface::popup::model::{self, Ctx, PopupModel};
 use car_surface::popup::{placement, words};
 use car_surface::py::{self, object, str_of, text_of};
 use car_surface::seam::{
-    CardControl, Launch, NotRun, PopupControl, PowerShell, Raised, StoredSettings,
-    SystemPowerShell, TrayStore, TraySurface,
+    CardControl, Launch, PopupControl, Raised, StoredSettings, TrayStore, TraySurface,
 };
 use car_surface::speech::Speech;
 use car_surface::tray::stored::{Languages, Stored};
@@ -174,7 +173,7 @@ fn answer(spec: &Value) -> Result<Value, Raised> {
 }
 
 // ------------------------------------------------------------------ the recorders
-struct Recorder {
+pub(crate) struct Recorder {
     calls: RefCell<Vec<Value>>,
     outcome: Value,
 }
@@ -261,22 +260,6 @@ impl Launch for Recorder {
             return Err("OSError");
         }
         Ok(())
-    }
-}
-
-/// PowerShell present (the real `pwsh::executable`) or not.
-struct Shell<'a> {
-    inner: SystemPowerShell<'a>,
-    available: bool,
-}
-
-impl PowerShell for Shell<'_> {
-    fn available(&self) -> bool {
-        self.available && self.inner.available()
-    }
-
-    fn run(&self, script: &str, values: &[(&str, &str)], timeout: Duration) -> Result<i32, NotRun> {
-        self.inner.run(script, values, timeout)
     }
 }
 
@@ -476,8 +459,8 @@ fn notify_case(name: &str, a: &Args) -> Option<Py<Value>> {
         }
         "notify.show" => {
             let recorder = Recorder::new(v(4));
-            let shell = Shell {
-                inner: SystemPowerShell { starter: &recorder },
+            let shell = crate::toast::Shell {
+                inner: &recorder,
                 available: pyval::truthy(v(3)),
             };
             let result = notify::show(&shell, v(0), v(1), &toast_of(v(2)));
@@ -485,8 +468,8 @@ fn notify_case(name: &str, a: &Args) -> Option<Py<Value>> {
         }
         "notify.show_content" => {
             let recorder = Recorder::new(v(3));
-            let shell = Shell {
-                inner: SystemPowerShell { starter: &recorder },
+            let shell = crate::toast::Shell {
+                inner: &recorder,
                 available: pyval::truthy(v(2)),
             };
             let result = notify::show_content(&shell, &map_of(v(0)), pyval::truthy(v(1)));
@@ -501,7 +484,7 @@ fn notify_case(name: &str, a: &Args) -> Option<Py<Value>> {
                 Value::Object(map)
             };
             return Some(Ok(Value::Array(vec![
-                Value::from(notify::SCRIPT),
+                Value::from(crate::toast::SCRIPT),
                 Value::from(notify::MAX_TOAST_ACTIONS as i64),
                 Value::from(notify::MAX_TOAST_LINES as i64),
                 Value::from(notify::NEEDS_YOU_SOUND),
@@ -1045,9 +1028,9 @@ fn card_case(name: &str, a: &Args) -> Option<Py<Value>> {
             .map(Value::Array),
         "card.layout" => card(v(0), v(1), v(2), v(3)).and_then(|mut vm| {
             vm.insert(Str::from("scene"), v(5).clone());
-            notice_card::layout(&vm, v(4), &measure)
+            notice_card::layout(&vm, v(4), &measure, false)
         }),
-        "card.layout_vm" => notice_card::layout(&map_of(v(0)), v(1), &measure),
+        "card.layout_vm" => notice_card::layout(&map_of(v(0)), v(1), &measure, false),
         "card.mirror" => notice_card::mirror(v(0)),
         "card.consts" => Ok(card_consts()),
         "card.entrance" => number(v(0))
@@ -1351,7 +1334,7 @@ fn popup_case(name: &str, a: &Args) -> Option<Py<Value>> {
         }
         "popup.urgency" => model::urgency(v(0)).map(Value::Array),
         "popup.is_waiting" => model::is_waiting(v(0)).map(Value::Bool),
-        // Integration 12: the v0.6.26 final's `newest_reading`, for test_status_newest_usage through surfaceproxy.
+        // The v0.6.26 final's `newest_reading`, for test_status_newest_usage through surfaceproxy.
         "popup.newest_reading" => model::newest_reading(v(0)),
         "popup.blocked" => Ok(Value::Bool(model::blocked(v(0)))),
         "popup.task" => {

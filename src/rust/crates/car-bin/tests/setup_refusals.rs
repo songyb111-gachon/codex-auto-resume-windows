@@ -1,6 +1,6 @@
 //! `plugin_setup`'s commands where something is in the way: a folder that is somebody's is not claimed, a switch that
-//! was not made is not said to be, and an edition that could not be entered starts nothing (REV-INST-1, WCORE-1,
-//! REV-INST-3, and `enter-edition` for REV-INST-2). In process on tests/twin_machine's host, outside and private
+//! was not made is not said to be, and an edition that could not be entered starts nothing.
+//! In process on tests/twin_machine's host, outside and private
 //! registry, as twin_cli.rs runs the command line.
 
 #[path = "setup_refusals/installation.rs"]
@@ -147,6 +147,25 @@ fn standalone_setup_claims_before_the_first_launcher_write() {
     let (code, _, _) = asked(&here, &["setup", "--keep-state"]);
     assert_ne!(code, 0);
     assert!(home.join(".owned-by-codex-auto-resume").is_file());
+}
+
+#[test]
+fn setup_writes_its_own_file_and_not_through_a_second_name() {
+    let _one = held();
+    let place = guards("refusals");
+    let home = laid_out(&place, "linked");
+    let theirs = home.with_extension("theirs");
+    for name in ["runtime.json", "codex-auto-resume.ico"] {
+        let _ = std::fs::remove_file(&theirs);
+        std::fs::write(&theirs, "somebody's").unwrap();
+        let own = home.join(name);
+        let _ = std::fs::remove_file(&own);
+        std::fs::hard_link(&theirs, &own).unwrap();
+        let here = on(&Knobs::new(), &home, car_watcher::api::null);
+        let answer = asked(&here, &["setup", "--no-startup"]);
+        assert_eq!(std::fs::read(&theirs).unwrap(), b"somebody's", "{answer:?}");
+        assert!(name != "runtime.json" || own.is_file(), "{answer:?}");
+    }
 }
 
 #[test]

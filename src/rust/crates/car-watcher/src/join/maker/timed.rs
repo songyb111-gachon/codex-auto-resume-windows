@@ -6,7 +6,7 @@ use crate::waking::{Sleeper, WakeCheck};
 use car_codex::documented::{self, Tables};
 use car_codex::source::LocalSource;
 
-/// Integration point for the measured reader, bound to this home's backend.
+/// Where the measured reader is joined, bound to this home's backend.
 fn reader(backend: &Arc<Transport>) -> Arc<dyn Tables> {
     car_codex::source::watch_reader(&backend.0)
 }
@@ -40,6 +40,9 @@ struct Timed {
 }
 
 impl TickEngine for Timed {
+    fn agent_permission_withdrawn(&mut self) {
+        self.engine.agent_permission_withdrawn();
+    }
     fn documented_wait(&self) -> Option<(Option<f64>, f64)> {
         self.timer.documented_wait()
     }

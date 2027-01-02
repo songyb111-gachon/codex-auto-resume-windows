@@ -1,30 +1,19 @@
-//! car-engine: the part that decides - what to recover, when, and what became of it (`engine/`, PLAN 1.2 row 10,
-//! seat S4.1).
+//! car-engine: the part that decides what to recover, when, and what became of it.
 //!
-//! The reference is one class, `Engine`, composed of nineteen mixins (`engine/__init__.py`). Here it is one struct,
-//! [`Engine`], and one `impl Engine` block per mixin, in a module named as the mixin's file:
+//! [`Engine`] is one struct with one `impl` block for each concern, in a module of its own:
 //!
-//! | Python | here |
-//! |---|---|
-//! | `options.py` | [`options`]: what it was given, and the policy it was last told |
-//! | `detect.py` | [`detect`]: turning what Codex recorded into records this product owns |
-//! | `freshness.py` | [`freshness`]: whether Codex is in a state worth reading |
-//! | `dispatch.py`, `delivery.py` | [`dispatch`], [`delivery`]: sending one continuation, how it is carried |
-//! | `routes.py`, `tosession.py`, `foropen.py` | [`routes`], [`tosession`], [`foropen`]: P16's answers |
-//! | `kinds.py`, `compaction.py` | [`kinds`], [`compaction`]: P18/P19, and a full context window's compaction |
-//! | `reconcile.py` | car-scheduler ([`host`] gives it the engine) |
-//! | `outcome.py`, `announce.py` | [`outcome`], [`announce`] |
-//! | `guard.py`, `relaxed.py`, `resend.py` | [`guard`], [`relaxed`], [`resend`] |
-//! | `plugrecords.py`, `notices.py`, `storeview.py` | [`plugrecords`], [`notices`], [`storeview`] |
-//! | `impossible.py` | [`impossible`] (pure: the watcher's judge) |
-//! | `launches.py`, `recordchannel.py` | [`launches`] (P12's pool), [`recordchannel`] (P2's marker-free channel) |
+//! - [`options`]: what it was given, and the policy it was last told;
+//! - [`detect`], [`freshness`]: what Codex recorded, turned into records of ours, and whether it is worth reading now;
+//! - [`dispatch`], [`delivery`], [`routes`], [`tosession`], [`foropen`]: one continuation sent, and how it is carried;
+//! - [`kinds`], [`compaction`]: which conversations are watched, and what a full context window leaves;
+//! - [`outcome`], [`announce`], [`notices`]: what became of a recovery, and who is told;
+//! - [`guard`], [`relaxed`], [`resend`]: the last look before a send, what the plug may relax, and a send made again;
+//! - [`launches`], [`recordchannel`], [`plugrecords`], [`storeview`]: what the edition's plug starts, writes and sees;
+//! - [`impossible`]: whether recovery can work here at all.
 //!
-//! What the engine is handed is [`seam`]'s: its store, its reader, its backend (S3.3's seam) and the watcher's
-//! questions. The plug is car-policy's [`Guarded`]; the standard edition's is `Guarded::null()`.
-//!
-//! The port rule: the implementation is replaced, not the behaviour. A record is the store's `dict` (car-machine's
-//! [`Map`]), read and written with Python's operators ([`py`]); an error is the class of the exception the reference
-//! would raise, caught exactly where it catches one.
+//! A tick is car-scheduler's ([`host`] gives it the engine). The store, the reader, the backend and the watcher's
+//! questions are handed in through [`seam`]; the plug is car-policy's [`Guarded`], `Guarded::null()` in the standard
+//! edition. A record is the store's row ([`Map`]), and a step that fails answers with its whole fault ([`Res`]).
 
 #![forbid(unsafe_code)]
 
@@ -42,6 +31,7 @@ pub mod impossible;
 pub mod kinds;
 mod lags;
 pub mod launches;
+mod leftout;
 pub mod measurement;
 pub mod notices;
 pub mod options;
@@ -57,6 +47,7 @@ pub mod routes;
 pub mod seam;
 pub mod storeview;
 pub mod tosession;
+mod waits;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -64,11 +55,12 @@ use std::sync::{Arc, Mutex};
 use crate::rec::Rec;
 use car_machine::domain::{newtypes::HomeKey, states::RecordState};
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_machine::textset::TextSet;
 use car_machine::vocab_gen::domain_skips::RECOVERY_OFF;
 use car_policy::classify::clock::LocalClock;
-use car_policy::plug::{Alternative, Answer, Guarded, Point};
+use car_policy::plug::{Alternative, Answer, Guarded, Point, ResidentQuestion, TickQuestion};
 use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 
@@ -76,9 +68,55 @@ pub use options::{
     BACKOFF_LADDER, DELIVERY_TIMEOUT, Options, TRANSIENT_BACKOFF, backoff_delay, transient_delay,
 };
 pub use seam::{
-    Backend, Claim, LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row, Session,
-    Source, Store,
+    Backend, Claim, Detection, LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row,
+    Session, SessionSettings, Source, Store,
 };
+
+/// A busy writer prevents a decision. Only a grant authorizes a launch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Consent {
+    Granted,
+    Refused,
+    Busy,
+}
+
+impl From<Option<bool>> for Consent {
+    fn from(answer: Option<bool>) -> Self {
+        match answer {
+            Some(true) => Self::Granted,
+            Some(false) => Self::Refused,
+            None => Self::Busy,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClaimDecision {
+    Granted,
+    Refused {
+        gate: Option<String>,
+        reason: Option<String>,
+    },
+}
+
+impl From<seam::Claimed> for ClaimDecision {
+    fn from((claimed, gate, reason): seam::Claimed) -> Self {
+        if claimed {
+            Self::Granted
+        } else {
+            Self::Refused { gate, reason }
+        }
+    }
+}
+
+impl From<ClaimDecision> for seam::Claimed {
+    fn from(decision: ClaimDecision) -> Self {
+        match decision {
+            ClaimDecision::Granted => (true, None, None),
+            ClaimDecision::Refused { gate, reason } => (false, gate, reason),
+        }
+    }
+}
 
 /// `UNSENT` (engine/reconcile.py): the states a record may be sent from.
 pub const UNSENT: &[RecordState] = &[
@@ -90,6 +128,10 @@ pub const UNSENT: &[RecordState] = &[
     RecordState::WaitingReset,
     RecordState::WaitingRetry,
 ];
+
+/// What a step of the engine answers: its result, or the whole fault that ended it. A caller that keeps only the class
+/// of a fault takes it where the answer leaves the engine.
+pub type Res<T> = Result<T, Fault>;
 
 /// `log(thread_id, event, detail)`.
 pub type ReconciliationLog = Box<dyn Fn(&str, &str) -> bool>;
@@ -165,9 +207,9 @@ pub struct Engine {
     pub options: Options,
     /// v0.6.26: whether this tick's detection could read Codex's history (None: it did not try).
     pub detection_failed: Option<bool>,
-    /// v0.6.26 (review V6): what each record the plug handed over this tick waits for, by conversation.
+    /// v0.6.26: what each record the plug handed over this tick waits for, by conversation.
     pub handed_waits: Map,
-    /// A test seam (S4.2's scenario proxy, seat proxy5j2; the product sets none): `presend_problem` as a test replaced
+    /// A test seam (the scenario proxy; the product sets none): `presend_problem` as a test replaced
     /// it on the engine (`engine.presend_problem = lambda claim: ...`), asked in car-engine's own last look's place at
     /// the two sends that make it (dispatch's and the route's).
     pub presend_problem_replaced: Option<PresendProblem>,
@@ -184,16 +226,18 @@ pub struct Engine {
     pub(crate) told: HashSet<String>,
     pub(crate) declined: HashSet<String>,
     pub(crate) skips_told: py::Kept,
+    pub(crate) left_out: leftout::LeftOut,
     pub(crate) passed_known: py::Kept,
     pub(crate) seen_failed: Option<Value>,
-    /// A test seam (S4.2's scenario proxy, seat proxy5f2; the product sets none): the reference's private
+    /// A test seam (the scenario proxy; the product sets none): the reference's private
     /// `_record_problem(record, app)` as a test replaced it on the engine (`engine._record_problem = broken`),
     /// asked in car-engine's own last look's place before the one send of a record of the plug's.
     pub record_problem_replaced: Option<RecordProblem>,
+    pub agent_permission_withdrawn: bool,
     pub(crate) off_told: bool,
     pub(crate) passed_since: Option<f64>,
     pub(crate) unadmitted: HashMap<String, f64>,
-    /// v0.6.27 beta (seat nu-a, NU6): the failures with an unknown error tag already looked at and not corroborated
+    /// v0.6.27 beta: the failures with an unknown error tag already looked at and not corroborated
     /// as a usage limit - each looked at once, so neither its rollout nor the live usage is read again for it.
     pub(crate) uncorroborated: HashSet<String>,
     /// Failures the store answered it knows under another identity: asked once a run, never at every tick.
@@ -215,6 +259,7 @@ pub struct Engine {
     pub(crate) loaded_cache: HashMap<String, (f64, Value)>,
     pub(crate) watch_offset: u64,
     pub(crate) outages: HashMap<String, std::cell::Cell<f64>>,
+    pub(crate) overflow_outages: HashSet<String>,
     pub(crate) saw_item: bool,
     pub awake: Option<fn() -> Option<f64>>,
     pub(crate) watch_failures: std::collections::HashSet<String>,
@@ -247,43 +292,9 @@ pub struct Engine {
     pub(crate) pooling: bool,
 }
 
-/// The soak probe's look (seat soakmem, feature `soak-probe`): how many entries each of the engine's own collections
-/// holds, by the field's name.
 #[cfg(feature = "soak-probe")]
-impl Engine {
-    pub fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
-        let (since, seen) = self.lags.sizes();
-        vec![
-            ("handed_waits", self.handed_waits.len()),
-            ("more_quiet", self.more_quiet.len()),
-            ("told", self.told.len()),
-            ("declined", self.declined.len()),
-            ("known_otherwise", self.known_otherwise.len()),
-            ("skips_told", self.skips_told.len()),
-            ("passed_known", self.passed_known.len()),
-            ("unadmitted", self.unadmitted.len()),
-            ("announced", self.announced.len()),
-            ("own_sends", self.own_sends.len()),
-            ("stale_since", since),
-            ("stale_seen", seen),
-            ("no_trace", self.no_trace.0.len()),
-            ("seen_queued", self.seen_queued.len()),
-            ("loaded_cache", self.loaded_cache.len()),
-            ("once_sent", self.once_sent.len()),
-            ("once_back", self.once_back.len()),
-            ("once_seen", self.once_seen.len()),
-            ("session_holders", self.session_holders.len()),
-            ("loaded_since", self.loaded_since.len()),
-            ("for_open_seen", self.for_open_seen.len()),
-            ("wrap_ups", self.wrap_ups.values().map(Vec::len).sum()),
-            ("records_flying", self.records_flying.len()),
-            ("back_refused", self.back_refused.len()),
-            ("words_sent", self.words_sent.len()),
-            ("records_noted", self.records_noted.len()),
-            ("policy_values", self.policy_map().len()),
-        ]
-    }
-}
+#[path = "lib/probe.rs"]
+mod probe;
 
 /// The uncertain submissions a look found no trace of, in the order found (`_no_trace`, a `dict`).
 pub(crate) mod indexed {
@@ -315,7 +326,7 @@ impl Engine {
         let watching_since = clock();
         let mut options = Options::default();
         options.apply(&given.options);
-        // D15: a panic inside a seam is the exception the reference meets at that call (caught.rs).
+        // A panic inside a seam is the exception the reference meets at that call (caught.rs).
         Engine {
             store: Box::new(caught::Caught(store)),
             source: Box::new(caught::Caught(source)),
@@ -369,8 +380,10 @@ impl Engine {
             told: HashSet::new(),
             declined: HashSet::new(),
             skips_told: py::Kept::default(),
+            left_out: Default::default(),
             passed_known: py::Kept::default(),
             seen_failed: None,
+            agent_permission_withdrawn: false,
             off_told: false,
             passed_since: None,
             unadmitted: HashMap::new(),
@@ -392,6 +405,7 @@ impl Engine {
             loaded_cache: HashMap::new(),
             watch_offset: 0,
             outages: HashMap::new(),
+            overflow_outages: HashSet::new(),
             saw_item: false,
             awake: None,
             watch_failures: Default::default(),
@@ -432,10 +446,10 @@ impl Engine {
     // ------------------------------------------------------------------ tick
     /// `tick()`: one pass of the loop. v0.6.19 (issue #50): a person's usage check is served at this tick's looks or
     /// said not checked at its end.
-    pub fn tick(&mut self) -> Py<()> {
-        self.bind_home().map_err(|error| error.class())?;
+    pub fn tick(&mut self) -> Res<()> {
+        self.bind_home()?;
         let now = self.now();
-        let before = self.store.usage_snapshot(now);
+        let before = self.store.try_usage_snapshot(now);
         // `try: self._tick() finally: self._usage_checks_left(before)`: run however the tick ends, a panic included,
         // which then goes on to the caller as the exception would.
         // Lend one value to all the looks. Restore the public map before
@@ -445,17 +459,18 @@ impl Engine {
         if let Ok(map) = std::mem::replace(&mut self.tick_policy, Value::Null).into_object() {
             self.policy_values = map;
         }
+        self.say_left_out();
         if self.kept_notice.take() {
             self.log(None, "once_words_kept", Value::Null);
         }
-        self.usage_checks_left(&before);
+        self.usage_checks_left(&before.0);
         match result {
             Ok(result) => result,
             Err(panic) => std::panic::resume_unwind(panic),
         }
     }
 
-    fn tick_once(&mut self) -> Py<()> {
+    fn tick_once(&mut self) -> Res<()> {
         self.detection_failed = None;
         self.handed_waits = Map::new();
         // A deliberately skipped projection says nothing about continuity.
@@ -483,8 +498,9 @@ impl Engine {
             return Ok(());
         }
         // v0.6.11: an administrator's DisableAutoResume is a Pause here too.
-        let settings = self.store.session()?;
-        if !settings.enabled || self.managed.disable_auto_resume {
+        let settings = self.store.try_session()?;
+        // Only what reads as true is on: a missing, null, zero or empty switch is off.
+        if !settings.enabled().coerced() || self.managed.disable_auto_resume {
             if !self.off_told {
                 self.off_told = true;
                 self.log(None, RECOVERY_OFF, Value::Null);
@@ -500,7 +516,7 @@ impl Engine {
         let now = self.now();
         let errand = {
             let view = self.view(now);
-            self.plug.tick(&view)
+            self.plug.tick_question(TickQuestion { view: &view })
         };
         let result = self.tick_recover(now);
         if let Answer::Is(errand) = errand {
@@ -514,11 +530,11 @@ impl Engine {
         storeview::StoreView::new(self.store.as_ref(), now, self.last_usage(), &self.home_key)
     }
 
-    pub fn collect(&mut self) -> Result<(), &'static str> {
+    pub fn collect(&mut self) -> Res<()> {
         self.collect_for_tick(&mut false)
     }
 
-    fn tick_recover(&mut self, now: f64) -> Py<()> {
+    fn tick_recover(&mut self, now: f64) -> Res<()> {
         let mut recorded_only = false;
         let failed = self.collect_for_tick(&mut recorded_only).is_err();
         self.detection_failed = Some(failed);
@@ -551,7 +567,7 @@ impl Engine {
             if self.source.documented_service().1 || self.interrupted(false) {
                 break;
             }
-            if car_scheduler::caught(|| self.look(rec)).is_err() {
+            if caught::guarded(|| self.look(rec)).is_err() {
                 self.log(
                     Some(rec.thread()),
                     "eligibility_check_failed_no_submission",
@@ -588,7 +604,8 @@ impl Engine {
         let now = self.now();
         let errand = {
             let view = self.view(now);
-            self.plug.resident(&view)
+            self.plug
+                .resident_question(ResidentQuestion { view: &view })
         };
         if let Answer::Is(errand) = errand {
             self.errand(errand, now);
@@ -597,7 +614,7 @@ impl Engine {
 
     /// `_errand(errand)` (P8, v0.6.14): run once, last in the tick, handed a way to ask for the store's errand guards
     /// (`store.errand_guard(held=self.errand_held)`), each of which also asks what the engine knows and the store does
-    /// not (`errand_held`). One that raises - or panics (D15) - is logged from the fixed table and costs itself alone.
+    /// not (`errand_held`). One that raises - or panics - is logged from the fixed table and costs itself alone.
     fn errand(&mut self, errand: Box<dyn car_policy::plug::Errand>, now: f64) {
         let ran = {
             let engine = &*self;
@@ -612,7 +629,10 @@ impl Engine {
                 }
                 engine
                     .store
-                    .errand_guard(&mut || engine.errand_held(), body)
+                    .errand_guard(
+                        &mut || engine.errand_held().map_err(|fault| fault.class()),
+                        body,
+                    )
                     .map_err(|_| car_policy::plug::HookFailed)
             };
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -626,22 +646,22 @@ impl Engine {
 
     /// `_records(states)`: this engine's own home's records in `states` (v0.6.15-beta): never another home's.
     /// The scheduler's word interface also accepts unknown stored states.
-    pub fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
+    pub fn records(&self, states: &[&str]) -> Res<Vec<Row>> {
         self.store
             .records_where(states, Some(&self.home_key), &mut |_| true)
+            .map_err(Fault::from)
     }
 
-    fn records_of(&self, states: &[RecordState]) -> Py<Vec<Rec>> {
+    fn records_of(&self, states: &[RecordState]) -> Res<Vec<Rec>> {
         car_scheduler::Host::records_with(self, states)
             .map(|records| records.into_iter().map(Rec::of).collect())
-            .map_err(|fault| fault.class())
     }
 
     /// `_claimed(thread_id)`: this home's records that may have put a continuation into `thread_id`.
-    pub fn claimed(&self, thread_id: &str) -> Py<Vec<Row>> {
+    pub fn claimed(&self, thread_id: &str) -> Res<Vec<Row>> {
         let mut matches = Vec::new();
         for row in self.store.claimed_on_thread(thread_id)? {
-            let Some(home) = py::text_of(&row, "home_key") else {
+            let Some(home) = rec::columns(&row).home_key().as_str() else {
                 continue;
             };
             // A change of role changes the key, but the old marker still belongs to this folder.

@@ -1,4 +1,4 @@
-//! #70's Goal try, verify and fall back end to end (v0.6.27 beta, seat GF2; GOAL-FALLBACK-DESIGN 5.1 F1-F16): the
+//! #70's Goal try, verify and fall back end to end (v0.6.27 beta): the
 //! scenario world.
 //!
 //! car-adv's real plug (`AdvancedPlug`, its runtime, the arming and the journal in a scratch home, goal_continuation on)
@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use byvalue::ByValue;
 use car_adv::engine::goal;
 use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::goaltry::{self, GoalTries, MemoryFile, Tries, TriesFile};
@@ -31,14 +32,17 @@ use car_machine::json::{Map, NULL, Str, Value};
 use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS;
 use car_policy::classify::value::{get, number, text_of};
-use car_policy::plug::{Alternative, Answer, Guarded, Point, Sender};
+use car_policy::plug::{Alternative, Answer, Guarded, Point, QueuedRoute, Sender};
 use car_scheduler::watch::{self, channel_reason_of};
 use car_scheduler::{Correlate, Host, Row, Source, Store, Withdrawn};
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const T0: f64 = 1_788_628_000.0;
 const ENGINE: &str = "codex-cli 0.168.0-alpha.2";
 const THREAD: &str = "11111111-1111-7111-8111-111111111111";
-/// Planted for F15: none of these may reach the file or the journal.
+/// Planted: none of these may reach the file or the journal.
 const GOAL_ID: &str = "goal-planted-4c1d9e";
 const QUEUE_PREFIX: &str = "00000000-0000-4000-8000-0000000000";
 const WORDS: &str = "planted continuation words";
@@ -95,8 +99,8 @@ struct Codex {
     /// says Codex gives one - core's own `codex queue` item's.
     clients: Mutex<HashMap<String, String>>,
     ordinary_clients: Mutex<bool>,
-    /// Turns Codex's own goal runtime started after the failed one (no user message; seat goalback, L2's finding A):
-    /// core's history shows each as someone else's later turn, and the interruption is no longer the latest failure.
+    /// Turns Codex's own goal runtime started after the failed one (no user message): core's history shows each as
+    /// someone else's later turn, and the interruption is no longer the latest failure.
     goal_turns: AtomicUsize,
     pause_on_set: Mutex<Option<Arc<Mutex<bool>>>>,
 }
@@ -496,6 +500,7 @@ fn arm(plug: &AdvancedPlug, capability: &str, state: &str) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get_of(&answer, "done"), &Value::Bool(true), "{answer:?}");
@@ -650,7 +655,7 @@ impl Source for Core {
         ]))
     }
     fn later_turns(&self, _: &str, _: &Value, _: Option<&str>, proof: &str) -> Py<Vec<Map>> {
-        // H9-17: include the marker's turn for placement but exclude other records' earlier turns.
+        // Include the marker's turn for placement but exclude other records' earlier turns.
         let mut turns: Vec<Map> = lock(&self.codex.history)
             .iter()
             .filter(|(each, _)| each == proof)
@@ -1092,8 +1097,8 @@ impl Drop for Case {
     }
 }
 
-/// F2's whole path for interruption `id` from `start`: tried, not taken, taken back at 150 s, released after the settle
-/// window, the ordinary continuation sent once.
+/// The whole path never taken, for interruption `id` from `start`: tried, not taken, taken back at 150 s, released
+/// after the settle window, the ordinary continuation sent once.
 fn not_taken(case: &mut Case, id: &str, start: f64) {
     case.interrupted(id);
     assert_eq!(case.tick(id, start), Sent::Channel);
@@ -1119,7 +1124,7 @@ fn not_taken(case: &mut Case, id: &str, start: f64) {
     case.at(start + 450.0);
     assert_eq!(case.state(id), "waiting_reset");
     assert_eq!(case.phase(id), Some(goaltry::Phase::FellBack));
-    // No P3 hold (the maintainer's Q3) though the goal is active now; P5 defers; core's own send, once.
+    // No P3 hold though the goal is active now; P5 defers; core's own send, once.
     assert_eq!(case.codex.status(), "active");
     let ordinary = case.ordinary();
     assert_eq!(case.tick(id, start + 451.0), Sent::Ordinary);
@@ -1354,7 +1359,7 @@ fn f7_deletes_that_are_not_confirmed_never_send_twice() {
     assert_eq!(case.counts(), (0, 0, 1));
     assert_eq!(case.ordinary(), 0);
     // (b) deleted, then back in the queue: deleted again, and - an item that came back after Codex said deleted - unknown,
-    // never released, never sent again (REVIEW-gf GFR-1: the window would count from the first delete).
+    // never released, never sent again (the window would count from the first delete).
     let mut case = Case::new("f7b");
     case.interrupted("i");
     case.tick("i", 0.0);
@@ -1441,7 +1446,7 @@ fn f10_an_unwritable_file_sends_nothing_and_a_damaged_one_ends_as_v0626() {
     case.at(600.0);
     assert_eq!(case.state("i"), "failed");
     assert_eq!(case.ordinary(), 0);
-    // The damaged file is refused, never overwritten (REVIEW-gf GFR-3n): the next interruption is not tried and goes
+    // The damaged file is refused, never overwritten: the next interruption is not tried and goes
     // v0.6.26's ordinary way; the file is as it was.
     case.codex.goal("usage_limited");
     case.interrupted("i-2");
@@ -1692,11 +1697,11 @@ fn the_take_back_trips_neither_queue_for_open_nor_other_sessions() {
     assert_eq!(case.counts(), (0, 1, 0));
 }
 
-/// GF1's finding, met by the try (GOAL-FALLBACK-DESIGN F2; DECISIONS.md "GF2's F2 question", pick (a)): the goal
-/// channel always queues under a client id, and core's watch keeps it as the row's `recovery_client_id`. v0.6.26's
-/// release keeps it on every row; car-store's release of a P23 take-back now clears it, so where Codex gives core's own
-/// `codex queue` item a client id too, the ordinary continuation's turn is correlated to that item's id and the
-/// interruption ends as the design says - the turn started, recovered - not `ambiguous_receipt`.
+/// What the try meets: the goal channel always queues under a client id, and core's watch keeps it as the row's
+/// `recovery_client_id`. v0.6.26's release keeps it on every row; car-store's release of a P23 take-back now clears it,
+/// so where Codex gives core's own `codex queue` item a client id too, the ordinary continuation's turn is correlated
+/// to that item's id and the interruption ends: the turn started, recovered - not
+/// `ambiguous_receipt`.
 #[test]
 fn f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered() {
     let mut case = Case::new("f2-clients");
@@ -1733,10 +1738,10 @@ fn f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered(
     );
 }
 
-// ------------------------------------------------------------------------------------------------ seat goalback
-// v0.6.27-beta.2's live check L2, finding A: after the take-back the goal the try set active stayed active and Codex ran
+// ------------------------------------------------------------------------------------------------
+// As seen live on v0.6.27-beta.2: after the take-back the goal the try set active stayed active and Codex ran
 // it by itself once the conversation was free; m2b-try, which mirrors core's part, still sent the ordinary continuation
-// on top of the goal's turns. The product's try leaves the goal active too (GOAL-FALLBACK-DESIGN 4, the risks text), but
+// on top of the goal's turns. The product's try leaves the goal active too (the risks text), but
 // core sends the ordinary continuation only where no turn ran since the interruption: settle's `later_turn` refuses the
 // release, and the dispatch's `valid_interruption` supersedes a released record. These hold it, turn by turn.
 
@@ -1794,7 +1799,7 @@ fn goalback_goal_turns_after_the_release_supersede_it_before_the_ordinary_send()
         "the ordinary continuation is never sent"
     );
     assert_eq!(case.codex.adds(), 1);
-    // The fallen-back entry goes with the record (counted DID_NOT at the release, as E6 does).
+    // The fallen-back entry goes with the record (counted DID_NOT at the release).
     assert_eq!(case.phase("i"), None);
     assert_eq!(case.counts(), (0, 1, 0));
 }
@@ -1830,7 +1835,7 @@ fn goalback_a_goal_turn_after_the_ordinary_send_takes_the_ordinary_item_back() {
 
 #[test]
 fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
-    use car_policy::plug::{Alternative, UnloadedAnswer};
+    use car_policy::plug::UnloadedAnswer;
     let mut case = Case::with("agent-host", "off", &["other_sessions"]);
     let ask = |core: &Core, id: &str, sdk: Option<&str>| {
         let mut row = row_of(&[
@@ -1843,7 +1848,7 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
         }
         matches!(
             core.plug.unloaded(&Value::Object(row)),
-            UnloadedAnswer::Queued(Alternative::ToSession)
+            UnloadedAnswer::Queued(QueuedRoute::ToSession)
         )
     };
     let miss = |core: &Core, id: &str, sdk: &str| {
@@ -1881,7 +1886,8 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
     made.runtime().enter(|runtime| {
         runtime
             .arming()
-            .disarm(&Value::from("other_sessions"), &Value::from("dashboard"));
+            .disarm(&Value::from("other_sessions"), &Value::from("dashboard"))
+            .unwrap();
     });
     arm(&made, "other_sessions", "armed");
     case.restart();
@@ -1923,7 +1929,7 @@ fn offered(core: &Core, session: bool) -> bool {
         row.insert("agent_host_version".into(), Value::from("1.2.3"));
     }
     matches!(core.plug.unloaded(&Value::Object(row)), car_policy::plug::UnloadedAnswer::Queued(word)
-        if word == if session { Alternative::ToSession } else { Alternative::QueueForOpen })
+        if word == if session { QueuedRoute::ToSession } else { QueuedRoute::QueueForOpen })
 }
 
 #[test]

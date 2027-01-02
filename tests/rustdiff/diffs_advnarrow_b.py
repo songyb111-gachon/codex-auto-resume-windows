@@ -1,16 +1,15 @@
-"""Seat nt-b (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.1, 2.2 and 2.7, DECISIONS.md "The seven narrowed capabilities"):
+"""v0.6.27 beta.2:
 reset_credit (MR), parallel_dispatch (MQ) and account_switch (MALR) on a Codex their measurement did not pass on, the
 beta.2's Rust beside the v0.6.26 tag's own code, every answer through `intended.held`.
 
 The reference keeps no local evidence and narrows wherever the measurement did not pass on the Codex in force: a due
 credit rule asks first, P12 answers two at most, the account card hides its button. The beta.2's side runs with the
 narrowing a scenario names - the advusage probe's `local` on a `make` op, the advturns world's `local` seam, advserve's
-CAR_ADVSERVE_LOCAL_PROOFS - and differs only where the maintainer's answers say (Q-A, Q-B, Q-C, Q-E). Without it every probe
+CAR_ADVSERVE_LOCAL_PROOFS - and differs only where the expected differences allow. Without it every probe
 is v0.6.26's world, so every other diff of these families still sees the reference's answers. A PASS on the Codex in
 force, a FAIL on it, Ask me first and an engine that cannot be told answer the same on both sides (EQUAL cases).
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k advnarrow_b -k Intended
-    python -X utf8 tests/rustdiff/rediff_ntb.py --reference v0.6.26
 """
 from __future__ import annotations
 
@@ -27,7 +26,7 @@ from rustdiff.advturns import KEY, OTHER_KEY, arm, record, scenario
 from rustdiff.diffs_advturns_goaltry import GoalTryCase
 
 SOURCE = "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
-# A collecting run (the seat's, once, to read both answers before writing the entries): every case that differs is
+# A collecting run (once, to read both answers before writing the entries): every case that differs is
 # appended to this file as a JSON line instead of judged. Never set in a judging run.
 COLLECT = os.environ.get("CAR_NTB_COLLECT")
 
@@ -71,6 +70,8 @@ def credit_ops(ordinal, local, verdict=None, ask_first=False, looks=(0,)) -> lis
         made["local"] = local
     ops = [made, {"switches": {"verdict": dict({"mu": "pass"}, **({"mr": verdict} if verdict else {}))}},
            {"method": "add_reset_rule", "args": ["reset_credit", "codex", 300, ordinal], "kwargs": {"ask_first": ask_first}}]
+    if not ordinal:  # as "Use a banked reset now" leaves it
+        ops.append({"method": "change_rule", "args": [1], "kwargs": {"state": "ready", "due_at": NOW}})
     for at in looks:
         ops += [{"clock": float(NOW + at)}, {"hook": "tick", "code": "c", "args": [None]}, {"run": "c"}, {"log": True},
                 {"method": "reset_rules", "kwargs": {"pending": None}}, {"method": "credit_spends"}]
@@ -86,7 +87,7 @@ def proven(engine=ENGINE) -> dict:
 
 
 def narrowed(engine=ENGINE) -> dict:
-    """Seat rcnow: a localproof.json where a spend on `engine` was seen NOT to work (NARROWED: the due rule asks)."""
+    """A localproof.json where a spend on `engine` was seen NOT to work (NARROWED: the due rule asks)."""
     return {"format": "car-local-proof/1",
             "records": [{"route": "reset_credit.auto_spend", "engine": engine, "verified": 0, "contradicted": 1,
                          "unknown": 0, "streak": 0, "last": "contradicted", "last_at": float(NOW - 600)}],
@@ -99,17 +100,17 @@ LOOKS = (0, 301, 901)
 
 # (label, ops, the session's replies, the localproof.json planted (None: none), the file Rust leaves (None: none)
 CREDIT = [
-    # RF1: a person's Use now on an unsettled Codex - the same spend, one reading more, the evidence kept.
+    # A person's Use now on an unsettled Codex - the same spend, one reading more, the evidence kept.
     ("use now, unsettled", credit_ops(0, {"engine": ENGINE}), USE_NOW, None,
      {"reset_credit.auto_spend": (1, 0, 0, 1)}),
-    # Q-C: after it, a due rule on that Codex spends on its own where the reference asks first.
+    # after it, a due rule on that Codex spends on its own where the reference asks first.
     ("due rule, proven", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, proven(),
      {"reset_credit.auto_spend": (2, 0, 0, 2)}),
-    # Q-B: a FAIL made on another Codex is unsettled here.
+    # A FAIL made on another Codex is unsettled here.
     ("due rule, proven, failed elsewhere",
      credit_ops(1, {"engine": ENGINE, "measured": {"mr": ["fail", "0.160.0"]}}, verdict="fail", looks=LOOKS), DUE,
      proven(), {"reset_credit.auto_spend": (2, 0, 0, 2)}),
-    # Seat rcnow (Q-C revised 2026-12-04, "일단 우리 앱이 바로 시도"): nothing recorded on the Codex in force - UNTRIED -
+    # nothing recorded on the Codex in force - UNTRIED -
     # the due rule's spend is the try (the reference asks first), verified and kept PROVEN; another engine's evidence
     # leaves this one UNTRIED too.
     ("due rule, not proven", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, None,
@@ -121,7 +122,7 @@ CREDIT = [
      DUE[:-1] + [reply(5, RESET5 + 18000, 0, True)], None, {"reset_credit.auto_spend": (0, 1, 0, 0)}),
     # The window lags at the first reading after the try: read once more, then PROVEN. Since 733bba7c5 the second
     # reading is owed to the first check 30 s on (it no longer holds up the engine's check), so the scenario looks once
-    # more after its third look (seat gate1fix): that check reads the window moved and keeps the evidence.
+    # more after its third look: that check reads the window moved and keeps the evidence.
     ("due rule, untried, window lags", credit_ops(1, {"engine": ENGINE}, looks=LOOKS + (LOOKS[-1] + 39,)),
      DUE[:-1] + [reply(100, RESET5, 1, True), WORKED], None, {"reset_credit.auto_spend": (1, 0, 0, 1)}),
     # EQUAL: a NARROWED engine asks first; Ask me first on an untried one asks and tries nothing.
@@ -183,7 +184,8 @@ class NarrowCreditDiff(unittest.TestCase):
                                   creationflags=advusage.NO_WINDOW, timeout=1800)
         answers = [advusage.normal(line) for line in advusage.lines_of(done, side)]
         state = home / "config" / "advanced" / "advanced.sqlite"
-        return answers, (advusage.advstore.dump(state) if state.is_file() else None)
+        from rustdiff import advturns
+        return answers, (advturns.named_state(advusage.advstore.dump(state), profile) if state.is_file() else None)
 
     def test_reset_credit(self):
         for label, ops, replies, planted, kept in CREDIT:
@@ -212,12 +214,12 @@ LOCAL = {"local": {}}
 
 def parallel_corpus() -> list:
     return [
-        # Q-E: the Workers choice at once where MQ has no record (the reference: two at most).
+        # The Workers choice at once where MQ has no record (the reference: two at most).
         scenario("pd_unsettled_workers_at_once", [PARALLEL],
                  [arm(PARALLEL), TWO, ["choose", PARALLEL, "workers", 4], TWO, ["choose", PARALLEL, "workers", 8],
                   ["partition", [record(), record(OTHER_KEY), record("c" * 64)]], ["choose", PARALLEL, "workers", 2],
                   TWO], seams=LOCAL),
-        # Q-B: a FAIL made on another Codex is unsettled; a PASS made on another Codex too.
+        # A FAIL made on another Codex is unsettled; a PASS made on another Codex too.
         scenario("pd_failed_elsewhere", [PARALLEL], [arm(PARALLEL), ["choose", PARALLEL, "workers", 6], TWO],
                  measured={"mq": ["fail", "0.150.0"]}, seams=LOCAL),
         scenario("pd_passed_elsewhere", [PARALLEL], [arm(PARALLEL), ["choose", PARALLEL, "workers", 5], TWO],

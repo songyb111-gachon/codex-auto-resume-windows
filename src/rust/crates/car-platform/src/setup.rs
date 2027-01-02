@@ -1,4 +1,5 @@
 //! Process-local services for the stand-alone archive carrier.
+pub mod answers;
 use std::{
     path::PathBuf,
     sync::{
@@ -103,20 +104,6 @@ fn spelled(path: &std::path::Path, short: bool) -> Option<PathBuf> {
 /// Release only the still-matching answer. Read and mark for deletion on
 /// one exclusive handle so a later setup's replacement cannot be removed.
 pub fn return_claim(home: &std::path::Path, token: &str) -> std::io::Result<()> {
-    use std::{
-        io::Read,
-        os::windows::{
-            fs::{MetadataExt, OpenOptionsExt},
-            io::AsRawHandle,
-        },
-    };
-    use windows::Win32::{
-        Foundation::{GENERIC_READ, HANDLE},
-        Storage::FileSystem::{
-            DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO,
-            FILE_FLAG_OPEN_REPARSE_POINT, FileDispositionInfo, SetFileInformationByHandle,
-        },
-    };
     if token.len() != 32
         || !token
             .bytes()
@@ -124,31 +111,109 @@ pub fn return_claim(home: &std::path::Path, token: &str) -> std::io::Result<()> 
     {
         return Ok(());
     }
+    take_claim(home, Some(token)).map(|_| ())
+}
+
+/// With no expected value the installer retires even an invalid ordinary claim.
+/// The answer producer may only withdraw its own still-matching token.
+pub(crate) fn take_claim(
+    home: &std::path::Path,
+    expected: Option<&str>,
+) -> std::io::Result<Option<[u8; 32]>> {
+    retire_ordinary(&home.join(".setup-claim"), expected)
+}
+
+pub(crate) fn retire_ordinary(
+    path: &std::path::Path,
+    expected: Option<&str>,
+) -> std::io::Result<Option<[u8; 32]>> {
+    retire_matching(path, expected, None)
+}
+pub(crate) fn retire_matching(
+    path: &std::path::Path,
+    expected: Option<&str>,
+    id: Option<((u32, u64), u64)>,
+) -> std::io::Result<Option<[u8; 32]>> {
+    use std::{
+        io::Read,
+        os::windows::fs::{MetadataExt, OpenOptionsExt},
+    };
+    use windows::Win32::{
+        Foundation::GENERIC_READ,
+        Storage::FileSystem::{DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT},
+    };
     let mut file = std::fs::OpenOptions::new()
         .access_mode(GENERIC_READ.0 | DELETE.0)
         .read(true)
         .share_mode(0)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
-        .open(home.join(".setup-claim"))?;
+        .open(path)?;
     let m = file.metadata()?;
-    if !m.is_file() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 || m.len() != 32 {
-        return Ok(());
+    if !m.is_file() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+        return Ok(None);
+    }
+    if id.is_some_and(|(key, born)| {
+        crate::files::open_identity(&file) != Some(key) || m.creation_time() != born
+    }) {
+        return Err(std::io::ErrorKind::InvalidData.into());
     }
     let mut bytes = [0; 32];
-    file.read_exact(&mut bytes)?;
-    if bytes == token.as_bytes() {
-        let info = FILE_DISPOSITION_INFO { DeleteFile: true };
-        // SAFETY: file owns this exclusive handle and info is the exact
-        // FileDispositionInfo layout for the duration of the call.
+    let answer = if m.len() == 32 {
+        file.read_exact(&mut bytes).map(|()| Some(bytes))
+    } else {
+        Ok(None)
+    };
+    if let Some(token) = expected
+        && answer
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .map(|b| b.as_slice())
+            != Some(token.as_bytes())
+    {
+        return answer;
+    }
+    dispose(&file)?;
+    answer
+}
+
+pub(crate) fn dispose(file: &std::fs::File) -> std::io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{
+            FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
+            FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX, FileDispositionInfo,
+            FileDispositionInfoEx, SetFileInformationByHandle,
+        },
+    };
+    let set = |class, value: u32, size: usize| {
+        // SAFETY: file owns this exclusive handle, and value outlives the call. Both
+        // layouts are plain numbers that begin where it begins and are no larger.
         unsafe {
             SetFileInformationByHandle(
                 HANDLE(file.as_raw_handle()),
-                FileDispositionInfo,
-                std::ptr::from_ref(&info).cast(),
-                size_of_val(&info) as u32,
+                class,
+                std::ptr::from_ref(&value).cast(),
+                size as u32,
             )
-        }?;
-    }
+        }
+    };
+    // A read-only file is deleted too, on this handle and without touching its
+    // attributes. A disk whose file system does not know that request gets the plain one.
+    let flags = FILE_DISPOSITION_FLAG_DELETE.0 | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE.0;
+    set(
+        FileDispositionInfoEx,
+        flags,
+        size_of::<FILE_DISPOSITION_INFO_EX>(),
+    )
+    .or_else(|_| {
+        set(
+            FileDispositionInfo,
+            u32::from(true),
+            size_of::<FILE_DISPOSITION_INFO>(),
+        )
+    })?;
     Ok(())
 }
 pub fn system_cmd() -> std::io::Result<PathBuf> {

@@ -1,6 +1,6 @@
-"""The rustdiff families on CI (seat diffci; the maintainer's T6 of 2026-12-06, option a): .github/workflows/rustdiff.yml runs
+"""The rustdiff families on CI: .github/workflows/rustdiff.yml runs
 every family of tests/rustdiff against v0.6.26 weekly on dev and in the release run, and release.yml publishes nothing
-unless that call passed - gate check 1 (DECISIONS.md "When the port may go to dev and main") made automatic.
+unless that call passed.
 
 What these tests hold, each as text (no PyYAML: the YAML itself is parsed by test_workflow_privilege's YamlShapeTests):
 - the triggers: a weekly schedule on another day than python-lanes.yml's, a dispatch, and a call; the schedule tests dev;
@@ -12,7 +12,7 @@ What these tests hold, each as text (no PyYAML: the YAML itself is parsed by tes
 - the parts: the matrix is PARTS long, every family lands in exactly one part, and the deal is run.py's, by the seconds;
 - every held-ledger holder under tests/rustdiff is run by a part or by the live job;
 - the build makes every program the harness would otherwise build on demand, and hands it to the parts;
-- run.py's steady environment (seat rdfix): a short TEMP spelled out and no bytecode written, before any family loads.
+- run.py's steady environment: a short TEMP spelled out and no bytecode written, before any family loads.
 """
 from __future__ import annotations
 
@@ -266,6 +266,7 @@ class GuardsTests(unittest.TestCase):
                 self.assertIn(family, run.families())
                 self.assertIn(cls, defined(family))
                 self.assertTrue(guards)
+                self.assertNotIn("CAR_NO_REAL_TOAST", guards)
                 self.assertLessEqual(set(guards), set(FLAG_GUARDS + PATH_GUARDS) - {"CAR_NO_REAL_ENGINE",
                                                                                      "CAR_NO_POWER_ACTION"})
         self.assertEqual(set(run.UNGUARDED["diffs_advmw.MwLiveTests"]), {"CAR_NO_REAL_LAUNCH"})
@@ -479,7 +480,7 @@ class PartsTests(unittest.TestCase):
 
 
 class HeldLedgerTests(unittest.TestCase):
-    """A holder no CI job runs holds nothing (seat heldfix's diffs among them): every `by` of tests/held_ledger.json that
+    """A holder no CI job runs holds nothing: every `by` of tests/held_ledger.json that
     names a case under tests/rustdiff names one a part runs, or the live job."""
 
     def setUp(self):
@@ -530,8 +531,6 @@ class BuildTests(unittest.TestCase):
         """Every car-adv or car-adv-bin example a harness module builds on demand when it is not there."""
         found = set()
         for path in HARNESS.glob("*.py"):
-            if path.stem.startswith("rediff_"):
-                continue  # the seats' proofs, which run.py never loads
             source = path.read_text(encoding="utf-8")
             found.update(re.findall(r'"--example", "(adv\w+|car-core-stub)"', source))
             for constant in re.findall(r'(?m)^EXAMPLES? = (.+)$', source):
@@ -578,7 +577,7 @@ class BuildTests(unittest.TestCase):
 
 
 class SteadyEnvironmentTests(unittest.TestCase):
-    """Seat rdfix: the first rustdiff run (48893220292) failed parts on a runner's 8.3 short TEMP and on __pycache__
+    """The first rustdiff run (48893220292) failed parts on a runner's 8.3 short TEMP and on __pycache__
     written into the tag's extracted trees; run.py gives every run this PC's environment before a family is imported."""
 
     def setUp(self):

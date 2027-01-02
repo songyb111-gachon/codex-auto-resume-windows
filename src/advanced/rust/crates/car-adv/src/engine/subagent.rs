@@ -1,4 +1,4 @@
-//! `subagent_parent`'s code (seat S7.2e1b; `engine/subagent.py`): a parent conversation is told which of its subagents
+//! `subagent_parent`'s code (`engine/subagent.py`): a parent conversation is told which of its subagents
 //! stopped on a failure - in core's own words at P4 (5a), and, once MS passes, in a continuation of its own at P8 and P2
 //! (5b).
 //!
@@ -8,34 +8,35 @@
 //! error, whose subagent stopped, gets one continuation with the lines. Its seams are
 //! [`super::emptyreply::LookWorld`]'s.
 //!
-//! v0.6.27 beta.2 (seat nt-a; NARROW-TRY-DESIGN 2.4 SP, DECISIONS.md "The seven narrowed capabilities" Q-A, Q-B): made
-//! with a [`Narrowing`] (the product's world only), 5b also runs on a Codex MS has no verdict for (or only a FAIL made on
-//! another Codex), with the reading checking itself on each look: the spawn edges and the children's turns both answered
-//! (a reading that raised - a missing table or column - adds nothing), every child's status a word the reader knows, and
-//! the same stopped child (its parent, its id, its turn) seen on two looks at least [`SECOND_LOOK`] apart before its line
-//! is sent. A look whose reading fails a check adds nothing (5a alone, as v0.6.26) and the engine's record of
-//! `crate::proof::Route::SubagentFollowUp` gains a contradicted reading; a follow-up added gains a verified one (shown,
-//! never deciding: the route is self-checked). The first sightings are memory only: a restart starts them again. A PASS
-//! or a FAIL on the engine in force answers exactly v0.6.26's.
+//! v0.6.27 beta.2: made with a [`Narrowing`] (the product's world only), 5b also runs on a Codex MS has no verdict for
+//! (or only a FAIL made on another Codex), with the reading checking itself on each look: the spawn edges and the
+//! children's turns both answered (a reading that raised - a missing table or column - adds nothing), every child's
+//! status a word the reader knows, and the same stopped child (its parent, its id, its turn) seen on two looks at least
+//! [`SECOND_LOOK`] apart before its line is sent. A look whose reading fails a check adds nothing (5a alone, as
+//! v0.6.26) and the engine's record of `crate::proof::Route::SubagentFollowUp` gains a contradicted reading; a
+//! follow-up added gains a verified one (shown, never deciding: the route is self-checked). The first sightings are
+//! memory only: a restart starts them again. A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::domain::ids;
-use car_machine::json::Value;
+use car_machine::domain::record::RecordRef;
+use car_machine::json::{Str, Value};
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, TextQuestion, View};
 
 use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, part, rebind, waiting_records,
     widened, withdraw_not_own,
 };
 use super::narrowlook::{Narrowing, Unsettled};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Told};
 use crate::codex::lineage::Child;
 use crate::engine::continued::words_pass;
 use crate::proof::{Outcome, Route};
+use crate::runtime::field;
 use crate::state::errors::Result as StateResult;
 use crate::state::scoped::Scoped;
 use crate::vocabulary::{ContinuationKind, ContinuationReason, Measurement};
@@ -51,7 +52,7 @@ pub const RECENT: f64 = 3600.0;
 pub const SEEN_LIMIT: usize = 256;
 /// How long a parent's words with the lines may be, at most (in characters).
 pub const WORDS_LIMIT: usize = 2000;
-/// On a Codex MS is unsettled for (seat nt-a, SP): how far apart two looks must have seen the same stopped child -
+/// On a Codex MS is unsettled for (SP): how far apart two looks must have seen the same stopped child -
 /// empty_response's second look.
 pub const SECOND_LOOK: f64 = super::emptyreply::SECOND_LOOK;
 
@@ -104,7 +105,7 @@ type Pending = BTreeMap<String, (Value, Vec<Value>)>;
 pub(crate) struct Memory {
     looked: Option<f64>,
     pub(crate) pending: Pending,
-    /// Seat nt-a (SP): when each stopped child (by its key) was first seen by a look on an unsettled Codex, and seen on
+    /// When each stopped child (by its key) was first seen by a look on an unsettled Codex, and seen on
     /// every look since; memory only.
     pub(crate) first_seen: BTreeMap<String, f64>,
 }
@@ -118,16 +119,17 @@ pub struct SubagentParent {
     narrowing: Option<Narrowing>,
 }
 
-/// Seat nt-a (SP): every child's status a word the reader knows - a latest turn's status, or none for a child whose
-/// latest turn is not one this reads.
+/// Every child's status a word the reader knows - a latest turn's status, or none for a child whose
+/// latest turn is not one this reads - and no more children than are read, or not every status is known.
 pub fn children_read_cleanly(children: &[Child]) -> bool {
-    children.iter().all(|child| match &child.status {
-        Value::Null => true,
-        Value::Str(word) => word
-            .as_str()
-            .is_some_and(|word| car_codex::values::KNOWN_STATUSES.contains(&word)),
-        _ => false,
-    })
+    children.len() <= crate::codex::lineage::CHILDREN_LIMIT
+        && children.iter().all(|child| match &child.status {
+            Value::Null => true,
+            Value::Str(word) => word
+                .as_str()
+                .is_some_and(|word| car_codex::values::KNOWN_STATUSES.contains(&word)),
+            _ => false,
+        })
 }
 
 /// `_stopped(parent)`: [(key, line)] for each of `parent`'s subagents whose latest turn stopped on a failure and was not
@@ -189,7 +191,7 @@ struct Look {
     binding: Binding,
     world: LookWorld,
     memory: Arc<Mutex<Memory>>,
-    /// Seat nt-a: the route on an unsettled Codex, and the store it keeps its outcomes in (None: v0.6.26's look).
+    /// The route on an unsettled Codex, and the store it keeps its outcomes in (None: v0.6.26's look).
     checked: Option<(Narrowing, Unsettled)>,
 }
 
@@ -199,7 +201,7 @@ impl Errand for Look {
         let looked = self
             .binding
             .with(|scoped| self.look(scoped, view, &mut seen));
-        // Seat nt-a: what the look's readings came to, kept after it let its state go (GFR-N1).
+        // What the look's readings came to, kept after it let its state go.
         if let Some((narrowing, unsettled)) = &self.checked {
             narrowing.keep(unsettled, &seen, view.now());
         }
@@ -212,7 +214,7 @@ impl Errand for Look {
 
 impl Look {
     /// `look(view)` (5b): each conversation that finished a turn lately, with no error, whose subagent stopped - one
-    /// continuation to it, with the lines. On an unsettled Codex (seat nt-a) the reading checks itself and a child's
+    /// continuation to it, with the lines. On an unsettled Codex the reading checks itself and a child's
     /// line goes only once two looks [`SECOND_LOOK`] apart saw it; `seen` gathers what the readings came to.
     fn look(
         &self,
@@ -282,7 +284,7 @@ impl Look {
                 ContinuationKind::Subagent,
                 &parent,
                 &words,
-                &ordinal,
+                &turn,
                 &Value::from(1),
             )? {
                 for (child, _) in &found {
@@ -315,7 +317,7 @@ impl Look {
         Ok(())
     }
 
-    /// Seat nt-a (SP): of `found`, the children a look at least [`SECOND_LOOK`] ago saw stopped already (and every look
+    /// Of `found`, the children a look at least [`SECOND_LOOK`] ago saw stopped already (and every look
     /// since); every one found now is remembered in `sighted` with its first sighting.
     fn seen_twice(
         &self,
@@ -347,7 +349,7 @@ impl SubagentParent {
         }
     }
 
-    /// The product's (seat nt-a): 5b checked by its own reading on an unsettled Codex.
+    /// The product's: 5b checked by its own reading on an unsettled Codex.
     pub fn narrowed(paths: Paths, world: LookWorld, narrowing: Narrowing) -> SubagentParent {
         SubagentParent {
             narrowing: Some(narrowing),
@@ -402,31 +404,26 @@ impl Code for SubagentParent {
     }
 
     /// P4 (5a): core's own words and a line for each subagent that stopped - or DEFER.
-    fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        let thread = match record {
-            Value::Object(map) => map.get("thread_id").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let (Some(binding), Value::Str(text)) = (&self.binding, text) else {
-            return Ok(Said::Defer);
+    fn text(&mut self, q: TextQuestion<'_>) -> Reply<Str> {
+        let record = q.record.as_value();
+        let thread = field(q.record.as_value(), "thread_id").clone();
+        let Some(binding) = &self.binding else {
+            return Ok(Answer::Defer);
         };
         if !ids::is_uuid(&thread) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        let text = text.as_str().unwrap_or_default().to_owned();
+        let text = q.text.as_str().unwrap_or_default().to_owned();
         match binding.with(|scoped| self.words(scoped, record, &text, &thread)) {
-            None | Some(Ok(None)) => Ok(Said::Defer),
-            Some(Ok(Some(words))) => Ok(Said::Value(Value::Str(words.as_str().into()))),
+            None | Some(Ok(None)) => Ok(Answer::Defer),
+            Some(Ok(Some(words))) => Ok(Answer::Is(words.as_str().into())),
             Some(Err(error)) => Err(Raised::new(error.class())),
         }
     }
 
     /// The claim that carried P4's lines for `record` committed: each child told.
-    fn words_sent(&mut self, record: &Value) -> Option<Result<(), Raised>> {
-        let key = match record {
-            Value::Object(map) => map.get("interruption_id").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
+    fn words_sent(&mut self, record: RecordRef<'_>) -> Told {
+        let key = field(record.as_value(), "interruption_id").clone();
         let pending = self
             .memory
             .lock()
@@ -460,11 +457,11 @@ impl Code for SubagentParent {
         })
     }
 
-    /// P8 (5b): the look, at most once a minute, once MS passed - or, made with a Narrowing (seat nt-a), where MS is
+    /// P8 (5b): the look, at most once a minute, once MS passed - or, made with a Narrowing, where MS is
     /// unsettled for the Codex in force and the route is wide there (self-checked: always).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| {
             (
@@ -473,10 +470,10 @@ impl Code for SubagentParent {
             )
         });
         let Some((passed, now)) = found else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if !passed && self.narrowing.is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let looked = self
             .memory
@@ -484,17 +481,17 @@ impl Code for SubagentParent {
             .unwrap_or_else(PoisonError::into_inner)
             .looked;
         if !due(looked, now, LOOK_EVERY) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        // Seat nt-a: asked only when a look is due, so the view and the table are read at most once a minute.
+        // Asked only when a look is due, so the view and the table are read at most once a minute.
         let checked = match (&self.narrowing, passed) {
             (Some(narrowing), false) => match narrowing.unsettled(Route::SubagentFollowUp, now) {
                 Some(unsettled) if unsettled.decision.wide => Some((narrowing.clone(), unsettled)),
-                _ => return Ok(Said::Defer),
+                _ => return Ok(Answer::Defer),
             },
             _ => None,
         };
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
             memory: self.memory.clone(),
@@ -503,8 +500,8 @@ impl Code for SubagentParent {
     }
 
     /// P2 (5b): every continuation of this capability waiting, with its words.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
-        waiting_records(self.binding.as_ref())
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
+        waiting_records(self.binding.as_ref(), self.world.looks.as_ref())
     }
 }
 
@@ -518,7 +515,7 @@ pub fn make_with(paths: &Paths, world: LookWorld) -> Option<Box<dyn Code>> {
     Some(Box::new(SubagentParent::new(paths.clone(), world)))
 }
 
-/// The product's (v0.6.27 beta.2, seat nt-a): [`make_with`] and the narrowed route's seams.
+/// The product's (v0.6.27 beta.2): [`make_with`] and the narrowed route's seams.
 pub fn make_narrowed(
     paths: &Paths,
     world: LookWorld,
@@ -530,3 +527,6 @@ pub fn make_narrowed(
         narrowing,
     )))
 }
+
+#[cfg(test)]
+mod tests;

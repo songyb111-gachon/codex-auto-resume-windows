@@ -8,9 +8,10 @@
 use std::path::{Path, PathBuf};
 
 use crate::cmdline::{parse_command, quote_all};
+use car_machine::chars::is_space;
 use car_machine::json::{Str, Value as Json};
-use car_machine::pytext::{float_repr, is_space};
-use car_machine::pyval::Py;
+use car_machine::lax::FaultKind;
+use car_machine::scalar::float_text;
 
 use crate::pwsh;
 use crate::registry::{Registry, Value};
@@ -111,7 +112,7 @@ pub fn remove_kept(home: &Path) -> bool {
 }
 
 /// `Path.unlink()`: DeleteFileW, which refuses a read-only file - so a read-only kept uninstaller stays, and the
-/// answer is false, as the tag's (seat covinst; std's `remove_file` clears the attribute and deletes it).
+/// answer is false, as the tag's (std's `remove_file` clears the attribute and deletes it).
 fn unlink(path: &Path) -> std::io::Result<()> {
     if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.permissions().readonly()) {
         return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
@@ -171,14 +172,13 @@ pub fn uninstall_command(home: &Path, silent: bool) -> String {
 }
 
 /// The name the installed manifest gives this edition (another edition's carries its word):
-/// `str(json.loads(read_text("utf-8-sig"))["interface"]["displayName"]).strip()`, or the default name where the file
-/// cannot be read or decoded or holds no such key (OSError, ValueError, KeyError, TypeError) or the name is empty. A
-/// Python `str` (a lone surrogate is kept). `Err("RecursionError")` where the document is nested past what
-/// `json.loads` reads: that class is not one the reference catches, so it leaves the call (portfixc, AUDIT-v0628 88).
-pub fn display_name(manifest_path: &Path) -> Py<Str> {
+/// `interface.displayName`, without the white space at its ends, or the default name where the file cannot be read or
+/// decoded, holds no such key, or the name is empty. Half a pair is kept, and a name that is no text is shown as every
+/// version so far has shown it ([`literal`]). Refused where the document is nested past what the reader takes.
+pub fn display_name(manifest_path: &Path) -> Result<Str, FaultKind> {
     use car_machine::compat::{LoadsError, loads};
-    let read = || -> Py<Option<Str>> {
-        let Ok(bytes) = car_machine::pyfile::read(manifest_path) else {
+    let read = || -> Result<Option<Str>, FaultKind> {
+        let Ok(bytes) = car_machine::files::read(manifest_path) else {
             return Ok(None);
         };
         let Ok(body) = String::from_utf8(bytes) else {
@@ -189,7 +189,7 @@ pub fn display_name(manifest_path: &Path) -> Py<Str> {
         let body = body.replace("\r\n", "\n").replace('\r', "\n");
         let manifest = match loads(&body) {
             Ok(manifest) => manifest,
-            Err(LoadsError::Recursion) => return Err("RecursionError"),
+            Err(LoadsError::Recursion) => return Err(FaultKind::NestingLimit),
             Err(_) => return Ok(None),
         };
         let Json::Object(top) = &manifest else {
@@ -201,7 +201,7 @@ pub fn display_name(manifest_path: &Path) -> Py<Str> {
         let Some(name) = interface.get("displayName") else {
             return Ok(None);
         };
-        Ok(Some(py_strip(&py_text(name))))
+        Ok(Some(stripped(&shown(name))))
     };
     Ok(match read()? {
         Some(name) if !name.is_empty() => name,
@@ -209,14 +209,14 @@ pub fn display_name(manifest_path: &Path) -> Py<Str> {
     })
 }
 
-/// `str(value)` of a JSON value: a text as it is, every other value as Python writes it.
-fn py_text(value: &Json) -> Str {
+/// A JSON value as a name: a text as it is, every other value as a literal.
+fn shown(value: &Json) -> Str {
     match value {
         Json::Str(text) => text.clone(),
         other => {
             let mut points = Vec::new();
-            py_repr(other, &mut points);
-            Str::from_code_points(points).expect("repr writes code points")
+            literal(other, &mut points);
+            Str::from_code_points(points).expect("a literal is code points")
         }
     }
 }
@@ -225,23 +225,23 @@ fn push_text(points: &mut Vec<u32>, text: &str) {
     points.extend(text.chars().map(u32::from));
 }
 
-/// `repr(value)` as code points: `None`, `True`, an int, a float's shortest repr, a text quoted as `repr` quotes it,
-/// `[a, b]` and `{'k': v}` in their order.
-fn py_repr(value: &Json, points: &mut Vec<u32>) {
+/// A value written out, as code points: `None`, `True`, a number's shortest digits, a quoted text, `[a, b]` and `{'k': v}`
+/// in their order.
+fn literal(value: &Json, points: &mut Vec<u32>) {
     match value {
         Json::Null => push_text(points, "None"),
         Json::Bool(true) => push_text(points, "True"),
         Json::Bool(false) => push_text(points, "False"),
         Json::Int(int) => push_text(points, &int.to_string()),
-        Json::Float(x) => push_text(points, &float_repr(*x)),
-        Json::Str(text) => str_repr(text, points),
+        Json::Float(x) => push_text(points, &float_text(*x)),
+        Json::Str(text) => quoted(text, points),
         Json::Array(items) => {
             points.push(u32::from('['));
             for (index, item) in items.iter().enumerate() {
                 if index > 0 {
                     push_text(points, ", ");
                 }
-                py_repr(item, points);
+                literal(item, points);
             }
             points.push(u32::from(']'));
         }
@@ -251,18 +251,18 @@ fn py_repr(value: &Json, points: &mut Vec<u32>) {
                 if index > 0 {
                     push_text(points, ", ");
                 }
-                str_repr(key, points);
+                quoted(key, points);
                 push_text(points, ": ");
-                py_repr(item, points);
+                literal(item, points);
             }
             points.push(u32::from('}'));
         }
     }
 }
 
-/// `repr(text)`: single quotes unless the text holds one and no double quote; the quote, the backslash, `\t`, `\n`
-/// and `\r` escaped; any other code point `str.isprintable` is false of as `\xhh`, `\uhhhh` or `\Uhhhhhhhh`.
-fn str_repr(text: &Str, points: &mut Vec<u32>) {
+/// A text quoted: single quotes unless the text holds one and no double quote; the quote, the backslash, `\t`, `\n`
+/// and `\r` escaped; any other code point that is not printable as `\xhh`, `\uhhhh` or `\Uhhhhhhhh`.
+fn quoted(text: &Str, points: &mut Vec<u32>) {
     let all: Vec<u32> = text.code_points().collect();
     let single = u32::from('\'');
     let double = u32::from('"');
@@ -306,8 +306,8 @@ pub fn is_printable(point: u32) -> bool {
         .is_ok()
 }
 
-/// `str.strip()`: Python's whitespace off both ends (U+001C to U+001F among it), surrogates kept.
-fn py_strip(text: &Str) -> Str {
+/// `text` without the white space at its ends ([`is_space`]), half a pair kept.
+fn stripped(text: &Str) -> Str {
     let all: Vec<u32> = text.code_points().collect();
     let space = |point: &u32| char::from_u32(*point).is_some_and(is_space);
     let start = all
@@ -418,10 +418,8 @@ pub fn owned(values: Option<&[(String, Value)]>, home: &Path) -> bool {
     let Some(values) = values.filter(|values| !values.is_empty()) else {
         return false;
     };
-    let (Some(Value::Str(location)), Some(Value::Str(command))) = (
-        get(values, "InstallLocation"),
-        get(values, "UninstallString"),
-    ) else {
+    let said = |name| get(values, name).and_then(Value::text);
+    let (Some(location), Some(command)) = (said("InstallLocation"), said("UninstallString")) else {
         return false;
     };
     if !startup::same_path(location, &text(home)) {
@@ -591,7 +589,7 @@ mod tests {
         );
     }
 
-    /// Seat covinst (diffs_covinst KeptUninstallerDiff, the read-only home): the tag's unlink fails on a read-only
+    /// On a read-only home (diffs_covinst KeptUninstallerDiff): the tag's unlink fails on a read-only
     /// script, so the script and its folder stay and the answer is false; a writable one beside another file goes,
     /// its folder staying.
     #[test]
@@ -618,7 +616,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&scratch);
     }
 
-    /// Seat covinst (diffs_covinst KeptUninstallerDiff, SystemRoot=C:/Windows): pathlib makes the root's slashes
+    /// With SystemRoot=C:/Windows (diffs_covinst KeptUninstallerDiff): pathlib makes the root's slashes
     /// backslashes and tidies its separators; a PathBuf join kept them as given.
     #[test]
     fn powershell_is_under_the_system_folder_as_pathlib_tidies_it() {
@@ -643,7 +641,7 @@ mod tests {
         );
     }
 
-    /// portfixc (AUDIT-v0628 88): a manifest nested past what `json.loads` reads raises RecursionError out of
+    /// A manifest nested past what `json.loads` reads raises RecursionError out of
     /// `display_name` (the reference catches OSError, ValueError, KeyError and TypeError); one below the limit is read.
     #[test]
     fn a_manifest_past_the_reader_s_depth_leaves_display_name() {
@@ -665,7 +663,7 @@ mod tests {
                 write(&format!("{}{}", "[".repeat(levels), "]".repeat(levels)));
                 assert_eq!(
                     display_name(&manifest).map(|name| name.as_str().unwrap_or("?").to_owned()),
-                    Err("RecursionError"),
+                    Err(FaultKind::NestingLimit),
                     "{levels} lists"
                 );
                 write(&format!(
@@ -675,7 +673,7 @@ mod tests {
                 ));
                 assert_eq!(
                     display_name(&manifest).map(|name| name.as_str().unwrap_or("?").to_owned()),
-                    Err("RecursionError"),
+                    Err(FaultKind::NestingLimit),
                     "{levels} objects"
                 );
             }

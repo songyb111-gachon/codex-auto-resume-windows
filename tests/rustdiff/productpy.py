@@ -3,7 +3,7 @@
 `scripts/build/make_release.py` bundles the embeddable CPython `PYTHON_VERSION` (3.14.10), whose `unicodedata` is Unicode 16.0.0.
 Every Unicode table the Rust crates read (`str.isspace`, `int()`'s decimal digits, `unicodedata.bidirectional`,
 `str.isprintable`, `str.lower`/`casefold`, `\\w`, `str.isalnum`) has to be the product's, not this PC's system Python's
-(3.13.15 is Unicode 15.1.0: 80 digits `int()` reads in the product and Rust refused, REVIEW-surface S1).
+(3.13.15 is Unicode 15.1.0: 80 digits `int()` reads in the product and Rust refused).
 
 This module is where the three generators (gen_tables, gen_codex, gen_policy) learn which runtime that is, find it,
 and run themselves under it:
@@ -135,7 +135,9 @@ def ensure(script, argv) -> int | None:
             ".".join(map(str, sys.version_info[:3])), version()))
     environment = dict(os.environ)
     environment[GUARD] = "1"
-    paths = [str(ROOT / "src"), str(ROOT / "tests")]
+    sys.path.insert(0, str(ROOT / "scripts/build"))
+    import ref26
+    paths = [str(ref26.published() / "src"), str(ROOT / "tests")]
     environment["PYTHONPATH"] = os.pathsep.join(paths + [environment["PYTHONPATH"]] if environment.get("PYTHONPATH") else paths)
     done = run([str(script), *argv], env=environment, cwd=str(ROOT), capture=True)  # no console: the child's words are relayed
     for stream, data in ((sys.stdout, done.stdout), (sys.stderr, done.stderr)):

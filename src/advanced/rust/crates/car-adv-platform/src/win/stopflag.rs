@@ -4,7 +4,7 @@
 //! The supervisor holds one handle of its own to the watcher's named, manual-reset stop event from the start
 //! ([`StopFlag::hold`]) and after the watcher ends looks at it without waiting ([`StopFlag::signalled`]), or waits on
 //! it instead of sleeping ([`StopFlag::wait`]). Nothing is signalled or reset here: the event is only held and looked
-//! at. The Windows calls are car-platform's `wake::EventKernel` (D3); a test hands in a stand-in.
+//! at. The Windows calls are car-platform's `wake::EventKernel`; a test hands in a stand-in.
 
 use car_machine::domain::errors::AdapterError;
 use car_platform::paths::pathlib_text;
@@ -17,7 +17,11 @@ pub const SYNCHRONIZE: u32 = 0x0010_0000;
 /// `event_name(paths)`: the watcher's stop event's name for this installation, as core names it
 /// (`StopEvent(str(paths.state_dir))`: the folder as pathlib writes it).
 pub fn event_name(state_dir: &str) -> Result<String, AdapterError> {
-    StopEvent::new(&pathlib_text(state_dir)).map(|event| event.name.clone())
+    StopEvent::new(&pathlib_text(state_dir)).map(into_name)
+}
+
+fn into_name(mut event: StopEvent) -> String {
+    std::mem::take(&mut event.name)
 }
 
 /// Python's `min(a, b)`: the first unless the second is smaller (a NaN first stays).
@@ -116,6 +120,22 @@ impl StopFlag {
 #[cfg(test)]
 mod tests {
     use super::{bounded, py_max, py_min};
+
+    #[test]
+    fn the_stop_name_keeps_its_storage() {
+        let event = super::StopEvent::for_home("example", r"D:\state");
+        let bytes = event.name.as_ptr();
+        let name = super::into_name(event);
+        assert_eq!(
+            name,
+            car_platform::names::stop_name_for("example", r"D:\state")
+        );
+        eprintln!(
+            "stop name bytes copied: {}",
+            usize::from(name.as_ptr() != bytes) * name.len()
+        );
+        assert_eq!(name.as_ptr(), bytes);
+    }
 
     #[test]
     fn the_bounds_are_python_s_min_and_max() {

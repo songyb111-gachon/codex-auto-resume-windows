@@ -1,9 +1,9 @@
-//! The `Watcher` API car-host's exports drive (S6.2b; P6-DESIGN 1.2, 1.5): start, stop, next_event, act,
+//! The `Watcher` API car-host's exports drive: start, stop, next_event, act,
 //! bridge. Nothing here is an export: car-host's `abi.rs` holds the six and their wire (the contracts), and maps each
 //! of these calls onto them.
 //!
 //! * `start(request, factory)`: `{"argv": [...], "home": ..., "image": ...}`. The launcher's logic
-//!   (`launcher::guarded`) runs on a thread of its own, every panic caught (D15); its watcher is the watch loop over
+//!   (`launcher::guarded`) runs on a thread of its own, every panic caught; its watcher is the watch loop over
 //!   [`App`](crate::app::App), in this process; `ended {exit_code}` is queued last, always.
 //! * `stop()`: the in-process stop - `StopEvent(state_dir).signal()`, what the icon's Stop item does.
 //! * `next_event(timeout)`: the next of the event table's events (`events::Events`).
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Guarded;
 
 use crate::app::{App, EngineMaker, NotJoined, Start};
@@ -128,6 +128,10 @@ pub struct Watcher {
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
+#[cfg(test)]
+#[path = "surface/tests/snapshots.rs"]
+mod snapshots;
+
 fn texts(value: &Value) -> Option<Vec<String>> {
     match value {
         Value::Array(items) => items
@@ -149,7 +153,7 @@ impl Watcher {
         Watcher::start_with(request, factory, project_root, None)
     }
 
-    /// The same, with the engine maker the integration joins (S6.2b).
+    /// The same, with the engine maker handed in.
     pub fn start_with(
         request: &Value,
         factory: Factory,
@@ -182,12 +186,15 @@ impl Watcher {
                 .map(Path::to_path_buf)
                 .unwrap_or_default(),
         };
-        let events = Arc::new(Events::for_host());
+        let mut events = Events::for_host();
+        events.supervised_child = argv == ["run", crate::launcher::CHILD_ARGUMENT];
+        let events = Arc::new(events);
         let state = Arc::new(Mutex::new(None));
         let plug = Arc::new(SharedPlug::new(factory));
         let popup = crate::surface::new_popup();
         let acted = crate::surface::held(&popup).acted.clone();
         let mut world = SystemLauncher {
+            child: None,
             here,
             image,
             project_root: project_root.to_owned(),
@@ -204,6 +211,7 @@ impl Watcher {
                 crate::launcher::guarded(&mut world, &argv)
             }))
             .unwrap_or(crate::watchloop::EXIT_ERROR);
+            *world.state.lock().unwrap_or_else(PoisonError::into_inner) = None;
             ended.end(code);
         })
         .map_err(|_| Refused::BadRequest)?;
@@ -220,7 +228,7 @@ impl Watcher {
     }
 
     /// `car_stop`: the stop event signalled, as the icon's Stop item does; 0 when nothing ran to be stopped. The stop
-    /// is kept whatever the answer (REVRACE F1): one asked while the launcher waits ends its wait and starts no
+    /// is kept whatever the answer: one asked while the launcher waits ends its wait and starts no
     /// watcher, and one asked before the watcher's stop event exists, or before its reset, is signalled by the watcher
     /// itself right after (`App::enter_stop`). Kept first, then signalled: a watcher that did not see it kept has made
     /// its event by then, so the signal here reaches it.
@@ -264,16 +272,12 @@ impl Watcher {
 
     /// Refresh the last tray snapshot from the popup's post-action state.
     fn snapshot_now(&self, control: &car_control::Control, popup: &mut crate::surface::Shared) {
-        let Some(mut last) = popup.snapshot.clone() else {
+        if !popup.refresh_snapshot(control) {
             return;
-        };
-        crate::surface::icon_answers(control, &mut last);
-        popup.sync_counts(&mut last);
-        popup.snapshot = Some(last.clone());
+        }
         let mut field = popup.field(crate::clock::wall()).map;
         field.insert("revision".into(), popup.acted.count().into());
-        self.events
-            .queue_snapshot(Value::Object(last), Value::Object(field));
+        self.events.queue_retained(popup, Value::Object(field));
     }
 
     /// The watcher's paths, once it runs.
@@ -294,7 +298,7 @@ impl Watcher {
         }
     }
 
-    /// `App._record_failure(label)` for a failure the host's boundary caught (D15): the class alone in the main log,
+    /// `App._record_failure(label)` for a failure the host's boundary caught: the class alone in the main log,
     /// the detail in the rotating `errors.log` - once the watcher has a home; nothing before.
     pub fn record_failure(&self, label: &str, class: &str, detail: &str) {
         let Some(paths) = self.paths() else {
@@ -308,7 +312,7 @@ impl Watcher {
                 .create(true)
                 .append(true)
                 .open(&path)?;
-            let when = crate::app::stamp_now();
+            let when = crate::clock::stamp_now();
             let text = format!("{when}{label}\n{class}: {detail}\n");
             stream.write_all(text.replace('\n', "\r\n").as_bytes())?;
             drop(stream);
@@ -343,7 +347,7 @@ impl Watcher {
         let Ok(paths) = crate::app::paths(home.as_deref(), &self.project_root) else {
             return Vec::new();
         };
-        // S6.2b4: the bridge's host answers Diagnostics' check and Rescan's judge by the watcher's own rules.
+        // The bridge's host answers Diagnostics' check and Rescan's judge by the watcher's own rules.
         let plug = self.plug.get(&paths);
         let host = crate::checkhost::WatcherHost::system(
             Arc::new(car_control::host::SystemHost::new(&self.project_root)),
@@ -380,7 +384,7 @@ mod tests {
     use super::*;
     use car_policy::plug::{HookFailed, Plug};
 
-    /// D15: a notice the card stack never took whose completion panics costs that notice alone - said as the stack's
+    /// A notice the card stack never took whose completion panics costs that notice alone - said as the stack's
     /// `_quietly` said it - and the notices after it are still completed.
     #[test]
     fn a_panic_completing_one_untaken_notice_costs_that_notice_alone() {
@@ -390,7 +394,7 @@ mod tests {
             vec!["first", "second", "third"],
             |notice| {
                 if *notice == "first" {
-                    panic!("KeyError: 'id'");
+                    panic!("the notice has no id");
                 }
                 completed.lock().unwrap().push(notice);
                 true
@@ -400,19 +404,17 @@ mod tests {
         assert_eq!(*completed.lock().unwrap(), ["second", "third"]);
         assert_eq!(
             *lines.lock().unwrap(),
-            ["notification card callback failed (KeyError)"]
+            ["notification card callback failed (Exception)"]
         );
     }
     use std::sync::atomic::{AtomicI64, Ordering};
 
-    /// A plug with state of its own: each `supervise_held` answers how many times this one plug object was asked.
+    /// A plug with state of its own: each `read_supervise_held` answers how many times this one plug object was asked.
     struct Counting(AtomicI64);
 
     impl Plug for Counting {
-        fn supervise_held(&self) -> Result<Value, HookFailed> {
-            Ok(Value::Int(
-                (self.0.fetch_add(1, Ordering::SeqCst) + 1).into(),
-            ))
+        fn read_supervise_held(&self) -> Result<Option<Str>, HookFailed> {
+            Ok(count(self.0.fetch_add(1, Ordering::SeqCst) + 1))
         }
     }
 
@@ -420,11 +422,11 @@ mod tests {
         Guarded::new(Box::new(Counting(AtomicI64::new(0))))
     }
 
-    fn count(asked: i64) -> Value {
-        Value::Int(asked.into())
+    fn count(asked: i64) -> Option<Str> {
+        Some(asked.to_string().into())
     }
 
-    /// REVIEW-std N3: a supervised start or the relaunch that Windows refuses says what the reference's `"%s" % exc`
+    /// A supervised start or the relaunch that Windows refuses says what the reference's `"%s" % exc`
     /// says of subprocess.Popen's OSError - `[WinError N] <Windows' message>`, its trailing full stop off - never
     /// SpawnError's Display ("the program could not be started: ... (os error N)"). The program is a text file named
     /// .exe in a scratch folder: Windows refuses it (216, as v0.6.26's Popen is refused for the same bytes), nothing runs.
@@ -436,6 +438,7 @@ mod tests {
         let fake = base.join("fake.exe");
         std::fs::write(&fake, b"not a program\n").expect("fake");
         let mut launcher = SystemLauncher {
+            child: None,
             here: base.clone(),
             image: fake.clone(),
             project_root: base.to_string_lossy().into_owned(),
@@ -461,7 +464,7 @@ mod tests {
     /// state is seen by every Control. A fresh plug per Control would answer 1 each time.
     #[test]
     fn every_control_of_one_watcher_sees_the_one_plugs_state() {
-        // REVIEW-std F3: App hands the real power port; refused before it is made (car-platform's cfg!(test) is its own).
+        // App hands the real power port; refused before it is made (car-platform's cfg!(test) is its own).
         car_platform::powerdown::refuse_power_actions();
         let base =
             std::env::temp_dir().join(format!("car-watcher-sharedplug-{}", std::process::id()));
@@ -475,6 +478,7 @@ mod tests {
         let events = Arc::new(Events::new());
         let state = Arc::new(Mutex::new(Some(paths.state_dir.clone())));
         let mut launcher = SystemLauncher {
+            child: None,
             here: home.clone(),
             image: PathBuf::new(),
             project_root: project_root.clone(),
@@ -506,15 +510,17 @@ mod tests {
             popup: crate::surface::new_popup(),
         });
         assert_eq!(launcher.supervise_held(&home), count(1));
-        assert_eq!(app.control().plug().supervise_held(), count(2));
-        assert_eq!(app.control().plug().supervise_held(), count(3));
+        assert_eq!(app.control().plug().read_supervise_held(), count(2));
+        assert_eq!(app.control().plug().read_supervise_held(), count(3));
         let icon = watcher.control().expect("the watcher's home");
-        assert_eq!(icon.plug().supervise_held(), count(4));
+        assert_eq!(icon.plug().read_supervise_held(), count(4));
         assert_eq!(launcher.supervise_held(&home), count(5));
         drop(app);
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    #[path = "parent.rs"]
+    mod parent;
     mod tray;
     /// Check missing profile errors in an isolated child process.
     #[test]
@@ -526,10 +532,10 @@ mod tests {
             match caught {
                 Ok(()) => false,
                 Err(payload) => {
-                    let found = car_machine::caught::raised(&*payload).expect("a Raised");
+                    assert!(payload.is::<car_machine::caught::NoHome>());
                     assert_eq!(
-                        (found.class, found.message.as_str()),
-                        ("RuntimeError", "Could not determine home directory.")
+                        car_machine::caught::fault_of(&*payload).to_string(),
+                        "RuntimeError: Could not determine home directory."
                     );
                     true
                 }
@@ -545,6 +551,7 @@ mod tests {
             let home_text = home.to_string_lossy().into_owned();
             let project_root = base.join("app").to_string_lossy().into_owned();
             let launcher = SystemLauncher {
+                child: None,
                 here: home.clone(),
                 image: PathBuf::new(),
                 project_root: project_root.clone(),

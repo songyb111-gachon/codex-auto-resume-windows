@@ -1,14 +1,17 @@
 use crate::{figures::Numbers, frame::*, keep_on::button, model::*, page::Features};
-use car_machine::json::{Map, Value};
+use car_machine::json::Map;
 use car_platform::ui::desktop::{Native, Picked};
 use car_ui::{layout::Edges, theme::Token, tree::NodeId};
 use car_window::{
-    display::{Words, number, object, text, yes},
+    display::{Words, number, numeric, object, text, yes},
     page::{Ask, Effect, Key, ResultOf, View},
 };
 use std::collections::HashSet;
+mod order;
+pub use order::ORDER;
 #[derive(Default)]
 pub struct Analytics {
+    pub order: order::Order,
     open: HashSet<String>,
     told: String,
     days: Option<i32>,
@@ -19,9 +22,6 @@ fn left(used: f64) -> f64 {
     } else {
         ((100. - used.max(0.)) * 10.).round_ties_even().max(1.) / 10.
     }
-}
-fn counted(m: &Map, k: &str) -> bool {
-    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
 }
 impl Catalog {
     fn tokens(&self, numbers: &Numbers, name: &str, m: &Map) -> String {
@@ -38,7 +38,7 @@ impl Catalog {
             s.push_str(" · ");
             s.push_str(&n);
         }
-        if counted(m, "lifetime") {
+        if numeric(m, "lifetime") {
             s.push_str(" · ");
             s.push_str(&self.fill("analytics.lifetime", "n", count("lifetime")))
         }
@@ -51,7 +51,7 @@ impl Catalog {
             data: v.data,
         };
         let mut seen = false;
-        for r in maps(m, "paces").filter(|m| counted(m, "used")) {
+        for r in maps(m, "paces").filter(|m| numeric(m, "used")) {
             seen = true;
             let percent = left(number(r, "used"));
             let mut s = self
@@ -61,7 +61,7 @@ impl Catalog {
                     w.window_name(number(r, "minutes")),
                 )
                 .replace("{percent}", &numbers.share(percent));
-            if counted(r, "change_hour") {
+            if numeric(r, "change_hour") {
                 s.push_str(" · ");
                 s.push_str(&self.fill(
                     "analytics.change",
@@ -97,6 +97,7 @@ impl Catalog {
 impl Features {
     pub fn analytics_card(&self, v: &mut View<'_>, p: NodeId) {
         let c = &self.c;
+        self.analytics.order.clear();
         let Some(m) = c.analytics() else { return };
         let numbers = Numbers::user();
         c.pace(&numbers, v, p, m);
@@ -116,15 +117,22 @@ impl Features {
         if yes(m, "behind") {
             line(v, panel, c.w("analytics.behind"), Token::Secondary);
         }
-        let ids = maps(m, "projects").map(|r| get(r, "key").to_owned());
+        self.order_choice(v, panel, m);
+        let order = &self.analytics.order;
+        let projects = order.sorted(m, "projects", v.locale);
+        let ids = projects.iter().map(|r| get(r, "key").to_owned());
         let seats = c.seats("project.", ids);
-        for (r, i) in maps(m, "projects").zip(seats) {
-            let slot = c.bind(slot("project.", i), get(r, "key"));
+        for (r, i) in projects.into_iter().zip(seats) {
+            let key = get(r, "key");
+            let slot = c.bind(slot("project.", i), key);
             let label = text(r, "label").map_or_else(|| c.w("analytics.other"), String::from);
-            line(v, panel, c.tokens(&numbers, &label, r), Token::Ink);
-            let open = self.analytics.open.contains(get(r, "key"));
+            let said = c.tokens(&numbers, &label, r);
+            let own = group(v, panel, column(0.));
+            line(v, own, said, Token::Ink);
+            order.made(key, "", own);
+            let open = self.analytics.open.contains(key);
             if open {
-                for item in maps(r, "conversations") {
+                for item in order.sorted(r, "conversations", v.locale) {
                     let name = text(item, "label").map_or_else(
                         || get(item, "thread_id").chars().take(8).collect(),
                         String::from,
@@ -138,6 +146,7 @@ impl Features {
                         }),
                     );
                     line(v, nested, c.tokens(&numbers, &name, item), Token::Secondary);
+                    order.made(key, get(item, "thread_id"), nested);
                 }
             }
             crate::keep_on::row_button(

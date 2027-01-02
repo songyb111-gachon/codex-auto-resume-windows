@@ -21,7 +21,9 @@ class CardWindowOnHostTests(unittest.TestCase):
 
     def test_its_window_is_exactly_the_card_and_its_shadow_reaches_round_it(self):
         source = (TRAY / "popup/window.rs").read_text(encoding="utf-8")
-        self.assertIn('let origin = (x as i32 - body.x, y as i32 - body.y)', source)
+        self.assertIn("self.layout(clock, icon)?", source)
+        schedule = (TRAY / "popup/window/schedule.rs").read_text(encoding="utf-8")
+        self.assertIn('let origin = (x as i32 - body.x, y as i32 - body.y)', schedule)
         self.assertIn('body.x += at.0', source)
         self.assertIn('body.y += at.1', source)
 
@@ -33,8 +35,10 @@ class CardWindowOnHostTests(unittest.TestCase):
     def test_high_contrast_coming_while_it_is_open_takes_its_shadow_away_and_going_brings_it_back(self):
         source = (TRAY / "popup/window.rs").read_text(encoding="utf-8")
         self.assertIn('Input::Settings => self.refresh = true', source)
-        self.assertIn('if self.refresh {', source)
-        self.assertIn('s.canvas = Canvas::new', source)
+        self.assertIn("self.layout(clock, icon)?", source)
+        schedule = (TRAY / "popup/window/schedule.rs").read_text(encoding="utf-8")
+        self.assertRegex(schedule, r"let refresh = self\.refresh;\s*if refresh \{")
+        self.assertIn('s.canvas = Canvas::new', schedule)
 
     def test_destroyed_both_windows_go(self):
         source = (CRATES / "car-platform/src/ui/tray/layer.rs").read_text(encoding="utf-8")
@@ -58,9 +62,11 @@ class CardWindowOnHostTests(unittest.TestCase):
 
     def test_it_opens_its_card_the_window_s_gap_from_the_taskbar(self):
         source = (TRAY / "popup/window.rs").read_text(encoding="utf-8")
-        self.assertIn('let gap = round(12. * base)', source)
-        self.assertIn('gap.into()', source)
-        self.assertIn('placement::place(', source)
+        self.assertIn("self.layout(clock, icon)?", source)
+        schedule = (TRAY / "popup/window/schedule.rs").read_text(encoding="utf-8")
+        self.assertIn('let gap = round(12. * base)', schedule)
+        self.assertIn('gap.into()', schedule)
+        self.assertIn('placement::place(', schedule)
 
     def test_refused_it_is_the_plain_window_it_was(self):
         source = (TRAY / "popup/window.rs").read_text(encoding="utf-8")

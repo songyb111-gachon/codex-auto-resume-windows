@@ -1,14 +1,15 @@
 //! `codex/ipc.py`: the Codex Desktop app's own IPC pipe, `\\.\pipe\codex-ipc` - the forced stop near a usage limit
 //! ([`stop_turn`]), the turn started after the reset ([`start_turn`]) and MSTEER2's line added to a running turn
-//! ([`steer_turn`]) (seat adv72d).
+//! ([`steer_turn`]).
 //!
 //! Every frame is 4 bytes of little-endian length and UTF-8 JSON; each request has one deadline for its whole answer,
 //! however many broadcasts come first; the versions the app checks exactly are pinned ([`request_shape`]). Every
-//! outcome is one closed word. The pipe's Windows calls are car-platform's `ipc_pipe` (D3): a connection refused
+//! outcome is one closed word. The pipe's Windows calls are car-platform's `ipc_pipe`: a connection refused
 //! where its server is not this account's own, overlapped I/O cancelled and waited out at its deadline. The pipe's
 //! name is a parameter: None is the Desktop's own, which a test never names (car-platform refuses it under test and
 //! where `CAR_NO_REAL_IPC` is set).
 
+#[cfg(feature = "proxy-test")]
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -23,9 +24,6 @@ pub const FRAMES_LIMIT: usize = 200;
 pub const FRAME_LIMIT: usize = 8 * 1024 * 1024;
 pub const CLIENT_TYPE: &str = "codex-auto-resume";
 
-/// The module's limits as a test has them patched (`patch.object(ipc, "READ_SECONDS", 1.0)`): a test seam of the
-/// advanced proxy (seat proxy5d), read at each use as the reference reads its module's globals. Nothing in the
-/// product sets it ([`tune`]), so every use is the constant above there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tuned {
     pub read_seconds: f64,
@@ -44,22 +42,23 @@ impl Tuned {
     };
 }
 
+#[cfg(feature = "proxy-test")]
 static TUNED: Mutex<Option<Tuned>> = Mutex::new(None);
 
 /// From now on these limits (None: the shipped ones); the ones before, for the caller to put back.
+#[cfg(feature = "proxy-test")]
 pub fn tune(found: Option<Tuned>) -> Option<Tuned> {
-    std::mem::replace(
-        &mut *TUNED.lock().unwrap_or_else(PoisonError::into_inner),
-        found,
-    )
+    let mut held = TUNED.lock().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *held, found)
 }
 
 /// The limits in force.
 pub fn tuned() -> Tuned {
-    TUNED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .unwrap_or(Tuned::SHIPPED)
+    #[cfg(feature = "proxy-test")]
+    if let Some(value) = *TUNED.lock().unwrap_or_else(PoisonError::into_inner) {
+        return value;
+    }
+    Tuned::SHIPPED
 }
 
 /// `time.monotonic() + seconds` as a deadline: a wait of none or less is one already past.
@@ -293,7 +292,7 @@ fn get<'a>(map: &'a Map, key: &str) -> &'a Value {
 }
 
 /// `_request(channel, client, method, shape, fields, target, seconds, gate)`: one request and its answer within one
-/// deadline from its writing.
+/// deadline from its writing. `written` says whether it was let through: from then on it may have reached the app.
 #[allow(clippy::too_many_arguments)]
 fn request(
     channel: &mut dyn Wire,
@@ -305,6 +304,7 @@ fn request(
     seconds: Option<f64>,
     gate: Option<&mut dyn Gate>,
     ids: &mut dyn FnMut() -> String,
+    written: &mut bool,
 ) -> Result<Map, Fail> {
     let (version, params) = shape;
     let key = ids();
@@ -320,10 +320,14 @@ fn request(
     }
     let message = Value::Object(message);
     match gate {
-        None => channel.write(&message)?,
+        None => {
+            *written = true;
+            channel.write(&message)?;
+        }
         Some(gate) => {
             let permitted = gate.enter().map_err(|GateRaised| Fail::Raised)?;
             let inner = if matches!(permitted, Value::Bool(true)) {
+                *written = true;
                 channel.write(&message)
             } else {
                 Err(Fail::Word(Stop::Held))
@@ -405,6 +409,7 @@ fn hello_and_owner(
         None,
         None,
         ids,
+        &mut false,
     )?;
     let result = get(&hello, "result");
     let client = if pyval::truthy(result) {
@@ -429,6 +434,7 @@ fn hello_and_owner(
         None,
         None,
         ids,
+        &mut false,
     )?;
     let owner = get(&owner, "handledByClientId").clone();
     if !matches!(&owner, Value::Str(text) if !text.is_empty()) {
@@ -468,7 +474,8 @@ pub fn stop_turn(
 }
 
 /// `stop_turn(thread_id, turn_id, channel=channel, gate)` on a channel already open (the reference's seam): the
-/// channel is closed at the end, as the reference's `finally` closes it.
+/// channel is closed at the end, as the reference's `finally` closes it. An interrupt that was written and not answered is
+/// not known to have done nothing, whatever ended the wait.
 pub fn stop_turn_on(
     channel: &mut dyn Wire,
     thread_id: &Value,
@@ -484,7 +491,8 @@ pub fn stop_turn_on(
         let expecting = pyval::truthy(turn_id);
         let shape =
             request_shape("thread-follower-interrupt-turn", expecting).ok_or(Fail::Raised)?;
-        match request(
+        let mut written = false;
+        let done = request(
             channel,
             &client,
             "thread-follower-interrupt-turn",
@@ -494,9 +502,15 @@ pub fn stop_turn_on(
             Some(tuned().interrupt_seconds),
             gate,
             ids,
-        ) {
+            &mut written,
+        );
+        match done {
             Ok(answer) => Ok(stopped(&answer, turn_id).as_str()),
-            Err(Fail::Word(Stop::NoAnswer)) => Ok(Stop::Unconfirmed.as_str()),
+            // Only an answer of the app's settles an interrupt it may have been given.
+            Err(Fail::Word(word)) if !matches!(word, Stop::NoAnswer | Stop::Broken) => {
+                Ok(word.as_str())
+            }
+            Err(_) if written => Ok(Stop::Unconfirmed.as_str()),
             Err(other) => Err(other),
         }
     })();
@@ -548,6 +562,7 @@ pub fn start_turn_on(
             None,
             gate,
             ids,
+            &mut false,
         ) {
             Ok(_) => Ok(STARTED),
             Err(Fail::Word(Stop::NoAnswer)) => Ok(Stop::Unconfirmed.as_str()),
@@ -609,6 +624,7 @@ pub fn steer_turn_on(
             None,
             gate,
             ids,
+            &mut false,
         ) {
             Ok(_) => Ok(STEERED),
             Err(Fail::Word(Stop::NoAnswer | Stop::Broken) | Fail::Raised) => {
@@ -620,3 +636,6 @@ pub fn steer_turn_on(
     channel.close();
     word_of(done)
 }
+
+#[cfg(test)]
+mod tests;

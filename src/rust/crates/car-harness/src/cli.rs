@@ -1,4 +1,4 @@
-//! `cli.run` (seat S5.2): `codex-auto-resume.exe <argv>` - car-bin's dispatcher, the command line and plugin_setup's
+//! `cli.run`: `codex-auto-resume.exe <argv>` - car-bin's dispatcher, the command line and plugin_setup's
 //! commands - over bridgeworld's and actworld's world, with car-bin's Outside answered from it too (the registrations,
 //! the engine, the watcher's mutex), every call written down in order, as `tests/rustdiff/cliworld.py` patches the tag
 //! and records it. Nothing here writes the registry, makes a shortcut or starts a process.

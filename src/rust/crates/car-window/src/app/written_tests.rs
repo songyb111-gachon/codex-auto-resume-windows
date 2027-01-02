@@ -1,4 +1,4 @@
-//! What is written, marked and undone in a page's fields: hunt h4, 2, 6, 7 and 14.
+//! What is written, marked and undone in a page's fields.
 use super::super::{super::editing, ready, with_settings_scene};
 use crate::{data::Data, page::Key as Name};
 use car_platform::ui::{
@@ -15,8 +15,7 @@ use std::time::Duration;
 
 const ALL: Name = "setting.custom_message";
 const ONE: Name = "custom.per_reason";
-type Scene = super::super::super::Scene;
-type Surface<'a> = super::super::super::Surface<'a>;
+use super::super::super::{Scene, Surface};
 
 /// Settings with a text of its own for each reason, high enough that nothing is scrolled away.
 fn written(surface: &mut Surface<'_>, s: &mut Scene, d: &mut Data) {

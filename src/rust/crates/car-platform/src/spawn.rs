@@ -1,18 +1,14 @@
-//! The one place the Rust core starts a process (PLAN 6.7).
+//! The one place the Rust core starts a process.
 //!
-//! Every console program our code starts gets `CREATE_NO_WINDOW` (brief rule 12), so no window of any kind
-//! can show: a child started from a GUI-subsystem host or a watcher with no console must not open one. A
-//! `Spawn` is the whole request - argument list, environment, standard streams, creation flags - and
-//! `SystemStarter` is the only code with a `CreateProcessW` (and the core has no `Command::new`: std's `Command`
-//! hands a child every inheritable handle, where v0.6.26's `Popen(close_fds=True)` hands only its streams - seat
-//! spawnfix); `tests` (and `tests/rustdiff/platform_live_diffs.py`) read the source for any other. The flags are
-//! always ORed with `CREATE_NO_WINDOW`: a caller can add one (`CREATE_BREAKAWAY_FROM_JOB`, `DETACHED_PROCESS`) but
-//! never take it away.
+//! Every start keeps `CREATE_NO_WINDOW` except one carrying `PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE`,
+//! whose headless host provides the console and loses the child if that flag is set.
+//! `Spawn` describes the request and `SystemStarter` owns the only `CreateProcessW` call.
+//! The listed starter confines inheritance to the requested stream handles.
 //!
 //! The command line a child sees is the whole list as `list2cmdline` writes it (`crate::cmdline`), as Python's
 //! `subprocess` writes it - or, for a start that replaces a C# launcher's, the program always quoted as .NET's
 //! `Process.Start` writes it ([`Spawn::with_program_quoted`]) - and no start names its program to `CreateProcessW`:
-//! Windows finds it from the command line, as it does for `Popen` and `Process.Start` (seat spawnfix2).
+//! Windows finds it from the command line, as it does for `Popen` and `Process.Start`.
 
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -67,6 +63,9 @@ impl std::error::Error for SpawnError {}
 /// A process to start: the whole of the request, and nothing started yet.
 #[derive(Debug, Clone)]
 pub struct Spawn {
+    #[cfg(any(test, feature = "pseudoconsole"))]
+    pub(crate) console: Option<std::sync::Arc<crate::pseudoconsole::Host>>,
+    capture: Option<std::sync::Arc<[std::fs::File; 2]>>,
     batch_line: Option<String>,
     argv: Vec<String>,
     env: Option<Vec<(OsString, OsString)>>,
@@ -79,13 +78,20 @@ pub struct Spawn {
     every_handle: bool,
 }
 
+mod capture;
+pub use capture::Captured;
+pub(crate) use capture::pipe;
 mod install;
 pub mod place;
+pub mod removal;
 
 impl Spawn {
     /// A program and its arguments (`argv[0]` is the program), standard streams to NUL, this process's environment.
     pub fn new<S: Into<String>>(argv: impl IntoIterator<Item = S>) -> Self {
         Spawn {
+            #[cfg(any(test, feature = "pseudoconsole"))]
+            console: None,
+            capture: None,
             batch_line: None,
             argv: argv.into_iter().map(Into::into).collect(),
             env: None,
@@ -110,7 +116,7 @@ impl Spawn {
     /// .NET Framework's `Process.Start` hands its child every inheritable handle of this process (`CreateProcess` with
     /// `bInheritHandles` TRUE and no handle list), for a start that replaces a C# launcher's (gui/McpLauncher.cs,
     /// gui/HookLauncher.cs at v0.6.26): the core it starts holds what the launcher was handed, Codex's pipes among
-    /// them, as the reference's did (an odd reference behaviour kept, seat spawnfix2).
+    /// them, as the reference's did (an odd reference behaviour kept).
     pub fn with_every_handle_inherited(mut self) -> Self {
         self.every_handle = true;
         self
@@ -153,7 +159,7 @@ impl Spawn {
         self.env.as_deref()
     }
 
-    /// The creation flags the process is started with: always including `CREATE_NO_WINDOW`.
+    /// Every request includes `CREATE_NO_WINDOW`, removed only when attaching a live pseudo console.
     pub fn flags(&self) -> u32 {
         self.extra_flags | CREATE_NO_WINDOW
     }
@@ -229,7 +235,7 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
-        // The Rust lane's guard (seat coreport2): nothing is started where `CAR_NO_REAL_LAUNCH` is set; recorded, and
+        // The Rust lane's guard: nothing is started where `CAR_NO_REAL_LAUNCH` is set; recorded, and
         // answered as a started program (pid 0), as a test's `subprocess.Popen` stand-in answers.
         if crate::realworld::launch_refused(&spawn.argv) {
             return Ok(0);
@@ -280,24 +286,17 @@ impl SystemStarter {
     /// application name and the whole list as `list2cmdline` writes it, `STARTF_USESTDHANDLES` with the three
     /// streams on NUL - three inheritable duplicates of one NUL handle, as `Popen._make_inheritable` makes them - and
     /// `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only those three, so the child inherits **nothing else** this
-    /// process holds: not the pipes its own caller handed it (review install2 B1: an installer reading this
+    /// process holds: not the pipes its own caller handed it (an installer reading this
     /// process's output would otherwise wait until the child ends). The request's environment where it has one
     /// (sorted without regard to case, as Windows asks), else this process's; its flags (with `CREATE_NO_WINDOW`)
     /// and working folder. A request whose streams are not all NUL is refused: a stream this process reads is not a
     /// detached start. The real-engine guard is [`SystemStarter::start_listed_guarded`]'s.
     pub fn start_detached(&self, spawn: &Spawn, test: bool) -> Result<Detached, SpawnError> {
-        use windows::Win32::Foundation::{
-            CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, GENERIC_READ, GENERIC_WRITE,
-            HANDLE,
-        };
-        use windows::Win32::Security::SECURITY_ATTRIBUTES;
-        use windows::Win32::Storage::FileSystem::{
-            CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
-        };
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
         use windows::Win32::System::Threading::{
-            CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
+            CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT,
         };
-        use windows::core::w;
         if spawn.argv.is_empty() {
             return Err(SpawnError::Os(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -314,7 +313,7 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
-        // The Rust lane's launch guard (seat guardfix, REVIEW-gate2 FIX 1): every start that outlives its caller is a
+        // The Rust lane's launch guard: every start that outlives its caller is a
         // program of ours - the watcher (car-control's `SystemHost::launch`: `start-watcher`, the Dashboard's Start,
         // setup's watcher start), the Dashboard after setup, the launcher's child and relaunch, the link handler's
         // core, MW's helper - none started where `CAR_NO_REAL_LAUNCH` is set; refused and recorded.
@@ -330,57 +329,11 @@ impl SystemStarter {
         if block.is_some() {
             flags |= CREATE_UNICODE_ENVIRONMENT.0;
         }
-        // NUL, opened once (`os.open(os.devnull, os.O_RDWR)`) and handed down as three inheritable duplicates.
-        let plain = SECURITY_ATTRIBUTES {
-            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: std::ptr::null_mut(),
-            bInheritHandle: false.into(),
-        };
-        // SAFETY: a NUL-terminated name and attributes that live across the call; the handle is closed below.
-        let nul = unsafe {
-            CreateFileW(
-                w!("NUL"),
-                GENERIC_READ.0 | GENERIC_WRITE.0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
-                Some(&plain),
-                OPEN_EXISTING,
-                FILE_ATTRIBUTE_NORMAL,
-                None,
-            )
-        }
-        .map_err(|error| SpawnError::Os(os_refusal(&error)))?;
-        let mut streams = [HANDLE::default(); 3];
-        let mut duplicated = Ok(());
-        for slot in &mut streams {
-            // SAFETY: this process's own NUL handle duplicated into this process; each copy is closed below.
-            duplicated = unsafe {
-                DuplicateHandle(
-                    GetCurrentProcess(),
-                    nul,
-                    GetCurrentProcess(),
-                    slot,
-                    0,
-                    true,
-                    DUPLICATE_SAME_ACCESS,
-                )
-            };
-            if duplicated.is_err() {
-                break;
-            }
-        }
-        let close_streams = |streams: &[HANDLE; 3]| {
-            // SAFETY: handles this function opened, each closed once; an empty slot is skipped.
-            unsafe {
-                for each in streams.iter().filter(|each| !each.is_invalid()) {
-                    let _ = CloseHandle(*each);
-                }
-                let _ = CloseHandle(nul);
-            }
-        };
-        if let Err(error) = duplicated {
-            close_streams(&streams);
-            return Err(SpawnError::Os(os_refusal(&error)));
-        }
+        // Use the listed starter's NUL and three separately owned inheritable duplicates.
+        let nul = open_nul().map_err(SpawnError::Os)?;
+        let duplicate = || inheritable_copy(HANDLE(nul.as_raw_handle())).map_err(SpawnError::Os);
+        let ends = [duplicate()?, duplicate()?, duplicate()?];
+        let streams = ends.each_ref().map(|end| HANDLE(end.as_raw_handle()));
         LAST_FLAGS.store(flags, Ordering::SeqCst);
         // The one CreateProcessW of the listed starts (`create_listed`): the three NUL duplicates in
         // STARTF_USESTDHANDLES and in the handle list, nothing else inherited.
@@ -391,9 +344,12 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &streams,
+            #[cfg(any(test, feature = "pseudoconsole"))]
+            console: None,
             every_handle: false,
         });
-        close_streams(&streams);
+        drop(ends);
+        drop(nul);
         let started = made.map_err(|error| SpawnError::Os(os_refusal(&error)))?;
         // SAFETY: the thread handle CreateProcessW gave, closed once; the process handle is owned from here on.
         let process = unsafe {
@@ -422,7 +378,7 @@ fn launch_guard(argv: &[String]) -> Result<(), SpawnError> {
 }
 
 /// Waits for `child` to end, up to `timeout`, on its process handle - no polling, no wake-up before it ends or the
-/// time is up (seat R2, RUSTIFY-DESIGN 1.6): whether it ended. The time is rounded up to whole milliseconds; one
+/// time is up: whether it ended. The time is rounded up to whole milliseconds; one
 /// past what a wait can take waits without end.
 pub fn wait_child(child: &Child, timeout: Duration) -> std::io::Result<bool> {
     use std::os::windows::io::AsRawHandle;
@@ -444,7 +400,7 @@ pub fn wait_child(child: &Child, timeout: Duration) -> std::io::Result<bool> {
 /// `os.environ.pop(name)`: the variable's value, and the variable gone from this process's environment, so no child
 /// this process starts from now on - through std's `Command` or either `CreateProcessW` start, which hand on this
 /// process's environment where a request gives none, or a request whose environment was read from it - sees it, as
-/// none of the reference's did (the launcher's AFTER_STOP mark; seat R2 moved it here from car-watcher, the one place
+/// none of the reference's did (the launcher's AFTER_STOP mark; this is the one place
 /// the core removes a variable).
 pub fn take_from_environment(name: &str) -> Option<String> {
     let found = std::env::var(name).ok();
@@ -466,7 +422,7 @@ fn os_refusal(error: &windows::core::Error) -> std::io::Error {
 
 /// Two names as `_winapi.CreateProcess` compares them (3.14.10's `normalize_environment`): `CompareStringOrdinal`
 /// with `bIgnoreCase` TRUE, which folds by Windows' own upper-case table - every letter it has a capital for, not
-/// only a-z (a-z alone was the fold before seat spawnfix2, REVIEW-int15a n2).
+/// only a-z.
 fn name_order(left: &[u16], right: &[u16]) -> std::cmp::Ordering {
     use windows::Win32::Globalization::{CSTR_EQUAL, CSTR_LESS_THAN, CompareStringOrdinal};
     // SAFETY: two slices read for the call only.
@@ -581,7 +537,7 @@ impl Starter for SystemStarter {
 }
 
 impl Child {
-    /// Seat R2: the child's own handle is waited on until it ends or the time is up - no 10 ms polling: its code once it
+    /// The child's own handle is waited on until it ends or the time is up - no 10 ms polling: its code once it
     /// ended (a code that cannot be read is -1, as `status.code()`'s None was), an error where the handle cannot be
     /// waited on, and past the timeout a kill, a wait for the end and a timeout.
     pub fn ended_within(mut self, timeout: Duration) -> Result<i32, SpawnError> {
@@ -608,7 +564,7 @@ impl Child {
 
 // ------------------------------------------------------------------------------------------------ the listed start
 //
-// Seat spawnfix (AUDIT-v0628 :419, AUDIT-CLASSIFY-2 P6): every v0.6.26 `subprocess.Popen` on Windows (close_fds=True,
+// Every v0.6.26 `subprocess.Popen` on Windows (close_fds=True,
 // 3.14.10's default) hands its child a PROC_THREAD_ATTRIBUTE_HANDLE_LIST naming only the three standard streams, so no
 // other inheritable handle of the parent reaches it. std's `Command` inherits every inheritable handle
 // (`bInheritHandles` TRUE, no list), and its `Child` cannot be made from a handle, so the start below is std's own -
@@ -808,7 +764,7 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// The command line `CreateProcessW` is handed, NUL-ended: [`Spawn::command_line`], with no application name - so
+/// The command line `CreateProcessW` is handed: [`Spawn::command_line`], with no application name - so
 /// Windows finds the program as it does for `Popen` and `Process.Start`: a name with no folder in the folder of this
 /// program, the current folder (unless `NoDefaultCurrentDirectoryInExePath` is set), the system folders and this
 /// process's PATH - never the child's - with `.exe` added only where the name has no extension; a path with a folder
@@ -845,65 +801,7 @@ fn working_folder(cwd: &std::path::Path) -> std::io::Result<Vec<u16>> {
     Ok(folder)
 }
 
-/// The NT calls an unnamed pipe is made with (ntdll, as std 1.100's `child_pipe` makes its pipes): the `windows`
-/// crate's typed NtCreateNamedPipeFile is not in its Win32 namespaces, so the three are declared here.
-mod nt {
-    use windows::Win32::Foundation::{HANDLE, NTSTATUS, UNICODE_STRING};
-    use windows::Win32::System::IO::IO_STATUS_BLOCK;
-
-    #[repr(C)]
-    pub struct ObjectAttributes {
-        pub length: u32,
-        pub root_directory: HANDLE,
-        pub object_name: *const UNICODE_STRING,
-        pub attributes: u32,
-        pub security_descriptor: *const core::ffi::c_void,
-        pub security_quality_of_service: *const core::ffi::c_void,
-    }
-
-    pub const SYNCHRONIZE: u32 = 0x0010_0000;
-    pub const OBJ_INHERIT: u32 = 0x0000_0002;
-    pub const FILE_SHARE_READ: u32 = 1;
-    pub const FILE_SHARE_WRITE: u32 = 2;
-    pub const FILE_CREATE: u32 = 2;
-    pub const FILE_NON_DIRECTORY_FILE: u32 = 0x40;
-    pub const FILE_SYNCHRONOUS_IO_NONALERT: u32 = 0x20;
-
-    #[link(name = "ntdll", kind = "raw-dylib")]
-    unsafe extern "system" {
-        pub fn NtOpenFile(
-            handle: *mut HANDLE,
-            access: u32,
-            attributes: *const ObjectAttributes,
-            status: *mut IO_STATUS_BLOCK,
-            share: u32,
-            options: u32,
-        ) -> NTSTATUS;
-        #[allow(clippy::too_many_arguments)]
-        pub fn NtCreateNamedPipeFile(
-            handle: *mut HANDLE,
-            access: u32,
-            attributes: *const ObjectAttributes,
-            status: *mut IO_STATUS_BLOCK,
-            share: u32,
-            disposition: u32,
-            options: u32,
-            pipe_type: u32,
-            read_mode: u32,
-            completion_mode: u32,
-            instances: u32,
-            inbound: u32,
-            outbound: u32,
-            timeout: *const i64,
-        ) -> NTSTATUS;
-        pub fn RtlNtStatusToDosError(status: NTSTATUS) -> u32;
-    }
-
-    pub fn refused(status: NTSTATUS) -> std::io::Error {
-        // SAFETY: a pure translation of a status code.
-        std::io::Error::from_raw_os_error(unsafe { RtlNtStatusToDosError(status) } as i32)
-    }
-}
+mod nt;
 
 /// `\Device\NamedPipe\`, opened once and kept (as std keeps its own): the folder an unnamed pipe is made in.
 fn pipe_folder() -> std::io::Result<windows::Win32::Foundation::HANDLE> {
@@ -963,7 +861,7 @@ fn pipe_folder() -> std::io::Result<windows::Win32::Foundation::HANDLE> {
 }
 
 /// A pipe for one standard stream with no name, so nothing else can open it (Popen's `_winapi.CreatePipe(None, 0)` is
-/// unnamed too; seat spawnfix2): made as std 1.100's `child_pipe` makes it - this process's end created in
+/// unnamed too): made as std 1.100's `child_pipe` makes it - this process's end created in
 /// `\Device\NamedPipe\` with an empty name, overlapped (what std's `ChildStdin`/`ChildStdout`/`ChildStderr` read and
 /// write with), 64 KiB each way, one instance; the child's end opened relative to it, synchronous, inheritable.
 /// Answers (ours, theirs).
@@ -1104,7 +1002,7 @@ fn inheritable_copy(
 }
 
 /// This process's own standard handle (`GetStdHandle`), or None where it has none (NULL; `INVALID_HANDLE_VALUE` reads
-/// the same here - see GROUNDWORK "Seat spawnfix2").
+/// the same here).
 fn own_standard(
     which: windows::Win32::System::Console::STD_HANDLE,
 ) -> Option<windows::Win32::Foundation::HANDLE> {
@@ -1127,22 +1025,12 @@ fn stream_inherited(
     which: windows::Win32::System::Console::STD_HANDLE,
     input: bool,
 ) -> std::io::Result<std::os::windows::io::OwnedHandle> {
-    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
     if let Some(own) = own_standard(which) {
         return inheritable_copy(own);
     }
-    let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
-    // SAFETY: both ends are written by the call and owned below, each closed once.
-    unsafe { windows::Win32::System::Pipes::CreatePipe(&mut read, &mut write, None, 0) }
-        .map_err(|error| os_refusal(&error))?;
-    // SAFETY: the two ends CreatePipe just made, each owned once.
-    let (read, write) = unsafe {
-        (
-            OwnedHandle::from_raw_handle(read.0),
-            OwnedHandle::from_raw_handle(write.0),
-        )
-    };
+    let (read, write) = pipe(0)?;
     let (kept, closed) = if input { (read, write) } else { (write, read) };
     drop(closed);
     inheritable_copy(HANDLE(kept.as_raw_handle()))
@@ -1180,6 +1068,8 @@ struct Creation<'a> {
     folder: Option<&'a [u16]>,
     streams: [windows::Win32::Foundation::HANDLE; 3],
     listed: &'a [windows::Win32::Foundation::HANDLE],
+    #[cfg(any(test, feature = "pseudoconsole"))]
+    console: Option<&'a crate::pseudoconsole::Host>,
     /// `bInheritHandles` TRUE with no list: every inheritable handle (.NET's `Process.Start`).
     every_handle: bool,
 }
@@ -1201,13 +1091,19 @@ fn create_listed(
         folder,
         streams,
         listed,
+        #[cfg(any(test, feature = "pseudoconsole"))]
+        console,
         every_handle,
     } = creation;
+    #[cfg(any(test, feature = "pseudoconsole"))]
+    let console = console.map(crate::pseudoconsole::Host::handle);
+    #[cfg(not(any(test, feature = "pseudoconsole")))]
+    let console: Option<windows::Win32::System::Console::HPCON> = None;
     let mut startup = STARTUPINFOEXW {
         StartupInfo: place::startup(),
         ..Default::default()
     };
-    if streams.iter().any(|each| !each.0.is_null()) {
+    if console.is_some() || streams.iter().any(|each| !each.0.is_null()) {
         startup.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
         startup.StartupInfo.hStdInput = streams[0];
         startup.StartupInfo.hStdOutput = streams[1];
@@ -1217,30 +1113,44 @@ fn create_listed(
     // pointers (aligned as the list must be).
     let mut buffer: Vec<usize> = Vec::new();
     let mut list = LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut());
-    if !listed.is_empty() {
+    let attribute = match console {
+        Some(host) => {
+            flags &= !CREATE_NO_WINDOW;
+            (
+                windows::Win32::System::Threading::PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+                host.0 as *const core::ffi::c_void,
+                std::mem::size_of_val(&host),
+            )
+        }
+        None => (
+            PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+            listed.as_ptr().cast(),
+            std::mem::size_of_val(listed),
+        ),
+    };
+    let extended = console.is_some() || !listed.is_empty();
+    if extended {
         let mut size = 0usize;
         // SAFETY: a size query; nothing is written but `size`.
         let _ = unsafe { InitializeProcThreadAttributeList(None, 1, None, &mut size) };
         buffer = vec![0usize; size.div_ceil(std::mem::size_of::<usize>()).max(1)];
         list = LPPROC_THREAD_ATTRIBUTE_LIST(buffer.as_mut_ptr().cast());
-        // SAFETY: `buffer` holds at least `size` bytes and outlives the list, which is deleted below.
-        unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size) }?;
-        // SAFETY: the handle array outlives the list (CreateProcessW reads it); its size is the array's.
-        let updated = unsafe {
-            UpdateProcThreadAttribute(
+        // SAFETY: aligned storage, the handle array or the live console itself
+        // (not its address) and the storage all outlive process creation.
+        unsafe {
+            InitializeProcThreadAttributeList(Some(list), 1, None, &mut size)?;
+            if let Err(error) = UpdateProcThreadAttribute(
                 list,
                 0,
-                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
-                Some(listed.as_ptr().cast()),
-                std::mem::size_of_val(listed),
+                attribute.0 as usize,
+                Some(attribute.1),
+                attribute.2,
                 None,
                 None,
-            )
-        };
-        if let Err(error) = updated {
-            // SAFETY: the list initialised above, deleted once.
-            unsafe { DeleteProcThreadAttributeList(list) };
-            return Err(error);
+            ) {
+                DeleteProcThreadAttributeList(list);
+                return Err(error);
+            }
         }
         startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
         startup.lpAttributeList = list;
@@ -1265,7 +1175,7 @@ fn create_listed(
             &mut started,
         )
     };
-    if !listed.is_empty() {
+    if extended {
         // SAFETY: the list initialised above, deleted once; `buffer` is dropped after it.
         unsafe { DeleteProcThreadAttributeList(list) };
     }
@@ -1283,7 +1193,7 @@ impl SystemStarter {
     /// Start `spawn` and hand back its [`Child`]: `subprocess.Popen(argv, ..., close_fds=True)` with its streams
     /// (NUL, this process's own, or a pipe the caller reads or writes): `CreateProcessW` with no application name and
     /// [`Spawn::command_line`] (Windows finds the program, as for `Popen` - see `launch_line`), the request's
-    /// environment block, working folder and flags (always with `CREATE_NO_WINDOW` and `CREATE_UNICODE_ENVIRONMENT`),
+    /// environment block, working folder and flags (see [`Spawn::flags`]) with `CREATE_UNICODE_ENVIRONMENT`,
     /// and `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming the child's stream handles and nothing else, so no other
     /// inheritable handle of this process reaches it (with no stream handed at all, nothing is inherited). NUL is
     /// opened once for every stream that asks for it; a stream of this process's own that it does not have is a pipe
@@ -1292,11 +1202,17 @@ impl SystemStarter {
     /// (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`), this PC's Codex engine or app is refused as a program that
     /// is not there.
     pub fn start_listed_guarded(&self, spawn: &Spawn, test: bool) -> Result<Child, SpawnError> {
+        self.start_with_handles(spawn, test, &[])
+    }
+
+    fn start_with_handles(
+        &self,
+        spawn: &Spawn,
+        test: bool,
+        extra: &[windows::Win32::Foundation::HANDLE],
+    ) -> Result<Child, SpawnError> {
         use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
         use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::System::Console::{
-            STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
-        };
         use windows::Win32::System::Threading::CREATE_UNICODE_ENVIRONMENT;
         if spawn.argv.is_empty() {
             return Err(SpawnError::Os(std::io::Error::new(
@@ -1325,38 +1241,18 @@ impl SystemStarter {
             .map(working_folder)
             .transpose()
             .map_err(SpawnError::Os)?;
-        // The three streams: the child's end of each (kept here until the start, then closed) and ours of a pipe.
-        let streams_asked = [spawn.stdin, spawn.stdout, spawn.stderr];
-        let nul = if streams_asked.contains(&Stream::Null) {
-            Some(open_nul().map_err(SpawnError::Os)?)
+        #[cfg(any(test, feature = "pseudoconsole"))]
+        let terminal = spawn.console.is_some();
+        #[cfg(not(any(test, feature = "pseudoconsole")))]
+        let terminal = false;
+        let capture::Ends { theirs, ours } = if terminal {
+            capture::Ends {
+                theirs: vec![None, None, None],
+                ours: [None, None, None],
+            }
         } else {
-            None
+            capture::prepare(spawn)?
         };
-        let mut theirs: Vec<Option<OwnedHandle>> = Vec::with_capacity(3);
-        let mut ours: [Option<OwnedHandle>; 3] = [None, None, None];
-        for (slot, (stream, which)) in streams_asked
-            .into_iter()
-            .zip([STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE])
-            .enumerate()
-        {
-            let input = slot == 0;
-            let made = match stream {
-                // `nul` is open wherever a stream asks for it.
-                Stream::Null => nul
-                    .as_ref()
-                    .map(|nul| inheritable_copy(HANDLE(nul.as_raw_handle())))
-                    .transpose(),
-                Stream::Inherit => stream_inherited(which, input).map(Some),
-                Stream::Own => stream_own(which),
-                Stream::Piped => stream_pipe(!input).map(|(mine, child)| {
-                    ours[slot] = Some(mine);
-                    Some(child)
-                }),
-            };
-            theirs.push(made.map_err(SpawnError::Os)?);
-        }
-        // `Popen` closes its own NUL once the copies are made (the copies are the child's).
-        drop(nul);
         let streams: [HANDLE; 3] = std::array::from_fn(|slot| {
             theirs[slot]
                 .as_ref()
@@ -1365,11 +1261,12 @@ impl SystemStarter {
                 })
         });
         // .NET's start lists nothing and inherits everything; Popen's lists the child's streams only.
-        let listed = if spawn.every_handle {
+        let mut listed = if spawn.every_handle {
             Vec::new()
         } else {
             listed_handles(&streams)
         };
+        listed.extend_from_slice(extra);
         let flags = spawn.flags();
         LAST_FLAGS.store(flags, Ordering::SeqCst);
         let made = create_listed(Creation {
@@ -1379,7 +1276,9 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &listed,
-            every_handle: spawn.every_handle,
+            #[cfg(any(test, feature = "pseudoconsole"))]
+            console: spawn.console.as_deref(),
+            every_handle: !terminal && spawn.every_handle,
         });
         // The child's ends are its own now (or nobody's): closed here, so ours sees the end when the child closes its.
         drop(theirs);
@@ -1404,7 +1303,7 @@ impl SystemStarter {
 }
 
 /// An inheritable marker a child can look for: the proof that a start hands its child a handle of this process that is
-/// not one of its streams, or does not (seat spawnfix2: the .NET launchers' start against Popen's). Tests use it; no
+/// not one of its streams, or does not (the .NET launchers' start against Popen's). Tests use it; no
 /// product code makes one.
 pub mod marker {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};

@@ -1,28 +1,31 @@
-//! `codex/wmi_escape.py`: measurement MW's launcher - re-prove that a process can leave Codex's kind of job through WMI
-//! (seat adv72d). **Never run by a seat or a test** (P7-DESIGN section 4): the diff compares what it would start and
-//! ask, through a stand-in [`Chain`], and starts nothing.
+//! `codex/wmi_escape.py`: measurement MW's launcher - re-prove that a process can leave Codex's kind of job through
+//! WMI. **Never run by a test**: the diff compares what it would start and ask, through a stand-in [`Chain`], and
+//! starts nothing.
 //!
 //! The chain, as the reference runs it: a job object with KILL_ON_JOB_CLOSE and no breakaway; a helper started
 //! suspended (`CREATE_NO_WINDOW | CREATE_SUSPENDED`), assigned to the job and resumed; the helper asks WMI
-//! `Win32_Process.Create` (through `pwsh.run`, [`WMI_SCRIPT`], ShowWindow = 0, never CreateFlags) to start the heartbeat,
+//! `Win32_Process.Create` (ShowWindow = 0, never CreateFlags) to start the heartbeat,
 //! which lands outside the job and writes its job words; the job is closed; the heartbeat must still be alive. Only
 //! booleans are kept ([`Facts`]).
 //!
 //! What is the reference's own interpreter - `startup.python_launcher()`, the bootstrap file, the import roots - is a
 //! parameter here ([`Route`], [`Launch`]): the reference's route ([`Route::Python`]) names pythonw and its two-line
-//! bootstrap ([`BOOTSTRAP`]); the Rust edition's ([`Route::Role`], seat mwhelper) names the windowless measurement
+//! bootstrap ([`BOOTSTRAP`]); the Rust edition's ([`Route::Role`]) names the windowless measurement
 //! program [`ROLE_PROGRAM`] (car-adv-bin, GUI subsystem as pythonw is), whose own `helper` and `heartbeat` roles are
 //! [`role`], [`helper_main`] and [`heartbeat_main`] over [`RoleHands`]. The Rust route writes no bootstrap (there is no
 //! interpreter to hand off to) and hands on no import roots; every other step, file, flag, timeout and fact is the
 //! reference's. car-adv's `product::measuring::SystemChain` fills [`Chain`] with car-platform's job and process calls
 //! and `SystemRoleHands` fills [`RoleHands`]; the diffs' stand-ins record every call.
 
+#[cfg(feature = "proxy-test")]
 use std::sync::{Mutex, PoisonError};
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_platform::cmdline::quote_argument;
 use car_platform::paths::pathlib_text;
 use car_platform::startup::NO_REMOTE_DEBUG;
+use car_platform::wmi::Answer;
 
 /// Started suspended so the helper is in the job before it fires WMI; it does not void CREATE_NO_WINDOW.
 pub const CREATE_SUSPENDED: u32 = 0x0000_0004;
@@ -40,9 +43,6 @@ pub const ALIVE_ACCESS: u32 = 0x0010_0000 | 0x1000;
 pub const PROCESS_TERMINATE: u32 = 0x0001;
 pub const PROCESS_ALL_ACCESS: u32 = 0x1F_0FFF;
 pub const WAIT_TIMEOUT: u32 = 0x0000_0102;
-/// The module's waits as a test has them patched (`patch.object(wmi_escape, "_HEARTBEAT_SECONDS", 0.0)`): a test seam of
-/// the advanced proxy (seat proxy5d), read at each use as the reference reads its module's globals. Nothing in the
-/// product sets it ([`tune`]), so every use is the constant above there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tuned {
     pub heartbeat_seconds: f64,
@@ -60,35 +60,30 @@ impl Tuned {
     };
 }
 
+#[cfg(feature = "proxy-test")]
 static TUNED: Mutex<Option<Tuned>> = Mutex::new(None);
 
 /// From now on these waits (None: the shipped ones); the ones before, for the caller to put back.
+#[cfg(feature = "proxy-test")]
 pub fn tune(found: Option<Tuned>) -> Option<Tuned> {
-    std::mem::replace(
-        &mut *TUNED.lock().unwrap_or_else(PoisonError::into_inner),
-        found,
-    )
+    let mut held = TUNED.lock().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *held, found)
 }
 
 /// The waits in force.
 pub fn tuned() -> Tuned {
-    TUNED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .unwrap_or(Tuned::SHIPPED)
+    #[cfg(feature = "proxy-test")]
+    if let Some(value) = *TUNED.lock().unwrap_or_else(PoisonError::into_inner) {
+        return value;
+    }
+    Tuned::SHIPPED
 }
 
 /// The temporary folder's prefix (`tempfile.mkdtemp(prefix=...)`).
 pub const WORKDIR_PREFIX: &str = "car-mw-";
 
-/// The WMI create, a constant `pwsh.run` script; the command line arrives as an environment variable.
-pub const WMI_SCRIPT: &str = "\n$cmd = $env:CODEX_AUTO_RESUME_ARG_HEARTBEAT_CMD\n$startup = New-CimInstance -Namespace root/cimv2 -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }\n$r = Invoke-CimMethod -Namespace root/cimv2 -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; ProcessStartupInformation = $startup }\nif ($null -eq $r -or $r.ReturnValue -ne 0) { exit 3 }\nexit 0\n";
-
 /// The reference route's bootstrap file: the import roots on the path, then the module's own role.
 pub const BOOTSTRAP: &str = "import os, sys\nsys.path[:0] = sys.argv[2].split(os.pathsep)\nfrom codex_auto_resume_advanced.codex import wmi_escape\nwmi_escape._role(sys.argv[1], sys.argv[2], sys.argv[3:])\n";
-
-/// The value `pwsh.run` is handed the command line under.
-pub const HEARTBEAT_VALUE: &str = "HEARTBEAT_CMD";
 
 /// The Rust edition's windowless measurement program, beside the core in `<home>\app\bin` (car-adv-bin's
 /// `codex-auto-resume-measure`): it plays the helper and the heartbeat where the reference started pythonw.
@@ -167,7 +162,7 @@ pub fn role_heartbeat_tokens(program: &str, workdir: &str) -> Vec<String> {
     ]
 }
 
-/// The Rust route's `HEARTBEAT_CMD`: every token of [`role_heartbeat_tokens`] quoted always, joined by a space.
+/// The heartbeat command: every token of [`role_heartbeat_tokens`] quoted always, joined by a space.
 pub fn role_heartbeat_command_line(program: &str, workdir: &str) -> String {
     role_heartbeat_tokens(program, workdir)
         .iter()
@@ -187,7 +182,7 @@ fn os_path_join(folder: &str, name: &str) -> String {
     format!("{folder}\\{name}")
 }
 
-/// What the helper hands `pwsh.run`: the heartbeat's command line (`HEARTBEAT_CMD`), every token quoted always.
+/// The reference heartbeat command, every token quoted always.
 pub fn heartbeat_command_line(
     launcher: &str,
     options: &[String],
@@ -234,6 +229,7 @@ pub struct Facts {
 /// What a step of the chain raised: the probe lets it out, after its cleanup, as the reference does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Raised(pub &'static str);
+pub type Step<T> = Result<T, Raised>;
 
 /// A handle, 0 for none.
 pub type Handle = isize;
@@ -250,9 +246,9 @@ pub trait Chain {
     /// `startup.python_launcher()`, or None where it raises; on [`Route::Role`], [`ROLE_PROGRAM`] where it is there.
     fn launcher(&mut self) -> Option<String>;
     /// `tempfile.mkdtemp(prefix="car-mw-")`.
-    fn make_workdir(&mut self, prefix: &str) -> Result<String, Raised>;
+    fn make_workdir(&mut self, prefix: &str) -> Step<String>;
     /// `Path(...).write_text(text, encoding="utf-8")`.
-    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised>;
+    fn write_text(&mut self, path: &str, text: &str) -> Step<()>;
     fn create_job_object(&mut self) -> Handle;
     fn set_information_job_object(&mut self, job: Handle, class: i32, limit_flags: u32) -> bool;
     fn assign_process_to_job_object(&mut self, job: Handle, process: Handle) -> bool;
@@ -261,9 +257,9 @@ pub trait Chain {
     fn wait_for_single_object(&mut self, handle: Handle, millis: u32) -> u32;
     fn close_handle(&mut self, handle: Handle) -> bool;
     /// `subprocess.Popen(argv, creationflags=flags, ...)`: the child's pid.
-    fn spawn(&mut self, argv: &[String], flags: u32) -> Result<i64, Raised>;
+    fn spawn(&mut self, argv: &[String], flags: u32) -> Step<i64>;
     /// `helper.wait(timeout=...)`: Err where it did not end in time.
-    fn wait_child(&mut self, pid: i64, timeout: f64) -> Result<(), Raised>;
+    fn wait_child(&mut self, pid: i64, timeout: f64) -> Step<()>;
     /// `NtResumeProcess(handle)`.
     fn resume_process(&mut self, process: Handle);
     /// `_await_json(path, timeout)`: the heartbeat's record once whole, or None.
@@ -307,8 +303,7 @@ fn int_pid(value: Option<&Value>) -> Option<i64> {
     }
 }
 
-/// `probe(paths)`: run the whole chain once and report the heartbeat's job words. `src_paths` is what the reference's
-/// `_src_paths()` answers (its own import roots; unused on [`Route::Role`]).
+/// `probe(paths)`: the whole chain run once, and the heartbeat's job words. `src_paths`: the import roots of [`Route::Python`].
 pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     let route = chain.route();
     let mut facts = Facts::default();
@@ -329,7 +324,7 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     let mut job = chain.create_job_object();
     let mut helper: Option<i64> = None;
     let mut helper_handle: Handle = 0;
-    let mut heartbeat_pid: Option<i64> = None;
+    let mut seen: Handle = 0; // the heartbeat, held from when it was first seen: its number stays its own
     let outcome = (|| -> Result<Facts, Raised> {
         if job == 0
             || !chain.set_information_job_object(
@@ -359,9 +354,11 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         };
         facts.started = true;
         let Value::Object(heartbeat) = &heartbeat else {
-            return Err(Raised("AttributeError"));
+            return Err(Raised(FaultKind::MissingAttribute.class()));
         };
-        heartbeat_pid = int_pid(heartbeat.get("pid"));
+        if let Some(pid) = int_pid(heartbeat.get("pid")) {
+            seen = chain.open_process(ALIVE_ACCESS | PROCESS_TERMINATE, false, pid);
+        }
         facts.in_job = Some(truthy(heartbeat.get("in_job")));
         facts.job_kills_on_close = Some(truthy(heartbeat.get("kill_on_close")));
         let helper_alive_before = alive(chain, pid);
@@ -369,14 +366,14 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         job = 0;
         chain.sleep(tuned().settle_seconds);
         facts.kill_on_close = helper_alive_before && !alive(chain, pid);
-        facts.survived = match heartbeat_pid {
-            Some(pid) => alive(chain, pid),
-            None => false,
-        };
+        facts.survived = seen != 0 && chain.wait_for_single_object(seen, 0) == WAIT_TIMEOUT;
         Ok(facts.clone())
     })();
-    if let Some(pid) = heartbeat_pid {
-        terminate(chain, pid);
+    if seen != 0 {
+        if chain.wait_for_single_object(seen, 0) == WAIT_TIMEOUT {
+            chain.terminate_process(seen, 1);
+        }
+        chain.close_handle(seen);
     }
     if let Some(pid) = helper
         && chain.wait_child(pid, 1.0).is_err()
@@ -393,119 +390,34 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     outcome
 }
 
-/// What `_helper_main` hands `pwsh.run`, then sleeps: the script, the values and the timeout.
-pub struct HelperPlan {
-    pub script: &'static str,
-    pub values: Vec<(String, String)>,
-    pub timeout: f64,
-    pub then_sleep: f64,
-}
-
-/// `_helper_main(src_paths, workdir, pythonw, bootstrap)`, as a plan: nothing is run.
-pub fn helper_plan(src_paths: &str, workdir: &str, launcher: &str, bootstrap: &str) -> HelperPlan {
-    let options: Vec<String> = NO_REMOTE_DEBUG
-        .iter()
-        .map(|each| (*each).to_owned())
-        .collect();
-    HelperPlan {
-        script: WMI_SCRIPT,
-        values: vec![(
-            HEARTBEAT_VALUE.to_owned(),
-            heartbeat_command_line(launcher, &options, bootstrap, src_paths, workdir),
-        )],
-        timeout: tuned().wmi_timeout,
-        then_sleep: tuned().helper_seconds,
-    }
-}
-
-/// `_helper_main(src_paths, workdir, pythonw, bootstrap)` on the reference's route: its plan ([`helper_plan`]) run
-/// over `hands` - `pwsh.run`, then the wait; whatever `pwsh.run` raised ends it at once, without the wait.
-pub fn python_helper_main(
-    hands: &mut dyn RoleHands,
-    src_paths: &str,
-    workdir: &str,
-    launcher: &str,
-    bootstrap: &str,
-) {
-    let plan = helper_plan(src_paths, workdir, launcher, bootstrap);
-    if hands
-        .pwsh_run(plan.script, &plan.values, plan.timeout)
-        .is_err()
-    {
-        return;
-    }
-    hands.sleep(plan.then_sleep);
-}
-
-/// Which hand `_role(role, src_paths, rest)` calls on the reference's route, nothing run: `_helper_main(src_paths,
-/// rest[0], rest[1], rest[2])`, `_heartbeat_main(rest[0])`, or nothing for another word.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PythonRole {
-    Helper,
-    Heartbeat,
-    Nothing,
-}
-
-/// `_role`'s dispatch on the reference's route over `rest`'s length: IndexError where the hand's words are not all there.
-pub fn python_role(role: &Value, rest: usize) -> Result<PythonRole, Raised> {
-    match role {
-        Value::Str(word) if word.as_str() == Some(HELPER_ROLE) => {
-            if rest < 3 {
-                Err(Raised("IndexError"))
-            } else {
-                Ok(PythonRole::Helper)
-            }
-        }
-        Value::Str(word) if word.as_str() == Some(HEARTBEAT_ROLE) => {
-            if rest < 1 {
-                Err(Raised("IndexError"))
-            } else {
-                Ok(PythonRole::Heartbeat)
-            }
-        }
-        _ => Ok(PythonRole::Nothing),
-    }
-}
-
 // ------------------------------------------------------------------------------------------------ the started roles
-/// Everything the helper and the heartbeat ask of Windows and of the process (`_helper_main`'s `pwsh.run` and sleep,
-/// `_heartbeat_main`'s `kernel.process_context()`, `os.getpid()`, the record's write and `os.replace`). car-adv's
-/// `product::measuring::SystemRoleHands` is car-platform's; the tests' stand-ins record each call.
+/// The helper and heartbeat operations, supplied by the measurement program.
 pub trait RoleHands {
-    /// `pwsh.run(script, values, timeout=...)`: the exit code, or the class of what it raised.
-    fn pwsh_run(
-        &mut self,
-        script: &str,
-        values: &[(String, String)],
-        timeout: f64,
-    ) -> Result<i32, Raised>;
+    fn create(&mut self, command: &str, timeout: f64) -> Answer;
     fn sleep(&mut self, seconds: f64);
     /// `kernel.process_context()`'s `in_job` and `kill_on_close`, each None where Windows would not say.
     fn process_context(&mut self) -> (Option<bool>, Option<bool>);
     /// `os.getpid()`.
     fn pid(&mut self) -> i64;
     /// `open(path, "w", encoding="utf-8")` and `json.dump`'s text into it.
-    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised>;
+    fn write_text(&mut self, path: &str, text: &str) -> Step<()>;
     /// `os.replace(from, to)`.
-    fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised>;
+    fn replace(&mut self, from: &str, to: &str) -> Step<()>;
 }
 
-/// `_helper_main` on the Rust route: inside the job, ask WMI (through `pwsh.run`, [`WMI_SCRIPT`], ShowWindow = 0) to
-/// start `program`'s heartbeat outside it, then wait [`HELPER_SECONDS`] so the job still holds a live member when the
-/// harness closes it. Whatever `pwsh.run` raised ends the helper at once, without the wait; any exit code it answered
-/// (3 where WMI refused) is waited after, as the reference does.
-pub fn helper_main(hands: &mut dyn RoleHands, workdir: &str, program: &str) {
-    let values = vec![(
-        HEARTBEAT_VALUE.to_owned(),
-        role_heartbeat_command_line(program, workdir),
-    )];
-    if hands
-        .pwsh_run(WMI_SCRIPT, &values, tuned().wmi_timeout)
-        .is_err()
-    {
-        return;
+// Wait after a returned exit code, including a refusal or missing reply.
+fn returned(answer: Answer) -> bool {
+    match answer {
+        Answer::Started(_) | Answer::Refused(_) | Answer::NoReply | Answer::Invalid => true,
+        Answer::Busy | Answer::Timeout | Answer::Failed => false,
     }
-    hands.sleep(tuned().helper_seconds);
+}
+
+pub fn helper_main(hands: &mut dyn RoleHands, workdir: &str, program: &str) {
+    let command = role_heartbeat_command_line(program, workdir);
+    if returned(hands.create(&command, tuned().wmi_timeout)) {
+        hands.sleep(tuned().helper_seconds);
+    }
 }
 
 /// `_heartbeat_main(out_path)`: outside the job, write this process's own job words to `out_path + ".tmp"`, replace
@@ -562,7 +474,7 @@ mod role_tests {
     #[derive(Default)]
     struct Hands {
         calls: Vec<String>,
-        pwsh: Option<Result<i32, Raised>>,
+        answer: Option<Answer>,
         context: (Option<bool>, Option<bool>),
         written: Vec<(String, String)>,
         write_fails: bool,
@@ -570,15 +482,9 @@ mod role_tests {
     }
 
     impl RoleHands for Hands {
-        fn pwsh_run(
-            &mut self,
-            script: &str,
-            values: &[(String, String)],
-            timeout: f64,
-        ) -> Result<i32, Raised> {
-            self.calls.push(format!("pwsh {timeout} {values:?}"));
-            self.written.push(("script".into(), script.into()));
-            self.pwsh.clone().unwrap_or(Ok(0))
+        fn create(&mut self, command: &str, timeout: f64) -> Answer {
+            self.calls.push(format!("create {timeout} {command:?}"));
+            self.answer.unwrap_or(Answer::Started(5150))
         }
         fn sleep(&mut self, seconds: f64) {
             self.calls.push(format!("sleep {seconds}"));
@@ -669,37 +575,28 @@ mod role_tests {
     }
 
     #[test]
-    fn the_helper_asks_wmi_with_showwindow_zero_and_never_createflags() {
-        let program = "C:\\app\\bin\\codex-auto-resume-measure.exe";
-        let mut hands = Hands::default();
-        helper_main(&mut hands, "C:\\tmp\\work", program);
-        let script = &hands.written[0].1;
-        assert!(script.contains("ShowWindow"));
-        assert!(!script.contains("CreateFlags"));
-        let command = role_heartbeat_command_line(program, "C:\\tmp\\work");
-        assert_eq!(
-            command,
-            "\"C:\\app\\bin\\codex-auto-resume-measure.exe\" \"heartbeat\" \"C:\\tmp\\work\\heartbeat.json\""
-        );
-        assert!(command.contains("heartbeat.json"));
-        assert!(hands.calls[0].starts_with("pwsh 30 [(\"HEARTBEAT_CMD\", "));
-        assert_eq!(hands.calls[1], "sleep 12");
-    }
-
-    #[test]
-    fn a_helper_whose_powershell_raised_ends_at_once_and_one_that_answered_waits() {
+    fn only_exceptions_skip_the_helper_wait() {
+        let program = r"C:\app\bin\codex-auto-resume-measure.exe";
+        let command = r#""C:\app\bin\codex-auto-resume-measure.exe" "heartbeat" "C:\tmp\work\heartbeat.json""#;
         for (answer, waits) in [
-            (Err(Raised("PowerShellError")), false),
-            (Err(Raised("TimeoutExpired")), false),
-            (Ok(3), true),
-            (Ok(0), true),
+            (Answer::Started(5150), true),
+            (Answer::Refused(3), true),
+            (Answer::NoReply, true),
+            (Answer::Invalid, true),
+            (Answer::Busy, false),
+            (Answer::Failed, false),
+            (Answer::Timeout, false),
         ] {
             let mut hands = Hands {
-                pwsh: Some(answer),
+                answer: Some(answer),
                 ..Hands::default()
             };
-            assert_eq!(role(&mut hands, &words(&["helper", "w", "p"])), 0);
-            assert_eq!(hands.calls.len(), if waits { 2 } else { 1 });
+            let mut expected = vec![format!("create 30 {command:?}")];
+            if waits {
+                expected.push("sleep 12".into());
+            }
+            let code = role(&mut hands, &words(&["helper", r"C:\tmp\work", program]));
+            assert_eq!((code, hands.calls, hands.written), (0, expected, vec![]));
         }
     }
 
@@ -839,3 +736,8 @@ mod role_tests {
         }
     }
 }
+
+mod python;
+#[cfg(test)]
+mod tests;
+pub use python::*;

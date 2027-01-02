@@ -49,6 +49,8 @@ if _BUILD not in sys.path:
 import editions  # noqa: E402
 import edition_audit  # noqa: E402
 import gui_stamp  # noqa: E402
+import make_setup  # noqa: E402
+import ref26  # noqa: E402
 from codex_auto_resume import edition  # noqa: E402
 
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
@@ -141,7 +143,8 @@ def build(builder, edition_name: str, output: Path) -> Path:
 
 
 def standard_sources(target: Path) -> Path:
-    """What the standard build reads, copied as it is on disk, and nothing of advanced/."""
+    """What the standard build reads, copied as it is on disk, and nothing of advanced/. The Python package it packs is
+    v0.6.26's, the last one that had it: this tree keeps the data beside it."""
     builder = load_builder("make_release_sources")
     ignored = shutil.ignore_patterns("__pycache__", "*.pyc")
 
@@ -162,6 +165,29 @@ def standard_sources(target: Path) -> Path:
     for name in window_inputs(ROOT, "standard", "window"):
         (target / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target / name)
+    published_package(target, "src/codex_auto_resume")
+    return target
+
+
+def published_package(target: Path, package: str) -> None:
+    """v0.6.26's modules of `package` in a copy that holds this tree's data for it."""
+    published = ref26.source(package)
+    for module in sorted(published.rglob("*.py")):
+        placed = target / package / module.relative_to(published)
+        placed.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(module, placed)
+
+
+def both_sources(target: Path) -> Path:
+    """The same copy with src/advanced/ beside it: what the advanced build adds, and its window's inputs."""
+    standard_sources(target)
+    builder = load_builder("make_release_both_sources")
+    for tree, _placed in builder.ADVANCED_TREES:
+        shutil.copytree(ROOT / tree, target / tree, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for name in window_inputs(ROOT, "advanced", "window"):
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target / name)
+    published_package(target, builder.ADVANCED_TREES[0][0])
     return target
 
 
@@ -174,18 +200,28 @@ def required_by_bootstrap() -> list:
 
 
 class EditionBuildTests(unittest.TestCase):
-    """Both editions built once, the standard one twice: from the repository as it is, and from
-    a copy of what it reads with no src/advanced/ beside it."""
+    """Both editions built once, the standard one twice: from a copy of the repository's sources with src/advanced/ in
+    it, and from a copy of what it reads with no src/advanced/ beside it."""
 
     @classmethod
     def setUpClass(cls):
         cls.work = Path(tempfile.mkdtemp(prefix="edition-build-"))
         cls.builder = load_builder("make_release_editions")
-        stand_in(cls.builder, cls.work / "here")
+        stand_in(cls.builder, cls.work / "here", both_sources(cls.work / "with"))
         cls.standard = build(cls.builder, "standard", cls.work / "dist")
         cls.advanced = build(cls.builder, "advanced", cls.work / "dist")
         without = load_builder("make_release_without")
         stand_in(without, cls.work / "there", standard_sources(cls.work / "without"))
+        compile_setup = without.build_setup
+
+        def setup_around(archive, edition_name, release):
+            """The setup program is compiled from this tree whatever the copy holds, for minutes: around the same archive
+            byte for byte it is the one just made."""
+            if archive.read_bytes() != cls.standard.read_bytes():
+                return compile_setup(archive, edition_name, release)
+            name = make_setup.setup_name(edition_name, release)
+            return Path(shutil.copyfile(cls.standard.parent / name, archive.parent / name))
+        without.build_setup = setup_around
         cls.without = build(without, "standard", cls.work / "dist-without")
         cls.ours = edition_audit.entries(cls.standard)
         cls.theirs = edition_audit.entries(cls.advanced)
@@ -240,9 +276,10 @@ class EditionBuildTests(unittest.TestCase):
         added = sorted(set(self.theirs) - set(self.ours))
         expected = []
         for tree, placed in self.builder.ADVANCED_TREES:
-            for path in sorted((ROOT / tree).rglob("*")):
-                if path.is_file() and self.builder._wanted(path.relative_to(ROOT)):
-                    expected.append("payload/app/%s/%s" % (placed, path.relative_to(ROOT / tree).as_posix()))
+            for path in sorted((self.builder.ROOT / tree).rglob("*")):
+                if path.is_file() and self.builder._wanted(path.relative_to(self.builder.ROOT)):
+                    expected.append("payload/app/%s/%s" % (placed,
+                                                           path.relative_to(self.builder.ROOT / tree).as_posix()))
         self.assertIn("payload/app/src/%s/plug.py" % editions.PACKAGE, expected)
         self.assertIn("payload/app/skills/%s/SKILL.md" % self.builder.ADVANCED_SKILL, expected)
         self.assertEqual(added, sorted(expected))
@@ -270,6 +307,11 @@ class EditionBuildTests(unittest.TestCase):
         rebuild from and is held in tests/test_edition_audit.py."""
         tree = edition_audit.inventory()
         opened = edition_audit.expand(self.ours)
+        # The one allowance more that v0.6.26's packages need, whose core looks for the advanced one by its name.
+        allowed = mock.patch.dict(edition_audit.ALLOWED, {
+            ("payload/app/src/codex_auto_resume/edition.py", edition_audit.PACKAGE): "v0.6.26's own"})
+        allowed.start()
+        self.addCleanup(allowed.stop)
         found = (edition_audit.check_paths(opened) + edition_audit.check_digests(opened, tree)
                  + edition_audit.check_names(opened, tree)[0]
                  + edition_audit.check_executables(self.ours, tree)

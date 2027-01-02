@@ -1,6 +1,6 @@
-"""No reference run reaches this PC's Codex or its processes (Integration 10; the main session's rule of 2026-11-27).
+"""No reference run reaches this PC's Codex or its processes.
 
-The reference is the real Python product. Twice on 2026-11-27 a seat's reference run, given no stand-in, fell into core's
+The reference is the real Python product. Twice on 2026-11-27 a reference run, given no stand-in, fell into core's
 real engine discovery and started this PC's installed codex.exe to read its version. So every process the harness starts
 on a tag's package (refpython.command / script_command, and so reference.run, advref.run and popen; tests/released.py's
 run) runs `PROGRAM` first, before the script:
@@ -47,9 +47,9 @@ LIVE = "live-processes"
 DISCOVERY = "discovery"
 LOOKUPS = ("processes_named", "process_identity", "package_roots", "resource_users")
 REFUSAL = "refused: a reference run never looks up this PC's processes or its Codex (tests/rustdiff/refguard.py)"
-# The only files whose subject is core's discovery: they alone may run a reference with `DISCOVERY` (the main session's
-# word of 2026-11-27, Integration 10). tests/test_rustdiff_refguard.py holds the list against the source. Integration 16
-# (the main session's word): seats coreport and coreport2's diffs read the tag's own process lookups through
+# The only files whose subject is core's discovery: they alone may run a reference with `DISCOVERY`.
+# tests/test_rustdiff_refguard.py holds the list against the source.
+# The process diffs read the tag's own process lookups through
 # `__car_refguard_original__` - the pairing, the history's holders, the identity - with every row outside the scratch
 # profile left out, so the engine found and the app serving it are the planted ones; they run no discovery of their own.
 DISCOVERY_SUBJECTS = ("tests/rustdiff/advcodex.py", "tests/rustdiff/diffs_coreport.py",
@@ -210,7 +210,7 @@ def boot(paths=(), guard: bool = True) -> str:
     this boot adds (refpython.boot's rule: a recursion stops at the depth it stops at under a plain `-c`).
     `guard=False` is for a process that is not a reference but a test lane (the advanced proxy's two lanes run
     src/advanced/tests, which bring tests/no_real_codex.py and their own stand-ins); TheSource test names the one file."""
-    return ((PROGRAM if guard else "") + "import sys\nsys.path[0:0] = %r\nsys.setrecursionlimit(sys.getrecursionlimit() + 1)\n"
+    return ((PROGRAM if guard else "") + "import sys\nsys.dont_write_bytecode = True\nsys.path[0:0] = %r\nsys.setrecursionlimit(sys.getrecursionlimit() + 1)\n"
             "exec(compile(sys.argv.pop(1), '<string>', 'exec'))\n" % ([str(each) for each in paths],))
 
 

@@ -1,18 +1,18 @@
-//! car-core-stub's body, one source for both editions' stubs (seat coreharness): the standard workspace's
+//! car-core-stub's body, one source for both editions' stubs: the standard workspace's
 //! `car-core-stub` (src/bin/car-core-stub.rs, the NULL plug) and the other workspace's example of the same name (with
 //! the advanced edition's own plug), each of which includes this file by path. Not a module of the car-harness library,
 //! and naming nothing of the other workspace: no standard program changes with it there or not.
 //!
 //! The program the CODEX_AR_CORE=rust shim starts (tests/rustdiff/shim.py): the Python entry point's name, then its own
 //! argv - `bridge <controlcli argv>`, `mcp <mcpserver argv>`, `cli <cli argv>` - run by car-bin exactly as
-//! `codex-auto-resume.exe` runs them (S5.2). `cli` is the command line itself, never `plugin_setup.py`'s commands of
+//! `codex-auto-resume.exe` runs them. `cli` is the command line itself, never `plugin_setup.py`'s commands of
 //! the same names (`codex-auto-resume.exe status` is plugin_setup's; `cli.main(["status"])` is the CLI's).
 //!
 //! The installation it answers for is the repository the shim runs from: `CODEX_AR_PROJECT_ROOT`, else the folder
 //! `depth` above this program (`main_with`), where `.codex-plugin/plugin.json` gives the version and `src/` the
 //! package.
 //!
-//! It runs on a registry of its own (seat corefix): the test that starts it stands in for `winreg` in Python, which
+//! It runs on a registry of its own: the test that starts it stands in for `winreg` in Python, which
 //! this program cannot see, so before anything else HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE are private hives
 //! (car-platform `registry::private_for_this_process`), and it refuses to run where they cannot be made.
 
@@ -44,7 +44,7 @@ pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>) {
     // The real-engine guard (car-platform `realengine`): a test-only binary never finds, lists or starts this PC's
     // installed Codex engine or app. SAFETY: the first statement of main, before any thread exists.
     unsafe { std::env::set_var("CAR_NO_REAL_ENGINE", "1") };
-    // The real-registry guard (seat corefix): the test that started this program stands in for `winreg` in Python,
+    // The real-registry guard: the test that started this program stands in for `winreg` in Python,
     // which this program cannot see, so its registry is a private one (car-platform `registry::private_for_this_process`):
     // the folder the shim names, else one of this program's own under %TEMP% (its older hives swept first).
     if std::env::var_os(car_platform::registry::NO_REAL_REGISTRY)

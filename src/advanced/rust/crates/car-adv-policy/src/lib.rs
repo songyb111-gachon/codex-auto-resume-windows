@@ -6,6 +6,10 @@ use car_adv_machine::{jsonx, kept, vocabulary};
 
 pub mod arming;
 pub mod assessment;
+pub mod cloud;
+pub mod cloud_course;
+pub mod cloud_failure;
+pub mod cloud_time;
 pub mod compat_views;
 pub mod measured;
 pub mod policy;

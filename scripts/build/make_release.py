@@ -66,8 +66,7 @@ PYTHON_ZIP = "python-%s-embed-amd64.zip" % PYTHON_VERSION
 PYTHON_URL = "https://www.python.org/ftp/python/%s/%s" % (PYTHON_VERSION, PYTHON_ZIP)
 PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
 
-# Everything the installed product needs, and nothing else. Listed explicitly rather
-# than filtered, so a stray file in the working tree cannot reach a release.
+# The explicit payload list keeps stray files out of a release.
 APP_TREES = ("src/codex_auto_resume", "src/auto_resume.py", "scripts", "skills", ".codex-plugin", ".agents", "assets")
 # Of those trees, the two that hold things for the repository as well as for the product: what ships from them is
 # named here, file by file, and a new picture or a new script stays out until someone names the program that reads it
@@ -100,7 +99,7 @@ GUI_EXE = "CodexAutoResumeSettings.exe"
 # inside the plugin, so the launcher ships in the plugin payload and finds the bundled
 # interpreter itself. `.mcp.json` names it by that contained path.
 MCP_EXE = "codex-auto-resume-mcp.exe"
-# v0.6.27: the launcher is car-bin's Rust one (D18), built by cargo in the standard workspace with the core it starts,
+# v0.6.27: the launcher is car-bin's Rust one, built by cargo in the standard workspace with the core it starts,
 # One launcher in both editions.
 RUST_BUILT = ROOT / "src" / "rust" / "target" / "release"
 # Every top-level document the shipped README links to, so the installed copy does not
@@ -433,14 +432,14 @@ def collect_advanced(stage: Path) -> int:
 def check_app_files(stage: Path, edition: str = "standard") -> None:
     """Every required data file is in the payload, and the registry baseline validates."""
     app = stage / "payload" / "app"
-    required = REQUIRED_APP_FILES + (REQUIRED_ADVANCED_FILES if edition == "advanced" else ())
-    for name in required:
+    for name in REQUIRED_APP_FILES + (REQUIRED_ADVANCED_FILES if edition == "advanced" else ()):
         if not (app / name).is_file():
             raise SystemExit("missing %s in the payload" % name)
-    source = str(ROOT / "src")
-    if source not in sys.path:
-        sys.path.insert(0, source)
-    from codex_auto_resume import compat
+    if (here := str(Path(__file__).resolve().parent)) not in sys.path:
+        sys.path.insert(0, here)
+    import ref26
+    with ref26.tool_imports():
+        from codex_auto_resume import compat
     try:
         compat.parse_document((app / REQUIRED_APP_FILES[0]).read_bytes())
     except compat.DocumentError as exc:
@@ -452,8 +451,8 @@ def check_courier_starts(stage: Path, timeout: float = 120) -> None:
 
     An installed copy runs the embeddable runtime, whose python3XX._pth makes it ignore the environment: a PYTHONPATH
     reaches nothing there. v0.6.22-beta.2 started the courier with its import roots only in PYTHONPATH, and every start
-    from an installation failed on its first import while CI, under a system Python, saw none of it (the live
-    acceptance's F7). So the staged runtime is asked for the courier's command line as the staged code builds it, and
+    from an installation failed on its first import while CI, under a system Python, saw none of it.
+    So the staged runtime is asked for the courier's command line as the staged code builds it, and
     that command is run with `--check` - every module a round can need imported, nothing read, written or sent - in a
     scratch home, from a scratch directory, with no PYTHONPATH. Offline, and seconds. Both runs take -B: an import
     writes no bytecode into the stage, so the archive holds only what the build put there (the release run's edition
@@ -632,7 +631,7 @@ def write_sidecar(target: Path) -> str:
     return digest
 
 
-# v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
+# v0.6.27: this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the edition's Rust-shaped
 # archive (and with --setup its one-file setup program), handed the rest of the line as it is (scripts/build/rust_release.py).
 # Without --rust nothing here changed.

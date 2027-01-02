@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy4b4: the courier's address checks and its one way to a service, car-adv's
+"""The courier's address checks and its one way to a service, car-adv's
 (`courier::address`, `courier::http`) through advserve's `p4b4` call (examples/advserve/ops_proxy4b4.rs), each with the
 reference's signature.
 
@@ -49,11 +49,6 @@ class _Asker:
     def answer(self, line):
         if line["name"] == "connect":
             return self._connect(line)
-        if line["name"] == "hostname":
-            # smtplib's `socket.getfqdn()`, asked when car-adv's session names this PC: after the 220, as smtplib's
-            # `__init__` asks it (seat proxy5b3; asked before the call, it was timed by the test and not by the time in all)
-            import socket
-            return {"hostname": socket.getfqdn()}
         if line["name"] == "check":
             try:
                 _module("http").checked_url(line["url"])

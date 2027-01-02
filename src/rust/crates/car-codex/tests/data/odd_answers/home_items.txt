@@ -1,0 +1,181 @@
+whole failures []
+whole passed {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "turns_id": null, "status": "failed", "category": "usage_limit", "completed_at": 1790000100, "reason": "newer_turn", "kind": null}], "more": 0, "unchecked": 0}
+whole every {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "turns_id": null, "status": "completed", "category": null, "completed_at": 1790000300, "reason": null, "kind": null}], "more": 0, "unchecked": 0}
+whole skips {"seen": 0, "passed": [{"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "turns_id": null, "status": "failed", "category": "usage_limit", "completed_at": 1790000100, "reason": "newer_turn", "kind": null}], "more": 0, "unchecked": 0}
+whole latest {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "status": "completed", "started_at": 1790000200, "completed_at": 1790000300, "ordinal": 6, "category": null}
+whole progress {"later_turn": true, "later_completed": true, "assistant_reply": true}
+whole hint {"reset_at": 1790003600, "limit_type": "codex:primary", "uncertain": false}
+whole snapshot {"reset_at": null, "limit_type": "unknown", "uncertain": true}
+whole stalled []
+whole observed {"found": true, "ordinal": 5, "status": "failed", "completed_at": 1790000100, "progress": true, "foreign_user_messages": 1, "branded_user_messages": 0, "progress_before_foreign": false, "later_terminal": true, "later_started": true, "compaction_only": false}
+whole counts {"agentMessage": 1, "commandExecution": 0, "fileChange": 0, "mcpToolCall": 0, "userMessage": 1, "other": 0}
+whole produced Ok(Some(true))
+whole presence {"history": 1, "queue": 1}
+whole markers Ok(["[codex-auto-resume:0123456789abcdef]", "0a1b2c3d-0001-7000-8000-0000000000e1"])
+whole rows [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "first_unset": false, "starts_turn": true, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+whole client rows [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "first_unset": false, "starts_turn": true, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+whole later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "ours", "reason": null}]
+whole projection {"table": true, "fresh": true}
+whole projections {"table": true, "fresh": true}
+whole activity {"history": true, "running": 0, "queued": 0}
+whole queued [{"id": "0a1b2c3d-0001-7000-8000-0000000000d1", "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+whole fingerprints [{"id": "0a1b2c3d-0001-7000-8000-0000000000d1", "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1", "words_hash": "b278555d9c8e18754638b0fd9f24a14f2262c87298718c6af4c403018cbcb90b"}]
+whole watched [{"id": "0a1b2c3d-0001-7000-8000-0000000000d1", "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1", "words_hash": "b278555d9c8e18754638b0fd9f24a14f2262c87298718c6af4c403018cbcb90b"}]
+whole row {"exists": true, "has_marker": true}
+whole foreign Ok(0)
+whole identity {"name": "A plan", "project": "A project", "cwd_basename": "plan"}
+whole identities Some("{\"name\": \"A plan\", \"project\": \"A project\", \"cwd_basename\": \"plan\"}")
+whole facts {"print": "fb6061b9f424faa8a6bc9ce335469065d02d7d95a681b0cec8bce758882f1148", "tokens": 12}
+whole project Ok(Some("aa83d52f3bf6bcdc619bee52c0c4e22f81aa871836086dfa00bdecf8dfb44ff7"))
+thread_items.turn_id=NULL markers Ok([])
+thread_items.turn_id=NULL rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id=NULL client rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id=7 markers Ok([])
+thread_items.turn_id=7 rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id=7 client rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id='' markers Ok([])
+thread_items.turn_id='' rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id='' client rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id='failed' markers Ok([])
+thread_items.turn_id='failed' rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id='failed' client rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id=x'6661696c6564' markers Ok([])
+thread_items.turn_id=x'6661696c6564' rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.turn_id=x'6661696c6564' client rows [{"turn_id": null, "ordinal": null, "status": null, "first_unset": true, "starts_turn": false, "client_id": "0a1b2c3d-0001-7000-8000-0000000000e1"}]
+thread_items.item_type=NULL markers Ok([])
+thread_items.item_type=NULL rows []
+thread_items.item_type=NULL client rows []
+thread_items.item_type=NULL later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_type=7 markers Ok([])
+thread_items.item_type=7 rows []
+thread_items.item_type=7 client rows []
+thread_items.item_type=7 later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_type='' markers Ok([])
+thread_items.item_type='' rows []
+thread_items.item_type='' client rows []
+thread_items.item_type='' later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_type='failed' markers Ok([])
+thread_items.item_type='failed' rows []
+thread_items.item_type='failed' client rows []
+thread_items.item_type='failed' later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_type=x'6661696c6564' markers Ok([])
+thread_items.item_type=x'6661696c6564' rows []
+thread_items.item_type=x'6661696c6564' client rows []
+thread_items.item_type=x'6661696c6564' later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_json=NULL presence {"history": 0, "queue": 1}
+thread_items.item_json=NULL markers Ok([])
+thread_items.item_json=NULL rows []
+thread_items.item_json=NULL client rows []
+thread_items.item_json=NULL later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_json=7 presence {"history": 0, "queue": 1}
+thread_items.item_json=7 markers Ok([])
+thread_items.item_json=7 rows []
+thread_items.item_json=7 client rows []
+thread_items.item_json=7 later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_json='' presence {"history": 0, "queue": 1}
+thread_items.item_json='' markers Ok([])
+thread_items.item_json='' rows []
+thread_items.item_json='' client rows []
+thread_items.item_json='' later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_json='failed' presence {"history": 0, "queue": 1}
+thread_items.item_json='failed' markers Ok([])
+thread_items.item_json='failed' rows []
+thread_items.item_json='failed' client rows []
+thread_items.item_json='failed' later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+thread_items.item_json=x'6661696c6564' presence {"history": 0, "queue": 1}
+thread_items.item_json=x'6661696c6564' markers Ok([])
+thread_items.item_json=x'6661696c6564' rows []
+thread_items.item_json=x'6661696c6564' client rows []
+thread_items.item_json=x'6661696c6564' later [{"turn_id": "0a1b2c3d-0001-7000-8000-0000000000c2", "ordinal": 6, "status": "completed", "kind": "foreign", "reason": "later_turn_exists"}]
+queued_items.id=NULL queued []
+queued_items.id=NULL fingerprints []
+queued_items.id=NULL watched []
+queued_items.id=NULL row {"exists": false, "has_marker": false}
+queued_items.id=7 queued []
+queued_items.id=7 fingerprints []
+queued_items.id=7 watched []
+queued_items.id=7 row {"exists": false, "has_marker": false}
+queued_items.id='' queued []
+queued_items.id='' fingerprints []
+queued_items.id='' watched []
+queued_items.id='' row {"exists": false, "has_marker": false}
+queued_items.id='failed' queued []
+queued_items.id='failed' fingerprints []
+queued_items.id='failed' watched []
+queued_items.id='failed' row {"exists": false, "has_marker": false}
+queued_items.id=x'6661696c6564' queued []
+queued_items.id=x'6661696c6564' fingerprints []
+queued_items.id=x'6661696c6564' watched []
+queued_items.id=x'6661696c6564' row {"exists": false, "has_marker": false}
+queued_items.payload_json=NULL presence {"history": 1, "queue": 0}
+queued_items.payload_json=NULL queued []
+queued_items.payload_json=NULL fingerprints []
+queued_items.payload_json=NULL watched []
+queued_items.payload_json=NULL row {"exists": true, "has_marker": false}
+queued_items.payload_json=7 presence {"history": 1, "queue": 0}
+queued_items.payload_json=7 queued []
+queued_items.payload_json=7 fingerprints []
+queued_items.payload_json=7 watched []
+queued_items.payload_json=7 row {"exists": true, "has_marker": false}
+queued_items.payload_json=7 foreign Ok(1)
+queued_items.payload_json='' presence {"history": 1, "queue": 0}
+queued_items.payload_json='' queued []
+queued_items.payload_json='' fingerprints []
+queued_items.payload_json='' watched []
+queued_items.payload_json='' row {"exists": true, "has_marker": false}
+queued_items.payload_json='' foreign Ok(1)
+queued_items.payload_json='failed' presence {"history": 1, "queue": 0}
+queued_items.payload_json='failed' queued []
+queued_items.payload_json='failed' fingerprints []
+queued_items.payload_json='failed' watched []
+queued_items.payload_json='failed' row {"exists": true, "has_marker": false}
+queued_items.payload_json='failed' foreign Ok(1)
+queued_items.payload_json=x'6661696c6564' presence {"history": 1, "queue": 0}
+queued_items.payload_json=x'6661696c6564' queued []
+queued_items.payload_json=x'6661696c6564' fingerprints []
+queued_items.payload_json=x'6661696c6564' watched []
+queued_items.payload_json=x'6661696c6564' row {"exists": true, "has_marker": false}
+queued_items.payload_json=x'6661696c6564' foreign Ok(1)
+queued_items.created_at_ms=NULL activity {"history": true, "running": 0, "queued": 1}
+queued_items.created_at_ms='' activity {"history": true, "running": 0, "queued": 1}
+queued_items.created_at_ms='failed' activity {"history": true, "running": 0, "queued": 1}
+queued_items.created_at_ms=x'6661696c6564' activity {"history": true, "running": 0, "queued": 1}
+thread_history_projection_state.next_rollout_byte_offset=NULL projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset=NULL projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset=NULL activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=0 projection {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=0 projections {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=0 activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=-1 projection {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=-1 projections {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=-1 activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=7 projection {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=7 projections {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=7 activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=1790000050 projection {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=1790000050 projections {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=1790000050 activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=1790000050.5 projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset=1790000050.5 projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset=1790000050.5 activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=9223372036854775807 projection {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=9223372036854775807 projections {"table": true, "fresh": false}
+thread_history_projection_state.next_rollout_byte_offset=9223372036854775807 activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset='' projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='' projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='' activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset='failed' projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='failed' projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='failed' activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset='inProgress' projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='inProgress' projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='inProgress' activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset='[1]' projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='[1]' projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='[1]' activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset='0a1b2c3d-0001-7000-8000-0000000000c9' projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='0a1b2c3d-0001-7000-8000-0000000000c9' projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset='0a1b2c3d-0001-7000-8000-0000000000c9' activity {"history": false, "running": null, "queued": null}
+thread_history_projection_state.next_rollout_byte_offset=x'6661696c6564' projection {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset=x'6661696c6564' projections {"table": true, "fresh": null}
+thread_history_projection_state.next_rollout_byte_offset=x'6661696c6564' activity {"history": false, "running": null, "queued": null}

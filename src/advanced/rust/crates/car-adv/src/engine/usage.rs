@@ -1,4 +1,4 @@
-//! `engine/usage.py` as the **v0.6.26 final** has it (seat S7.2d): the usage meter, and the wrap-up and the pause that
+//! `engine/usage.py` as the **v0.6.26 final** has it: the usage meter, and the wrap-up and the pause that
 //! need it (issue #29).
 //!
 //! * usage_meter (P8): while the Codex app runs, reads usage on its own every `poll_minutes` through one finite session
@@ -11,7 +11,7 @@
 //! * usage_pause (P8, P3): from v0.6.16-beta.4 the forced stop ([`super::usagestop`]) holds as the pause held: the
 //!   window marked, core's records HOLD, the edition's own continuations not handed to core, let go at the reset.
 //!
-//! This file also holds what S7.2d's codes share: [`Bound`] (a code's handle on its own `Scoped`), [`World`] (what the
+//! This file also holds what the codes share: [`Bound`] (a code's handle on its own `Scoped`), [`World`] (what the
 //! reference reads of the outside: catalogs, the local clock, the continuation language, Codex's files, the backend, the
 //! capability's own session, the saved accounts) and the small Python readings of values.
 
@@ -19,20 +19,23 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_machine::pyval;
+use car_policy::plug::{
+    Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
+};
 
 use super::continued::{answer_key, handed};
-use super::credits::Opener;
+use super::credits::{Opener, session_fault};
 use super::resetwatch::{Family, Row, num};
 use super::wrapwords::{self, Ask, Words};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::inuse::{self, Looked};
 use crate::codex::session::Channel;
 use crate::control::meter::{
-    CLOSE_AFTER, METER, ON, PAUSE, STAGE_OPTIONS, WRAP_UP, acting, num_eq, option, percent,
-    reached, stage_key,
+    CLOSE_AFTER, METER, PAUSE, STAGE_OPTIONS, WRAP_UP, acting, num_eq, option, reached, stage_key,
 };
 use crate::control::meter::{FIVE_HOUR, WEEKLY, WINDOWS};
 use crate::state::scoped::Scoped;
@@ -41,7 +44,7 @@ use crate::statement::Catalogs;
 #[cfg(test)]
 mod restart;
 
-// ------------------------------------------------------------------ what S7.2d's codes share
+// ------------------------------------------------------------------ what the codes share
 
 /// What a code is given to reach its own view of the state, whenever it needs it.
 pub type ScopeFn = dyn Fn(&mut dyn FnMut(&Scoped<'_>)) -> bool + Send + Sync;
@@ -126,10 +129,9 @@ pub fn number(value: &Value) -> Option<f64> {
 
 /// `dict.get(name)` of a JSON object, None for anything else.
 pub fn field<'a>(value: &'a Value, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
     match value {
-        Value::Object(map) => map.get(name).unwrap_or(&NULL),
-        _ => &NULL,
+        Value::Object(map) => map.get(name).unwrap_or(&car_machine::json::NULL),
+        _ => &car_machine::json::NULL,
     }
 }
 
@@ -148,8 +150,7 @@ pub fn is_word(value: &Value, word: &str) -> bool {
 
 /// `row[name]` of a row.
 pub fn cell<'a>(row: &'a Row, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    row.get(&car_machine::json::Str::new(name)).unwrap_or(&NULL)
+    row.get(name).unwrap_or(&car_machine::json::NULL)
 }
 
 /// `row[name] or 0`, as a number.
@@ -161,12 +162,8 @@ fn or_zero(value: &Value) -> Result<f64, Raised> {
     }
 }
 
-fn eq(one: &Value, other: &Value) -> bool {
-    car_machine::pyval::eq(one, other)
-}
-
 fn same_family(one: &Family, other: &Family) -> bool {
-    eq(&one.0, &other.0) && eq(&one.1, &other.1)
+    pyval::eq(&one.0, &other.0) && pyval::eq(&one.1, &other.1)
 }
 
 fn family_of(row: &Row) -> Family {
@@ -256,14 +253,14 @@ pub struct World {
 
 static WORLD: OnceLock<World> = OnceLock::new();
 
-/// The entry point's world, given once (S7.3d's `car-adv-bin`/`car-adv-host`).
+/// The entry point's world, given once (`car-adv-bin`/`car-adv-host`).
 pub fn install_world(world: World) {
     let _ = WORLD.set(world);
 }
 
-/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Seat
-/// usagecache: kept a short while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an
-/// anchor look starts no `codex --version` and no `codex queue --help` while nothing it was found from changed.
+/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Kept a short
+/// while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an anchor look starts no
+/// `codex --version` and no `codex queue --help` while nothing it was found from changed.
 pub fn system_backend(paths: &Paths) -> Result<car_codex::transport::Backend, inuse::BackendError> {
     crate::codex::kept::live(|discovery| backend_with(paths, discovery))
 }
@@ -289,7 +286,7 @@ impl World {
     /// The installed world, or the product's defaults: the catalogs beside the executable, the C runtime's local
     /// clock, the process's environment, car-codex's reads, the live backend and sessions, and the saved accounts'
     /// switch of the product home ([`switched_at`]: the reference's `_switched_at(paths)` reads `Profiles(paths.home)`
-    /// wherever the meter, a stage or the meter's view asks; proxy5c2 found it answered None by every entry point).
+    /// wherever the meter, a stage or the meter's view asks).
     pub fn installed() -> World {
         if let Some(world) = WORLD.get() {
             return world.clone();
@@ -397,11 +394,12 @@ pub const SKIPS: [&str; 3] = [SKIP_CLOSED, SKIP_UNMATCHED, SKIP_NO_ENGINE];
 /// v0.6.26 final: after a look that did not read, the next look waits this long.
 pub const SKIP_WAIT: f64 = 60.0;
 
-fn option_or(options: &Map, key: &str, default: i64) -> Value {
-    option(options, key)
-        .cloned()
-        .unwrap_or_else(|| Value::from(default))
-}
+mod choices;
+mod still;
+use crate::control::meter::WindowPair;
+pub(crate) use choices::continue_after;
+pub(super) use choices::take_windows;
+use choices::{Poll, Wrap};
 
 /// `minutes in WINDOWS`.
 pub fn in_windows(minutes: &Value) -> bool {
@@ -414,6 +412,12 @@ pub fn windows(rows: &[(Family, Row)]) -> Vec<Row> {
         .filter(|(_, row)| in_windows(cell(row, "minutes")))
         .map(|(_, row)| row.clone())
         .collect()
+}
+
+pub(super) fn first_window<'a>(rows: &'a [(Family, Row)], minutes: &Value) -> Option<&'a Row> {
+    rows.iter()
+        .map(|(_, row)| row)
+        .find(|row| in_windows(cell(row, "minutes")) && pyval::eq(cell(row, "minutes"), minutes))
 }
 
 /// The meter's rows (`scoped.meter.rows()`).
@@ -555,12 +559,9 @@ pub fn reset_since(
     created_at: &Value,
     now: f64,
 ) -> Result<bool, Raised> {
-    let found: Vec<Row> = windows(rows)
-        .into_iter()
-        .filter(|row| eq(cell(row, "minutes"), minutes))
-        .collect();
+    let found = first_window(rows, minutes);
     let length = num(minutes)? * 60.0;
-    let Some(first) = found.first() else {
+    let Some(first) = found else {
         return Ok(now - num(created_at)? >= length);
     };
     let reset = cell(first, "reset_at");
@@ -597,13 +598,6 @@ pub fn touched(key: &str) -> Vec<i64> {
         .collect()
 }
 
-fn of<'a>(values: &'a Map, capability: &str, key: &str) -> Option<&'a Value> {
-    match values.get(capability) {
-        Some(Value::Object(options)) => options.get(key),
-        _ => None,
-    }
-}
-
 /// `order_problem(values, windows_=WINDOWS)`: (refusal word or None, warning word or None) - item (j): the warning at
 /// or below the wrap-up, the wrap-up below the words' stop, else "order"; a forced stop below the words' stop only warns.
 pub fn order_problem(
@@ -612,22 +606,10 @@ pub fn order_problem(
 ) -> Result<(Option<&'static str>, Option<&'static str>), Raised> {
     let mut warning = None;
     let type_error = |_| Raised::new("TypeError");
+    let stages = choices::Stages::read(values);
     for minutes in windows_ {
         let at = Value::from(*minutes);
-        let key = |capability: &str| stage_key(capability, &at).unwrap_or_default();
-        let words_key = crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default();
-        let warn = of(values, METER, key(METER))
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_WARN));
-        let wrap = of(values, WRAP_UP, key(WRAP_UP))
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_WRAP));
-        let words = of(values, WRAP_UP, words_key)
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_STOP_WORDS));
-        let forced = of(values, PAUSE, key(PAUSE))
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_PAUSE));
+        let [warn, wrap, words, forced] = stages.limits(&at);
         let ordered = car_machine::pyval::less_or_equal(&warn, &wrap).map_err(type_error)?
             && car_machine::pyval::less(&wrap, &words).map_err(type_error)?;
         if !ordered {
@@ -658,10 +640,11 @@ pub fn previews(
     let Ok((options, custom, meter)) = read else {
         return Ok(Vec::new());
     };
+    let wrap = Wrap::read(&options);
     let mut rows: Vec<(Value, Row)> = Vec::new();
     for row in windows(&meter) {
         let minutes = cell(&row, "minutes").clone();
-        if !rows.iter().any(|(held, _)| eq(held, &minutes)) {
+        if !rows.iter().any(|(held, _)| pyval::eq(held, &minutes)) {
             rows.push((minutes, row));
         }
     }
@@ -671,7 +654,7 @@ pub fn previews(
         let at = Value::from(minutes);
         let row = rows
             .iter()
-            .find(|(held, _)| eq(held, &at))
+            .find(|(held, _)| pyval::eq(held, &at))
             .map(|(_, row)| row);
         let live = match row {
             Some(row) => {
@@ -680,25 +663,21 @@ pub fn previews(
             }
             None => false,
         };
+        let fallback = Value::from(DEFAULT_WRAP);
         let used = match (live, row) {
-            (true, Some(row)) => cell(row, "used_percent").clone(),
-            _ => option_or(
-                &options,
-                stage_key(WRAP_UP, &at).unwrap_or_default(),
-                DEFAULT_WRAP,
-            ),
+            (true, Some(row)) => cell(row, "used_percent"),
+            _ => wrap
+                .thresholds
+                .at(&at)
+                .copied()
+                .flatten()
+                .unwrap_or(&fallback),
         };
         let reset_at = match (live, row) {
             (true, Some(row)) => cell(row, "reset_at").clone(),
             _ => Value::from(now.trunc() as i64 + minutes * 60),
         };
-        let style = option_or(&options, "wrap_style", wrapwords::DEFAULT_STYLE);
-        let stop_at = option_or(
-            &options,
-            crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default(),
-            DEFAULT_STOP_WORDS,
-        );
-        let include_reset = num_eq(&option_or(&options, "wrap_reset_time", ON), ON);
+        let stop_at = wrap.stop(&at);
         let custom_words = custom
             .get(crate::control::meter::lookup(&CUSTOM_WORDINGS, &at).unwrap_or_default())
             .cloned()
@@ -706,17 +685,17 @@ pub fn previews(
         let words = wrapwords::render(
             &world.words(),
             &Ask {
-                style: &style,
+                style: &wrap.style,
                 minutes: &at,
-                used: &used,
-                stop_at: &stop_at,
+                used,
+                stop_at,
                 locale: locale.as_deref(),
                 reset_at: &reset_at,
-                include_reset,
+                include_reset: wrap.include_reset,
                 custom: &custom_words,
             },
         )
-        .map_err(Raised::new)?;
+        .map_err(|fault| Raised::new(fault.class()))?;
         found.push((minutes, words));
     }
     Ok(found)
@@ -734,11 +713,11 @@ pub struct MeterInner {
     pub said: Option<&'static str>,
     pub skipped_at: Option<f64>,
     held: Option<((String, String), Box<dyn MeterBackend>)>,
+    #[cfg(feature = "proxy-test")]
     app_running: Option<AppRunning>,
 }
 
-/// The reference's `UsageMeter(paths, app_running=...)`: whether the Codex app runs now, as an entry point or a harness
-/// says it - `None` from the seam where it says nothing (the backend's pairing look decides then).
+#[cfg(feature = "proxy-test")]
 pub type AppRunning = Arc<dyn Fn() -> Option<bool> + Send + Sync>;
 
 /// `UsageMeter(paths)`: usage_meter's code, its P8 errand.
@@ -778,13 +757,13 @@ impl UsageMeter {
                 said: None,
                 skipped_at: None,
                 held: None,
+                #[cfg(feature = "proxy-test")]
                 app_running: None,
             })),
         }
     }
 
-    /// **Test seam** (seat proxy4a2; the product never calls it): the reference's `app_running=` - where it answers,
-    /// `_running()` is `app_running() is True`, no backend made and no skip said, as the reference's.
+    #[cfg(feature = "proxy-test")]
     pub fn set_app_running(&self, seam: Option<AppRunning>) {
         self.lock().app_running = seam;
     }
@@ -802,9 +781,7 @@ impl UsageMeter {
         self.lock().look()
     }
 
-    /// **Test seam** (seat proxy5a; the product never calls it): the reference's `_running()` as a test calls it by
-    /// name (`UsageMeter._running(meter)`) - whether the Codex app runs now, the backend kept and the skip's why set as
-    /// a look sets them.
+    #[cfg(feature = "proxy-test")]
     pub fn running_now(&self) -> bool {
         self.lock().running()
     }
@@ -837,6 +814,7 @@ impl MeterInner {
     /// checks run again), else made afresh; the pairing look's elsewhere kept (`inuse.saw`); where it does not run,
     /// `why` says which of SKIPS stood in the way.
     fn running(&mut self) -> bool {
+        #[cfg(feature = "proxy-test")]
         if let Some(answered) = self.app_running.as_ref().and_then(|seam| seam()) {
             return answered;
         }
@@ -902,15 +880,16 @@ impl MeterInner {
     /// `_read()`: one usage read through a finite session of the meter's own - the windows core keeps, or a raise.
     fn read(&self) -> Result<Value, Raised> {
         let mut session: Box<dyn Channel> =
-            (self.world.open)(&self.paths, METER).map_err(|error| Raised::new(error.class()))?;
-        session
-            .enter()
-            .map_err(|error| Raised::new(error.class()))?;
-        let reply = session.call(crate::codex::credits::READ, Some(Value::Object(Map::new())));
+            (self.world.open)(&self.paths, METER).map_err(|error| session_fault(&error))?;
+        session.enter().map_err(|error| session_fault(&error))?;
+        let reply = session.call(
+            crate::codex::credits::READ,
+            Some(crate::codex::credits::detailed()),
+        );
         session.exit();
-        let reply = reply.map_err(|error| Raised::new(error.class()))?;
+        let reply = reply.map_err(|error| session_fault(&error))?;
         let parsed = crate::codex::credits::parse(&reply).map_err(|_| Raised::new("TypeError"))?;
-        Ok(field(&parsed, "windows").clone())
+        Ok(take_windows(parsed))
     }
 
     /// `look()`: the errand.
@@ -933,30 +912,31 @@ impl MeterInner {
         self.said = None;
         self.looked = Some(now);
         let found = self.read().unwrap_or(Value::Null);
-        if matches!(found, Value::Null) {
+        let Ok(Some(windows)) = car_machine::domain::usage::StoredWindows::read(&found) else {
             self.count("unreadable");
             return Ok(Value::Null);
-        }
-        bound.call(|scoped| scoped.handle().meter_save(&found))?;
+        };
+        bound.call(|scoped| scoped.handle().meter_save(windows.as_value()))?;
         self.count("read");
         bound.with(|scoped| {
             if scoped.armed(&Value::from(ANALYTICS)) {
                 let _ = scoped
                     .handle()
-                    .analytics_sample(&found, &Value::from(scoped.now()));
+                    .analytics_sample(windows.as_value(), &Value::from(scoped.now()));
             }
         });
         let options = bound.call(|scoped| scoped.options())?;
-        let on = acting(&options);
+        let on = WindowPair::switches(&options);
+        let warnings = WindowPair::thresholds(&options, METER).expect("registered stage");
         let rows = bound.call(meter_rows)?;
         for row in of_account(&self.world, &rows, &self.paths, Some(&bound))? {
             let minutes = cell(&row, "minutes");
-            if !acts_on(&on, minutes) {
+            if !on.enabled(minutes) {
                 continue;
             }
-            let threshold = percent(&options, METER, minutes);
-            if reached(&row, threshold.as_ref(), now)?
-                && !eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
+            let threshold = warnings.threshold(minutes);
+            if reached(&row, threshold, now)?
+                && !pyval::eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
             {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_mark(
@@ -982,10 +962,10 @@ impl Code for UsageMeter {
 
     /// P8: an errand where a look is due - its spacing passed since the last read or look (or the account changed
     /// since), and never within SKIP_WAIT of a look that did not read.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let inner = self.lock();
         let Some(bound) = inner.bound.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let read = bound.call(|scoped| {
             let options = scoped.options()?;
@@ -993,17 +973,15 @@ impl Code for UsageMeter {
             Ok((options, scoped.now(), rows))
         });
         let Ok((options, now, rows)) = read else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        // `options.get(POLL_MINUTES, DEFAULT_POLL) * 60` inside the reference's try: None or a dict raise there.
-        let spacing = option_or(&options, "poll_minutes", DEFAULT_POLL);
-        if matches!(spacing, Value::Null | Value::Object(_)) {
-            return Ok(Said::Defer);
-        }
+        let Poll::Minutes(spacing) = Poll::read(&options) else {
+            return Ok(Answer::Defer);
+        };
         if let Some(skipped) = inner.skipped_at
             && (0.0..SKIP_WAIT).contains(&(now - skipped))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let looked = inner.looked.filter(|looked| *looked != 0.0);
         let mut read: Vec<Value> = rows
@@ -1024,10 +1002,10 @@ impl Code for UsageMeter {
             && now - last < num(&spacing)? * 60.0
             && !inner.changed_since(last)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         drop(inner);
-        Ok(Said::Errand(Box::new(MeterErrand {
+        Ok(Answer::Is(Box::new(MeterErrand {
             inner: self.inner.clone(),
         })))
     }
@@ -1068,7 +1046,7 @@ impl Source {
     }
 }
 
-/// `view.thread_enabled(thread) is not True or source.latest(thread) is None`, then `turns.latest(thread)`: None where
+/// `view.read_thread_enabled(thread) is not True or source.latest(thread) is None`, then `turns.latest(thread)`: None where
 /// the conversation is off or not one core would take up, else its latest turn; an `Err` where a read raised.
 pub fn enabled_latest(
     world: &World,
@@ -1077,16 +1055,12 @@ pub fn enabled_latest(
     thread: &str,
 ) -> Result<Option<Option<TurnSeen>>, Raised> {
     let enabled = view
-        .thread_enabled(thread)
-        .map_err(|failed| Raised::new(failed.0))?;
+        .read_thread_enabled(thread)
+        .map_err(|failed| Raised::new(failed.class()))?;
     if !enabled || source.latest(world, thread)?.is_none() {
         return Ok(None);
     }
     Ok(Some(world.codex.latest(&source.home, thread)?))
-}
-
-fn thread_text(value: &Value) -> String {
-    car_machine::pytext::py_str(value)
 }
 
 /// `UsageWrapUp(paths, home=None)`: usage_wrap_up's code - at P8 the conversations to ask, at P2 the messages waiting.
@@ -1096,6 +1070,7 @@ pub struct UsageWrapUp {
     pub home: Option<String>,
     bound: Option<Bound>,
     pub looked: Option<f64>,
+    /// Number of oversized batches observed by the diagnostic reader.
     pub turn: usize,
 }
 
@@ -1139,6 +1114,7 @@ impl UsageWrapUp {
             return Ok(());
         }
         let options = bound.call(|scoped| scoped.options())?;
+        let wrap = Wrap::read(&options);
         let on = acting_of(bound);
         let rows = bound.call(meter_rows)?;
         let mut due = Vec::new();
@@ -1147,7 +1123,7 @@ impl UsageWrapUp {
             if !acts_on(&on, minutes) || now - num(cell(&row, "read_at"))? > FRESH {
                 continue;
             }
-            if reached(&row, percent(&options, WRAP_UP, minutes).as_ref(), now)? {
+            if reached(&row, wrap.thresholds.threshold(minutes), now)? {
                 due.push(row);
             }
         }
@@ -1155,32 +1131,33 @@ impl UsageWrapUp {
             return Ok(());
         }
         let locale = (self.world.locale)(&self.paths).ok();
-        let custom = bound.call(|scoped| scoped.wordings()).unwrap_or_default();
+        let custom = if num_eq(&wrap.style, wrapwords::CUSTOM_STYLE) {
+            // Words that cannot be read now are read again at the next look: another's are not sent for them.
+            bound.call(|scoped| scoped.wordings())?
+        } else {
+            Row::new()
+        };
         let mut worded = Vec::new();
         for row in due {
             let minutes = cell(&row, "minutes").clone();
-            let style = option_or(&options, "wrap_style", wrapwords::DEFAULT_STYLE);
-            let stop_key =
-                crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &minutes).unwrap_or_default();
-            let stop_at = option_or(&options, stop_key, DEFAULT_STOP_WORDS);
-            let include_reset = num_eq(&option_or(&options, "wrap_reset_time", ON), ON);
+            let stop_at = wrap.stop(&minutes);
             let custom_words = crate::control::meter::lookup(&CUSTOM_WORDINGS, &minutes)
                 .and_then(|key| custom.get(key).cloned())
                 .unwrap_or(Value::Null);
             let words = wrapwords::render(
                 &self.world.words(),
                 &Ask {
-                    style: &style,
+                    style: &wrap.style,
                     minutes: &minutes,
                     used: cell(&row, "used_percent"),
-                    stop_at: &stop_at,
+                    stop_at,
                     locale: locale.as_deref(),
                     reset_at: cell(&row, "reset_at"),
-                    include_reset,
+                    include_reset: wrap.include_reset,
                     custom: &custom_words,
                 },
             )
-            .map_err(Raised::new)?;
+            .map_err(|fault| Raised::new(fault.class()))?;
             if let Some(words) = words {
                 worded.push((row, words));
             }
@@ -1199,13 +1176,7 @@ impl UsageWrapUp {
             }
             let thread_value = Value::from(thread.as_str());
             for (row, words) in &worded {
-                let key = Value::from(answer_key(&[
-                    Value::from(WRAP_UP),
-                    thread_value.clone(),
-                    cell(row, "bucket").clone(),
-                    cell(row, "minutes").clone(),
-                    cell(row, "reset_at").clone(),
-                ]));
+                let key = still::made_for(&thread_value, row).into();
                 if bound
                     .call(|scoped| scoped.handle().continuation(&key))?
                     .is_some()
@@ -1213,14 +1184,14 @@ impl UsageWrapUp {
                     continue;
                 }
                 let added = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.add_continuation(
                         &key,
                         &scoped.capability,
                         &Value::from("wrap_up"),
                         &thread_value,
                         &Value::from(words.as_str()),
-                        &turn.ordinal,
+                        turn.origin(&home),
                         cell(row, "minutes"),
                         &Value::Null,
                     )
@@ -1243,14 +1214,11 @@ impl UsageWrapUp {
             return Ok(());
         }
         let options = bound.call(|scoped| scoped.options())?;
-        if !num_eq(&option_or(&options, "wrap_after_reset", ON), ON) {
+        if !continue_after(&options) {
             return Ok(());
         }
-        let mine = bound.call(|scoped| {
-            scoped
-                .state
-                .continuations(&scoped.capability, &Value::Null, &Value::Null)
-        })?;
+        let home = codex_home(&self.world, &self.paths, self.home.as_deref())?;
+        let mine = bound.call(|scoped| super::continued::in_home(scoped, &Value::Null, &home))?;
         let sent: Vec<Row> = mine
             .into_iter()
             .filter(|row| {
@@ -1264,7 +1232,6 @@ impl UsageWrapUp {
             return Ok(());
         }
         let rows = bound.call(meter_rows)?;
-        let home = codex_home(&self.world, &self.paths, self.home.as_deref())?;
         let source = self.source()?;
         let mut words: Option<Option<String>> = None;
         for wrap in sent {
@@ -1290,7 +1257,7 @@ impl UsageWrapUp {
             {
                 continue;
             }
-            let thread = thread_text(&thread_value);
+            let thread = car_machine::scalar::scalar_text(&thread_value);
             let Ok(Some(Some(latest))) = enabled_latest(&self.world, view, &source, &thread) else {
                 continue;
             };
@@ -1308,7 +1275,7 @@ impl UsageWrapUp {
             };
             let note = |reason: &str| {
                 bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.note_continuation(
                         &key,
                         &scoped.capability,
@@ -1340,14 +1307,14 @@ impl UsageWrapUp {
             }
             let said = words.clone().flatten().map_or(Value::Null, Value::from);
             let added = bound.call(|scoped| {
-                scoped.handle().continuations_writing()?;
+                scoped.handle().writing()?;
                 scoped.state.add_continuation(
                     &key,
                     &scoped.capability,
                     &Value::from("after_reset"),
                     &thread_value,
                     &said,
-                    &latest.ordinal,
+                    latest.origin(&home),
                     cell(&wrap, "chain"),
                     &Value::Null,
                 )
@@ -1357,41 +1324,6 @@ impl UsageWrapUp {
             }
         }
         Ok(())
-    }
-
-    /// Only the waiting wrap-ups whose own turn is still running.
-    fn still_due(&self, bound: &Bound, waiting: Vec<Row>) -> Vec<Row> {
-        let Ok(source) = self.source() else {
-            return waiting;
-        };
-        let mut kept = Vec::new();
-        for row in waiting {
-            let thread = cell(&row, "thread_id").clone();
-            let latest = match source.latest(&self.world, &thread_text(&thread)) {
-                Ok(latest) => latest,
-                Err(_) => {
-                    kept.push(row);
-                    continue;
-                }
-            };
-            let running = latest.as_ref().is_some_and(|latest| {
-                eq(field(latest, "ordinal"), cell(&row, "ordinal"))
-                    && is_word(field(latest, "status"), "inProgress")
-            });
-            if running {
-                kept.push(row);
-            } else {
-                let _ = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
-                    scoped.state.end_answer(
-                        cell(&row, "answer_id"),
-                        &scoped.capability,
-                        "superseded",
-                    )
-                });
-            }
-        }
-        kept
     }
 }
 
@@ -1425,33 +1357,34 @@ impl Code for UsageWrapUp {
     }
 
     /// P8: at most once a minute, the wrap-ups due and the continuations after a reset; nothing to run.
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(bound) = self.bound.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let now = bound.now();
         if let Some(looked) = self.looked
             && (0.0..LOOK_EVERY).contains(&(now - looked))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         self.looked = Some(now);
         let _ = self.look_due(&bound, view, now);
         let _ = self.after_reset(&bound, view, now);
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 
-    /// P2: every wrap-up waiting, with its words; past RECORDS_LIMIT, handed from a place that moves on each tick.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
+    /// P2: every wrap-up waiting, with its words. The runtime rotates the whole waiting list.
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         let Some(bound) = self.bound.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Ok(rows) = bound.call(|scoped| {
-            scoped
-                .state
-                .continuations(&scoped.capability, &Value::Null, &Value::Bool(true))
-        }) else {
-            return Ok(Said::Defer);
+        let Ok(home) = codex_home(&self.world, &self.paths, self.home.as_deref()) else {
+            return Ok(Answer::Defer);
+        };
+        let Ok(rows) =
+            bound.call(|scoped| super::continued::in_home(scoped, &Value::Bool(true), &home))
+        else {
+            return Ok(Answer::Defer);
         };
         let waiting: Vec<Row> = rows
             .into_iter()
@@ -1468,28 +1401,26 @@ impl Code for UsageWrapUp {
             .collect();
         if !waiting.is_empty() {
             waiting = self.still_due(&bound, waiting);
+            waiting = self.in_their_window(&bound, waiting).unwrap_or_default();
         }
         if !later.is_empty()
             && bound
                 .call(|scoped| scoped.options())
-                .is_ok_and(|options| num_eq(&option_or(&options, "wrap_after_reset", ON), ON))
+                .is_ok_and(|options| continue_after(&options))
         {
             waiting.extend(later);
         }
-        let mut found: Vec<Value> = waiting
+        let found: Vec<Value> = waiting
             .into_iter()
             .filter_map(|row| handed(&Value::Object(row)))
             .collect();
-        let limit = car_policy::plug::hands::RECORDS_LIMIT;
-        if found.len() > limit {
-            let start = (self.turn * limit) % found.len();
-            found.rotate_left(start);
+        if found.len() > car_policy::plug::hands::RECORDS_LIMIT {
             self.turn += 1;
         }
         if found.is_empty() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Value(Value::Array(found)))
+        Ok(Answer::Is(RecordCandidates::new(found)))
     }
 }
 
@@ -1529,6 +1460,7 @@ impl PauseCore {
         }
         let now = bound.now();
         let options = bound.call(|scoped| scoped.options())?;
+        let pause = WindowPair::thresholds(&options, PAUSE).expect("registered stage");
         let on = acting_of(bound);
         let meter = bound.call(meter_rows)?;
         let rows = windows(&meter);
@@ -1537,11 +1469,7 @@ impl PauseCore {
         let mut any = false;
         for row in &rows {
             if !matches!(cell(row, "paused_reset_at"), Value::Null)
-                || reached(
-                    row,
-                    percent(&options, PAUSE, cell(row, "minutes")).as_ref(),
-                    now,
-                )?
+                || reached(row, pause.threshold(cell(row, "minutes")), now)?
             {
                 any = true;
                 break;
@@ -1560,11 +1488,10 @@ impl PauseCore {
             let family = family_of(row);
             let fresh =
                 !stale(row, &resets)? && current.iter().any(|held| same_family(held, &family));
-            let over =
-                acted && fresh && reached(row, percent(&options, PAUSE, minutes).as_ref(), now)?;
+            let over = acted && fresh && reached(row, pause.threshold(minutes), now)?;
             let held = cell(row, "paused_reset_at");
             let reset = cell(row, "reset_at");
-            if over && !eq(held, reset) {
+            if over && !pyval::eq(held, reset) {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_writer()?;
                     scoped.state.mark_meter(
@@ -1582,7 +1509,7 @@ impl PauseCore {
                 }
             } else if !matches!(held, Value::Null)
                 && !over
-                && (!acted || !fresh || !eq(held, reset) || now >= num(held)? + CLOSE_AFTER)
+                && (!acted || !fresh || !pyval::eq(held, reset) || now >= num(held)? + CLOSE_AFTER)
             {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_writer()?;
@@ -1639,23 +1566,20 @@ impl PauseCore {
     }
 
     /// P3: HOLD a record of core's while a window holds; nothing for anything else.
-    pub fn gate(&self, record: &Value) -> Said {
-        let Value::Object(map) = record else {
-            return Said::Defer;
-        };
-        if !map.contains_key("interruption_id") {
-            return Said::Defer;
+    pub fn gate(&self, record: RecordRef<'_>) -> Answer<GateDecision> {
+        if !record.to_row().contains_key("interruption_id") {
+            return Answer::Defer;
         }
         match self.holding() {
-            Ok(true) => Said::Word(Alternative::Hold),
-            _ => Said::Defer,
+            Ok(true) => Answer::Is(GateDecision::Hold),
+            _ => Answer::Defer,
         }
     }
 
     /// `holds(record)`: a continuation of the edition's own waiting is held back from core this tick.
-    pub fn holds(&self, record: &Value) -> bool {
-        if !(matches!(record, Value::Object(_))
-            && is_word(field(record, "state"), "waiting")
+    pub fn holds(&self, record: RecordRef<'_>) -> bool {
+        let record = record.as_value();
+        if !(is_word(field(record, "state"), "waiting")
             && is_word(field(record, "purpose"), "continuation"))
         {
             return false;
@@ -1686,17 +1610,17 @@ impl Code for UsagePause {
         self.core.bound = Some(Bound::of(binding));
         Some(Ok(()))
     }
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         if self.core.bound.is_some() {
             self.core.mark();
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
-    fn gate(&mut self, _name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        Ok(self.core.gate(record))
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        Ok(self.core.gate(q.record))
     }
-    fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(Value::Bool(self.core.holds(record))))
+    fn holds(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(self.core.holds(record)))
     }
 }
 

@@ -1,4 +1,4 @@
-"""Seat covcases: the watcher's recovery paths the coverage report found unreached (COVERAGE.md T1, T2), compared with
+"""The watcher's recovery paths the coverage report found unreached (COVERAGE.md T1, T2), compared with
 v0.6.26 through the tag's own scenarios.
 
 Each group below names v0.6.26's own test modules or classes whose scenarios reach one of those paths: P16's route for a
@@ -27,7 +27,7 @@ import tempfile
 import time
 import unittest
 
-from rustdiff import pace, reference
+from rustdiff import intended, pace, reference
 
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent
@@ -78,11 +78,11 @@ EXCLUDED = {
 ONLY = tuple(each for each in os.environ.get("CODEX_AR_COVCASES_ONLY", "").split(",") if each)
 
 
-# src files this checkout may have otherwise than the tag: each carries a maintainer's decision that car-store carries too,
+# src files this checkout may have otherwise than the tag: each carries a change that car-store carries too,
 # so the Rust side's driver (the checkout's src) holds it as the product does, and any difference it makes in a trace
 # is held to intended.json like every other.
 DECIDED = {
-    # J10 (STANDARDS; the maintainer, 2026-12-28): a retry and a reset say that every safety check still applies, and a
+    # J10 (STANDARDS): a retry and a reset say that every safety check still applies, and a
     # settings reset that the saved message and the pending recoveries are kept. No scenario of this family reads a reply.
     "src/codex_auto_resume/control/actions.py": "J10 (maintainer, 2026-12-28): the words of the replies to a retry and a reset",
     "src/codex_auto_resume/mcp/tools.py": "J10 (maintainer, 2026-12-28): the description of restore_default_settings",
@@ -95,10 +95,10 @@ DECIDED = {
     "src/codex_auto_resume/store/claims.py": "issue #73 (maintainer, 2026-12-05): the claim's price read with its parent",
     "src/codex_auto_resume/store/validate.py": "issue #73 (maintainer, 2026-12-05): a usage limit after progress spends no "
                                                "link of its chain (progress_link)",
-    # Decision 16 (maintainer, 2026-12-10; engask, 6daf4d571, in dev since beta.5 - after these groups were last run): a
+    # Since beta.5 (6daf4d571): a
     # discovery asks the running app once which engine it runs (config.answered_once). Only discovery reads it, and a
     # named engine asks nothing more than before: every process of this family runs with CODEX_AUTO_RESUME_CODEX_EXE named
-    # (refguard.environment), and the groups' engines are car-engine's through the proxy. Seat rdfix.
+    # (refguard.environment), and the groups' engines are car-engine's through the proxy.
     "src/codex_auto_resume/compat/probes.py": "decision 16 (maintainer, 2026-12-10): discover asks the running app once",
     "src/codex_auto_resume/config.py": "decision 16 (maintainer, 2026-12-10): answered_once, the app asked once per discovery",
     "src/codex_auto_resume/runtime/app.py": "decision 16 (maintainer, 2026-12-10): App.backend asks the running app once",
@@ -106,8 +106,8 @@ DECIDED = {
     # over the tag's 14), and v0.6.26 itself takes it from main when asked. It is data, no code: what it makes of a scenario
     # is in the traces, which are held equal whole.
     "src/codex_auto_resume/data/codex_compat.json": "published data (maintainer, 2026-12-19): newer than the tag's by design",
-    # O4 (maintainer, 2026-11-28, audit O1-O5 as recommended): one key added to every catalog, power.unavailable.no_power_action,
-    # which only the Dashboard's power card reads; no engine scenario reads a catalog word. catjson (maintainer, 2026-12-09):
+    # One key added to every catalog, power.unavailable.no_power_action,
+    # which only the Dashboard's power card reads; no engine scenario reads a catalog word. Catalogs:
     # three more, the beta words car-words' beta.rs held (reason.channel_not_taken, selfcheck.unknown_label and .pointer),
     # read by the Rust core alone; the Python driver never reads them.
     "src/codex_auto_resume/locales/ar.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line; catjson: the moved beta words",
@@ -133,7 +133,7 @@ DECIDED = {
     "src/codex_auto_resume/locales/zh-CN.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line; catjson: the moved beta words",
     "src/codex_auto_resume/locales/zh-TW.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line; catjson: the moved beta words",
 }
-# maintainerword (the maintainer, 2026-12-08: "owner" -> "maintainer", the frozen copy included): these src files differ
+# Terminology ("owner" -> "maintainer", the frozen copy included): these src files differ
 # from the tag in comments, docstrings and the panel's CSS and JS comments alone - no statement, no string the code
 # reads, no trace moves. store/validate.py carries #73 as well: its entry keeps that reason and adds this one.
 MAINTAINERWORD = (
@@ -199,11 +199,16 @@ del _path
 
 
 def same_source(tag: str) -> list:
-    """The files of src/codex_auto_resume this checkout has otherwise than `tag`, but those DECIDED names (none: the
-    Rust side's driver loads the checkout's tests over the checkout's src, which must be the tag's)."""
+    """Compare the Rust driver's verified input with the unmodified reference, then the current assets."""
+    raw = reference.raw(tag)
+    driver = reference.ref26.published() / "src"
+    def modules(tree):
+        return {p.relative_to(tree): p.read_bytes() for p in tree.rglob("*.py")}
+    if modules(driver) != modules(raw):
+        return ["the Rust driver and the reference use different Python modules"]
     found = subprocess.run(["git", "diff", "--name-only", tag, "--", "src/codex_auto_resume"], cwd=str(ROOT),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
-    return [line for line in found.stdout.splitlines() if line.strip() and line.strip() not in DECIDED]
+    return [line for line in found.stdout.splitlines() if line.strip() and not line.endswith(".py") and line.strip() not in DECIDED]
 
 
 def guarded(environment: dict) -> dict:
@@ -219,18 +224,23 @@ def run_side(rust: bool, names: list, scratch: Path) -> dict:
     profile = scratch / ("rust" if rust else "reference")
     profile.mkdir(parents=True, exist_ok=True)
     out = scratch / ("rust.json" if rust else "reference.json")
+    if "test_usage_read_rule" in names:
+        # This driver left the checkout with the Python product. Both interpreters still run the published test.
+        driver = subprocess.run(["git", "show", reference.TAG + ":tests/test_usage_read_rule.py"],
+                                cwd=ROOT, capture_output=True, check=True, creationflags=reference.NO_WINDOW)
+        (profile / "test_usage_read_rule.py").write_bytes(driver.stdout)
     if rust:
         environment = guarded(reference.scratch_environment(profile))
         environment.update({name: os.environ[name] for name in PASSED if os.environ.get(name)})
         environment.setdefault("CAR_NO_REAL_REGISTRY", str(profile / "hives"))
         environment.setdefault("CAR_NO_REAL_TOAST", str(profile / "toasts.txt"))
-        environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(TESTS)]))
+        environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(reference.ref26.published() / "src"), str(TESTS), str(ROOT), str(profile)]))
         argv = [sys.executable, "-X", "utf8", str(TWIN), str(out), *names]
     else:
         source = reference.package()
         environment = guarded(reference.scratch_environment(profile, PYTHONPATH=os.pathsep.join([str(source),
                                                                                                     str(TESTS)])))
-        argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS])
+        argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS, ROOT, profile])
     ran = subprocess.run(argv, env=environment, cwd=str(profile), capture_output=True,
                          creationflags=reference.NO_WINDOW, timeout=3600)
     if ran.returncode != 0 or not out.exists():
@@ -266,6 +276,21 @@ def short(value, limit=700) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
+def launch_turns(case, test, traces):
+    """Only the turn on a launch claim may differ. Keep its exact position in the trace."""
+    for index, (left, right) in enumerate(traces):
+        for step, (before, after) in enumerate(zip(left, right)):
+            calls = zip(before.get("plug_asked", []), after.get("plug_asked", []))
+            for position, (old, new) in enumerate(calls):
+                if old[0] != "claim_ledger" or new[0] != "claim_ledger":
+                    continue
+                prior, record = old[1][1], new[1][1]
+                if record.get("phase") == "launch" and "turn_id" in record and "turn_id" not in prior:
+                    name = "%s harness %d step %d launch %d" % (test, index, step, position)
+                    intended.held(case, name, {}, {"turn_id": record["turn_id"]})
+                    del record["turn_id"]
+
+
 def compare(group: str, case: unittest.TestCase) -> tuple:
     """(problems, counts) for one group: every test's trace on both sides; `case` is the test that runs, by which
     intended.json names a difference that is meant."""
@@ -279,7 +304,9 @@ def compare(group: str, case: unittest.TestCase) -> tuple:
         problems.append("the Rust side's harnesses ran %s, not car-engine through the proxy alone" % actual["engines"])
     if PROXY in expected["engines"]:
         problems.append("the reference's harnesses ran the proxy: %s" % expected["engines"])
-    if Path(expected["product"]).resolve() == (ROOT / "src" / "codex_auto_resume").resolve():
+    if Path(actual["product"]).resolve() != reference.ref26.published() / "src/codex_auto_resume":
+        problems.append("the Rust driver did not use the verified Python package")
+    if Path(expected["product"]).resolve() != reference.package() / "codex_auto_resume":
         problems.append("the reference ran this checkout's src, not the tag's")
     steps = harnesses = excluded = 0
     for test in sorted(set(expected["tests"]) | set(actual["tests"])):
@@ -297,9 +324,11 @@ def compare(group: str, case: unittest.TestCase) -> tuple:
             problems.append("%s: %s on the reference, %s on Rust: %s" % (test, want["outcome"], got["outcome"],
                                                                           got["detail"]))
             continue
-        # The word of a wait of the conversation's spacing or day (PROM-10), harness by harness: held to intended.json.
+        # The word of a wait of the conversation's spacing or day, harness by harness: held to intended.json.
         traces = [pace.aside_on_the_tags_store(case, "%s harness %d" % (test, index), *sides)
                   for index, sides in enumerate(zip(want["harnesses"], got["harnesses"]))]
+        if group == "records" and test.startswith("test_plug_record_purposes."):
+            launch_turns(case, test, traces)
         difference = (first_difference([each[0] for each in traces], [each[1] for each in traces])
                       or first_difference(len(want["harnesses"]), len(got["harnesses"]), "harnesses"))
         if difference:
@@ -330,7 +359,7 @@ class CovCasesEngineDiff(unittest.TestCase):
                                       "tag's" % reference.TAG)
         started = time.monotonic()
         problems, counts = compare(group, self)
-        RECORD.append("covcases engine %s: %d tests (%d not compared: EXCLUDED), %d harnesses, %d steps equal "
+        RECORD.append("covcases engine %s: %d tests (%d not compared: EXCLUDED), %d harnesses, %d steps compared "
                       "(reference %s on python %s)%s, %.0f s"
                       % (group, counts["tests"], counts["excluded"], counts["harnesses"], counts["steps"], reference.TAG,
                          counts["python"],

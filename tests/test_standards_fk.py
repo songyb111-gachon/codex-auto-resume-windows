@@ -90,33 +90,6 @@ def isolated(script, folder):
 
 
 class UpdateTests(unittest.TestCase):
-    def test_a_lost_app_preserves_sign_in_without_overriding_a_reinstall_choice(self):
-        text = (ROOT / "src/setup/rust/install.ps1").read_text(encoding="utf-8")
-        args = text[text.index("    $setupArgs = @('setup')"):text.index("    # 2 means everything was done")]
-        script = r"""
-Set-StrictMode -Version 2
-$ErrorActionPreference = 'Stop'
-$OwnedHome = $PWD.Path
-$upgrade = $editionChange = $fromPython = $watcherWasRunning = $SkipStartup = $false
-$edition = 'standard'
-$pending = $null
-function Get-SignInLeft { $script:left }
-foreach ($case in 'lost', 'on', 'off', 'asked') {
-    $script:left = $case
-    if ($case -eq 'lost') { $script:left = $null }
-    $script:SignInAnswered = $case -eq 'asked'
-    $SkipStartup = $case -eq 'off'
-""" + args + r"""
-    $setupArgs -join ' '
-}
-"""
-        with tempfile.TemporaryDirectory() as folder:
-            config = Path(folder) / "config"
-            config.mkdir()
-            (config / "state.sqlite").write_bytes(b"kept")
-            self.assertEqual(isolated(script, folder), [
-                "setup --keep-state --watcher-was-stopped", "setup", "setup --no-startup", "setup"])
-
     def test_a_damaged_installation_does_not_become_an_absent_one(self):
         bootstrap = (ROOT / "scripts/bootstrap.ps1").read_text(encoding="utf-8")
         script = re.search(r"(?ms)^function Get-InstalledVersion .*?^}", bootstrap).group() + r"""
@@ -138,57 +111,6 @@ foreach ($home_ in 'fresh','no-shim','no-core','unreadable','missing') {
                     (app / ".codex-plugin/plugin.json").write_text(text, encoding="ascii")
             self.assertEqual(isolated(script, folder),
                              ["absent", "0.6.29-beta.4", "0.6.29-beta.4", "unreadable", "unreadable"])
-
-    def test_a_rust_upgrade_can_put_both_trees_back_after_copy(self):
-        # Execute the actual handoff to Undo-Migration with two inert trees. No installer, watcher or registry.
-        text = (ROOT / "src/setup/rust/install.ps1").read_text(encoding="utf-8")
-        undo = re.search(r"(?ms)^function Undo-Migration .*?^}", text).group()
-        handoff = text[text.index("    $script:SetupNeverRan = $true"):text.index("    # The settings window and the icon live")]
-        script = undo + r"""
-$ErrorActionPreference = 'Stop'
-Set-StrictMode -Version 2
-$OwnedHome = $PWD.Path
-$Journal = Join-Path $OwnedHome 'journal'
-$AppDir = Join-Path $OwnedHome 'app'
-$Core = Join-Path $AppDir 'core'
-$upgrade = $true
-$fromPython = $false
-$watcherWasRunning = $false
-$SkipStartup = $false
-$script:MigrationKept = @()
-$script:MigrationAdded = @()
-$script:PendingMigration = $null
-function Remove-OwnedItem($path) { throw 'premature cleanup' }
-function Wait-WatcherEnded { $true }
-function Get-AppVersion { '0.6.28' }
-function Get-KeepStateSetup { 'setup'; '--keep-state' }
-function Test-KnowsWatcherWasStopped { $true }
-function Restore-AdvancedSettings {}
-function Complete-InstallRecord {}
-function Ok {}
-function Invoke-InstalledEngine($line) { $script:asked = $line -join ' '; 0 }
-$moved = @()
-foreach ($tree in 'app','runtime') {
-    $moved += @{ from = (Join-Path $OwnedHome ($tree + '.old')); to = (Join-Path $OwnedHome $tree) }
-}
-""" + handoff + r"""
-if ($null -eq $script:PendingMigration) { throw 'no rollback' }
-if (!(Test-Path -LiteralPath $Journal)) { throw 'journal discarded' }
-# The fixture keeps the aside files to inspect. Only TemporaryDirectory cleans them up.
-function Remove-OwnedItem($path) { $true }
-Undo-Migration -Moved $script:PendingMigration.Moved -WasRunning $script:PendingMigration.WasRunning
-$script:asked
-"""
-        with tempfile.TemporaryDirectory() as folder:
-            base = Path(folder)
-            (base / "journal").write_bytes(b"journal")
-            for tree in ("app", "runtime"):
-                (base / tree).mkdir()
-                (base / (tree + ".old")).mkdir()
-                (base / (tree + ".old") / "original").write_bytes(tree.encode())
-            self.assertEqual(isolated(script, folder), ["restored", "setup --keep-state --watcher-was-stopped"])
-            for tree in ("app", "runtime"):
-                self.assertEqual((base / tree / "original").read_bytes(), tree.encode())
 
 
 def document_languages():

@@ -1,5 +1,5 @@
-//! v0.6.29 (bug hunt ADVE-10 and its review): how an automatic account switch ends - counted before the app is closed, put
-//! back whatever became of the waits, and not counted where nothing was closed.
+//! v0.6.29: how an automatic account switch ends - counted before the app is closed, put back whatever became of the
+//! waits, and not counted where nothing was closed.
 //!
 //! The real look and the real swap over a scratch home: a stand-in seal, restart, account read and process list. No
 //! account, sign-in, process or app of this PC is asked.
@@ -17,10 +17,16 @@ use car_adv_store::state::AdvancedState;
 use car_adv_store::state::scoped::Scoped;
 use car_adv_store::state::seam::Tokens;
 use car_adv_store::state::seam::accounts::{Failure, Host};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
-use car_policy::plug::{ReadFailed, View};
+use car_policy::plug::{Read, SessionSettings, View};
 
 const NOW: f64 = 1_800_000_000.0;
+
+fn record(text: &str) -> Record {
+    Record::from_row(json(text).into_object().unwrap())
+}
 
 fn json(text: &str) -> Value {
     car_machine::compat::loads(text).unwrap()
@@ -82,6 +88,23 @@ impl Host for Seal {
 struct Quiet {
     tokens: Counter,
     system: car_codex::system::Platform,
+    inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,
+}
+impl Quiet {
+    /// The first `others` looks at the processes find a Codex of somebody else.
+    fn new(others: usize) -> Quiet {
+        let left = AtomicUsize::new(others);
+        Quiet {
+            tokens: Counter(AtomicUsize::new(0)),
+            system: car_codex::system::Platform::new(),
+            inventory: Box::new(move || {
+                let there = left.load(Ordering::SeqCst);
+                left.store(there.saturating_sub(1), Ordering::SeqCst);
+                let row = r#"{"pid":41,"parent":7,"path":"C:\\bin\\codex.exe","created":5}"#;
+                Some(vec![json(row); there.min(1)])
+            }),
+        }
+    }
 }
 impl Worldly for Quiet {
     fn world(&self) -> World<'_> {
@@ -89,7 +112,7 @@ impl Worldly for Quiet {
             tokens: &self.tokens,
             private: &|_| true,
             pause: &|_| {},
-            inventory: &|| Some(Vec::new()),
+            inventory: &*self.inventory,
             own: &Vec::new,
             system: &self.system,
             app_running: &|| Some(false),
@@ -109,14 +132,14 @@ impl Opener for NoSession {
 /// One wait until `gone`.
 struct Waits(Arc<AtomicUsize>);
 impl View for Waits {
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        Ok(json(r#"{"enabled":true}"#))
+    fn read_settings(&self) -> Read<SessionSettings> {
+        Ok(SessionSettings::from_value(json(r#"{"enabled":true}"#)))
     }
-    fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
         let row = r#"{"category":"usage_limit","state":"waiting_reset","detected_at":1799999000,
             "interruption_id":"one"}"#;
         Ok(if self.0.load(Ordering::SeqCst) == 0 {
-            vec![json(row)]
+            vec![record(row)]
         } else {
             Vec::new()
         })
@@ -214,10 +237,7 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
                 r#"{{"present":true,"plan_word":"plus","email":"{email}","kind":"chatgpt"}}"#
             ))
         }),
-        world: Box::new(Quiet {
-            tokens: Counter(AtomicUsize::new(0)),
-            system: car_codex::system::Platform::new(),
-        }),
+        world: Box::new(Quiet::new(usize::from(name == "another"))),
         hands: Hands {
             restart: Some(Box::new(move |between| {
                 seen.lock().unwrap().push(counted(&times).unwrap_or(0));
@@ -241,6 +261,11 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
         verdict: None,
         armed: None,
     };
+    if name == "another" {
+        code.look(&scoped, &Waits(gone.clone()), NOW).unwrap();
+        assert!(counts.lock().unwrap().is_empty() && counted(&folder).is_none());
+        assert_eq!(code.notice_view(), Value::Null);
+    }
     code.look(&scoped, &Waits(gone), NOW).unwrap();
     UNKNOWN.store(false, Ordering::SeqCst);
     if name.starts_with("case-failed") {
@@ -281,6 +306,15 @@ fn a_switch_is_counted_before_it_is_made() {
     assert!(not.in_place == sign_in("cur@x.com"));
 }
 
+/// The Cloud steps begin a Codex of their own while the saved accounts are read. The app is not closed for a switch that
+/// could not be made, and the next look makes it for the same waits.
+#[test]
+fn a_codex_that_began_meanwhile_puts_the_switch_off_until_the_next_look() {
+    let made = look("another", "new@x.com", false, true);
+    assert_eq!((made.counted_at, made.counted), (vec![1], Some(1)));
+    assert!(made.in_place == sign_in("new@x.com"));
+}
+
 #[test]
 fn a_failed_profile_write_does_not_forget_the_put_back() {
     for name in ["case-failed", "case-failed-later"] {
@@ -301,12 +335,12 @@ fn no_tenth_switch_without_a_durable_reservation() {
 fn a_cancelling_wait_is_not_a_reason_to_switch_accounts() {
     struct Cancelling;
     impl View for Cancelling {
-        fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+        fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
             Ok(vec![
-                json(
+                record(
                     r#"{"interruption_id":"kept","category":"usage_limit","detected_at":1799999000}"#,
                 ),
-                json(
+                record(
                     r#"{"interruption_id":"cancelled","category":"usage_limit","detected_at":1799999000,"cancel_requested":true}"#,
                 ),
             ])
@@ -319,4 +353,39 @@ fn a_cancelling_wait_is_not_a_reason_to_switch_accounts() {
             r#"{"interruption_id":"kept","category":"usage_limit","detected_at":1799999000}"#
         )]
     );
+}
+
+/// Another switch ends right after Codex said who is signed in: the account now in use would be opened a second time as one
+/// of the others. None is, and the next look asks again.
+#[test]
+fn a_switch_while_codex_is_asked_opens_no_account() {
+    let home = std::env::temp_dir().join(format!("car-switch-moved-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    let store = || {
+        let host = Arc::new(Seal(Counter(AtomicUsize::new(0)), "moved".into()));
+        Profiles::new(&home, host, Box::new(|| NOW))
+    };
+    let other = store();
+    let (email, plan) = (Value::from("new@x.com"), Value::from("plus"));
+    other.save(&sign_in("new@x.com"), &email, &plan).unwrap();
+    let text = home.to_str().unwrap();
+    let os = car_config::Os::here(false, Arc::new(Links));
+    let code = AutoSwitch::new(Seams {
+        store: store(),
+        home: Box::new(|| unreachable!("the Codex home")),
+        session_for: Box::new(NoSession),
+        read_real: Box::new(move || {
+            other.mark_switched("new@x.com").unwrap();
+            json(r#"{"present":true,"plan_word":"plus","email":"cur@x.com","kind":"chatgpt"}"#)
+        }),
+        world: Box::new(Quiet::new(0)),
+        hands: Hands {
+            restart: None,
+            idle: Box::new(|| Value::Null),
+            busy: Box::new(|| Ok(true)),
+            paths: car_config::Paths::new(Some(text), text, &|_| None, os).unwrap(),
+        },
+    });
+    assert_eq!(code.choose_now(NOW).unwrap(), None);
+    std::fs::remove_dir_all(home).unwrap();
 }

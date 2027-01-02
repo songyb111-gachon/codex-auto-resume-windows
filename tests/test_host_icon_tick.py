@@ -15,11 +15,14 @@ class OpenFlyoutTickOnHostTests(unittest.TestCase):
     def test_every_moving_state_moves_in_the_open_flyout(self):
         source = (TRAY / "icon.rs").read_text(encoding="utf-8")
         self.assertIn('icon_frame_ms(Some(self.motion.state), ms, !self.motion.moving, f.fine)', source)
-        self.assertIn('words::light(&shown, now(), attention)', source)
+        self.assertRegex(source, r'let wall = now\(\);\s*if self\.motion\.frames\.is_some\(\) \{\s*'
+                                 r'self\.motion\.state = ICON_FOR_LIGHT\.at\(words::light\(&shown, wall, attention\)\)\.s\(\);')
 
     def test_the_closed_flyout_still_holds_it_still(self):
         source = (TRAY / "icon.rs").read_text(encoding="utf-8")
-        self.assertIn('&& !self.placement.hidden()', source)
+        hidden = source.split("fn hidden(&mut self) -> bool {", 1)[1].split("\n    }", 1)[0]
+        self.assertTrue(hidden.rstrip().endswith("self.placement.hidden()"))
+        self.assertRegex(source, r"&& !self\.hidden\(\)\s*&& self\.rect\(\)\.is_some\(\)")
         self.assertIn('&& self.rect().is_some()', source)
 
     def test_reduce_motion_or_windows_animations_off_hold_it_still_in_the_open_flyout(self):

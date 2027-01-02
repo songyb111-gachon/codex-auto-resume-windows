@@ -1,4 +1,4 @@
-"""Seat proxy5a: the run kinds - headless_run, compact_continue, model_fallback (and silent_continuation's code) - on
+"""The run kinds - headless_run, compact_continue, model_fallback (and silent_continuation's code) - on
 car-adv, their world asked of the test (advserve ops_proxy5a.rs `run_world`).
 
 The runtime's code of each (`runtime._code_of(...)`, a RustCode) and a code a test makes itself (`HeadlessRunCode(None,

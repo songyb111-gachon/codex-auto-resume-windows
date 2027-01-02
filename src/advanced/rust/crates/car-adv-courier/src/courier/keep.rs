@@ -1,4 +1,4 @@
-//! `courier/keep.py` (seat S7.3b): what the courier keeps, and where - with no network: push_notices' secrets in Windows
+//! `courier/keep.py`: what the courier keeps, and where - with no network: push_notices' secrets in Windows
 //! Credential Manager (through `crate::credentials`), and Telegram's one-time pairing in the `remote` table.
 //!
 //! Secrets: the ntfy topic's address, the webhook's address and its optional bearer token, the Telegram bot's token and
@@ -93,7 +93,7 @@ pub fn chat_label(chat: &Value) -> Option<String> {
             .code_points()
             .map(|point| char::from_u32(point).unwrap_or('\u{FFFD}'))
             .collect();
-        !car_machine::pytext::strip(&points).is_empty()
+        !car_machine::chars::strip(&points).is_empty()
     });
     let found = match title {
         Some(title) => title,
@@ -109,7 +109,7 @@ pub fn chat_label(chat: &Value) -> Option<String> {
         .filter(|point| car_codex::labels::is_printable(*point))
         .filter_map(char::from_u32)
         .collect();
-    let cut: String = car_machine::pytext::strip(&kept)
+    let cut: String = car_machine::chars::strip(&kept)
         .chars()
         .take(MAX_CHAT_NAME)
         .collect();

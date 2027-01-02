@@ -294,10 +294,10 @@ def _environment(scratch: Path) -> dict:
     return environment
 
 
-def run_child(kind: str, scratch: Path) -> dict:
+def run_child(kind: str, scratch: Path, source: Path) -> dict:
     output = scratch / ("%s.json" % kind)
     done = subprocess.run([sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--child", kind,
-                           str(scratch / "tree"), str(output)],
+                           str(source), str(output)],
                           capture_output=True, timeout=900, env=_environment(scratch), cwd=str(scratch),
                           creationflags=NO_WINDOW)
     if done.returncode != 0:
@@ -335,27 +335,34 @@ def withhold(modules: dict) -> tuple[dict, dict]:
 
 def export(repo: Path, ref: str, advanced: bool) -> tuple[str, dict, dict | None]:
     """(the commit, the standard document, the advanced one or None) for a ref of a repository."""
-    commit = resolve(repo, ref)
+    if (here := str(Path(__file__).resolve().parent)) not in sys.path:
+        sys.path.insert(0, here)
+    import ref26
+    local = repo.resolve() == ref26.ROOT
+    commit = ref26.COMMIT if local and ref in (ref26.TAG, "refs/tags/" + ref26.TAG) else resolve(repo, ref)
     scratch = Path(tempfile.mkdtemp(prefix="car-vocab-"))
     try:
-        trees = ("src/codex_auto_resume",)
-        if advanced:
-            sys.path.insert(0, str(Path(__file__).resolve().parent))
-            from older_layout import revision_path
-            trees += (revision_path(repo, commit, "advanced/src", missing_ok=True),)
-        try:
-            extract(repo, commit, trees, scratch / "tree")
-        except SystemExit as stop:
-            if advanced and "advanced" in str(stop):
-                raise SystemExit("%s has no src/advanced/src to read" % ref)
-            raise
-        standard = run_child("standard", scratch)
+        if local and commit == ref26.COMMIT:
+            source = ref26.published()
+        else:
+            source = scratch / "tree"
+            trees = ("src/codex_auto_resume",)
+            if advanced:
+                from older_layout import revision_path
+                trees += (revision_path(repo, commit, "advanced/src", missing_ok=True),)
+            try:
+                extract(repo, commit, trees, source)
+            except SystemExit as stop:
+                if advanced and "advanced" in str(stop):
+                    raise SystemExit("%s has no src/advanced/src to read" % ref)
+                raise
+        standard = run_child("standard", scratch, source)
         kept, taken = withhold(standard["core"]["modules"])
         document = {"format": FORMAT, "edition": "standard", "modules": kept, "tables": standard["tables"],
                     "unimportable": standard["core"]["unimportable"], "withheld": len(taken)}
         second = None
         if advanced:
-            adv = run_child("advanced", scratch)
+            adv = run_child("advanced", scratch, source)
             second = {"format": FORMAT, "edition": "advanced", "core_edition": taken,
                       "modules": adv["advanced"]["modules"], "unimportable": adv["advanced"]["unimportable"]}
         return commit, document, second

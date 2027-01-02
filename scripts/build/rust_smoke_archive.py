@@ -100,7 +100,7 @@ PROGRAMS = {
 }
 ADVANCED_PROGRAMS = {"payload/app/bin/codex-auto-resume-measure.exe": (GUI, "the measuring helper")}
 
-# The guards the Rust programs read (car-platform realengine/ipc_pipe and the corefix guards), all set for every child.
+# The guards the Rust programs read (car-platform realengine/ipc_pipe and the process guards), all set for every child.
 SWITCHES = ("CAR_NO_REAL_ENGINE", "CAR_NO_REAL_POWER", "CAR_NO_REAL_LAUNCH", "CAR_NO_REAL_PROCESSES",
             "CAR_NO_REAL_SECRETS", "CAR_NO_REAL_NETWORK", "CAR_NO_REAL_TOAST", "CAR_NO_REAL_IPC")
 REGISTRY_GUARD = "CAR_NO_REAL_REGISTRY"
@@ -165,7 +165,7 @@ def environment(workspace, base_env) -> dict:
     return kept
 
 
-# The one guard a child may be started without, and only the link program (Integration 16): seat guardfix's
+# The one guard a child may be started without, and only the link program:
 # CAR_NO_REAL_LAUNCH refuses every start that outlives its caller's own start - the link handler's core among them - so
 # the link is run under it (refused and recorded, nothing started) and once more with it lifted alone (the archive's
 # own core, started by the link, answers `status` in the scratch home under every other guard).

@@ -1,4 +1,4 @@
-"""The core proxy's ledger (TESTS-RUST-DESIGN 6 and 8 row 3a): every CORE-LEDGER row is checked against the tree, and the
+"""The core proxy's ledger: every CORE-LEDGER row is checked against the tree, and the
 proxy's table against both sides it joins - the reference's classes and car-harness's Rust.
 
 tests/rustdiff/coreproxy/CORE-LEDGER says, per test file, how many of its test ids passed on the reference lane and on the
@@ -7,7 +7,7 @@ and never lowered, as tests/test_surface_ledger.py holds its ceiling. A row leav
 
 Reads files and imports the reference's store module. GuardPipeTests and RegistryFolderTests alone start a program: a
 bare `car-harness serve` where one is built (every CAR_NO_REAL_* guard set, its homes in a temporary folder), to hold the
-guard and the asked-back ledger (seat 3a2) to their protocol and the proxy's TEMP clean; skipped where none is built.
+guard and the asked-back ledger to their protocol and the proxy's TEMP clean; skipped where none is built.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = ROOT / "tests" / "rustdiff" / "coreproxy"
 HARNESS = ROOT / "src" / "rust" / "crates" / "car-harness" / "src"
-# Raised with each row a seat proves; never lowered (a row leaves only with its forward).
+# Raised with each verified row; never lowered (a row leaves only with its forward).
 FLOOR_ROWS = 139
 FLOOR_HELD = 3375
 
@@ -70,7 +70,7 @@ class LedgerRowTests(unittest.TestCase):
         seats = {each.seat for each in self.table.MODULES.values()}
         forwarded = {"%s.%s" % (module, name) for module, each in self.table.MODULES.items() for name in each.forwards}
         for row in self.rows:
-            # a file two seats' forwards reach is one row naming both (comma-separated, the first prover first)
+            # A file two areas' forwards reach is one row naming both (comma-separated, the first prover first)
             for seat in row["seat"].split(","):
                 self.assertIn(seat, seats, row)
             for name in row["forwards"].split(","):
@@ -94,7 +94,7 @@ class LedgerRowTests(unittest.TestCase):
         files = {row["file"][:-3] for row in self.rows}
         # the store's switches (coreproxy_store.rs `faulted`: its methods, guards, LegacyStore's and the downgrade),
         # another area's named by its own module (`FAULTS`: codex.py, classify.py, compat.py), and the platform's and the
-        # toasts' named module.function (platform.py, surface.py `FORWARDED`); the settings seat's are SETTINGS_KILLS
+        # toasts' named module.function (platform.py, surface.py `FORWARDED`); the settings area's are SETTINGS_KILLS
         # (test_core_ledger_settings.py)
         platform = importlib.import_module("rustdiff_coreproxy.platform")
         surface = importlib.import_module("rustdiff_coreproxy.surface")
@@ -159,7 +159,7 @@ class TableTests(unittest.TestCase):
 
     def test_waits_name_only_what_the_reference_has(self):
         for module, row in self.table.MODULES.items():
-            reference = importlib.import_module(module)     # each row's own module (seat coreproxy-platform)
+            reference = importlib.import_module(module)     # each row's own module
             for name in row.waits:
                 head = name.split(".")[0]
                 if head.endswith("*"):
@@ -250,15 +250,20 @@ class GuardPipeTests(unittest.TestCase):
         self.assertIs(self.answered(sent), False)
         self.request("coreproxy.store.guard_exit", guard=8, raised=False)
 
-    def ledger(self, sent: int, statements, answer):
+    def ledger(self, sent: int, statements, answer, phase="claim"):
         """Answer the claim's ledger ask: run `statements` on its connection first, then answer `answer`."""
+        rows = self.asked(statements, answer, phase)
+        return rows, self.answered(sent)
+
+    def asked(self, statements, answer, phase):
         asked = self.read()
         self.assertEqual(asked.get("ask"), "coreproxy.claim_ledger", asked)
         self.assertEqual(asked["args"][3], ["records"])
+        self.assertEqual(asked["args"][1].get("phase"), phase)
         rows = [self.request("coreproxy.store.ledger_execute", statement=statement, parameters=[])
                 for statement in statements]
         self.send(value=answer)
-        return rows, self.answered(sent)
+        return rows
 
     def test_a_plug_s_own_ledger_is_asked_and_its_hold_refuses_the_claim(self):
         record = {"thread_id": THREAD, "record_id": "r1"}
@@ -272,21 +277,30 @@ class GuardPipeTests(unittest.TestCase):
         self.assertEqual(self.ledger(sent, [], "DEFER")[1], [True, None, None])
 
     def test_a_body_that_raised_takes_back_what_the_ledger_wrote_in_the_guard(self):
+        """The guard asks twice: "launch" in a transaction that ends before the body, so that what it stamps outlives a body
+        that fails, and "confirm" in the body's own, whose writes go with it."""
         spent = self.root / "spent.sqlite"
-        statements = ["ATTACH DATABASE '%s' AS ledger" % str(spent).replace("'", "''"),
-                      "CREATE TABLE IF NOT EXISTS ledger.spent (id TEXT)", "INSERT INTO ledger.spent VALUES ('x')"]
+
+        def writes(table):
+            return ["ATTACH DATABASE '%s' AS ledger" % str(spent).replace("'", "''"),
+                    "CREATE TABLE IF NOT EXISTS ledger.%s (id TEXT)" % table, "INSERT INTO ledger.%s VALUES ('x')" % table]
+
+        def count(connection, table):
+            found = connection.execute("SELECT count(*) FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
+            return connection.execute("SELECT count(*) FROM " + table).fetchone()[0] if found else 0
+
         record = {"thread_id": THREAD, "record_id": "r1"}
-        for raised, kept in ((True, 0), (False, 1)):
+        for raised, launched, kept in ((True, 1, 0), (False, 2, 1)):
             with self.subTest(raised=raised):
                 sent = self.send("coreproxy.store.guard_enter", session=1, kind="record", guard=9,
                                  args=[record, None, 300.0], plugged=True, ledger=4)
-                self.assertIs(self.ledger(sent, statements, "DEFER")[1], True)
+                self.asked(writes("launched"), "DEFER", "launch")
+                self.assertIs(self.ledger(sent, writes("spent"), "DEFER", "confirm")[1], True)
                 self.assertIsNone(self.request("coreproxy.store.guard_exit", guard=9, raised=raised))
                 with sqlite3.connect(spent) as connection:
-                    found = connection.execute("SELECT count(*) FROM sqlite_master WHERE name='spent'").fetchone()[0]
-                    count = connection.execute("SELECT count(*) FROM spent").fetchone()[0] if found else 0
+                    self.assertEqual((count(connection, "launched"), count(connection, "spent")), (launched, kept))
                 connection.close()
-                self.assertEqual(count, kept)
+
 
 
 # A proxied test process as the lanes run one: the package loaded by path, its pipe started (a harness ended and started

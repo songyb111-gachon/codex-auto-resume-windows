@@ -3,10 +3,10 @@
 
 use car_machine::domain::public::eligible_at;
 use car_machine::json::{Str, Value};
-use car_machine::pytext;
 use car_machine::pyval::{self, Py};
+use car_machine::scalar;
 
-use super::value::{dict_get, dict_or_empty, get, in_tuple, text, truthy};
+use super::value::{dict_or_empty, get, in_tuple, text, truthy};
 pub use super::vocab_gen::power::{HOLD, OFFLINE};
 use crate::settings::ownvalues::{Own, OwnKind, WEEK, amount};
 
@@ -85,8 +85,9 @@ pub fn asleep(before: &Value, after: &Value) -> Py<f64> {
         "TypeError" | "ValueError" | "IndexError" => Ok(0.0),
         other => Err(other),
     };
-    let read =
-        |reading: &Value, index: usize| -> Py<f64> { pytext::to_float(&item(reading, index)?) };
+    let read = |reading: &Value, index: usize| -> Py<f64> {
+        scalar::number_of(&item(reading, index)?).map_err(car_machine::lax::FaultKind::class)
+    };
     let slept = (|| -> Py<f64> {
         let wall = read(after, 0)? - read(before, 0)?;
         let awake = read(after, 1)? - read(before, 1)?;
@@ -115,7 +116,8 @@ pub fn waiting(rows: &Value) -> Py<i64> {
     };
     let mut count = 0;
     for row in rows {
-        if !matches!(eligible_at(row)?, Value::Null) && !truthy(dict_get(row, "cancel_requested")?)
+        if !matches!(eligible_at(row)?, Value::Null)
+            && !truthy(pyval::get(row, "cancel_requested")?)
         {
             count += 1;
         }

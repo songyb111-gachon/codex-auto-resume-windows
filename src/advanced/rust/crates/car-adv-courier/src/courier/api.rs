@@ -1,7 +1,7 @@
-//! `courier/api.py` (seat S7.3b): the loopback API and web view (local_api) - the one listening socket of this product,
+//! `courier/api.py`: the loopback API and web view (local_api) - the one listening socket of this product,
 //! in the resident courier alone and only while local_api stands on.
 //!
-//! The maintainer's Q5 (a): a small HTTP/1.1 server on `std::net`, equal to the tag's `http.server` subclass for every request
+//! A small HTTP/1.1 server on `std::net`, equal to the tag's `http.server` subclass for every request
 //! the Gate can see. It binds 127.0.0.1 and the port chosen (every network only while local_api_lan stands on too).
 //! Every route is in [`ROUTES`]. Each request, in this order: closed for five minutes to a client after LOCK_AFTER wrong
 //! tokens from it in LOCK_WINDOW seconds (503); exactly one Host header naming this server (421); an unknown path 404,
@@ -17,13 +17,14 @@
 #![allow(clippy::result_unit_err)]
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::net::{Shutdown, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use car_machine::json::{Options, Value, to_string};
 use car_platform::credman::Backend;
+use car_platform::winhttp::{Listener, ListenerStop};
 
 use crate::courier::address::{self, Ip};
 use crate::courier::main::SharedRuntime;
@@ -33,6 +34,8 @@ use crate::credentials::Secrets;
 use crate::state::sql::string;
 use crate::vocabulary::ArmingState;
 
+#[cfg(test)]
+mod waits;
 mod wire;
 pub use wire::*;
 
@@ -210,12 +213,12 @@ pub struct Service {
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     /// `page()`: the web view in the process's language (`page.render(CATALOGS.catalog(locale), locale)`).
     pub page: Arc<dyn Fn() -> Result<Vec<u8>, ()> + Send + Sync>,
-    /// **Test seam** (seat proxy5b4): what a test patched of the reference module, asked where a request reads it.
+    /// **Test seam**: what a test patched of the reference module, asked where a request reads it.
     /// None in the product: the module's own DEADLINE, `client_of` and constant-time comparison.
     pub replaced: Option<Arc<dyn Replaced>>,
 }
 
-/// **Test seam** (seat proxy5b4; the product sets none): the reference module's names as a test patched them, read
+/// **Test seam** (the product sets none): the reference module's names as a test patched them, read
 /// where `Handler` reads them - each None where the test left it as it is.
 pub trait Replaced: Send + Sync {
     /// `DEADLINE` as the module holds it when a connection is set up (`threading.Timer(DEADLINE, ...)`).
@@ -365,7 +368,7 @@ fn handle(
         let length = if length.is_empty() {
             Some(0)
         } else {
-            car_machine::pytext::parse_int(length, 10).and_then(|parsed| {
+            car_machine::scalar::parse_int(length, 10).and_then(|parsed| {
                 let magnitude = i64::try_from(parsed.magnitude?).ok()?;
                 Some(if parsed.negative {
                     -magnitude
@@ -391,6 +394,10 @@ fn handle(
                 return None;
             }
             body = taken;
+            // a body can take its whole deadline to come: what was turned off meanwhile is not done
+            if !service.actions_on() {
+                return done(refuse(403, "not_on", Vec::new()));
+            }
         }
     }
     let answered = (|| -> Result<Answer, Failed> {
@@ -424,14 +431,16 @@ fn cancel(service: &Service, path: &str, body: &[u8]) -> Result<Answer, Failed> 
         match &crate::courier::feed::loads_bytes(body) {
             Ok(Some(Value::Object(found))) => found.get("snapshot").cloned().unwrap_or(Value::Null),
             Ok(_) => return Ok(refuse(400, "body", Vec::new())),
-            Err(()) => return Err(Failed::Raised("RecursionError".into())),
+            Err(kind) => return Err(Failed::Raised(kind.class().into())),
         }
     };
     let number = cancel_number(path.split('?').next().unwrap_or("")).unwrap_or("");
     let alias = Value::from(format!("task {number}"));
     match remote_layer::cancel(service.layer.as_ref(), &alias, &listed) {
         Ok(found) => {
-            service.counted(API_ACTIONS, "cancelled")?;
+            if remote_layer::changed(&found) {
+                service.counted(API_ACTIONS, "cancelled")?;
+            }
             json_answer(&found)
         }
         Err(Failed::Stale) => {
@@ -460,7 +469,7 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
         .map_or(Duration::from_secs(DEADLINE), Duration::from_secs_f64);
     if let Ok(watched) = stream.try_clone() {
         std::thread::spawn(move || {
-            // D15: the timer's thread ends quietly whatever happens in it, as a `threading.Timer` whose call raised
+            // The timer's thread ends quietly whatever happens in it, as a `threading.Timer` whose call raised
             let _ = car_machine::caught::catch(|| {
                 if cancelled.recv_timeout(deadline) == Err(mpsc::RecvTimeoutError::Timeout) {
                     let _ = watched.shutdown(Shutdown::Both);
@@ -480,7 +489,7 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
     let mut writer = &stream;
     if let Some((answer, version_0_9, head)) = answer {
         // `send_response`'s Date: `date_time_string()`, `time.time()` when the answer is sent - never the service's
-        // clock, and never a reading from before the request was read (REVIEW-adv N4).
+        // clock, and never a reading from before the request was read.
         let now = crate::state::session::wall_clock();
         let _ = writer.write_all(&written(&answer, version_0_9, head, now));
         let _ = writer.flush();
@@ -514,20 +523,21 @@ impl Drop for Slot {
 }
 
 /// `serve_forever`: `once` (one look for a connection, and its hand-over) until `stop`. A panic costs only what `once`
-/// was doing - the connection it held is dropped, so closed - never the server (D15: `_handle_request_noblock` hands a
+/// was doing - the connection it held is dropped, so closed - never the server (`_handle_request_noblock` hands a
 /// request's raise to `handle_error` and goes on).
-fn serve_until(stop: &AtomicBool, mut once: impl FnMut()) {
-    while !stop.load(Ordering::SeqCst) {
+fn serve_until(stop: &ListenerStop, mut once: impl FnMut()) {
+    while !stop.stopped(0) {
         let _ = car_machine::caught::catch(&mut once);
     }
 }
 
 /// `Running`: a server serving on its own thread, until `close`.
 pub struct Running {
+    #[cfg(test)]
+    wakes: Arc<AtomicUsize>,
     pub port: i64,
     pub addresses: Vec<String>,
-    stop: Arc<AtomicBool>,
-    thread: Option<std::thread::JoinHandle<()>>,
+    worker: Option<(ListenerStop, std::thread::JoinHandle<()>)>,
 }
 
 impl Served for Running {
@@ -536,15 +546,13 @@ impl Served for Running {
     }
 
     fn close(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        if let Some(thread) = self.thread.take() {
-            // waited for outside the runtime's Gil (seat advgil): a request still served may need it to end
-            car_adv_machine::outside_the_gil(move || {
-                let until = Instant::now() + Duration::from_secs(2);
-                while !thread.is_finished() && Instant::now() < until {
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                if thread.is_finished() {
+        if let Some((stop, thread)) = self.worker.take() {
+            stop.signal();
+            // waited for with the runtime's turn let go: a request still served may need it to end
+            car_adv_machine::without_runtime_turns(move || {
+                #[cfg(test)]
+                waits::SHUTDOWN_WAKES.set(waits::SHUTDOWN_WAKES.get() + 1);
+                if car_platform::win::thread_ended(&thread, 2000) {
                     let _ = thread.join();
                 }
             });
@@ -554,23 +562,25 @@ impl Served for Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
+        if let Some((stop, _)) = &self.worker {
+            stop.signal();
+        }
     }
 }
 
 /// `lan_addresses()`: this PC's own IPv4 addresses on its networks as Windows resolves its own name (no request leaves
 /// the PC), loopback, link-local, multicast and unspecified ones left out, at most four. The name is
-/// `socket.gethostname()`'s - the DNS host name, never `%COMPUTERNAME%` (REVIEW-adv N3) - and the lookup
+/// `socket.gethostname()`'s - the DNS host name, never `%COMPUTERNAME%` - and the lookup
 /// `getaddrinfo(name, None, AF_INET)`'s, in Windows' order.
 pub fn lan_addresses() -> Vec<String> {
     lan_addresses_with(car_platform::network::host_name(), &|name| {
-        // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it (seat advgil)
-        car_adv_machine::outside_the_gil(|| car_platform::network::ipv4_addresses(name))
+        // the lookup may take seconds: the runtime's turn is let go meanwhile
+        car_adv_machine::without_runtime_turns(|| car_platform::network::ipv4_addresses(name))
     })
 }
 
 /// [`lan_addresses`] of `name` (`socket.gethostname()`'s; None where it raised) through `lookup` (getaddrinfo's: the
-/// IPv4 addresses of the name it is handed, None where it fails) - a **test seam** (seat advhost), the product's
+/// IPv4 addresses of the name it is handed, None where it fails) - a **test seam**, the product's
 /// `lookup` being Windows'. The name is handed over as `getaddrinfo` hands it, encoded with the `idna` codec
 /// ([`super::idna::encode`]); a name the codec refuses is never looked up (the reference's UnicodeError: no addresses).
 pub fn lan_addresses_with(
@@ -613,54 +623,61 @@ pub fn bind_address(lan: bool) -> [u8; 4] {
 /// `start(runtime, port, lan, service=, clock=)` with the address it binds given (`bind_address(lan)` in the product;
 /// a test's 127.0.0.1 always): the server started on `port` (0 for any free one), or the error where it is taken.
 pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Result<Running> {
-    let listener: TcpListener = car_platform::winhttp::exclusive_listener(
-        bind,
-        u16::try_from(port).unwrap_or(0),
-        THREADS as i32,
-    )?;
-    let bound = i64::from(listener.local_addr()?.port());
+    let listener = Listener::bind(bind, u16::try_from(port).unwrap_or(0), THREADS as i32)?;
+    let bound = i64::from(listener.port()?);
     if port == 0 {
         service.port = bound;
     }
-    listener.set_nonblocking(true)?;
     let gate = Arc::new(Gate::new(service.clock.clone()));
     let service = Arc::new(service);
-    let stop = Arc::new(AtomicBool::new(false));
+    let stop = ListenerStop::new()?;
     let slots = Arc::new(AtomicUsize::new(0));
     let watched = stop.clone();
+    #[cfg(test)]
+    let wakes = Arc::new(AtomicUsize::new(0));
+    #[cfg(test)]
+    let count = wakes.clone();
     let thread = car_machine::stack::try_spawn_deep("local-api", move || {
-        serve_until(&watched, || match listener.accept() {
-            Ok((stream, _)) => {
-                let _ = stream.set_nonblocking(false);
-                if slots.fetch_add(1, Ordering::SeqCst) >= THREADS {
-                    slots.fetch_sub(1, Ordering::SeqCst);
-                    let _ = stream.shutdown(Shutdown::Write);
+        serve_until(&watched, || {
+            let result = listener.accept(&watched);
+            #[cfg(test)]
+            count.fetch_add(1, Ordering::SeqCst);
+            let stream = match result {
+                Ok(Some(stream)) => stream,
+                Ok(None) => return,
+                Err(error) => {
+                    if let Some(delay) = retry_after(error.kind()) {
+                        watched.stopped(delay.as_millis() as u32);
+                    }
                     return;
                 }
-                let slot = Slot(slots.clone());
-                let (service, gate) = (service.clone(), gate.clone());
-                // named, so a harness can tell the request's thread from its own (seat proxy5b4); on the deep stack,
-                // as every thread that can hold a parsed document; a request no thread could be had for frees its
-                // slot (the closure, and the slot with it, is dropped)
-                let _ = car_machine::stack::try_spawn_deep("local-api-request", move || {
-                    let closing = stream.try_clone().ok();
-                    // `process_request_thread`: a handler's raise goes to `handle_error`, which logs nothing, and
-                    // `shutdown_request` ends the connection (D15)
-                    if car_machine::caught::catch(|| serve_one(&service, &gate, stream)).is_err()
-                        && let Some(closing) = closing
-                    {
-                        let _ = closing.shutdown(Shutdown::Both);
-                    }
-                    drop(slot);
-                });
+            };
+            if slots.fetch_add(1, Ordering::SeqCst) >= THREADS {
+                slots.fetch_sub(1, Ordering::SeqCst);
+                let _ = stream.shutdown(Shutdown::Write);
+                return;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            let slot = Slot(slots.clone());
+            let (service, gate) = (service.clone(), gate.clone());
+            // named, so a harness can tell the request's thread from its own; on the deep stack,
+            // as every thread that can hold a parsed document; a request no thread could be had for frees its
+            // slot (the closure, and the slot with it, is dropped)
+            let _ = car_machine::stack::try_spawn_deep("local-api-request", move || {
+                let closing = stream.try_clone().ok();
+                // `process_request_thread`: a handler's raise goes to `handle_error`, which logs nothing, and
+                // `shutdown_request` ends the connection
+                if car_machine::caught::catch(|| serve_one(&service, &gate, stream)).is_err()
+                    && let Some(closing) = closing
+                {
+                    let _ = closing.shutdown(Shutdown::Both);
+                }
+                drop(slot);
+            });
         });
     })?;
     Ok(Running {
+        #[cfg(test)]
+        wakes,
         port: bound,
         // the reference's `start`: the addresses where it binds every network (its `lan`), whatever the service says
         addresses: if bind == EVERYWHERE {
@@ -668,34 +685,16 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
         } else {
             Vec::new()
         },
-        stop,
-        thread: Some(thread),
+        worker: Some((stop, thread)),
     })
+}
+
+fn retry_after(error: std::io::ErrorKind) -> Option<Duration> {
+    (error != std::io::ErrorKind::WouldBlock).then_some(Duration::from_millis(20))
 }
 
 /// `start(runtime, port, lan)`: as the product starts it.
 pub fn start(service: Service, port: i64) -> std::io::Result<Running> {
     let bind = bind_address(service.lan);
     start_on(service, bind, port)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_panic_in_one_look_for_a_connection_never_ends_the_server() {
-        let stop = AtomicBool::new(false);
-        let mut looks = 0;
-        serve_until(&stop, || {
-            looks += 1;
-            if looks == 1 {
-                panic!("one connection's panic");
-            }
-            if looks == 3 {
-                stop.store(true, Ordering::SeqCst);
-            }
-        });
-        assert_eq!(looks, 3);
-    }
 }

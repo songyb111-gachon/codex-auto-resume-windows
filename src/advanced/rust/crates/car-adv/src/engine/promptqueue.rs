@@ -4,12 +4,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
+use car_policy::plug::{
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, RecordCandidates,
+    SenderQuestion, Still, View,
+};
 
 use super::emptyreply::{enabled, thread_key, word};
 use super::markerfree::{Open, no_session, send, text_input};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::errors::Result as StateResult;
 use crate::state::prompts::{matches_home, same_queue};
 use crate::state::scoped::Scoped;
@@ -24,11 +28,11 @@ pub const LONG: &str = crate::control::resets::LONG;
 pub const SHORT_LIMIT: usize = crate::control::resets::SHORT_LIMIT;
 pub const DUE_FOR: f64 = 86400.0;
 
-/// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message's end (core's P14 move of its record,
-/// `movement`; `row` the prompt as the store held it) tells of `prompt_queue.after_turn` - the route MT measures, a
-/// message that goes by Codex's own queue behind a running turn (After this turn, or "Add it to Codex's queue now"):
-/// delivered VERIFIED, unknown UNKNOWN, None for every other end (cancelled, taken back, superseded, handed over) and for
-/// a message that waits for the turn to end instead.
+/// v0.6.27 beta.2: what a queued message's end (core's P14 move of its record, `movement`; `row` the prompt as the
+/// store held it) tells of `prompt_queue.after_turn` - the route MT measures, a message that goes by Codex's own queue
+/// behind a running turn (After this turn, or "Add it to Codex's queue now"): delivered VERIFIED, unknown UNKNOWN, None
+/// for every other end (cancelled, taken back, superseded, handed over) and for a message that waits for the turn to
+/// end instead.
 pub fn after_turn_outcome(row: &Row, movement: &str) -> Option<crate::proof::Outcome> {
     use crate::proof::Outcome;
     let outcome = match movement {
@@ -154,30 +158,6 @@ fn plus(a: &Value, b: i64) -> Result<Value, ()> {
     }
 }
 
-/// `could_go(row, queue)`: when a ready occurrence could first go.
-pub(crate) fn could_go(row: &Row, queue: &[Row]) -> Result<f64, ()> {
-    let due = number(sql::get(row, "due_at"))?;
-    let waiting = match sql::get(row, "waiting_since") {
-        found if car_machine::pyval::truthy(found) => number(found)?,
-        _ => due,
-    };
-    let position = sql::get(row, "position");
-    let mut latest = due.max(waiting);
-    for other in queue {
-        let before = matches!(
-            car_machine::pyval::order(sql::get(other, "position"), position),
-            Ok(Some(std::cmp::Ordering::Less))
-        );
-        if before
-            && same_queue(row, other)
-            && !matches!(sql::get(other, "finished_at"), Value::Null)
-        {
-            latest = latest.max(number(sql::get(other, "finished_at"))?);
-        }
-    }
-    Ok(latest)
-}
-
 /// `words_problem(words, long_on)`: words that are no message of a person's that core sends.
 pub fn words_problem(words: &Value, long_on: bool) -> bool {
     if car_policy::classify::continuation::validate_prompt(words).is_err() {
@@ -223,8 +203,8 @@ pub struct ImageChannel {
     open: Open,
 }
 
-/// `ImageChannel._input(prompt)`: the words, then a localImage item for each copy in order. **Test seam** (seat
-/// proxy5a3): public so a test's own `ImageChannel(paths, images, session=)` sends with car-adv's input (advserve
+/// `ImageChannel._input(prompt)`: the words, then a localImage item for each copy in order. **Test seam**:
+/// public so a test's own `ImageChannel(paths, images, session=)` sends with car-adv's input (advserve
 /// `p5a3` channel.send); the picture channel's own send is unchanged.
 pub fn image_input(images: Vec<String>) -> impl FnOnce(&Str) -> Value {
     move |prompt| {
@@ -268,6 +248,7 @@ pub struct PromptQueue {
     binding: Option<Binding>,
     open: Open,
     running: TurnRunning,
+    handed: pictures::Handed,
 }
 
 impl PromptQueue {
@@ -277,6 +258,7 @@ impl PromptQueue {
             binding: None,
             open,
             running,
+            handed: pictures::Handed::default(),
         }
     }
 
@@ -285,7 +267,7 @@ impl PromptQueue {
     }
 
     fn change(&self, scoped: &Scoped<'_>, row: &Row, fields: &[(&str, Value)]) -> StateResult<()> {
-        scoped.handle().prompts_writing()?;
+        scoped.handle().writing()?;
         let changes: Vec<(String, Value)> = fields
             .iter()
             .map(|(name, value)| ((*name).to_owned(), value.clone()))
@@ -365,9 +347,9 @@ impl PromptQueue {
                 && !queue[..i]
                     .iter()
                     .any(|p| state_in(p, &STILL_TO_GO) && same_queue(row, p))
-                && could_go(row, queue).is_ok_and(|at| now - at >= DUE_FOR)
+                && late::overdue(row, queue, now).unwrap_or(false)
             {
-                let _ = self.expired(scoped, row, now);
+                let _ = self.expired(scoped, row, now, None);
             }
         }
         let Some(row) = local else { return Ok(None) };
@@ -378,11 +360,11 @@ impl PromptQueue {
         match enabled(view, thread) {
             None => return Err(()),
             Some(false) => {
-                scoped.handle().prompts_writing().map_err(|_| ())?;
-                let reason = word(PromptReason::ConversationOff.as_str());
+                scoped.handle().writing().map_err(|_| ())?;
+                let path = home.into_inner().flatten().ok_or(())?;
                 scoped
                     .state
-                    .end_prompts(&reason, thread, &Value::Null)
+                    .conversation_off(&thread_key(thread), &path, now)
                     .map_err(|_| ())?;
                 return Ok(None);
             }
@@ -416,8 +398,7 @@ impl PromptQueue {
                 .filter(|p| state_in(p, &STILL_TO_GO) && same_queue(row, p))
                 .nth(1)
                 .is_some();
-            if (blocked || state_in(row, &[PromptState::Ready]))
-                && now - could_go(row, queue)? >= DUE_FOR
+            if (blocked || state_in(row, &[PromptState::Ready])) && late::overdue(row, queue, now)?
             {
                 self.change(
                     scoped,
@@ -438,10 +419,11 @@ impl PromptQueue {
                 && scoped.failed(&word(Measurement::Mimg.as_str()))
         };
         if state_in(row, &[PromptState::Ready]) {
-            if !matches!(sql::get(row, "due_at"), Value::Null)
-                && now - could_go(row, queue)? >= DUE_FOR
-            {
-                return self.expired(scoped, row, now);
+            if late::early(row, now) {
+                return Ok(None);
+            }
+            if !matches!(sql::get(row, "due_at"), Value::Null) && late::overdue(row, queue, now)? {
+                return self.expired(scoped, row, now, None);
             }
             if self.held_for_turn(scoped, row).map_err(|_| ())? || images_held() {
                 return Ok(None);
@@ -479,8 +461,8 @@ impl PromptQueue {
                 sql::get(row, "trigger"),
                 &word(PromptTrigger::Recurring.as_str()),
             );
-            if (!turn || !recurring) && now - due_at >= DUE_FOR {
-                return self.expired(scoped, row, now);
+            if (!turn || !recurring) && late::a_day_late(row, queue, due_at, now)? {
+                return self.expired(scoped, row, now, None);
             }
             return Ok(None);
         }
@@ -496,6 +478,9 @@ impl PromptQueue {
                 None => return Ok(None),
             }
         }
+        if late::a_day_late(row, queue, number(&due)?, now)? {
+            return self.expired(scoped, row, now, Some((&due, used)));
+        }
         let key = word(&scoped.state.tokens.hex(32));
         if !scoped
             .handle()
@@ -506,6 +491,7 @@ impl PromptQueue {
         }
         let _ = scoped.count(&word("due"));
         let fresh = scoped.state.prompt(&prompt_id).map_err(|_| ())?;
+        self.handed.add(&fresh);
         Ok(fresh.and_then(|fresh| handed(&Value::Object(fresh))))
     }
 
@@ -547,20 +533,22 @@ impl PromptQueue {
         Ok(Some((latest, used)))
     }
 
-    /// `_expired(handle, row, now)`: an occurrence not sent a day after it fell due, used as expired.
-    fn expired(&self, scoped: &Scoped<'_>, row: &Row, now: f64) -> Result<Option<Value>, ()> {
-        let recurring = sql::py_eq(
-            sql::get(row, "trigger"),
-            &word(PromptTrigger::Recurring.as_str()),
-        );
-        let period = if recurring {
-            period(sql::get(row, "every"))
-        } else {
-            None
+    /// `_expired(handle, row, now)`: an occurrence not sent a day after it fell due, used as expired: the row's own,
+    /// or `last`, the one a series' missed ones led to and how many were used before it.
+    fn expired(
+        &self,
+        scoped: &Scoped<'_>,
+        row: &Row,
+        now: f64,
+        last: Option<(&Value, i64)>,
+    ) -> Result<Option<Value>, ()> {
+        let (due, before) = match last {
+            Some(last) => last,
+            None => (sql::get(row, "due_at"), column_int(row, "sent_count")?),
         };
-        let used = column_int(row, "sent_count")? + 1;
-        let following = match period {
-            Some(period) => Some(plus(sql::get(row, "due_at"), period)?),
+        let used = before + 1;
+        let following = match late::every(row) {
+            Some(period) => Some(plus(due, period)?),
             None => None,
         };
         let until = sql::get(row, "until");
@@ -600,36 +588,6 @@ impl PromptQueue {
         let _ = scoped.count(&word("expired"));
         Ok(None)
     }
-
-    /// `images_of(record)`: the copies' paths of the message whose occurrence is `record`, in order.
-    fn images(&self, record: &Value) -> Vec<String> {
-        let ours = matches!(record, Value::Object(map)
-            if matches!(map.get("record_id"), Some(Value::Str(_))) && !map.contains_key("interruption_id"));
-        let Some(binding) = &self.binding else {
-            return Vec::new();
-        };
-        if !ours {
-            return Vec::new();
-        }
-        let key = or_null(get(record, "record_id"));
-        binding
-            .with(|scoped| {
-                let Ok(rows) = scoped.state.prompts(&Value::Null, &Value::Bool(true)) else {
-                    return Vec::new();
-                };
-                for row in rows {
-                    if sql::py_eq(sql::get(&row, "record_id"), &key) {
-                        let prompt = thread_key(sql::get(&row, "prompt_id"));
-                        return crate::images::of(&self.folder(), &prompt)
-                            .into_iter()
-                            .map(|(_, path)| path)
-                            .collect();
-                    }
-                }
-                Vec::new()
-            })
-            .unwrap_or_default()
-    }
 }
 
 fn column_int(row: &Row, name: &str) -> Result<i64, ()> {
@@ -653,9 +611,9 @@ impl Code for PromptQueue {
     }
 
     /// P2: each conversation's first prompt still to go, made due and handed with its words where it is due.
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| {
             if !scoped.handle().is_on() {
@@ -664,6 +622,7 @@ impl Code for PromptQueue {
             let rows = scoped.state.prompts(&Value::Null, &Value::Null).ok()?;
             let now = scoped.now();
             self.sweep(scoped, &rows);
+            self.handed.replace(&rows);
             let long_on = scoped.armed(&word(LONG));
             let mut found = Vec::new();
             for (thread, queue) in by_thread(&rows) {
@@ -674,18 +633,18 @@ impl Code for PromptQueue {
             Some(found)
         });
         Ok(match found.flatten() {
-            Some(records) if !records.is_empty() => Said::Value(Value::Array(records)),
-            _ => Said::Defer,
+            Some(records) if !records.is_empty() => Answer::Is(RecordCandidates::new(records)),
+            _ => Answer::Defer,
         })
     }
 
     /// While watched: the prompt id of each conversation's first prompt still to go that `_first` would make due and
     /// hand now, from the stored rows alone. Err is a raise.
-    fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
+    fn watched_due(&mut self, view: &dyn View) -> Option<Result<Vec<Str>, Raised>> {
         let Some(binding) = &self.binding else {
-            return Some(Ok(Said::Value(Value::Array(Vec::new()))));
+            return Some(Ok(Vec::new()));
         };
-        let found = binding.with(|scoped| -> Result<Vec<Value>, Raised> {
+        let found = binding.with(|scoped| -> Result<Vec<Str>, Raised> {
             let rows = scoped
                 .state
                 .prompts(&Value::Null, &Value::Null)
@@ -718,8 +677,11 @@ impl Code for PromptQueue {
                     Value::Null => now,
                     found => number(found).map_err(|()| Raised::new("TypeError"))?,
                 };
-                if now >= due && !self.holds_for_turn(row) {
-                    found.push(word(&format!(
+                if now >= due
+                    && late::a_day_late(row, queue, late::last(row, due, now), now) != Ok(true)
+                    && !self.holds_for_turn(row)
+                {
+                    found.push(Str::from(format!(
                         "{}:{}",
                         thread_key(sql::get(row, "prompt_id")),
                         due.trunc() as i64
@@ -728,39 +690,38 @@ impl Code for PromptQueue {
             }
             Ok(found)
         });
-        Some(match found {
-            None => Ok(Said::Value(Value::Array(Vec::new()))),
-            Some(Ok(found)) => Ok(Said::Value(Value::Array(found))),
-            Some(Err(raised)) => Err(raised),
-        })
+        Some(found.unwrap_or(Ok(Vec::new())))
     }
 
     /// P5: the picture channel for an occurrence of a message with pictures; nothing for anything else.
-    fn sender(&mut self, record: &Value) -> Spoke {
+    fn sender(&mut self, q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        let record = q.record.as_value();
         let images = self.images(record);
         if images.is_empty() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Channel(Box::new(ImageChannel {
+        Ok(Answer::Is(Box::new(ImageChannel {
             images,
             open: self.open.clone(),
         })))
     }
 
     /// P15: no marker for a message with pictures.
-    fn delivery(&mut self, record: &Value) -> Spoke {
+    fn delivery(&mut self, q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        let record = q.record.as_value();
         Ok(if self.images(record).is_empty() {
-            Said::Defer
+            Answer::Defer
         } else {
-            Said::Word(Alternative::ClientId)
+            Answer::Is(DeliveryDecision::ClientId)
         })
     }
 
-    fn images_of(&mut self, record: &Value) -> Option<Spoke> {
-        let images = self.images(record);
-        Some(Ok(Said::Value(Value::Array(
-            images.iter().map(|path| word(path)).collect(),
-        ))))
+    fn recall(&mut self, rows: &[Row]) {
+        self.handed.replace(rows);
+    }
+
+    fn pictured(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(!self.images(record.as_value()).is_empty()))
     }
 }
 
@@ -772,8 +733,10 @@ pub fn make_with(paths: &Paths, open: Open, running: TurnRunning) -> Option<Box<
     Some(Box::new(PromptQueue::new(paths.clone(), open, running)))
 }
 
+mod late;
 #[cfg(test)]
 mod ntc_tests;
+mod pictures;
 
 pub(crate) fn here(paths: &Paths, row: &Row) -> bool {
     row.contains_key("home_note")

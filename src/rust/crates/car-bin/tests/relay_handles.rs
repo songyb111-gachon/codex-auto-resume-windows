@@ -1,9 +1,9 @@
 //! The MCP launcher relay starts the core as gui/McpLauncher.cs's `Process.Start` did at v0.6.26: .NET hands the child
 //! every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the core holds what the launcher holds -
 //! Codex's pipes to the launcher among them - and a launcher that ends first leaves Codex waiting for the end of its
-//! output until the core ends too. The maintainer's decision 3 of 2026-12-10 keeps that (DECISIONS.md "Gate 1: the seven
-//! harmless differences accepted, decision 3 carried out in beta.6"; beta.3's AUDIT-LEFT W5, which handed the core only
-//! its own three pipes, is undone): the relay's own start (`launcher::spawn_for`) hands the child an inheritable marker of
+//! output until the core ends too. Beta.6 restored this behavior.
+//! Beta.3 handed the core only
+//! its own three pipes. The relay's own start (`launcher::spawn_for`) hands the child an inheritable marker of
 //! this process, where Popen's start of the same program does not.
 //!
 //! The children are this binary again in their `helper` roles (an ignored test run by name, the role in a `car-role=`

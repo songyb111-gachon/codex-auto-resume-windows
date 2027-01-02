@@ -1,4 +1,4 @@
-"""Seat covhost: the T4 bridge and host code no diff reached (COVERAGE-unreached.md section T4), held to v0.6.26.
+"""Bridge and host code no diff reached, held to v0.6.26.
 
 * OnceWordsDiff   - `oncewords.OnceWords` (car-control `oncewords.rs`) op by op over one scratch file of every kind: the
                     same ops through the tag's class and through car-harness `covhost.oncewords`, each answer (or the
@@ -27,7 +27,7 @@ import tempfile
 from unittest import mock
 
 from rustdiff import actworld as aw
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff import diffs_bridge_acting as acting
 from rustdiff import diffs_mcp as mcp
 
@@ -183,6 +183,9 @@ class OnceWordsDiff(Base):
         expected, actual = answers
         self.assertEqual(len(actual), len(expected), label)
         for index, (want, got) in enumerate(zip(expected, actual)):
+            if content == "dir" and ops[index] == ["count"]:
+                intended.held(self, "%s count #%d" % (label, index), want[0], got[0])
+                got = [want[0], *got[1:]]
             self.assertEqual(dumped(got), dumped(want), "%s: op %d %r" % (label, index, ops[index]))
         return len(ops)
 
@@ -191,7 +194,7 @@ class OnceWordsDiff(Base):
         for label, content in once_files():
             with self.subTest(label):
                 count += self.both(label, content, once_ops())
-        RECORD.append("oncewords: %d ops over %d files equal" % (count, len(once_files())))
+        RECORD.append("oncewords: %d ops over %d files compared" % (count, len(once_files())))
 
     def test_fifty_and_one_more(self):
         count = self.both("filled from nothing", None, fill_ops())

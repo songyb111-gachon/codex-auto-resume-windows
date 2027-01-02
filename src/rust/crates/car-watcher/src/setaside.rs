@@ -33,7 +33,7 @@ fn matches_old(body: &str) -> bool {
         return false;
     }
     let (head, digits) = chars.split_at(chars.len() - 14);
-    if !digits.iter().all(|c| car_machine::pytext::is_digit(*c)) {
+    if !digits.iter().all(|c| car_machine::chars::is_digit(*c)) {
         return false;
     }
     // `[^\\/]+` then `.old-`: the head ends with `.old-` and has at least one character before it, none a slash.
@@ -213,7 +213,7 @@ fn remove_tree(folder: &Path) -> std::io::Result<()> {
 
 /// `sweep(paths, log, installing=..., running=...)`: delete what an update set aside in `paths.home`, where nothing
 /// holds it. (swept, left in use). `Err("RecursionError")` where `owns_home` raises it (a runtime.json nested past
-/// what `json.loads` reads): the reference's sweep does not catch it either (portfixc).
+/// what `json.loads` reads): the reference's sweep does not catch it either.
 pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -> Py<(i64, i64)> {
     let home = &paths.home;
     let found = candidates(home);
@@ -222,7 +222,9 @@ pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -
     }
     if Path::new(home).join(JOURNAL).exists()
         || machine.installing() != Some(false)
-        || !paths.owns_home()?
+        || !paths
+            .owns_home()
+            .map_err(car_machine::lax::FaultKind::class)?
     {
         return Ok((0, 0));
     }
@@ -277,7 +279,7 @@ pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -
 /// before - first once the window's first reads are on their way, then while something is still in use.
 pub const SWEEP_AFTER: [f64; 5] = [3.0, 10.0, 30.0, 120.0, 600.0];
 
-/// `controlcli.sweep_soon(control, wait=time.sleep)` (v0.6.24, seat guardfix): [`sweep`] - every gate it has - on a
+/// `controlcli.sweep_soon(control, wait=time.sleep)` (v0.6.24): [`sweep`] - every gate it has - on a
 /// thread of its own, from the Dashboard's long-lived bridge (`bridge serve`), after each of [`SWEEP_AFTER`]'s waits,
 /// until a look leaves nothing set aside under the home (asked of what is there, not of what the sweep said) or the last
 /// wait has passed. An update over a stopped watcher starts no watcher, so this is the only sweep of the renamed
@@ -288,13 +290,13 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
     machine: M,
     wait: impl Fn(f64) + Send + 'static,
 ) -> Option<std::thread::JoinHandle<()>> {
-    // A deep stack (car_machine::stack, AUDIT-v0628 :195): the sweep reads the installation's files.
+    // A deep stack (car_machine::stack): the sweep reads the installation's files.
     car_machine::stack::try_spawn_deep("set-aside sweep", move || {
-        // D15: a wait that raises ends the thread, as it escaped the reference's thread; quietly, with no line.
+        // A wait that raises ends the thread, as it escaped the reference's thread; quietly, with no line.
         crate::fail::quietly(|| {
             for delay in SWEEP_AFTER {
                 wait(delay);
-                // A sweep that raises (seat portfixc's RecursionError, Integration 16's merge) ends the sweep, as the
+                // A sweep that raises (a RecursionError too) ends the sweep, as the
                 // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
                 let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
@@ -309,8 +311,8 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
     .ok()
 }
 
-/// The watcher's start sweep looks again (v0.6.27-beta.6, seat setupfive; the beta.2 live acceptance's second round,
-/// note 1): where its one look at start left something set aside under the home, [`sweep_soon`] looks again after each
+/// The watcher's start sweep looks again (v0.6.27-beta.6):
+/// where its one look at start left something set aside under the home, [`sweep_soon`] looks again after each
 /// of [`SWEEP_AFTER`]'s waits, as the Dashboard's bridge does. The watcher an install, an update or a Repair starts runs
 /// its first sweep while that installer still holds the install lock, so the gate is closed, and the copy the installer
 /// could not delete a moment before (a program file still held as it tried) stayed until the next installer run or the
@@ -328,9 +330,11 @@ pub fn look_again<M: Machine + Send + 'static>(
 }
 
 /// The watcher's sweep as it starts (`sweep_set_aside`): [`sweep`] on this PC, then, where that one look left anything,
-/// [`look_again`] on a thread of its own (v0.6.27-beta.6, seat setupfive). The sweep's answer is the first look's, as
-/// the watcher's `World` takes it: a failure is the class raised with the recursion's text.
+/// [`look_again`] on a thread of its own (v0.6.27-beta.6). The sweep's answer is the first look's, as
+/// the watcher's `World` takes it: a failure is the class raised with the recursion's text. The copy an earlier
+/// uninstall left in the temporary folder goes here too: it could not take itself away.
 pub fn sweep_at_start(paths: &Paths, log: Option<&dyn Fn(&str)>) -> crate::fail::Res<()> {
+    car_platform::spawn::removal::clear_left();
     let swept = sweep(paths, log, &ThisMachine);
     let swept = swept.map(|_| ()).map_err(|class| {
         crate::fail::Fault::named(class, car_machine::compat::RECURSION_TEXT.to_owned())
@@ -360,7 +364,7 @@ mod tests {
         }
     }
 
-    /// Seat setupfive: the watcher's start sweep ran while the Repair's installer held its lock and left `app.old-<stamp>`;
+    /// The watcher's start sweep ran while the Repair's installer held its lock and left `app.old-<stamp>`;
     /// it looks again, and takes the copy once the installer has ended - with no thread where nothing was set aside.
     #[test]
     fn the_watchers_sweep_looks_again_once_the_installer_that_started_it_has_ended() {
@@ -431,7 +435,7 @@ mod tests {
         waited.lock().unwrap().clone()
     }
 
-    /// Seat guardfix: the long-lived bridge's sweep, as controlcli.sweep_soon - the first look after 3 s takes what an
+    /// The long-lived bridge's sweep, as controlcli.sweep_soon - the first look after 3 s takes what an
     /// update left and stops; a closed gate (an install running) looks at every wait and leaves the copy.
     #[test]
     fn the_bridges_sweep_takes_what_an_update_left_and_looks_again_while_a_gate_is_closed() {
@@ -445,7 +449,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
-    /// D15: a wait that panics ends the sweep's thread quietly: it joins clean, having looked at nothing.
+    /// A wait that panics ends the sweep's thread quietly: it joins clean, having looked at nothing.
     #[test]
     fn a_wait_that_panics_ends_the_sweep_quietly() {
         let (home, paths) = owned_home("waitpanic");

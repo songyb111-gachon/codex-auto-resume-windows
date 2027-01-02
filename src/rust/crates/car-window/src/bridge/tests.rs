@@ -94,9 +94,9 @@ pub(super) fn ask(p: &mut Pipe, now: u64, c: Call) -> mpsc::Receiver<Answer> {
         Some(Event::Ask(Waiting {
             call: c,
             waited: 0,
-            done: Box::new(move |a| {
+            done: Sink::Whole(Box::new(move |a| {
                 let _ = tx.send(a);
-            }),
+            })),
         })),
     );
     rx
@@ -605,3 +605,61 @@ fn changing_a_dashboard_reply_never_reuses_a_cut_or_displaced_member() {
 }
 
 mod late;
+
+#[test]
+fn delayed_access_in_fallback_keeps_the_five_second_refresh() {
+    use crate::data::{Data, Read};
+    let mut p = pipe();
+    for _ in 0..3 {
+        p.failed(0);
+    }
+    let (tx, waits) = mpsc::channel();
+    p.io.slow = Some(tx);
+    let mut data = Data::new();
+    data.drain();
+    data.show("diagnostics", 0);
+    let mut send = |data: &mut Data, at| {
+        data.drain()
+            .into_iter()
+            .map(|(read, call)| {
+                let command = call.command.clone();
+                let answer = ask(&mut p, at, call);
+                (command, (read, waits.try_recv().unwrap(), answer))
+            })
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    let mut first = send(&mut data, 0);
+    let (_, done, answer) = first.remove("compatibility").unwrap();
+    done(envelope(&ok(7), 7));
+    data.complete(Read::Compatibility, answer.try_recv().unwrap(), 5);
+    for second in 1..=5 {
+        data.tick(second * 1000, 0, false);
+    }
+    let mut second = send(&mut data, 5000);
+    for (batch, at, line) in [
+        (
+            &mut first,
+            5050,
+            r#"{"id":7,"reply":{"ok":true,"result":{"access":"owner_only"}}}"#,
+        ),
+        (
+            &mut second,
+            5200,
+            r#"{"id":7,"reply":{"ok":true,"result":{"access":"shared"}}}"#,
+        ),
+    ] {
+        if let Some((read, done, answer)) = batch.remove("state-access") {
+            done(envelope(line, 7));
+            data.complete(read, answer.try_recv().unwrap(), at);
+        }
+    }
+    assert_eq!(
+        data.results,
+        [(
+            Read::Access,
+            [("access".into(), "shared".into())].into_iter().collect()
+        )]
+        .into_iter()
+        .collect()
+    );
+}

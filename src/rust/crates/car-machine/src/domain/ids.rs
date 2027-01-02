@@ -5,10 +5,12 @@
 //! are generated into [`crate::vocab_gen::domain_ids`]; the functions take the values a record holds - any JSON
 //! value - and answer what the Python answers, an exception's name where it would raise.
 
+use crate::chars;
 use crate::hash;
 use crate::json::{Options, Value, to_string};
-use crate::pytext::{self, to_float};
 use crate::pyval::{Py, text, truthy};
+use crate::scalar;
+use crate::scalar::number_of;
 use crate::vocab_gen::domain_ids::{CODEX_APP_PUBLISHER, MALFORMED, MARKER_PREFIX, NOT_CANONICAL};
 
 pub const INTERRUPTION_ID_LENGTH: usize = 64;
@@ -51,7 +53,7 @@ fn uuid_canonical(text: &str) -> Option<String> {
     if stripped.chars().count() != 32 {
         return None;
     }
-    let parsed = pytext::parse_int(&stripped, 16)?;
+    let parsed = scalar::parse_int(&stripped, 16)?;
     let number = parsed.magnitude?;
     if parsed.negative && number != 0 {
         return None;
@@ -79,7 +81,7 @@ pub fn uuid_problem(value: &Value, as_text: bool) -> Option<&'static str> {
                 None => return Some(MALFORMED),
             },
             other => {
-                owned = pytext::py_str(other);
+                owned = scalar::scalar_text(other);
                 &owned
             }
         }
@@ -123,7 +125,9 @@ pub fn interruption_id(
     ordinal: &Value,
     home_key: &Value,
 ) -> Py<String> {
-    let moment = Value::from(pytext::float_hex(to_float(completed_at)?));
+    let moment = Value::from(scalar::float_hex(
+        number_of(completed_at).map_err(crate::lax::FaultKind::class)?,
+    ));
     let mut identity = vec![thread_id.clone(), turn_id.clone(), moment, ordinal.clone()];
     if truthy(home_key) {
         let mut longer = vec![Value::from("home"), home_key.clone()];
@@ -154,9 +158,12 @@ fn lower_hex(each: char) -> bool {
 
 /// `is_digest(value)`: 64 lowercase hex digits, with nothing around them.
 pub fn is_digest(value: &Value) -> bool {
-    text(value).is_some_and(|word| {
-        word.chars().count() == INTERRUPTION_ID_LENGTH && word.chars().all(lower_hex)
-    })
+    text(value).is_some_and(is_digest_text)
+}
+
+/// [`is_digest`] of a text at hand.
+pub fn is_digest_text(word: &str) -> bool {
+    word.chars().count() == INTERRUPTION_ID_LENGTH && word.chars().all(lower_hex)
 }
 
 /// `is_interruption_id(value, as_stored=...)`.
@@ -181,8 +188,8 @@ pub fn is_power_nonce(value: &Value) -> bool {
 
 /// `read_interruption_id(text)`: the id in `text` as a person or a link hands one over, or `None`.
 pub fn read_interruption_id(input: &str) -> Option<String> {
-    let candidate = pytext::strip(input).to_lowercase();
-    is_interruption_id(&Value::from(candidate.as_str()), false).then_some(candidate)
+    let candidate = chars::strip(input).to_lowercase();
+    is_digest_text(&candidate).then_some(candidate)
 }
 
 /// `marker(key)`: the prefix, the key, `]`.
@@ -192,7 +199,7 @@ pub fn marker(key: &str) -> String {
 
 /// `short_marker(key)`: the first 16 hex digits of an id, or the whole key where it is not one.
 pub fn short_marker(key: &str) -> String {
-    if is_interruption_id(&Value::from(key), false) {
+    if is_digest_text(key) {
         marker(&key[..SHORT_MARKER_DIGITS])
     } else {
         marker(key)
@@ -220,7 +227,7 @@ pub fn is_marker(value: &Value) -> bool {
     let Some(body) = rest.strip_suffix(']') else {
         return false;
     };
-    is_interruption_id(&Value::from(body), false)
+    is_digest_text(body)
         || (body.chars().count() == SHORT_MARKER_DIGITS && body.chars().all(lower_hex))
 }
 

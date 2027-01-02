@@ -1,0 +1,931 @@
+
+== a server failure
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    detect()
+    thread_enabled(thread)
+    get(KEY)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "KEY", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(KEY)
+    LOG Some("thread") transient_failure_detected "server_5xx"
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+session.enabled: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.armed_at: #2 missing null empty word surrogate list listed map | #3 false true -0.0 7 -2 1.5 nan | #4 0 | #5 later | #6 inf huge
+found.interruption_id: #7 missing | #8 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+found.thread_id: #10 missing | #11 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #12 empty | #13 word
+found.turn_id: #14 missing | #15 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #16 word
+found.completed_at: #17 missing | #18 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.started_at: = missing null | #19 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.ordinal: #20 missing | #21 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.category: #22 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #23 empty | #24 word
+found.retry_after: = missing null false true 0 -0.0 -2 1.5 later nan inf empty word surrogate list listed map | #25 7 | #26 huge
+
+#1
+@2 17
+
+#2
+@0 1
+<done> raised TypeError
+@2 17
+
+#3
+@3 1
+latest_failures(<1789978340> 0
+@17 1
+passed_over(<1789978340,1789373540> 0,0
+
+#4
+@3 1
+latest_failures(<1789978340> <it>
+@17 1
+passed_over(<1789978340,1789373540> 0,0
+
+#5
+@3 1
+latest_failures(<1789978340> 1789978900
+@17 1
+passed_over(<1789978340,1789373540> 1789978900,1789374100
+
+#6
+@3 1
+latest_failures(<1789978340> inf
+@17 1
+passed_over(<1789978340,1789373540> inf,inf
+
+#7
+@6 1
+get(<KEY> 
+@13 2
+: 4, "interruption_id": <"KEY"> null
+get(<KEY>
+
+#8
+@6 1
+get(<KEY> 
+@13 2
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY>
+
+#9
+@6 1
+get(<KEY> odd
+@13 2
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> odd
+
+#10
+@5 1
+thread_enabled(<thread> 
+@8 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> null
+@15 1
+LOG Some(<"thread"> ""
+
+#11
+@5 1
+thread_enabled(<thread> 
+@8 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@15 1
+LOG Some(<"thread"> ""
+
+#12
+@5 1
+thread_enabled(<thread> 
+@8 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@15 1
+LOG Some(<"thread"> <it>
+
+#13
+@5 1
+thread_enabled(<thread> odd
+@8 6
+claimed(<thread> odd
+turn_progress(<thread> odd
+chain_parent(<thread> odd
+claimed(<thread> odd
+thread_tier(<thread> odd
+REGISTER({"thread_id": <"thread"> <it>
+@15 1
+LOG Some(<"thread"> <it>
+
+#14
+@9 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@13 1
+": "thread", "turn_id": <"turn"> null
+
+#15
+@9 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@13 1
+": "thread", "turn_id": <"turn"> <it>
+
+#16
+@9 2
+turn_progress(thread,<turn> odd
+chain_parent(thread,<turn> odd
+@13 1
+": "thread", "turn_id": <"turn"> <it>
+
+#17
+@13 1
+"turn", "completed_at": <1789999960.0> null
+
+#18
+@13 1
+"turn", "completed_at": <1789999960.0> <it>
+
+#19
+@13 1
+999960.0, "started_at": <null> <it>
+
+#20
+@13 1
+d_at": null, "ordinal": <4> null
+
+#21
+@13 1
+d_at": null, "ordinal": <4> <it>
+
+#22
+@13 1
+t": null, "limit_type": <"server_5xx", "uncertain": false, "category": "server_5xx"> "", "uncertain": false, "category": ""
+@15 1
+nsient_failure_detected <"server_5xx"> ""
+
+#23
+@13 1
+t": null, "limit_type": <"server_5xx", "uncertain": false, "category": "server_5xx"> "", "uncertain": false, "category": ""
+@15 1
+nsient_failure_detected <"server_5xx"> <it>
+
+#24
+@13 1
+t": null, "limit_type": <"server_5xx", "uncertain": false, "category": "server_5xx"> "odd", "uncertain": false, "category": "odd"
+@15 1
+nsient_failure_detected <"server_5xx"> <it>
+
+#25
+@13 1
+Backoff, next_retry_at: <1790000005.0> 1790000007.0
+
+#26
+@13 1
+Backoff, next_retry_at: <1790000005.0> inf
+
+== a usage limit
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    detect()
+    thread_enabled(thread)
+    get(KEY)
+    clock
+    reset_hint(thread,turn)
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "KEY", "reset_at": 1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(KEY)
+    LOG Some("thread") usageLimitExceeded_detected "KEY"
+    LOG Some("thread") reset_expected "1790000100"
+    LOG Some("thread") blocking_limit_uncertain null
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+found.interruption_id: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #3 empty | #4 word
+found.thread_id: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty | #8 word
+found.turn_id: #9 missing | #10 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #11 word
+found.completed_at: #12 missing | #13 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.started_at: = missing null | #14 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.ordinal: #15 missing | #16 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.category: #17 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #18 word
+hint: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+hint.reset_at: #21 missing null | #22 false | #23 true | #24 0 | #25 -0.0 | #26 7 | #27 -2 | #28 1.5 | #29 later | #30 nan | #31 inf | #32 huge | #33 empty | #34 word surrogate listed | #35 list | #36 map
+hint.limit_type: #37 missing | #38 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+hint.uncertain: #39 missing null 0 -0.0 empty list map | #40 false | = true 7 -2 1.5 later nan inf huge word surrogate listed
+registered.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+registered.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+registered.hold: = missing null | #41 false | #42 true | #43 0 | #44 -0.0 | #45 7 | #46 -2 | #47 1.5 | #48 later | #49 nan | #50 inf | #51 huge | #52 empty | #53 word | #54 surrogate | #55 list | #56 listed | #57 map
+registered.reset_at: = missing null | #58 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+registered.category: #59 missing | #60 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@6 1
+get(<KEY> 
+@14 3
+: 4, "interruption_id": <"KEY"> null
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> ""
+
+#2
+@6 1
+get(<KEY> 
+@14 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> ""
+
+#3
+@6 1
+get(<KEY> 
+@14 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> <it>
+
+#4
+@6 1
+get(<KEY> odd
+@14 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> odd
+eLimitExceeded_detected <"KEY"> <it>
+
+#5
+@5 1
+thread_enabled(<thread> 
+@8 7
+reset_hint(<thread> 
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> null
+@16 3
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+
+#6
+@5 1
+thread_enabled(<thread> 
+@8 7
+reset_hint(<thread> 
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@16 3
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+
+#7
+@5 1
+thread_enabled(<thread> 
+@8 7
+reset_hint(<thread> 
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@16 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#8
+@5 1
+thread_enabled(<thread> odd
+@8 7
+reset_hint(<thread> odd
+claimed(<thread> odd
+turn_progress(<thread> odd
+chain_parent(<thread> odd
+claimed(<thread> odd
+thread_tier(<thread> odd
+REGISTER({"thread_id": <"thread"> <it>
+@16 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#9
+@8 1
+reset_hint(thread,<turn> 
+@10 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@14 1
+": "thread", "turn_id": <"turn"> null
+
+#10
+@8 1
+reset_hint(thread,<turn> 
+@10 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@14 1
+": "thread", "turn_id": <"turn"> <it>
+
+#11
+@8 1
+reset_hint(thread,<turn> odd
+@10 2
+turn_progress(thread,<turn> odd
+chain_parent(thread,<turn> odd
+@14 1
+": "thread", "turn_id": <"turn"> <it>
+
+#12
+@14 1
+"turn", "completed_at": <1789999960.0> null
+
+#13
+@14 1
+"turn", "completed_at": <1789999960.0> <it>
+
+#14
+@14 1
+999960.0, "started_at": <null> <it>
+
+#15
+@14 1
+d_at": null, "ordinal": <4> null
+
+#16
+@14 1
+d_at": null, "ordinal": <4> <it>
+
+#17
+@8 1
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> null, "limit_type": "", "uncertain": false, "category": ""},Register { state: WaitingBackoff, next_retry_at: 1790000005.0
+@16 3
+LOG Some("thread") transient_failure_detected ""
+
+#18
+@8 1
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> null, "limit_type": "odd", "uncertain": false, "category": "odd"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0
+@16 3
+LOG Some("thread") transient_failure_detected "odd"
+
+#19
+@0 1
+<done> raised SourceError
+@9 13
+records(27,None)
+
+#20
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> null, "limit_type": null, "uncertain": false, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 2
+LOG Some("thread") reset_unknown_conservative_poll "900"
+
+#21
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> null, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#22
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> false, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#23
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> true, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@17 1
+thread") reset_expected <"1790000100"> "1"
+
+#24
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 0, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#25
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> -0.0, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#26
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 7, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@17 1
+thread") reset_expected <"1790000100"> "7"
+
+#27
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> -2, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@17 1
+thread") reset_expected <"1790000100"> "-2"
+
+#28
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 1.5, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@17 1
+thread") reset_expected <"1790000100"> "1"
+
+#29
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 1790000500.0, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000560.0
+@17 1
+thread") reset_expected <"1790000100"> "1790000500"
+
+#30
+@0 1
+<done> raised OverflowError
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "NaN", "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@17 5
+records(27,None)
+
+#31
+@0 1
+<done> raised OverflowError
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "inf", "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
+@17 5
+records(27,None)
+
+#32
+@0 1
+<done> raised OverflowError
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
+@17 5
+records(27,None)
+
+#33
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "", "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#34
+@13 7
+LOG Some("thread") detection_unavailable_no_submission null
+
+#35
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> [], "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#36
+@14 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> {}, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@17 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#37
+@14 1
+90000100, "limit_type": <"codex:primary"> null
+
+#38
+@14 1
+90000100, "limit_type": <"codex:primary"> <it>
+
+#39
+@14 1
+:primary", "uncertain": <true> false
+@18 1
+
+#40
+@14 1
+:primary", "uncertain": <true> <it>
+@18 1
+
+#41
+@19 1
+age_limit", "reset_at": <null> null, "hold": false
+
+#42
+@19 1
+age_limit", "reset_at": <null> null, "hold": true
+
+#43
+@19 1
+age_limit", "reset_at": <null> null, "hold": 0
+
+#44
+@19 1
+age_limit", "reset_at": <null> null, "hold": -0.0
+
+#45
+@19 1
+age_limit", "reset_at": <null> null, "hold": 7
+
+#46
+@19 1
+age_limit", "reset_at": <null> null, "hold": -2
+
+#47
+@19 1
+age_limit", "reset_at": <null> null, "hold": 1.5
+
+#48
+@19 1
+age_limit", "reset_at": <null> null, "hold": 1790000500.0
+
+#49
+@19 1
+age_limit", "reset_at": <null> null, "hold": "NaN"
+
+#50
+@19 1
+age_limit", "reset_at": <null> null, "hold": "inf"
+
+#51
+@19 1
+age_limit", "reset_at": <null> null, "hold": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+
+#52
+@19 1
+age_limit", "reset_at": <null> null, "hold": ""
+
+#53
+@19 1
+age_limit", "reset_at": <null> null, "hold": "odd"
+
+#54
+@19 1
+age_limit", "reset_at": <null> null, "hold": "\ud800"
+
+#55
+@19 1
+age_limit", "reset_at": <null> null, "hold": []
+
+#56
+@19 1
+age_limit", "reset_at": <null> null, "hold": [1]
+
+#57
+@19 1
+age_limit", "reset_at": <null> null, "hold": {}
+
+#58
+@19 1
+age_limit", "reset_at": <null> <it>
+
+#59
+@19 1
+id": "KEY", "category": <"usage_limit"> null
+
+#60
+@19 1
+id": "KEY", "category": <"usage_limit"> <it>
+
+== registered as stopped
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    detect()
+    thread_enabled(thread)
+    get(KEY)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "KEY", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(KEY)
+    LOG Some("thread") transient_failure_detected "server_5xx"
+    LOG Some("thread") terminal_failure null
+    notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "terminal_failure", "reason": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+registered.last_error: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+registered.interruption_id: #2 missing | #3 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+registered.budget_resets: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@16 2
+read") terminal_failure <null> <it>
+nal_failure", "reason": <null> <it>
+
+#2
+@17 1
+ad", "interruption_id": <"KEY"> null
+
+#3
+@17 1
+ad", "interruption_id": <"KEY"> <it>
+
+== guards on a new record
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    detect()
+    thread_enabled(thread)
+    get(KEY)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    claimed(thread)
+    thread_tier(thread)
+    task_facts(thread,true,true)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "KEY", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000006.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Str("context_cost"), home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Int(200000) })
+    get(KEY)
+    LOG Some("thread") transient_failure_detected "server_5xx"
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+facts: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+facts.print: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+facts.tokens: #1 missing null false true -0.0 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0 | #3 7
+found.retry_after: = missing null false true 0 -0.0 -2 1.5 later nan inf empty word surrogate list listed map | #4 7 | #5 huge
+
+#1
+@15 1
+attempts: None }, hold: <Str("context_cost"), home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Int(200000)> Null, home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Null
+
+#2
+@15 1
+attempts: None }, hold: <Str("context_cost"), home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Int(200000> Null, home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Int(0
+
+#3
+@15 1
+attempts: None }, hold: <Str("context_cost"), home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Int(200000> Null, home_key: "", folder: "", task_print: Str("c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"), context_tokens: Int(7
+
+#4
+@15 1
+Backoff, next_retry_at: <1790000006.0> 1790000008.0
+
+#5
+@0 1
+<done> raised OverflowError
+@13 8
+records(27,None)
+
+== after a record in flight
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    detect()
+    thread_enabled(thread)
+    get(child)
+    clock
+    claimed(thread)
+    projection(thread)
+    clock
+    turn_markers(thread,child,[marker])
+    turn_progress(thread,child)
+    chain_parent(thread,child,Some("KEY"))
+    clock
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+parent.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #2 empty word
+parent.home_key: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | = empty | #4 word
+parent.state: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.marker: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+parent.recovery_turn_id: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.user_joined: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.submitted_at: = missing null false 0 -0.0 later inf huge empty word surrogate list listed map | #8 true 7 -2 1.5 nan
+seen: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.foreign_user_messages: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.progress_before_foreign: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+progress: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+progress.assistant_reply: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+progress.later_completed: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.no_progress_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.ordinal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@13 1
+arent(thread,child,Some(<"KEY"> ""
+
+#2
+@13 1
+arent(thread,child,Some(<"KEY"> <it>
+
+#3
+@9 3
+@13 1
+ain_parent(thread,child,<Some("KEY")> None
+
+#4
+@9 3
+@13 2
+chain_parent(thread,child,None)
+claimed(thread)
+thread_tier(thread)
+REGISTER({"thread_id": "thread", "turn_id": "child", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "child", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+get(child)
+LOG Some("thread") transient_failure_detected "server_5xx"
+notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+#5
+@14 1
+thread_tier(thread)
+REGISTER({"thread_id": "thread", "turn_id": "child", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "child", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: Some("KEY"), failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+get(child)
+LOG Some("thread") transient_failure_detected "server_5xx"
+notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+#6
+@11 1
+rn_markers(thread,child,<[marker]> 
+@13 1
+ain_parent(thread,child,<Some("KEY")> None
+
+#7
+@11 1
+rn_markers(thread,child,<[marker]> odd
+@13 1
+ain_parent(thread,child,<Some("KEY")> None
+
+#8
+@15 0
+turn_observation(thread,child,[marker])
+clock
+UPDATE(KEY,{"user_joined": true},Some(1790000000.0),None)
+thread_tier(thread)
+REGISTER({"thread_id": "thread", "turn_id": "child", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "child", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: Some("KEY"), failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+get(child)
+LOG Some("thread") transient_failure_detected "server_5xx"
+notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+== after a stopped record
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    detect()
+    thread_enabled(thread)
+    get(child)
+    clock
+    claimed(thread)
+    projection(thread)
+    clock
+    turn_markers(thread,child,[marker])
+    turn_progress(thread,child)
+    chain_parent(thread,child,None)
+    claimed(thread)
+    progress(thread,4,Some("turn"))
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "child", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "child", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Int(1), limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(child)
+    LOG Some("thread") transient_failure_detected "server_5xx"
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+parent.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.home_key: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge word surrogate list listed map | = empty
+parent.state: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.marker: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+parent.recovery_turn_id: = missing null | #5 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.user_joined: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.foreign_user_messages: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.progress_before_foreign: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+progress: #6 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+progress.assistant_reply: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
+progress.later_completed: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
+parent.no_progress_count: #7 missing null empty word surrogate list listed map | = false 0 | #8 true | #9 -0.0 | #10 7 | #11 -2 | #12 1.5 | #13 later | #14 nan | #15 inf | #16 huge
+parent.ordinal: #17 missing null empty word surrogate list listed map | #2 false true 0 -0.0 -2 1.5 nan | #18 7 later inf huge
+parent.turn_id: #19 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #20 empty word
+
+#1
+@9 3
+@15 1
+progress(thread,<4> 3
+@17 1
+lse), legacy_carry: Int(<1> 3
+
+#2
+@15 1
+progress(thread,<4> 3
+@17 1
+lse), legacy_carry: Int(<1> 3
+
+#3
+@11 1
+rn_markers(thread,child,<[marker]>
+
+#4
+@11 1
+rn_markers(thread,child,<[marker]> odd
+
+#5
+@9 3
+
+#6
+@17 1
+l(false), legacy_carry: <Int(1)> Null
+
+#7
+@0 1
+<done> raised TypeError
+@16 7
+records(27,None)
+
+#8
+@17 1
+lse), legacy_carry: Int(<1> 2
+
+#9
+@17 1
+l(false), legacy_carry: <Int(1> Float(1.0
+
+#10
+@17 1
+lse), legacy_carry: Int(<1> 8
+
+#11
+@17 1
+lse), legacy_carry: Int(<1> -1
+
+#12
+@17 1
+l(false), legacy_carry: <Int(1> Float(2.5
+
+#13
+@17 1
+l(false), legacy_carry: <Int(1> Float(1790000501.0
+
+#14
+@17 1
+l(false), legacy_carry: <Int(1> Float(NaN
+
+#15
+@17 1
+l(false), legacy_carry: <Int(1> Float(inf
+
+#16
+@17 1
+lse), legacy_carry: Int(<1> 9223372036854775807
+
+#17
+@0 1
+<done> raised TypeError
+@15 8
+records(27,None)
+
+#18
+@15 1
+progress(thread,<4> <it>
+
+#19
+@15 1
+progress(thread,4,<Some("turn")> None
+
+#20
+@15 1
+progress(thread,4,Some(<"turn"> <it>

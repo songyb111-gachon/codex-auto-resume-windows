@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use car_machine::json::{Options, Value, to_string};
 use rusqlite::Connection;
+mod postpone;
 mod requests;
 
 // The schedule's provenance belongs to the same record and transaction. Schema-5
@@ -44,12 +45,11 @@ pub(crate) fn waiting_gates(row: &Row, encoded: &str) -> Value {
 
 pub(crate) use requests::Request;
 
-use crate::actions::{Answer, not_waiting};
+use crate::actions::Answer;
 use crate::errors::Result;
 use crate::journal::{Event, event};
-use crate::machine::policy::postponement_problem;
 use crate::machine::vocab::{TERMINAL, WAITING};
-use crate::machine::{has, ids, own_postponement, raised};
+use crate::machine::{has, ids};
 use crate::session::Store;
 use crate::validate::{now as check_now, timestamp, uuid_text};
 use crate::value::{Row, execute, get, number, or_zero, string, text_of, truthy};
@@ -83,7 +83,7 @@ fn float_repr(now: f64) -> String {
 
 /// A file's text read as ASCII, or None (an OSError or a UnicodeDecodeError).
 fn read_ascii(path: &std::path::Path) -> Option<String> {
-    let bytes = car_machine::pyfile::read(path).ok()?;
+    let bytes = car_machine::files::read(path).ok()?;
     bytes
         .is_ascii()
         .then(|| String::from_utf8(bytes).expect("ascii"))
@@ -92,9 +92,9 @@ fn read_ascii(path: &std::path::Path) -> Option<String> {
 fn usage_request_time(path: &std::path::Path) -> f64 {
     read_ascii(path)
         .and_then(|said| {
-            car_machine::pytext::split(&said)
+            car_machine::chars::split(&said)
                 .next()
-                .and_then(|word| car_machine::pytext::float_from_text(word).ok())
+                .and_then(|word| car_machine::scalar::number_from_text(word).ok())
         })
         .unwrap_or(0.0)
 }
@@ -120,106 +120,6 @@ impl Store {
             None
         };
         Ok((Some(row), problem))
-    }
-
-    /// `postpone(interruption_id, thread_id, until, now, actor="gui")`: only ever later.
-    pub fn postpone(
-        &self,
-        interruption_id: &str,
-        thread_id: &str,
-        until: &Value,
-        now: f64,
-        actor: &str,
-    ) -> Result<Answer> {
-        uuid_text(thread_id, "thread_id")?;
-        check_now(now)?;
-        self.transaction(|connection| {
-            let (row, problem) = self.bound(connection, interruption_id, thread_id)?;
-            if let Some(problem) = problem {
-                return Ok((false, string(problem)));
-            }
-            let row = row.expect("bound");
-            let state = text_of(&row, "state").unwrap_or_default();
-            if !has(WAITING, state) {
-                return Ok((false, string(not_waiting(state))));
-            }
-            if let Some(problem) =
-                postponement_problem(until, &Value::Float(now), get(&row, "not_before"))
-                    .map_err(raised)?
-            {
-                return Ok((false, string(problem)));
-            }
-            let until = number(until).expect("a time");
-            execute(
-                connection,
-                "UPDATE interruptions SET not_before=? WHERE interruption_id=?",
-                &[Value::Float(until), string(interruption_id)],
-            )?;
-            event(
-                connection,
-                now,
-                "postponed",
-                Event {
-                    record: Some(&row),
-                    from_state: Some(state),
-                    to_state: Some(state),
-                    actor,
-                    value: Some(until),
-                    ..Event::default()
-                },
-            )?;
-            Ok((true, Value::Float(until)))
-        })
-    }
-
-    /// `unpostpone(interruption_id, thread_id, now, actor="gui")`: a person's postponement taken away.
-    pub fn unpostpone(
-        &self,
-        interruption_id: &str,
-        thread_id: &str,
-        now: f64,
-        actor: &str,
-    ) -> Result<Answer> {
-        uuid_text(thread_id, "thread_id")?;
-        check_now(now)?;
-        self.transaction(|connection| {
-            let (row, problem) = self.bound(connection, interruption_id, thread_id)?;
-            if let Some(problem) = problem {
-                return Ok((false, string(problem)));
-            }
-            let row = row.expect("bound");
-            let state = text_of(&row, "state").unwrap_or_default();
-            if !has(WAITING, state) {
-                return Ok((false, string(not_waiting(state))));
-            }
-            if own_postponement(&row, Some(now))?.is_none() {
-                return Ok((false, string("not_postponed")));
-            }
-            let window = get(&row, "objection_until");
-            let left = match number(window) {
-                Some(until) if !matches!(window, Value::Null) && until > now => window.clone(),
-                _ => Value::Null,
-            };
-            execute(
-                connection,
-                "UPDATE interruptions SET not_before=? WHERE interruption_id=?",
-                &[left.clone(), string(interruption_id)],
-            )?;
-            event(
-                connection,
-                now,
-                "unpostponed",
-                Event {
-                    record: Some(&row),
-                    from_state: Some(state),
-                    to_state: Some(state),
-                    actor,
-                    value: number(&left),
-                    ..Event::default()
-                },
-            )?;
-            Ok((true, left))
-        })
     }
 
     /// `open_objection_window(interruption_id, until, now)`: whether it was opened.
@@ -339,7 +239,7 @@ impl Store {
                 format!("{} {source} {nonce}", float_repr(now)).as_bytes(),
             );
             drop(file);
-            let result = written.and_then(|()| car_machine::pyfile::replace(&temp, &path));
+            let result = written.and_then(|()| car_machine::files::replace(&temp, &path));
             if result.is_err() {
                 let _ = std::fs::remove_file(temp);
             }
@@ -549,7 +449,7 @@ impl Store {
     pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
         let _lock = requests::lock(&self.usage_request(interruption_id)?).ok()?;
         let source = self.usage_check_source(interruption_id)?;
-        match car_machine::pyfile::unlink(self.usage_request(interruption_id)?) {
+        match car_machine::files::unlink(self.usage_request(interruption_id)?) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => None,
             _ => Some(source),
         }
@@ -560,7 +460,7 @@ impl Store {
         let entry = self.usage_request(interruption_id)?;
         let words: Vec<String> = read_ascii(&entry)
             .map(|said| {
-                car_machine::pytext::split(&said)
+                car_machine::chars::split(&said)
                     .map(str::to_string)
                     .collect()
             })
@@ -586,7 +486,7 @@ impl Store {
                 }
                 _ => {}
             }
-            car_machine::pyfile::write(folder.join(EARLY_CHECK), float_repr(now))
+            car_machine::files::write(folder.join(EARLY_CHECK), float_repr(now))
         })();
         Ok(written.is_ok())
     }
@@ -601,7 +501,7 @@ impl Store {
             return false;
         }
         let Some(at) =
-            read_ascii(&entry).and_then(|said| car_machine::pytext::float_from_text(&said).ok())
+            read_ascii(&entry).and_then(|said| car_machine::scalar::number_from_text(&said).ok())
         else {
             return false;
         };
@@ -615,7 +515,7 @@ impl Store {
     /// `early_check_taken()`.
     pub fn early_check_taken(&self) {
         if let Ok(folder) = self.usage_checks() {
-            let _ = car_machine::pyfile::unlink(folder.join(EARLY_CHECK));
+            let _ = car_machine::files::unlink(folder.join(EARLY_CHECK));
         }
     }
 

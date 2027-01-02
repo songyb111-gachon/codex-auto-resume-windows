@@ -337,15 +337,14 @@ pub enum Handoff {
     Close,
 }
 
-/// AwaitWindow polls the new process every 50 ms. A timeout with a live
-/// process passes ownership, an early exit returns it to the old window.
+/// Keep the old window if the replacement exits or never presents a frame.
 pub fn await_frame(elapsed_ms: u64, has_window: bool, held_off: bool, exited: bool) -> Handoff {
-    if has_window && !held_off {
-        Handoff::Close
-    } else if exited {
+    if exited {
         Handoff::Resume
-    } else if elapsed_ms >= 10_000 {
+    } else if has_window && !held_off {
         Handoff::Close
+    } else if elapsed_ms >= 10_000 {
+        Handoff::Resume
     } else {
         Handoff::Hold(50)
     }
@@ -491,8 +490,17 @@ mod tests {
         );
         assert_eq!(await_frame(500, true, true, false), Handoff::Hold(50));
         assert_eq!(await_frame(500, true, false, false), Handoff::Close);
+        // The process can exit between enumerating its window and checking its handle.
+        assert_eq!(
+            await_frame(500, true, false, true),
+            Handoff::Resume,
+            "child exited"
+        );
         assert_eq!(await_frame(10000, false, false, true), Handoff::Resume);
-        assert_eq!(await_frame(10000, false, false, false), Handoff::Close);
+        assert_eq!(await_frame(9999, false, false, false), Handoff::Hold(50));
+        assert_eq!(await_frame(10000, true, false, false), Handoff::Close);
+        assert_eq!(await_frame(10000, false, false, false), Handoff::Resume);
+        assert_eq!(await_frame(10000, true, true, false), Handoff::Resume);
     }
     #[test]
     fn settings_and_dialog_hold_reopen() {

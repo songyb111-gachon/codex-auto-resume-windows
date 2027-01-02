@@ -1,8 +1,6 @@
-"""The advanced reference (S7.1b): a tag's own advanced edition, in a process of its own, on scratch homes only.
+"""The advanced reference: a tag's own advanced edition, in a process of its own, on scratch homes only.
 
-`reference.py` takes `src/codex_auto_resume` out of the tag and nothing of `src/advanced/`. The advanced seats need the
-advanced package as well: `package(tag)` extracts `src/codex_auto_resume`, `src/advanced/src/codex_auto_resume_advanced`
-and the plugin manifest into one scratch folder (once per tag, as `released.package` does), and `run(script, ...)`
+Both editions use reference.package for v0.6.26, including the reviewed core catalogs. The advanced lane
 starts the reference's Python with PYTHONPATH `<folder>/src;<folder>/advanced/src` and CODEX_AR_EDITION=advanced - the
 lane `src/advanced/tests` runs in. Every home is a scratch folder, there is no console window, and neither the shim's
 variables nor this checkout's tests/ reach the process.
@@ -12,6 +10,7 @@ variables nor this checkout's tests/ reach the process.
 from __future__ import annotations
 
 import atexit
+from functools import lru_cache
 import io
 import json
 import os
@@ -37,6 +36,8 @@ _EXTRACTED: dict = {}
 def package(tag: str | None = None) -> Path:
     """The folder holding `src/` and `src/advanced/src/` of `tag` (default: the reference's), taken out of git once."""
     tag = tag or reference.TAG
+    if tag == reference.STAND_IN:
+        return reference.package(tag).parent
     if tag in _EXTRACTED:
         return _EXTRACTED[tag]
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",
@@ -51,7 +52,7 @@ def package(tag: str | None = None) -> Path:
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(folder, filter="data")
     if tag == reference.TAG:
-        # The core catalogs speak v0.6.29's reviewed values, as the standard reference's do (reference.package, seat l10n).
+        # The core catalogs speak v0.6.29's reviewed values, as the standard reference's do (reference.package).
         # The advanced catalogs stay the tag's: a diff that speaks them hands the same folder (`locales`) to both sides.
         from rustdiff import nu13
         nu13.speak(folder / "src")
@@ -59,10 +60,17 @@ def package(tag: str | None = None) -> Path:
     return folder
 
 
+@lru_cache(maxsize=None)
+def _advanced_root(tag: str) -> str:
+    # The archive is extracted once per revision. Resolve its layout just once too.
+    return "advanced/src" if tag == reference.STAND_IN else revision_path(ROOT, tag, "advanced/src")
+
+
 def trees(tag: str | None = None) -> tuple:
     """(core src, advanced src) of `tag`: the two folders the advanced lane puts on the path (`src;src/advanced/src`)."""
     root = package(tag)
-    return root / "src", root / revision_path(ROOT, tag or reference.TAG, "advanced/src")
+    advanced = _advanced_root(tag or reference.TAG)
+    return root / "src", root / advanced
 
 
 def locales(tag: str | None = None) -> Path:

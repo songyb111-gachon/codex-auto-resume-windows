@@ -1,4 +1,4 @@
-//! `keep_going`'s code (seat S7.2e1b; `engine/keepgoing.py`): a conversation a person picked keeps going after a turn
+//! `keep_going`'s code (`engine/keepgoing.py`): a conversation a person picked keeps going after a turn
 //! that ended well, up to the count they chose, and stops on no progress, a finished plan or an active goal - at P8 and
 //! P2.
 //!
@@ -7,27 +7,27 @@
 //! stopped, said why (`state/continuations.py` keep_going). Until MK passes, no more than UNMEASURED_COUNT. P2 is
 //! empty_response's. Its seams are [`super::emptyreply::LookWorld`]'s.
 //!
-//! v0.6.27 beta.2 (seat nt-a; NARROW-TRY-DESIGN 2.5 KG, DECISIONS.md "The seven narrowed capabilities" Q-A, Q-B): made
-//! with a [`Narrowing`] (the product's world only), a Codex MK has no verdict for (or only a FAIL made on another Codex)
-//! checks the plan reading itself instead of keeping to three: a conversation whose plan reads with every step's status a
-//! word the reader knows gets the person's count, and the engine's record gains a verified reading; a plan with a status
-//! the reader does not know keeps to three and the record a contradicted one (which closes the route); a conversation
-//! with no plan gets the person's count only where the engine's record holds K verified readings in a row
-//! (`crate::proof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
+//! v0.6.27 beta.2: made with a [`Narrowing`] (the product's world only), a Codex MK has no verdict for (or only a FAIL
+//! made on another Codex) checks the plan reading itself instead of keeping to three: a conversation whose plan reads
+//! with every step's status a word the reader knows gets the person's count, and the engine's record gains a verified
+//! reading; a plan with a status the reader does not know keeps to three and the record a contradicted one (which
+//! closes the route); a conversation with no plan gets the person's count only where the engine's record holds K
+//! verified readings in a row (`crate::proof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force
+//! answers exactly v0.6.26's.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_codex::values::PROGRESS_ITEM_TYPES;
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, View};
 
 use super::emptyreply::{
-    Continuations, LookWorld, count, due, enabled, int, key_of, kinds_of, part, rebind,
-    waiting_records, word,
+    Continuations, LookWorld, count, due, enabled, key_of, kinds_of, part, rebind, waiting_records,
+    word,
 };
 use super::narrowlook::{Narrowing, Unsettled};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::control::keepgoing::allowed;
 use crate::engine::continued::words_pass;
 use crate::proof::{Outcome, Route};
@@ -48,7 +48,7 @@ pub fn plan_reads_cleanly(statuses: &[String]) -> bool {
             .all(|status| crate::codex::turns::STEP_STATUSES.contains(&status.as_str()))
 }
 
-/// What one plan reading tells the engine's record of the KG route (seat nt-a): verified where it reads cleanly,
+/// What one plan reading tells the engine's record of the KG route: verified where it reads cleanly,
 /// contradicted where a status is a word the reader does not know, nothing where there is no plan or no step.
 pub fn plan_outcome(statuses: Option<&[String]>) -> Outcome {
     match statuses {
@@ -58,7 +58,7 @@ pub fn plan_outcome(statuses: Option<&[String]>) -> Outcome {
     }
 }
 
-/// `allowed` on a Codex where MK is unsettled (seat nt-a, KG): the person's count where this conversation's plan reads
+/// `allowed` on a Codex where MK is unsettled (KG): the person's count where this conversation's plan reads
 /// cleanly, or - with no plan - where the engine's record opened the route; else no more than UNMEASURED_COUNT.
 pub fn allowed_unsettled(count: i64, statuses: Option<&[String]>, unsettled: &Unsettled) -> i64 {
     let full = match statuses {
@@ -98,8 +98,8 @@ struct Look {
 
 impl Errand for Look {
     fn run(&self, view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
-        // Seat nt-a: the route's standing and the store's answer are read before the look takes its state, and what its
-        // plan readings came to is kept after it lets go (outside the capability's own state, GFR-N1).
+        // The route's standing and the store's answer are read before the look takes its state, and what its
+        // plan readings came to is kept after it lets go (outside the capability's own state).
         let unsettled = self
             .narrowing
             .as_ref()
@@ -120,9 +120,8 @@ impl Errand for Look {
 
 impl Look {
     /// `look(view)`: every conversation kept going, looked at; one that cannot be read is looked at again in a minute.
-    /// Err is a raise out of the errand (the rows that cannot be read).
-    /// `unsettled`: MK's route on an unsettled Codex (seat nt-a; None: v0.6.26's look); `seen` gathers what each plan
-    /// reading on it came to.
+    /// Err is a raise out of the errand (the rows that cannot be read). `unsettled`: MK's route on an unsettled Codex
+    /// (None: v0.6.26's look); `seen` gathers what each plan reading on it came to.
     fn look(
         &self,
         scoped: &Scoped<'_>,
@@ -162,6 +161,14 @@ impl Look {
         seen: &mut Vec<Outcome>,
     ) -> Result<(), ()> {
         let thread = sql::get(row, "thread_id").clone();
+        let home = crate::codex::home::codex_home(&scoped.state.paths).map_err(|_| ())?;
+        if scoped
+            .state
+            .kept_elsewhere(&part(&thread), &home)
+            .map_err(|_| ())?
+        {
+            return Ok(());
+        }
         match enabled(view, &thread) {
             None => return Err(()),
             Some(false) => return stop(scoped, handle, &thread, KeepReason::ConversationOff),
@@ -228,7 +235,7 @@ impl Look {
                     ContinuationKind::KeepGoing,
                     &thread,
                     &words,
-                    &int(turn.ordinal),
+                    &turn,
                     &Value::from(1),
                 )
                 .map_err(|_| ())?
@@ -263,7 +270,7 @@ impl KeepGoing {
         }
     }
 
-    /// The product's (seat nt-a): MK's route checked by the plan reading itself on an unsettled Codex.
+    /// The product's: MK's route checked by the plan reading itself on an unsettled Codex.
     pub fn narrowed(paths: Paths, world: LookWorld, narrowing: Narrowing) -> KeepGoing {
         KeepGoing {
             narrowing: Some(narrowing),
@@ -279,22 +286,22 @@ impl Code for KeepGoing {
     }
 
     /// P8: the look, at most once a minute, while a conversation is kept going.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| {
             let rows = Continuations { scoped }.kept().ok()?;
             Some((rows.iter().any(is_on_row), scoped.now()))
         });
         let Some(Some((any, now))) = found else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let looked = *self.looked.lock().unwrap_or_else(PoisonError::into_inner);
         if !any || !due(looked, now, LOOK_EVERY) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
             looked: self.looked.clone(),
@@ -303,8 +310,8 @@ impl Code for KeepGoing {
     }
 
     /// P2: every continuation of this capability waiting, with its words.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
-        waiting_records(self.binding.as_ref())
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
+        waiting_records(self.binding.as_ref(), self.world.looks.as_ref())
     }
 }
 
@@ -318,7 +325,7 @@ pub fn make_with(paths: &Paths, world: LookWorld) -> Option<Box<dyn Code>> {
     Some(Box::new(KeepGoing::new(paths.clone(), world)))
 }
 
-/// The product's (v0.6.27 beta.2, seat nt-a): [`make_with`] and the narrowed route's seams.
+/// The product's (v0.6.27 beta.2): [`make_with`] and the narrowed route's seams.
 pub fn make_narrowed(
     paths: &Paths,
     world: LookWorld,

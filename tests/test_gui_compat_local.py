@@ -8,12 +8,14 @@ import re
 import sys
 import unittest
 
+import current_words
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from codex_auto_resume import l10n  # noqa: E402
 
-ENGLISH = l10n.catalog("en")
+ENGLISH = current_words.read("en")
 WINDOW = ROOT / "src/rust/crates/car-window/src"
 
 
@@ -34,7 +36,7 @@ class CardTests(unittest.TestCase):
         for locale in l10n.LOCALES:
             if locale == "en":
                 continue
-            table = l10n.catalog(locale)
+            table = current_words.read(locale)
             for key in ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning",
                         "compat.route", "compat.route.app_server", "compat.route.meaning"):
                 with self.subTest(locale=locale, key=key):

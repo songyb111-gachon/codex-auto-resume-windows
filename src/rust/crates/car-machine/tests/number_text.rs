@@ -1,7 +1,7 @@
 //! `int(text)`, `int(text, 16)` and `float(text)` at their edges, against what the bundled Python 3.14.10 says of the same
-//! texts. U+001C to U+001F are white space to `str.isspace` and to neither reader (bug hunt CTL-06, CORE-7).
+//! texts. U+001C to U+001F are white space to `str.isspace` and to neither reader.
 
-use car_machine::pytext::{Parsed, float_from_text, float_hex, parse_int};
+use car_machine::scalar::{Parsed, float_hex, number_from_text, parse_int};
 
 /// (text, `int(text)`, `int(text, 16)`, `float(text).hex()`), None where Python raises ValueError.
 type Answer = (
@@ -60,7 +60,7 @@ fn odd_numbers_are_read_as_python_reads_them() {
             sixteen,
             "int({text:?}, 16)"
         );
-        let read = float_from_text(text).ok().map(float_hex);
+        let read = number_from_text(text).ok().map(float_hex);
         assert_eq!(read.as_deref(), float, "float({text:?})");
     }
 }
@@ -87,6 +87,6 @@ fn more_than_4300_decimal_digits_are_no_number() {
             parse_int(&"1".repeat(digits), 16).is_some(),
             "no limit in base 16"
         );
-        assert!(float_from_text(&"1".repeat(digits)).is_ok());
+        assert!(number_from_text(&"1".repeat(digits)).is_ok());
     }
 }

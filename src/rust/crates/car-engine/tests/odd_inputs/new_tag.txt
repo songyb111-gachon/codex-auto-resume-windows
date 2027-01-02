@@ -1,0 +1,707 @@
+
+== a window spent by the snapshot
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,unknown,false,true)
+    detect()
+    thread_enabled(thread)
+    get(KEY)
+    failure_snapshot(thread,turn)
+    thread_enabled(thread)
+    get(KEY)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "KEY", "reset_at": 1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(KEY)
+    LOG Some("thread") usageLimitExceeded_detected "KEY"
+    LOG Some("thread") reset_expected "1790000100"
+    LOG Some("thread") blocking_limit_uncertain null
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+failure.shape: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+failure.completed_at: #2 missing null empty word surrogate list listed map | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge
+failure.interruption_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+failure.thread_id: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #10 empty | #11 word
+failure.turn_id: #12 missing | #13 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #14 word
+snapshot: #15 missing | #16 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+snapshot.limit_type: #16 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+snapshot.reset_at: #16 missing null false true empty word surrogate list listed map | #17 0 | #18 -0.0 | #19 7 | #20 -2 | #21 1.5 | #22 later | #23 nan | #24 inf | #25 huge
+reading: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading.limit_type: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading.available: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading.windows: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@5 17
+
+#2
+@7 15
+LOG Some("thread") detection_unavailable_no_submission null
+
+#3
+@16 1
+"turn", "completed_at": <1789999960.0> <it>
+
+#4
+@6 1
+get(<KEY> 
+@9 1
+get(<KEY> 
+@16 3
+: 4, "interruption_id": <"KEY"> null
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> ""
+
+#5
+@6 1
+get(<KEY> 
+@9 1
+get(<KEY> 
+@16 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> ""
+
+#6
+@6 1
+get(<KEY> 
+@9 1
+get(<KEY> 
+@16 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> <it>
+
+#7
+@6 1
+get(<KEY> odd
+@9 1
+get(<KEY> odd
+@16 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> odd
+eLimitExceeded_detected <"KEY"> <it>
+
+#8
+@5 1
+thread_enabled(<thread> 
+@7 2
+failure_snapshot(<thread> 
+thread_enabled(<thread> 
+@11 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> null
+@18 3
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+
+#9
+@5 1
+thread_enabled(<thread> 
+@7 2
+failure_snapshot(<thread> 
+thread_enabled(<thread> 
+@11 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@18 3
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+
+#10
+@5 1
+thread_enabled(<thread> 
+@7 2
+failure_snapshot(<thread> 
+thread_enabled(<thread> 
+@11 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@18 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#11
+@5 1
+thread_enabled(<thread> odd
+@7 2
+failure_snapshot(<thread> odd
+thread_enabled(<thread> odd
+@11 6
+claimed(<thread> odd
+turn_progress(<thread> odd
+chain_parent(<thread> odd
+claimed(<thread> odd
+thread_tier(<thread> odd
+REGISTER({"thread_id": <"thread"> <it>
+@18 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#12
+@7 1
+failure_snapshot(thread,<turn> 
+@12 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@16 1
+": "thread", "turn_id": <"turn"> null
+
+#13
+@7 1
+failure_snapshot(thread,<turn> 
+@12 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@16 1
+": "thread", "turn_id": <"turn"> <it>
+
+#14
+@7 1
+failure_snapshot(thread,<turn> odd
+@12 2
+turn_progress(thread,<turn> odd
+chain_parent(thread,<turn> odd
+@16 1
+": "thread", "turn_id": <"turn"> <it>
+
+#15
+@0 1
+<done> raised SourceError
+@8 16
+
+#16
+@8 2
+@11 11
+
+#17
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 0, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@19 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#18
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> -0.0, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@19 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#19
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 7, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@19 1
+thread") reset_expected <"1790000100"> "7"
+
+#20
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> -2, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@19 1
+thread") reset_expected <"1790000100"> "-2"
+
+#21
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 1.5, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@19 1
+thread") reset_expected <"1790000100"> "1"
+
+#22
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 1790000500.0, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000560.0
+@19 1
+thread") reset_expected <"1790000100"> "1790000500"
+
+#23
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "NaN", "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@19 3
+LOG Some("thread") detection_unavailable_no_submission null
+
+#24
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "inf", "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
+@19 3
+LOG Some("thread") detection_unavailable_no_submission null
+
+#25
+@16 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
+@19 3
+LOG Some("thread") detection_unavailable_no_submission null
+
+== a window high in the snapshot
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,unknown,false,true)
+    detect()
+    thread_enabled(thread)
+    get(KEY)
+    failure_snapshot(thread,turn)
+    clock
+    clock
+    usage()
+    clock
+    thread_enabled(thread)
+    get(KEY)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "KEY", "reset_at": 1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(KEY)
+    LOG Some("thread") usageLimitExceeded_detected "KEY"
+    LOG Some("thread") reset_expected "1790000100"
+    LOG Some("thread") blocking_limit_uncertain null
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+failure.shape: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+failure.completed_at: #2 missing null empty word surrogate list listed map | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge
+failure.interruption_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+failure.thread_id: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #10 empty | #11 word
+failure.turn_id: #12 missing | #13 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #14 word
+snapshot: #15 missing | #3 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+snapshot.limit_type: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+snapshot.reset_at: #16 missing null false true empty word surrogate list listed map | #17 0 | #18 -0.0 | #19 7 | #20 -2 | #21 1.5 | #22 later | #23 nan | #24 inf | #25 huge
+reading: #26 missing | #27 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading.limit_type: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #29 empty | #30 word
+reading.available: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading.windows: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@5 21
+
+#2
+@7 19
+LOG Some("thread") detection_unavailable_no_submission null
+
+#3
+@9 17
+
+#4
+@6 1
+get(<KEY> 
+@13 1
+get(<KEY> 
+@20 3
+: 4, "interruption_id": <"KEY"> null
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> ""
+
+#5
+@6 1
+get(<KEY> 
+@13 1
+get(<KEY> 
+@20 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> ""
+
+#6
+@6 1
+get(<KEY> 
+@13 1
+get(<KEY> 
+@20 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> 
+eLimitExceeded_detected <"KEY"> <it>
+
+#7
+@6 1
+get(<KEY> odd
+@13 1
+get(<KEY> odd
+@20 3
+: 4, "interruption_id": <"KEY"> <it>
+get(<KEY> odd
+eLimitExceeded_detected <"KEY"> <it>
+
+#8
+@5 1
+thread_enabled(<thread> 
+@7 1
+failure_snapshot(<thread> 
+@12 1
+thread_enabled(<thread> 
+@15 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> null
+@22 3
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+
+#9
+@5 1
+thread_enabled(<thread> 
+@7 1
+failure_snapshot(<thread> 
+@12 1
+thread_enabled(<thread> 
+@15 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@22 3
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+LOG Some(<"thread"> ""
+
+#10
+@5 1
+thread_enabled(<thread> 
+@7 1
+failure_snapshot(<thread> 
+@12 1
+thread_enabled(<thread> 
+@15 6
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@22 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#11
+@5 1
+thread_enabled(<thread> odd
+@7 1
+failure_snapshot(<thread> odd
+@12 1
+thread_enabled(<thread> odd
+@15 6
+claimed(<thread> odd
+turn_progress(<thread> odd
+chain_parent(<thread> odd
+claimed(<thread> odd
+thread_tier(<thread> odd
+REGISTER({"thread_id": <"thread"> <it>
+@22 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#12
+@7 1
+failure_snapshot(thread,<turn> 
+@16 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@20 1
+": "thread", "turn_id": <"turn"> null
+
+#13
+@7 1
+failure_snapshot(thread,<turn> 
+@16 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@20 1
+": "thread", "turn_id": <"turn"> <it>
+
+#14
+@7 1
+failure_snapshot(thread,<turn> odd
+@16 2
+turn_progress(thread,<turn> odd
+chain_parent(thread,<turn> odd
+@20 1
+": "thread", "turn_id": <"turn"> <it>
+
+#15
+@0 1
+<done> raised SourceError
+@8 20
+
+#16
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> null, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@23 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#17
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 0, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@23 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#18
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> -0.0, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingPoll, next_retry_at: 1790000900.0
+@23 1
+LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
+
+#19
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 7, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@23 1
+thread") reset_expected <"1790000100"> "7"
+
+#20
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> -2, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@23 1
+thread") reset_expected <"1790000100"> "-2"
+
+#21
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 1.5, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@23 1
+thread") reset_expected <"1790000100"> "1"
+
+#22
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 1790000500.0, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000560.0
+@23 1
+thread") reset_expected <"1790000100"> "1790000500"
+
+#23
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "NaN", "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
+@23 3
+LOG Some("thread") detection_unavailable_no_submission null
+
+#24
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "inf", "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
+@23 3
+LOG Some("thread") detection_unavailable_no_submission null
+
+#25
+@20 1
+id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
+@23 3
+LOG Some("thread") detection_unavailable_no_submission null
+
+#26
+@11 15
+
+#27
+@12 14
+
+#28
+@20 1
+90000100, "limit_type": <"corroborated:codex:secondary"> "corroborated:unknown"
+
+#29
+@20 1
+90000100, "limit_type": <"corroborated:codex:secondary"> "corroborated:"
+
+#30
+@20 1
+90000100, "limit_type": <"corroborated:codex:secondary"> "corroborated:odd"
+
+== failed turns passed over
+done
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    passed_over(1789978340,1789373540)
+    LOG Some("thread") not_taken_up ["second", "not_recovered", "auth"]
+    LOG Some("thread") not_taken_up ["first", "not_recovered", "auth"]
+    LOG None failed_turns_seen "3"
+    settings()
+    corroborates()
+    latest_failures(1789978340,,false,false)
+    passed_over(1789978340,1789978340)
+
+read: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+read.passed: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+read.seen: #4 missing null | #5 false | #6 true | #7 0 | #8 -0.0 | #9 7 | #10 -2 | #11 1.5 | #12 later | #13 nan | #14 inf empty word | #15 huge | #16 surrogate | #17 list listed map
+entry.reason: #18 missing null | #19 false | #20 true | #21 0 | #22 -0.0 | #23 7 | #24 -2 | #25 1.5 | #26 later | #27 nan | #28 inf empty word | #29 huge | #30 surrogate | #31 list listed map
+entry.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+entry.turn_id: #32 missing | #33 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+entry.thread_id: #34 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #35 empty word
+entry.completed_at: #36 missing null false true 0 -0.0 -2 1.5 nan empty word surrogate list listed map | = 7 later inf huge
+entry.kind: #37 missing | #38 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@5 3
+
+#2
+@5 3
+LOG None failed_turns_seen "None"
+
+#3
+@5 2
+
+#4
+@7 1
+None failed_turns_seen <"3"> "None"
+
+#5
+@7 1
+None failed_turns_seen <"3"> "False"
+
+#6
+@7 1
+None failed_turns_seen <"3"> "True"
+
+#7
+@7 1
+None failed_turns_seen <"3"> "0"
+
+#8
+@7 1
+None failed_turns_seen <"3"> "-0.0"
+
+#9
+@7 1
+None failed_turns_seen <"3"> "7"
+
+#10
+@7 1
+None failed_turns_seen <"3"> "-2"
+
+#11
+@7 1
+None failed_turns_seen <"3"> "1.5"
+
+#12
+@7 1
+None failed_turns_seen <"3"> "1790000500.0"
+
+#13
+@7 1
+None failed_turns_seen <"3"> "nan"
+@12 0
+LOG None failed_turns_seen "nan"
+
+#14
+@7 1
+None failed_turns_seen <"3"> <it>
+
+#15
+@7 1
+None failed_turns_seen <"3"> "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+
+#16
+@7 1
+None failed_turns_seen <"3"> "\ufffd\ufffd\ufffd"
+
+#17
+@7 1
+None failed_turns_seen <"3"> ""
+
+#18
+@5 1
+
+#19
+@5 1
+not_taken_up ["second", <"not_recovered"> "False"
+
+#20
+@5 1
+not_taken_up ["second", <"not_recovered"> "True"
+
+#21
+@5 1
+not_taken_up ["second", <"not_recovered"> "0"
+
+#22
+@5 1
+not_taken_up ["second", <"not_recovered"> "-0.0"
+
+#23
+@5 1
+not_taken_up ["second", <"not_recovered"> "7"
+
+#24
+@5 1
+not_taken_up ["second", <"not_recovered"> "-2"
+
+#25
+@5 1
+not_taken_up ["second", <"not_recovered"> "1.5"
+
+#26
+@5 1
+not_taken_up ["second", <"not_recovered"> "1790000500.0"
+
+#27
+@5 1
+not_taken_up ["second", <"not_recovered"> "nan"
+
+#28
+@5 1
+not_taken_up ["second", <"not_recovered"> <it>
+
+#29
+@5 1
+not_taken_up ["second", <"not_recovered"> "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+
+#30
+@5 1
+not_taken_up ["second", <"not_recovered"> "\ufffd\ufffd\ufffd"
+
+#31
+@5 1
+not_taken_up ["second", <"not_recovered"> ""
+
+#32
+@5 1
+"thread") not_taken_up [<"second"> null
+
+#33
+@5 1
+"thread") not_taken_up [<"second"> <it>
+
+#34
+@5 1
+LOG Some(<"thread"> ""
+
+#35
+@5 1
+LOG Some(<"thread"> <it>
+
+#36
+@5 1
+@7 0
+LOG Some("thread") not_taken_up ["second", "not_recovered", "auth"]
+
+#37
+@5 1
+cond", "not_recovered", <"auth"> null
+
+#38
+@5 1
+cond", "not_recovered", <"auth"> <it>

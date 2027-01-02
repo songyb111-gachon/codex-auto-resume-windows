@@ -39,15 +39,15 @@ pub fn object<const N: usize>(pairs: [(&str, Value); N]) -> Value {
     Value::Object(map)
 }
 
-fn text(value: &str) -> Value {
+pub(super) fn text(value: &str) -> Value {
     Value::from(value)
 }
 
-fn texts(values: &[&str]) -> Value {
+pub(super) fn texts(values: &[&str]) -> Value {
     Value::Array(values.iter().map(|each| Value::from(*each)).collect())
 }
 
-fn yes(on: bool) -> Value {
+pub(super) fn yes(on: bool) -> Value {
     Value::Bool(on)
 }
 
@@ -155,7 +155,7 @@ fn strs(value: Option<&Value>) -> Vec<String> {
             .iter()
             .map(|each| match each {
                 Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-                other => car_machine::pytext::py_str(other),
+                other => car_machine::scalar::scalar_text(other),
             })
             .collect(),
         _ => Vec::new(),
@@ -164,11 +164,7 @@ fn strs(value: Option<&Value>) -> Vec<String> {
 
 /// `own_words(custom)`: what a setting takes of a person's own besides its choices.
 pub fn own_words(custom: &Map) -> String {
-    let kind = match custom.get("kind") {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
-    };
-    match kind.as_str() {
+    match name_of(custom, "kind") {
         "clock" => "Or any time of day, as HH:MM from 00:00 to 23:59.".to_owned(),
         "days" => format!(
             "Or any days, comma-separated: {}.",
@@ -195,7 +191,7 @@ pub fn own_words(custom: &Map) -> String {
         _ => {
             let prefix = match custom.get("prefix") {
                 Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-                Some(other) => car_machine::pytext::py_str(other),
+                Some(other) => car_machine::scalar::scalar_text(other),
                 None => "None".to_owned(),
             };
             let thousands = strs(custom.get("units")).iter().any(|unit| unit == "k");
@@ -241,7 +237,7 @@ fn thread_schema() -> Value {
 fn no_arguments() -> Value {
     object([
         ("type", text("object")),
-        ("properties", Value::Object(Map::new())),
+        ("properties", object([])),
         ("additionalProperties", yes(false)),
     ])
 }
@@ -259,10 +255,10 @@ fn get<'a>(map: &'a Map, name: &str) -> Option<&'a Value> {
     map.get(name)
 }
 
-fn name_of(map: &Map, key: &str) -> String {
+fn name_of<'a>(map: &'a Map, key: &str) -> &'a str {
     match map.get(key) {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+        Some(Value::Str(text)) => text.as_str().unwrap_or_default(),
+        _ => "",
     }
 }
 
@@ -273,14 +269,14 @@ pub fn settings_schema() -> Value {
     for entry in described.into_iter().filter_map(|v| v.into_object().ok()) {
         let name = name_of(&entry, "name");
         let group = name_of(&entry, "group");
-        if !USER_GROUPS.contains(&group.as_str()) && !PANEL_APPEARANCE.contains(&name.as_str()) {
+        if !USER_GROUPS.contains(&group) && !PANEL_APPEARANCE.contains(&name) {
             continue;
         }
-        if is_custom_text(&name) {
+        if is_custom_text(name) {
             continue;
         }
         let mut described = Map::new();
-        described.insert(Str::from("type"), Value::from(name_of(&entry, "type")));
+        described.insert(Str::from("type"), text(name_of(&entry, "type")));
         if let Some(low) = get(&entry, "min") {
             described.insert(Str::from("minimum"), low.clone());
         }
@@ -288,11 +284,11 @@ pub fn settings_schema() -> Value {
             described.insert(Str::from("maximum"), high.clone());
         }
         let custom = match get(&entry, "custom") {
-            Some(Value::Object(custom)) => Some(custom.clone()),
+            Some(Value::Object(custom)) => Some(custom),
             _ => None,
         };
-        let choices = get(&entry, "choices").cloned();
-        if let (Some(choices), Some(custom)) = (&choices, &custom) {
+        let choices = get(&entry, "choices");
+        if let (Some(choices), Some(custom)) = (choices, custom) {
             described.insert(
                 Str::from("anyOf"),
                 Value::Array(vec![
@@ -303,7 +299,7 @@ pub fn settings_schema() -> Value {
                     )]),
                 ]),
             );
-        } else if let Some(choices) = &choices {
+        } else if let Some(choices) = choices {
             described.insert(Str::from("enum"), choices.clone());
         }
         let mut description = if name.starts_with("recover_") {
@@ -316,15 +312,15 @@ pub fn settings_schema() -> Value {
         } else if name == "panel_theme" {
             Some("Light or dark for the settings panel in Codex alone: same uses theme's choice, system follows Codex whatever theme is. Changes nothing but colours.".to_owned())
         } else {
-            quiet_and_tiers(&name)
+            quiet_and_tiers(name)
         }
         .unwrap_or_else(|| "See the settings documentation.".to_owned());
-        if let Some(custom) = &custom {
+        if let Some(custom) = custom {
             description.push(' ');
             description.push_str(&own_words(custom));
         }
         described.insert(Str::from("description"), Value::from(description));
-        properties.insert(Str::from(name.as_str()), Value::Object(described));
+        properties.insert(Str::from(name), Value::Object(described));
     }
     object([
         ("type", text("object")),
@@ -333,25 +329,9 @@ pub fn settings_schema() -> Value {
     ])
 }
 
-fn tool(
-    name: &str,
-    title: &str,
-    description: &str,
-    schema: Value,
-    notes: Value,
-    meta: Option<Value>,
-) -> Value {
-    let mut map = Map::new();
-    map.insert(Str::from("name"), text(name));
-    map.insert(Str::from("title"), text(title));
-    map.insert(Str::from("description"), text(description));
-    map.insert(Str::from("inputSchema"), schema);
-    map.insert(Str::from("annotations"), notes);
-    if let Some(meta) = meta {
-        map.insert(Str::from("_meta"), meta);
-    }
-    Value::Object(map)
-}
+mod declaration;
+pub(super) use declaration::Tool;
+use declaration::{Definition, tool};
 
 fn with_id(names: &[(&str, Value)], required: &[&str]) -> Value {
     let mut properties = Map::new();
@@ -383,11 +363,16 @@ fn thread_only() -> Value {
     )
 }
 
-/// `TOOLS`: core's seventeen tools and the preview, in the reference's order.
+/// Built-ins in the published order.
 pub fn tools() -> Vec<Value> {
+    definitions().into_iter().map(Definition::publish).collect()
+}
+
+pub(super) fn definitions() -> Vec<Definition> {
     let id = || identifier_schema("Interruption id");
     vec![
         tool(
+            Tool::OpenSettings,
             "open_settings",
             "Open Auto Resume settings",
             "Show the Codex Auto Resume settings panel, with the current status and every option. Read-only: opening it changes nothing.",
@@ -419,6 +404,7 @@ pub fn tools() -> Vec<Value> {
             ])),
         ),
         tool(
+            Tool::GetStatus,
             "get_status",
             "Auto Resume status",
             "Whether automatic recovery is on, whether the watcher is running, how many recoveries are pending, and the current settings. Works with the watcher stopped.",
@@ -427,6 +413,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::ListPending,
             "list_pending",
             "List pending recoveries",
             "Interruptions waiting to be recovered, with their exact interruption ids, states and attempt counts.",
@@ -451,6 +438,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::UpdateSettings,
             "update_settings",
             "Change Auto Resume settings",
             "Change one or more settings. Only the named settings change. A value outside the allowed range is refused rather than silently adjusted. There is no setting that retries an unclassified failure; do not look for one.",
@@ -459,6 +447,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::RestoreDefaultSettings,
             "restore_default_settings",
             "Restore default settings",
             "Restore the recommended settings. Your saved message and pending recoveries are kept.",
@@ -467,6 +456,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::PauseAutoRecovery,
             "pause_auto_recovery",
             "Pause automatic recovery",
             "Global pause. Nothing is sent while paused. Pausing only ever reduces automation, so it needs no confirmation.",
@@ -475,6 +465,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::TurnOffPowerAction,
             "turn_off_power_action",
             "Turn off the power action",
             "Turn off the power action after usage-limit recoveries, if it is on, so this PC is not put to sleep, hibernated or shut down when they finish. It only reduces automation, so it needs no confirmation. It cannot be turned on from Codex; only the Dashboard does that.",
@@ -483,6 +474,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::ResumeAutoRecovery,
             "resume_auto_recovery",
             "Resume automatic recovery",
             "Undo a global pause. Recovery then continues under every usual check. This turns automation back on, so Codex asks the user before running it.",
@@ -491,6 +483,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::CancelRecovery,
             "cancel_recovery",
             "Cancel one recovery",
             "Stop recovering one exact interruption and anything that continues it. Identify it by the interruption id from list_pending - never by title, project or recency. A continuation already in Codex's queue is withdrawn; one already running is not stopped. Cancelling only ever reduces automation.",
@@ -499,6 +492,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::ResetRecoveryBudget,
             "reset_recovery_budget",
             "Give an exhausted recovery its attempts back",
             "For a recovery that stopped because it ran out of attempts or kept making no progress. It returns to the ordinary waiting state; it does not send anything, and every check runs again.",
@@ -507,6 +501,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::StartWatcher,
             "start_watcher",
             "Start the background watcher",
             "Start the watcher if it is not running. Nothing is recovered while it is stopped, so this is the fix when the status says it is not running. It starts the same process the installer starts and decides nothing about any interruption. Started from here it runs inside Codex. Where Codex ends what its plugins start, as Codex 26.915 was measured to, it stops when Codex closes, if not sooner; the reply reads that from the job each time and says so. A watcher that outlives Codex is one started from Codex Auto Resume in the Start menu once Codex has closed, or at Windows sign-in.",
@@ -515,6 +510,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::RetryNow,
             "retry_now",
             "Try a waiting recovery now",
             "Bring a waiting recovery's next attempt forward. This is not a send: the watcher still revalidates the interruption, still requires the conversation to be open, still waits for usage to be available, and still refuses anything uncertain.",
@@ -523,6 +519,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::PostponeRecovery,
             "postpone_recovery",
             "Postpone one waiting recovery",
             "Make one exact waiting recovery wait longer: nothing is sent for it before the time asked for - preset 30_minutes, 1_hour, 3_hours or tomorrow_morning (09:00 local time), or a number of minutes up to a week; give exactly one. Identify it by its interruption id and its thread id, both from the same row of list_pending - never by title, project or recency. It only ever makes a recovery later, sends nothing and skips no check; retry_now does not bring it forward.",
@@ -549,6 +546,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::ReleaseHold,
             "release_hold",
             "Let one held recovery continue",
             "Let one exact recovery that waits for a person continue - one whose conversation asks first or only notifies (its hold in list_pending). Identify it by its interruption id and its thread id from the same row. Nothing is sent by this; the watcher still runs every check, and a postponement or quiet hours still apply. This lets automation run again for that recovery, so Codex asks the user first.",
@@ -560,6 +558,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::DisableConversationRecovery,
             "disable_conversation_recovery",
             "Turn recovery off for one conversation",
             "Stop automatic recovery for one exact conversation, including its later interruptions, and cancel what it has waiting. Only ever reduces automation.",
@@ -568,6 +567,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::EnableConversationRecovery,
             "enable_conversation_recovery",
             "Turn recovery back on for one conversation",
             "Let automatic recovery run again for one exact conversation. Nothing is sent by this; every check still applies. This turns automation back on, so Codex asks the user first.",
@@ -576,6 +576,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::GetRecoveryStatistics,
             "get_recovery_statistics",
             "Recovery statistics",
             "Counts of interruptions and how their recoveries ended, and median waits, over the last N days or all time. Content-free.",
@@ -598,6 +599,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::GetRecoveryTimeline,
             "get_recovery_timeline",
             "Timeline of one recovery",
             "What happened to one exact interruption and everything that continued it: detection, waits, the send, the turn it started and how that turn ended. Codes and times only.",
@@ -606,6 +608,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::ClearRecoveryHistory,
             "clear_recovery_history",
             "Clear recovery history",
             "Hide finished recoveries from the history. Deletes nothing and cancels nothing; a recovery that may still change stays visible, and hidden ones still count for every safety check.",
@@ -614,6 +617,7 @@ pub fn tools() -> Vec<Value> {
             None,
         ),
         tool(
+            Tool::PreviewRecoveryMessage,
             "preview_recovery_message",
             "Preview the recovery message",
             "Show the exact text Codex Auto Resume would send to continue a task after an interruption of the given kind, under the current settings or the language and style given. Read-only: it saves nothing and sends nothing.",
@@ -683,112 +687,5 @@ pub fn resources() -> Vec<Value> {
     ])]
 }
 
-/// `PLUGGED_KEYS`: what a plug's tool is let through as.
-const PLUGGED_KEYS: &[&str] = &["name", "title", "description", "inputSchema", "annotations"];
-
-/// `PLUGGED_NAME.fullmatch(name)`: `[a-z][a-z0-9_]{2,63}`.
-fn plugged_name(name: &str) -> bool {
-    let mut characters = name.chars();
-    let Some(first) = characters.next() else {
-        return false;
-    };
-    let rest: Vec<char> = characters.collect();
-    first.is_ascii_lowercase()
-        && (2..=63).contains(&rest.len())
-        && rest
-            .iter()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_')
-}
-
-fn declared(tool: &Value, taken: &[Str]) -> bool {
-    let Value::Object(tool) = tool else {
-        return false;
-    };
-    let name = match tool.get("name") {
-        Some(Value::Str(name)) => name,
-        _ => return false,
-    };
-    if !name.as_str().is_some_and(plugged_name) || taken.contains(name) {
-        return false;
-    }
-    if !matches!(tool.get("description"), Some(Value::Str(_))) {
-        return false;
-    }
-    if !matches!(tool.get("title"), None | Some(Value::Str(_))) {
-        return false;
-    }
-    let Some(Value::Object(schema)) = tool.get("inputSchema") else {
-        return false;
-    };
-    if schema.get("type") != Some(&Value::from("object"))
-        || schema.get("additionalProperties") != Some(&Value::Bool(false))
-    {
-        return false;
-    }
-    let Some(Value::Object(properties)) = schema.get("properties") else {
-        return false;
-    };
-    if !properties
-        .values()
-        .all(|value| matches!(value, Value::Object(_)))
-    {
-        return false;
-    }
-    let required = match schema.get("required") {
-        None => Vec::new(),
-        Some(Value::Array(items)) => {
-            let mut names = Vec::new();
-            for item in items {
-                match item {
-                    Value::Str(text) => names.push(text.clone()),
-                    _ => return false,
-                }
-            }
-            names
-        }
-        Some(_) => return false,
-    };
-    if !required.iter().all(|key| properties.contains_key(key)) {
-        return false;
-    }
-    let Some(Value::Object(notes)) = tool.get("annotations") else {
-        return false;
-    };
-    ["readOnlyHint", "destructiveHint"]
-        .iter()
-        .all(|hint| matches!(notes.get(*hint), Some(Value::Bool(_))))
-}
-
-/// `plugged_tools(declared)`: the tools a plug declared that may be offered, in its order, each once, after core's.
-pub fn plugged_tools(declared_tools: Option<&Value>) -> Vec<Value> {
-    let Some(Value::Array(declared_tools)) = declared_tools else {
-        return Vec::new();
-    };
-    let mut taken: Vec<Str> = tools()
-        .iter()
-        .filter_map(|tool| match tool {
-            Value::Object(map) => match map.get("name") {
-                Some(Value::Str(name)) => Some(name.clone()),
-                _ => None,
-            },
-            _ => None,
-        })
-        .collect();
-    let mut kept = Vec::new();
-    for tool in declared_tools {
-        if declared(tool, &taken) {
-            let Value::Object(map) = tool else { continue };
-            if let Some(Value::Str(name)) = map.get("name") {
-                taken.push(name.clone());
-            }
-            let mut out = Map::new();
-            for key in PLUGGED_KEYS {
-                if let Some(value) = map.get(*key) {
-                    out.insert(Str::from(*key), value.clone());
-                }
-            }
-            kept.push(Value::Object(out));
-        }
-    }
-    kept
-}
+mod plugged;
+pub use plugged::plugged_tools;

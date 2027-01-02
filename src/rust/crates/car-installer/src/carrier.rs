@@ -1,5 +1,6 @@
-//! Setup.cs orchestration. Verification precedes both the UI and the ZIP reader.
-use crate::{archive::Verified, folder::Folder, runner::Delivery};
+//! The one-file Setup from its start to its code. Verification precedes both the UI and the ZIP reader; what installs is
+//! handed in ([`Own`]).
+use crate::{archive::Verified, folder::Folder, own::Own, runner::Delivery};
 use car_platform::{console, setup};
 use std::{
     fs::{File, OpenOptions},
@@ -41,11 +42,16 @@ fn console_write(err: bool, data: &[u8]) {
     };
 }
 
+pub(crate) enum Confirmation {
+    SignIn,
+    Removal(String),
+}
+
 pub(crate) struct Output<'a> {
     send: &'a dyn Fn(bool, &[u8]),
     hear: Option<&'a mut dyn FnMut(Delivery)>,
     log: Option<File>,
-    pub confirmation: Option<String>,
+    pub confirmation: Option<Confirmation>,
 }
 impl<'a> Output<'a> {
     pub fn silent(send: &'a dyn Fn(bool, &[u8])) -> Self {
@@ -64,6 +70,17 @@ impl<'a> Output<'a> {
     }
     pub fn window(&self) -> bool {
         self.hear.is_some()
+    }
+    pub fn answered(flow: &crate::Flow, hear: &'a mut dyn FnMut(Delivery)) -> Self {
+        let confirmation = if flow.mode == crate::Mode::Install && !flow.upgrade() {
+            Some(Confirmation::SignIn)
+        } else {
+            flow.confirmation().map(Confirmation::Removal)
+        };
+        Self {
+            confirmation,
+            ..Self::hearing(hear)
+        }
     }
     pub fn raw(&self, err: bool, data: &[u8]) {
         (self.send)(err, data);
@@ -168,6 +185,8 @@ fn route(args: &[String]) -> Option<Route> {
 pub struct Carried<'a> {
     pub name: &'a str,
     pub bytes: Verified<'a>,
+    /// Without one the archive's Install.cmd installs.
+    pub own: Option<Own>,
 }
 fn fresh_log(temp: &Path) -> Option<File> {
     OpenOptions::new()
@@ -180,7 +199,7 @@ fn fresh_log(temp: &Path) -> Option<File> {
         .ok()
 }
 impl Carried<'static> {
-    fn embedded() -> Option<Self> {
+    fn embedded(own: Own) -> Option<Self> {
         Some(Self {
             name: option_env!("CAR_SETUP_ARCHIVE_NAME")?,
             bytes: Verified::check(
@@ -189,20 +208,20 @@ impl Carried<'static> {
                 option_env!("CAR_SETUP_ARCHIVE_SHA256")?,
             )
             .ok()?,
+            own: Some(own),
         })
     }
     pub fn logged(
         &self,
-        confirmation: Option<String>,
+        flow: &crate::Flow,
         args: &[String],
         hear: &mut dyn FnMut(Delivery),
     ) -> i32 {
         let temp = setup::temp();
         let log = fresh_log(&temp);
         let mut out = Output {
-            confirmation,
             log,
-            ..Output::hearing(hear)
+            ..Output::answered(flow, hear)
         };
         let code = self.start(&temp, &Route::Window, args, &mut out);
         out.ended(code);
@@ -227,7 +246,7 @@ impl Carried<'_> {
             }
         };
         self.extract(temp, &name, route, out, |path, out| {
-            crate::install::install(path, args, out)
+            crate::install::install(path, args, self.own, out)
         })
     }
 
@@ -282,7 +301,7 @@ impl Carried<'_> {
         } else {
             install(&folder.path, out)
         };
-        if code == crate::STILL_RUNNING {
+        if code == crate::STILL_RUNNING || crate::own::left() {
             folder.leave();
             return code;
         }
@@ -381,6 +400,7 @@ pub(crate) fn take_marker(args: &mut Vec<String>) -> bool {
 pub fn entry(
     guarded: bool,
     late: Result<(), String>,
+    own: Own,
     show: impl FnOnce(Carried<'static>, Vec<String>, bool) -> i32,
 ) -> i32 {
     let mut args = std::env::args_os()
@@ -407,13 +427,15 @@ pub fn entry(
         late,
         || std::env::current_exe().ok().and_then(|exe| config(&exe)),
         route.as_ref(),
-        Carried::embedded,
+        || Carried::embedded(own),
     ) {
         Ok(ready) => ready,
         Err((code, text)) => return stop(code, &text),
     };
     if *route == Route::Window {
-        return show(archive, args, outside);
+        let code = show(archive, args, outside);
+        crate::own::wait();
+        return code;
     }
     setup::watch();
     let code = archive.start(
@@ -423,6 +445,7 @@ pub fn entry(
         &mut Output::silent(&console_write),
     );
     setup::cleaned();
+    crate::own::wait();
     code
 }
 

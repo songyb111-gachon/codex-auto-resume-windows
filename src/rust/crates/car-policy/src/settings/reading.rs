@@ -3,30 +3,42 @@ use super::*;
 /// `read(path)`: the settings, or Unreadable for a file that is there and cannot be read now, holds no JSON, or is
 /// too large. Only a missing file gives the defaults.
 pub fn read(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
-    read_stamped(os, path).map(|(values, _)| values)
+    Settings::from_file(os, path).map(Settings::into_map)
 }
 
-/// The identity compared at a tick. None records a missing file, never a failed lookup.
-pub type Stamp = Option<(std::time::SystemTime, u64)>;
+/// The identity compared at a tick: its time, its length and Windows' own change time. None records a missing file,
+/// never a failed lookup.
+pub type Stamp = Option<(std::time::SystemTime, u64, Option<i64>)>;
 
 fn unavailable(error: std::io::Error) -> SettingsError {
     SettingsError::Unreadable {
-        reason: os_error_class(&error).to_owned(),
+        reason: FileFault::of(&error).class().to_owned(),
         transient: true,
     }
 }
 
-fn version(meta: &std::fs::Metadata) -> Result<Stamp, SettingsError> {
+fn version(meta: &std::fs::Metadata, changed: Option<i64>) -> Result<Stamp, SettingsError> {
     if !meta.is_file() {
         return Err(unavailable(std::io::ErrorKind::PermissionDenied.into()));
     }
-    Ok(Some((meta.modified().map_err(unavailable)?, meta.len())))
+    let written = meta.modified().map_err(unavailable)?;
+    Ok(Some((written, meta.len(), changed)))
 }
 
 /// Inspect the name without following a link. Only a missing name is absence, even if
 /// some other Windows errors also map to Python's FileNotFoundError.
-pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
-    match std::fs::symlink_metadata(path) {
+pub fn stamp(os: &dyn Os, path: &Path) -> Result<Stamp, SettingsError> {
+    // One handle for all three, as `symlink_metadata` opens one. A file that refuses it is asked that way still.
+    let mut changed = None;
+    let looked = match car_machine::files::inspect(path) {
+        Ok(file) => {
+            changed = os.changed(&file);
+            file.metadata()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Err(error),
+        Err(_) => std::fs::symlink_metadata(path),
+    };
+    match looked {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(unavailable(error)),
         // A link is never followed. One that leads nowhere holds nobody's settings: there is no file, as in v0.6.26, and
@@ -35,18 +47,46 @@ pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             _ => Err(unavailable(std::io::ErrorKind::PermissionDenied.into())),
         },
-        Ok(meta) => version(&meta),
+        Ok(meta) => version(&meta, changed),
     }
 }
 
 /// Keep the stamp and bytes of one open file together, including at startup.
 pub fn read_stamped(os: &dyn Os, path: &Path) -> Result<(Map, Stamp), SettingsError> {
-    read_open(os, path, false, |path| car_machine::pyfile::open(path))
+    Settings::read_stamped(os, path).map(|(values, stamp)| (values.into_map(), stamp))
 }
 
 /// Power requires a readable list before ordinary field coercion can replace it with defaults.
 pub fn read_for_power(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
-    read_checked(os, path, true, true, |p| car_machine::pyfile::open(p)).map(|(map, _)| map)
+    Settings::read_for_power(os, path).map(Settings::into_map)
+}
+
+impl Settings {
+    /// Only an absent file supplies defaults.
+    pub fn from_file(os: &dyn Os, path: &Path) -> Result<Self, SettingsError> {
+        Self::read_stamped(os, path).map(|(settings, _)| settings)
+    }
+
+    pub fn read_stamped(os: &dyn Os, path: &Path) -> Result<(Self, Stamp), SettingsError> {
+        read_open(os, path, false, |p| car_machine::files::open(p))
+    }
+
+    /// Display may fall back to defaults for an unreadable file.
+    pub fn load(os: &dyn Os, path: &Path) -> Result<Self, SettingsError> {
+        match Self::from_file(os, path) {
+            Err(SettingsError::Unreadable { .. }) => Ok(Self { values: defaults() }),
+            other => other,
+        }
+    }
+
+    pub fn kept(os: &dyn Os, path: &Path) -> Result<Self, SettingsError> {
+        read_open(os, path, true, |p| car_machine::files::open(p)).map(|(settings, _)| settings)
+    }
+
+    pub fn read_for_power(os: &dyn Os, path: &Path) -> Result<Self, SettingsError> {
+        read_checked(os, path, true, true, |p| car_machine::files::open(p))
+            .map(|(settings, _)| settings)
+    }
 }
 
 pub(super) fn read_open(
@@ -54,9 +94,12 @@ pub(super) fn read_open(
     path: &Path,
     editing: bool,
     open: impl FnOnce(&Path) -> std::io::Result<std::fs::File>,
-) -> Result<(Map, Stamp), SettingsError> {
+) -> Result<(Settings, Stamp), SettingsError> {
     read_checked(os, path, editing, false, open)
 }
+
+/// What is said of a file whose words are JSON and no settings of ours.
+const NO_SETTINGS: &str = "ValueError";
 
 fn read_checked(
     os: &dyn Os,
@@ -64,9 +107,9 @@ fn read_checked(
     editing: bool,
     power: bool,
     open: impl FnOnce(&Path) -> std::io::Result<std::fs::File>,
-) -> Result<(Map, Stamp), SettingsError> {
-    if stamp(path)?.is_none() {
-        return Ok((defaults(), None));
+) -> Result<(Settings, Stamp), SettingsError> {
+    if stamp(os, path)?.is_none() {
+        return Ok((Settings { values: defaults() }, None));
     }
     if os.is_symlink(path) {
         return Err(unavailable(std::io::ErrorKind::PermissionDenied.into()));
@@ -74,7 +117,7 @@ fn read_checked(
     // A failure after a successful lookup (even a disappearance) is retried next tick.
     let file = open(path).map_err(unavailable)?;
     let meta = file.metadata().map_err(unavailable)?;
-    let stamp = version(&meta)?;
+    let stamp = version(&meta, os.changed(&file))?;
     let bytes = bounded_bytes(file, meta.len())?;
     let Ok(text) = std::str::from_utf8(&bytes) else {
         return Err(SettingsError::Unreadable {
@@ -82,27 +125,20 @@ fn read_checked(
             transient: false,
         });
     };
+    let damaged = |reason: &'static str| SettingsError::Unreadable {
+        reason: reason.into(),
+        transient: false,
+    };
     let raw = match car_machine::compat::loads(text) {
         Ok(raw) => raw,
         Err(car_machine::compat::LoadsError::Value) => {
-            return Err(SettingsError::Unreadable {
-                reason: "JSONDecodeError".into(),
-                transient: false,
-            });
+            return Err(damaged("JSONDecodeError"));
         }
-        Err(car_machine::compat::LoadsError::IntTooLong) => {
-            return Err(SettingsError::Unreadable {
-                reason: "ValueError".into(),
-                transient: false,
-            });
-        }
-        // F4 (AUDIT-v0628): a file nested past the JSON depth is an unreadable file, as any other damaged one - where
+        Err(car_machine::compat::LoadsError::IntTooLong) => return Err(damaged(NO_SETTINGS)),
+        // A file nested past the JSON depth is an unreadable file, as any other damaged one - where
         // v0.6.26 let a RecursionError out of `read`, so `load` raised and the watcher could not start on it.
         Err(car_machine::compat::LoadsError::Recursion) => {
-            return Err(SettingsError::Unreadable {
-                reason: "RecursionError".into(),
-                transient: false,
-            });
+            return Err(damaged("RecursionError"));
         }
     };
     if power
@@ -110,17 +146,24 @@ fn read_checked(
     {
         return Err(unavailable(std::io::ErrorKind::InvalidData.into()));
     }
-    if editing
-        && let Value::Object(map) = &raw
-        && let Some(Value::Int(v)) = map.get("config_version")
-        && !v.to_string().starts_with('-')
-        && v.as_i64().is_none_or(|n| n > CONFIG_VERSION)
-    {
-        return Err(SettingsError::refused(
-            "the settings file is from a newer version".to_owned(),
-        ));
+    let Value::Object(settings) = &raw else {
+        return Err(damaged(NO_SETTINGS));
+    };
+    if let Some(Value::Int(version)) = settings.get("config_version") {
+        let ours = version.as_i64();
+        if editing
+            && !version.to_string().starts_with('-')
+            && ours.is_none_or(|n| n > CONFIG_VERSION)
+        {
+            return Err(SettingsError::refused(
+                "the settings file is from a newer version".to_owned(),
+            ));
+        }
+        if ours.is_none() {
+            return Err(damaged(NO_SETTINGS));
+        }
     }
-    let values = coerce(os, &Value::Object(migrate(&raw)));
+    let values = Settings::read(os, &Value::Object(migrate(&raw)));
     Ok((values, stamp))
 }
 
@@ -185,8 +228,14 @@ mod read_tests {
         .unwrap();
         let next = read_stamped(&Plain, &path).unwrap();
         std::fs::remove_dir_all(root).unwrap();
-        assert_eq!(values.get("recover_timeout"), Some(&Value::Bool(true)));
-        assert_eq!(stamp, Some((before.modified().unwrap(), before.len())));
+        assert_eq!(
+            values.as_map().get("recover_timeout"),
+            Some(&Value::Bool(true))
+        );
+        assert_eq!(
+            stamp,
+            Some((before.modified().unwrap(), before.len(), None))
+        );
         assert_ne!(stamp, next.1);
         assert_eq!(next.0.get("recover_timeout"), Some(&Value::Bool(false)));
     }
@@ -210,7 +259,7 @@ mod read_tests {
             let mut data = br#"{"observe_only":false}"#.to_vec();
             data.resize(MAX_SETTINGS_BYTES as usize + 1, b' ');
             std::fs::write(path, data)?;
-            car_machine::pyfile::open(path)
+            car_machine::files::open(path)
         });
         std::fs::remove_file(&path).unwrap();
         assert!(

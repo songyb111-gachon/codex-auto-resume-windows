@@ -1,17 +1,20 @@
-//! `os.replace` and `os.rename` as CPython makes them on Windows: `MoveFileExW`, and nothing more (review 5, S2).
+//! `os.replace` and `os.rename` as CPython makes them on Windows: `MoveFileExW`, and nothing more.
 //!
 //! `std::fs::rename` retries MoveFileExW's ERROR_ACCESS_DENIED with a POSIX-semantics `FileRenameInfoEx` rename,
 //! which replaces a target another handle holds open with FILE_SHARE_DELETE; Python stops with PermissionError 5 (the
 //! settings save then answers "cannot save settings"). These are the product's: car-codex calls them, and the binaries
 //! hand them to car-policy (`settings::os::Os::replace`) and car-config (`Logbook::with_rename`), which cannot reach
-//! this crate (PLAN 1.3); car-machine's `pyfile::{replace, rename}` are the std-only defaults where nothing is handed in.
+//! this crate; car-machine's `files::{replace, rename}` are the std-only defaults where nothing is handed in.
 //! `file_index` is `os.stat(path).st_ino`, which std's stable surface cannot read (car-control's `SystemHost::file_id`).
 
 use std::path::Path;
 
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, MOVE_FILE_FLAGS,
+    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_INFO_BY_HANDLE_CLASS,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FileAttributeTagInfo, FileBasicInfo, GetFileInformationByHandleEx, MOVE_FILE_FLAGS,
     MOVEFILE_REPLACE_EXISTING, MoveFileExW, OPEN_EXISTING,
 };
 use windows::core::PCWSTR;
@@ -20,6 +23,14 @@ use crate::paths::wide_file;
 use crate::win::Handle;
 
 mod mapped;
+pub(crate) fn inspect_handle(file: &std::fs::File) -> Option<BY_HANDLE_FILE_INFORMATION> {
+    use std::os::windows::io::AsRawHandle;
+    mapped::inspect(
+        windows::Win32::Foundation::HANDLE(file.as_raw_handle()),
+        None,
+    )
+}
+pub(crate) use mapped::open_identity;
 pub use mapped::{mapped_header, regular_identity};
 
 /// `CreateFileW(name, FILE_READ_ATTRIBUTES, every share, NULL, OPEN_EXISTING, flags, NULL)`: the file, owned (closed
@@ -81,6 +92,37 @@ pub fn file_index(path: &Path) -> Option<u128> {
 /// the volume's serial number and the file index, links followed. None where `stat` would raise OSError.
 pub fn file_identity(path: &Path) -> Option<(u32, u64)> {
     information(path).map(identity)
+}
+
+/// A record GetFileInformationByHandleEx fills, with the class that asks for exactly it.
+pub(crate) trait Told: Default {
+    const CLASS: FILE_INFO_BY_HANDLE_CLASS;
+}
+
+impl Told for FILE_BASIC_INFO {
+    const CLASS: FILE_INFO_BY_HANDLE_CLASS = FileBasicInfo;
+}
+
+impl Told for FILE_ATTRIBUTE_TAG_INFO {
+    const CLASS: FILE_INFO_BY_HANDLE_CLASS = FileAttributeTagInfo;
+}
+
+/// What GetFileInformationByHandleEx says of an open file; None where it says nothing.
+pub(crate) fn told<T: Told>(handle: HANDLE) -> Option<T> {
+    let mut found = T::default();
+    let size = std::mem::size_of::<T>() as u32;
+    // SAFETY: `found` is a writable record of the size given, and the one its class fills (`Told`).
+    unsafe { GetFileInformationByHandleEx(handle, T::CLASS, (&raw mut found).cast(), size) }
+        .ok()?;
+    Some(found)
+}
+
+/// The change time NTFS keeps of an open file (FILE_BASIC_INFO's ChangeTime), in Windows' 100 ns ticks: it moves with
+/// every write, rename and attribute, and is not among the times a copy carries over. None where the volume keeps none.
+pub fn change_time(file: &std::fs::File) -> Option<i64> {
+    use std::os::windows::io::AsRawHandle;
+    let found: FILE_BASIC_INFO = told(HANDLE(file.as_raw_handle()))?;
+    (found.ChangeTime != 0).then_some(found.ChangeTime)
 }
 
 /// Prepare an absolute image path once for the host pump. Reopen it on

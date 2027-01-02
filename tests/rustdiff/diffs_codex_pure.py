@@ -1,4 +1,4 @@
-"""S3.2, car-codex's pure readers and file readers held to the reference tag, function by function (through
+"""car-codex's pure readers and file readers held to the reference tag, function by function (through
 `leaves.batch`: the same cases to the tag's own functions and to car-codex's).
 
 * the turn rows: `detect`, `normalize`, `judge`, `admissible`, `error_shape` over the usage-limit fixture

@@ -1,4 +1,4 @@
-//! Seat proxy4b3: a private helper of a reference module that a test replaced, asked of the test (as hooked.rs asks a
+//! A private helper of a reference module that a test replaced, asked of the test (as hooked.rs asks a
 //! patched hook's raise). `patch.object(measure, "_lock_users", lambda ctx, thread: 1)` replaces what the reference's
 //! probes call by name; the request names the helpers a test has replaced (advproxy `proxy4b3_helpers.replaced`), and
 //! car-adv's `measure::World::patched` asks only those, with the reference's arguments (`ctx` as None) - every other
@@ -41,10 +41,10 @@ pub fn patched(
         ],
     );
     Some(match asked {
-        Err(raised) => Err(measure::Raised::Other(raised.class)),
+        Err(raised) => Err(measure::ProbeFault::Other(raised.class.into())),
         Ok(answer) => match field(&answer, "raised") {
-            Value::Str(class) => Err(measure::Raised::Other(
-                class.as_str().unwrap_or("Exception").to_owned(),
+            Value::Str(class) => Err(measure::ProbeFault::Other(
+                class.as_str().unwrap_or("Exception").into(),
             )),
             _ => Ok(field(&answer, "value").clone()),
         },
@@ -86,7 +86,7 @@ impl measure::SessionFactory for NoLiveSession {
         _home: Option<&std::path::Path>,
         _config: Option<Vec<(String, String)>>,
     ) -> measure::Res<Box<dyn measure::MeasureSession>> {
-        Err(measure::Raised::Unavailable(
+        Err(measure::ProbeFault::Unavailable(
             "the advanced proxy opens no live session",
         ))
     }
@@ -99,14 +99,14 @@ impl measure::SessionFactory for NoLiveSession {
 }
 
 fn refused_look() -> measure::Look {
-    Box::new(|| Err(measure::Raised::Other("RuntimeError".into())))
+    Box::new(|| Err(measure::ProbeFault::Other("RuntimeError".into())))
 }
 
 impl Live for AskedLive {
     /// `live_backend(paths)` never discovers this PC's Codex through the proxy: it raises AdapterError, as the
-    /// reference's discovery under refguard does (S7.3d2: `Live::backend` answers `Res`, and the run lets it out).
+    /// reference's discovery under refguard does (`Live::backend` answers `Res`, and the run lets it out).
     fn backend(&mut self, _paths: &car_config::Paths) -> measure::Res<measure::BackendView> {
-        Err(measure::Raised::Adapter {
+        Err(measure::ProbeFault::Adapter {
             class: "AdapterError".into(),
             method: None,
             code: Value::Null,
@@ -133,7 +133,7 @@ impl Live for AskedLive {
         _backend: Option<&measure::BackendView>,
         _paths: &car_config::Paths,
     ) -> measure::Cli {
-        Box::new(|_arguments: &[String]| Err(measure::Raised::Other("RuntimeError".into())))
+        Box::new(|_arguments: &[String]| Err(measure::ProbeFault::Other("RuntimeError".into())))
     }
     fn ipc(&mut self) -> measure::Look {
         refused_look()
@@ -204,7 +204,7 @@ impl Stand for AskedStand {
             return None;
         }
         let thread = request.thread.cloned().unwrap_or(Value::Null);
-        let bad_shape = |_| measure::Raised::Other("TypeError".into());
+        let bad_shape = |_| measure::ProbeFault::Other("TypeError".into());
         Some(
             asked(
                 &self.asker,
@@ -251,9 +251,9 @@ fn run_measurement(line: &Value) -> Result<Value, crate::Fault> {
         .map_err(|raised| fault_of(&raised))
 }
 
-/// The runtime's measurement seams of request `line` (advproxy `proxy4b3_measure`'s fields): each seam the runtime
-/// was given asked of the test, the asked live builders, the test's stand-ins around `measure.run` (seat proxy5d2's
-/// bridge builds its `Measuring` here too).
+/// The runtime's measurement seams of request `line` (advproxy `proxy4b3_measure`'s fields): each seam the runtime was
+/// given asked of the test, the asked live builders, the test's stand-ins around `measure.run` (the bridge's
+/// `Measuring` is built here too).
 pub(crate) fn measuring_of(line: &Value) -> Result<Measuring, crate::Fault> {
     let asker = field(line, "asker").clone();
     let mut given = seams(line, &asker)?;
@@ -308,7 +308,7 @@ thread_local! {
     static NOW: Cell<f64> = const { Cell::new(0.0) };
     /// The number the next Roles is kept by.
     static NEXT: Cell<i64> = const { Cell::new(0) };
-    /// What each Roles' factory made last, by the Roles' number (seat proxy5b3, `roles.server`).
+    /// What each Roles' factory made last, by the Roles' number (`roles.server`).
     static MADE: RefCell<HashMap<i64, MadeRecord>> = RefCell::new(HashMap::new());
 }
 
@@ -373,7 +373,7 @@ impl Served for AskedServed {
     }
 }
 
-/// What a resident's factory made last (seat proxy5b3): the test's server, by its number on the test's side, or
+/// What a resident's factory made last: the test's server, by its number on the test's side, or
 /// car-adv's own on this PC's loopback, by its port - what `roles.server` reads.
 #[derive(Clone)]
 pub(crate) enum Made {
@@ -384,7 +384,7 @@ pub(crate) enum Made {
 /// The last server a factory made.
 pub(crate) type MadeRecord = std::sync::Arc<std::sync::Mutex<Option<Made>>>;
 
-/// core's control layer for car-adv's own loopback server (seat proxy5b3): nothing of it is asked from a server
+/// core's control layer for car-adv's own loopback server: nothing of it is asked from a server
 /// thread (only the request's own thread can ask the test), so every read and action refuses - a server a test
 /// started to see it bound, reached and closed.
 struct NoLayer;
@@ -450,7 +450,7 @@ impl car_platform::credman::Backend for NoSecrets {
     }
 }
 
-/// The resident's server factory (seat proxy5b3, for `Roles`, `serve` and `courier.main --serve`): the test's `server=`
+/// The resident's server factory (for `Roles`, `serve` and `courier.main --serve`): the test's `server=`
 /// asked where it handed one; else car-adv's own `api::start_on` - on 127.0.0.1 alone, at the port the test's runtime
 /// chose (as the reference's `api.start` binds it); one asked for every network (`lan`) is refused: the advanced proxy
 /// binds nothing of this PC beyond its loopback.
@@ -513,7 +513,7 @@ pub(crate) fn courier_runtime(line: &Value) -> Result<SharedRuntime, crate::Faul
 }
 
 /// `Roles(runtime, server=...)`: car-adv's, its server factory the test's (asked), or - none given - car-adv's own
-/// on this PC's loopback (`server_factory`, seat proxy5b3; refused before it). No poller is run (a test's runs on
+/// on this PC's loopback (`server_factory`; refused before it). No poller is run (a test's runs on
 /// car-adv's own thread, where nothing can be asked).
 fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
     let runtime = courier_runtime(line)?;
@@ -535,7 +535,7 @@ fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
     Ok(Value::from(number))
 }
 
-/// The resident's poller: a test's own (`poller=`, seat proxy5b4 - started, stopped and watched on the test's side,
+/// The resident's poller: a test's own (`poller=` - started, stopped and watched on the test's side,
 /// ops_proxy5b4 `asked_poller`), else none run.
 fn poller_of(line: &Value) -> car_adv_courier::courier::resident::Poller {
     if flag(line, "poller") {
@@ -544,7 +544,7 @@ fn poller_of(line: &Value) -> car_adv_courier::courier::resident::Poller {
     std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {})
 }
 
-/// `roles.thread` (seat proxy5b4): None while no poll runs, else whether its thread is alive.
+/// `roles.thread`: None while no poll runs, else whether its thread is alive.
 fn roles_thread(line: &Value) -> Result<Value, crate::Fault> {
     let number = match field(line, "roles") {
         Value::Int(number) => number.as_i64().unwrap_or(0),
@@ -559,7 +559,7 @@ fn roles_thread(line: &Value) -> Result<Value, crate::Fault> {
         .ok_or_else(|| crate::Fault::new("RuntimeError", "no such roles"))
 }
 
-/// `roles.close()` (seat proxy5b4): its server closed and its poll stopped, the roles kept for a later look.
+/// `roles.close()`: its server closed and its poll stopped, the roles kept for a later look.
 fn roles_close(line: &Value) -> Result<Value, crate::Fault> {
     let number = match field(line, "roles") {
         Value::Int(number) => number.as_i64().unwrap_or(0),
@@ -573,7 +573,7 @@ fn roles_close(line: &Value) -> Result<Value, crate::Fault> {
     Ok(Value::Null)
 }
 
-/// `roles.server` (seat proxy5b3): None while nothing is served; else `{"asked": n}` (the test's) or `{"port": p}`
+/// `roles.server`: None while nothing is served; else `{"asked": n}` (the test's) or `{"port": p}`
 /// (car-adv's own on loopback).
 fn roles_server(line: &Value) -> Result<Value, crate::Fault> {
     let number = match field(line, "roles") {
@@ -605,7 +605,7 @@ fn roles_server(line: &Value) -> Result<Value, crate::Fault> {
     })
 }
 
-/// `resident.serve(runtime, server=, sleep=, rounds=)` (seat proxy5b3): car-adv's `serve` over the session's runtime,
+/// `resident.serve(runtime, server=, sleep=, rounds=)`: car-adv's `serve` over the session's runtime,
 /// the factory as `Roles`', the test's `sleep` asked (none: `time.sleep` on the test's side, as the reference's), its
 /// `rounds`. A test's poller is refused on the test's side.
 fn resident_serve(line: &Value) -> Result<Value, crate::Fault> {

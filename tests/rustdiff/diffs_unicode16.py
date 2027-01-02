@@ -1,4 +1,4 @@
-"""The Unicode tables follow the Python the product ships: 3.14.10, Unicode 16.0.0 (REVIEW-surface S1).
+"""The Unicode tables follow the Python the product ships: 3.14.10, Unicode 16.0.0.
 
 The reference interpreter of a run may be this PC's system 3.13.15 (Unicode 15.1.0); the product bundles 3.14.10
 (scripts/build/make_release.py PYTHON_VERSION). Every table of the Rust crates that answers a question of Python's own text
@@ -14,7 +14,7 @@ diffs ask THAT interpreter, whatever runs the reference, so they hold on a 3.13 
 * Unicode16Cases - what the 3.13 tables got wrong, against the bundled interpreter running the tag's code: `int()` over
   the 80 digits of Unicode 16 (Garay, Myanmar Pao and Eastern Pwo Karen, Sunuwar, Gurung Khema, Kirat Rai, outlined,
   Ol Onal) read by the countdown and by `int(text, 16)`, the near-limit toast's own `int(percent)` texts of
-  car-surface's ShippedInterpreterDiff (REVIEW-surface review8: `"\\U0001e5f9\\U0001e5f5"` is 84 used, "16% left"),
+  car-surface's ShippedInterpreterDiff (`"\\U0001e5f9\\U0001e5f5"` is 84 used, "16% left"),
   and the bidirectional class of the letters Unicode 16 added, which `l10n.embedded` reads.
 """
 from __future__ import annotations
@@ -201,7 +201,7 @@ class Unicode16Cases(Leaves):
         done = json.loads(made.stdout.decode("utf-8"))
         cases, expected = done["cases"], done["results"]
         # The car-surface half: car-surface is not in this tree, so Rust has no op for `near_limit_content`; its share is
-        # `100 - clamp(int(text))` and its `int` is car-machine's pytext, which the countdown reads the same way. The
+        # `100 - clamp(int(text))` and its `int` is car-machine's scalar, which the countdown reads the same way. The
         # near.left cases are the Python half of review8's ShippedInterpreterDiff texts, asserted below.
         by_text = {case[1]: result for case, result in zip(cases, expected) if case[0] == "words.countdown"}
         left = {case[1]: result for case, result in zip(cases, expected) if case[0] == "near.left"}

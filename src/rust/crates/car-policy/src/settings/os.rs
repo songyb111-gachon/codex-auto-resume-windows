@@ -1,5 +1,5 @@
 //! The few questions about paths the settings need answered by Windows, handed in (car-policy makes no Windows call;
-//! D3 keeps every one in car-platform).
+//! car-platform makes every one).
 //!
 //! The reference asks them of `ntpath` and `pathlib`: `os.path.islink` (a real symbolic link only - a junction is a
 //! folder), `os.path.isjunction`, `os.path.normcase` (LCMapStringEx on the invariant locale), `os.path.abspath`
@@ -25,9 +25,14 @@ pub trait Os {
     fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str>;
     /// `os.replace(from, to)`: MoveFileExW(MOVEFILE_REPLACE_EXISTING) alone, so a target another handle holds open
     /// is refused (PermissionError 5); the binaries hand car-platform's `files::replace` in. The default is
-    /// car-machine's std-only `pyfile::replace`, which refuses a held target the same way.
+    /// car-machine's std-only `files::replace`, which refuses a held target the same way.
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        car_machine::pyfile::replace(from, to)
+        car_machine::files::replace(from, to)
+    }
+    /// When anything about an open file last changed, by Windows' own reckoning: a copy that brings its size and its
+    /// time along cannot bring this. None where it is not told.
+    fn changed(&self, _file: &std::fs::File) -> Option<i64> {
+        None
     }
 }
 

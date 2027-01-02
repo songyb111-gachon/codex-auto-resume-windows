@@ -3,17 +3,19 @@
 //! Nothing reaches a table without passing through here: a row this release cannot write is a row the
 //! next one cannot read.
 
+use car_machine::domain::record::{Field, RecordRef, Timestamp};
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
 
 use crate::columns::{NEEDS_RECOVERY_TURN, NOTICE_COLUMNS, record_columns};
 use crate::errors::{Error, Kind, Result};
 use crate::machine::ids::{self, UuidProblem};
 use crate::machine::policy::USAGE_LIMIT;
+use crate::machine::policy::gates::was_resent;
 use crate::machine::vocab::{
-    CATEGORIES, CLAIMED, HOLDS, IMPORTANCE_TIERS, IN_FLIGHT, NOTICE_KINDS, OBSERVING, STATES,
-    TURN_STATUSES, WITHDRAW_REASONS,
+    CATEGORIES, HOLDS, IMPORTANCE_TIERS, NOTICE_KINDS, TURN_STATUSES, WITHDRAW_REASONS,
 };
-use crate::machine::{epoch_store, has};
+use crate::machine::{allows_move, epoch_store, has};
 use crate::value::{Row, get, is_in, or_zero, py_eq, set, text, text_of};
 
 /// `_uuid(value, name)`.
@@ -109,8 +111,51 @@ pub fn validated_tier(value: &Value) -> Result<()> {
     choice(value, "tier", IMPORTANCE_TIERS)
 }
 
+const REQUIRED: &[&str] = &[
+    "thread_id",
+    "turn_id",
+    "completed_at",
+    "started_at",
+    "ordinal",
+    "interruption_id",
+    "reset_at",
+    "limit_type",
+    "uncertain",
+];
+
+pub(crate) fn detection(record: &Row, at: f64) -> Result<()> {
+    now(at)?;
+    let keys_ok = REQUIRED.iter().all(|name| record.contains_key(*name))
+        && record.keys().all(|name| {
+            name.as_str()
+                .is_some_and(|name| REQUIRED.contains(&name) || name == "category")
+        });
+    if !keys_ok {
+        return Err(Error::store("Invalid detection record"));
+    }
+    Ok(())
+}
+
+const FLAGS: [&str; 6] = [
+    "uncertain",
+    "cancel_requested",
+    "user_joined",
+    "after_user_work",
+    "legacy",
+    "withdraw_deleted",
+];
+
 /// `_validated_record(row)`: the whole record checked, its six flags made bools.
 pub fn validated_record(mut row: Row) -> Result<Row> {
+    let flags = check_record(&row)?;
+    for (field, on) in FLAGS.into_iter().zip(flags) {
+        set(&mut row, field, Value::Bool(on));
+    }
+    Ok(row)
+}
+
+/// Registration checks the original cells before taking a write lock.
+pub(crate) fn check_record(row: &Row) -> Result<[bool; FLAGS.len()]> {
     let columns = record_columns();
     if row.len() != columns.len() || !columns.iter().all(|name| row.contains_key(*name)) {
         return Err(Error::Store(
@@ -118,12 +163,12 @@ pub fn validated_record(mut row: Row) -> Result<Row> {
             "Invalid record schema".into(),
         ));
     }
-    let key = get(&row, "interruption_id").clone();
-    if !ids::is_interruption_id(&key, true) {
+    let key = get(row, "interruption_id");
+    if !ids::is_interruption_id(key, true) {
         return Err(Error::store("Invalid interruption_id"));
     }
-    uuid(get(&row, "thread_id"), "thread_id")?;
-    uuid(get(&row, "turn_id"), "turn_id")?;
+    uuid(get(row, "thread_id"), "thread_id")?;
+    uuid(get(row, "turn_id"), "turn_id")?;
     for field in [
         "completed_at",
         "detected_at",
@@ -131,7 +176,7 @@ pub fn validated_record(mut row: Row) -> Result<Row> {
         "chain_first_detected_at",
         "usage_unavailable_seconds",
     ] {
-        timestamp(get(&row, field), field, false)?;
+        timestamp(get(row, field), field, false)?;
     }
     for field in [
         "started_at",
@@ -150,7 +195,7 @@ pub fn validated_record(mut row: Row) -> Result<Row> {
         "objection_at",
         "objection_until",
     ] {
-        timestamp(get(&row, field), field, true)?;
+        timestamp(get(row, field), field, true)?;
     }
     for field in [
         "ordinal",
@@ -163,90 +208,128 @@ pub fn validated_record(mut row: Row) -> Result<Row> {
         "budget_resets",
         "retry_now_count",
     ] {
-        integer(get(&row, field), field)?;
+        integer(get(row, field), field)?;
     }
-    if !is_in(get(&row, "category"), CATEGORIES) {
+    if !is_in(get(row, "category"), CATEGORIES) {
         return Err(Error::store("Invalid failure category"));
     }
-    for field in [
-        "uncertain",
-        "cancel_requested",
-        "user_joined",
-        "after_user_work",
-        "legacy",
-        "withdraw_deleted",
-    ] {
-        let on = flag(get(&row, field), field)?;
-        set(&mut row, field, Value::Bool(on));
+    let mut flags = [false; FLAGS.len()];
+    for (slot, field) in flags.iter_mut().zip(FLAGS) {
+        *slot = flag(get(row, field), field)?;
     }
-    short_text(get(&row, "limit_type"), "limit_type", 160, true)?;
-    short_text(get(&row, "last_error"), "last_error", 240, true)?;
-    short_text(get(&row, "gate_eval"), "gate_eval", 4000, true)?;
-    if !is_in(get(&row, "state"), STATES) {
-        return Err(Error::store("Unknown record state"));
-    }
-    let key = text(&key).expect("checked above");
-    let marker = get(&row, "marker");
+    short_text(get(row, "limit_type"), "limit_type", 160, true)?;
+    short_text(get(row, "last_error"), "last_error", 240, true)?;
+    short_text(get(row, "gate_eval"), "gate_eval", 4000, true)?;
+    let state = text_of(row, "state")
+        .and_then(RecordState::parse)
+        .ok_or_else(|| Error::store("Unknown record state"))?;
+    let key = text(key).expect("checked above");
+    let marker = get(row, "marker");
     if !ids::record_markers(key)
         .iter()
         .any(|own| text(marker) == Some(own.as_str()))
     {
         return Err(Error::store("Invalid record marker"));
     }
-    choice(get(&row, "hold"), "hold", HOLDS)?;
-    let task_print = get(&row, "task_print");
+    choice(get(row, "hold"), "hold", HOLDS)?;
+    let task_print = get(row, "task_print");
     if !matches!(task_print, Value::Null) && !ids::is_digest(task_print) {
         return Err(Error::store("Invalid task_print"));
     }
-    let tokens = get(&row, "context_tokens");
+    let tokens = get(row, "context_tokens");
     if !matches!(tokens, Value::Null) && integer(tokens, "context_tokens")? > 1 << 53 {
         return Err(Error::store("Invalid context_tokens"));
     }
     for field in ["queue_id", "recovery_turn_id"] {
-        if !matches!(get(&row, field), Value::Null) {
-            uuid(get(&row, field), field)?;
+        if !matches!(get(row, field), Value::Null) {
+            uuid(get(row, field), field)?;
         }
     }
-    let client = get(&row, "recovery_client_id");
+    let client = get(row, "recovery_client_id");
     if !matches!(client, Value::Null) && !ids::is_client_id(client) {
         return Err(Error::store("Invalid recovery_client_id"));
     }
     choice(
-        get(&row, "recovery_turn_status"),
+        get(row, "recovery_turn_status"),
         "recovery_turn_status",
         TURN_STATUSES,
     )?;
     choice(
-        get(&row, "withdraw_reason"),
+        get(row, "withdraw_reason"),
         "withdraw_reason",
         WITHDRAW_REASONS,
     )?;
-    if !is_home_key(get(&row, "home_key")) {
+    if !is_home_key(get(row, "home_key")) {
         return Err(Error::store("Invalid home_key"));
     }
-    let parent = get(&row, "parent_interruption_id");
+    let parent = get(row, "parent_interruption_id");
     if !matches!(parent, Value::Null) && !ids::is_interruption_id(parent, true) {
         return Err(Error::store("Invalid parent_interruption_id"));
     }
-    if !ids::is_interruption_id(get(&row, "chain_origin_id"), true) {
+    if !ids::is_interruption_id(get(row, "chain_origin_id"), true) {
         return Err(Error::store("Invalid chain_origin_id"));
     }
-    let state = text_of(&row, "state").expect("checked above");
-    if (has(CLAIMED, state) || has(IN_FLIGHT, state) || has(OBSERVING, state))
-        && matches!(get(&row, "submitted_at"), Value::Null)
+    if (state.is_claimed() || state.is_in_flight() || state.is_observing())
+        && matches!(get(row, "submitted_at"), Value::Null)
     {
         return Err(Error::store("Missing submission timestamp"));
     }
-    if has(NEEDS_RECOVERY_TURN, state) && matches!(get(&row, "recovery_turn_id"), Value::Null) {
+    if has(NEEDS_RECOVERY_TURN, state.as_str())
+        && matches!(get(row, "recovery_turn_id"), Value::Null)
+    {
         return Err(Error::store("Missing recovery turn"));
     }
-    if state == "withdrawn_unconfirmed"
-        && (matches!(get(&row, "withdraw_reason"), Value::Null)
-            || matches!(get(&row, "withdrawn_at"), Value::Null))
+    if state == RecordState::WithdrawnUnconfirmed
+        && (matches!(get(row, "withdraw_reason"), Value::Null)
+            || matches!(get(row, "withdrawn_at"), Value::Null))
     {
         return Err(Error::store("Missing withdrawal details"));
     }
-    Ok(row)
+    Ok(flags)
+}
+
+/// Both records have passed schema, column and cross-field checks.
+pub(crate) fn transition(old: RecordRef<'_>, next: RecordRef<'_>) -> Result<()> {
+    use Field::{Null, Present};
+    use RecordState::{Failed, Submitting, WaitingRetry};
+
+    let from = old.state();
+    let to = next.state();
+    if !allows_move(from, to) {
+        if matches!(from, Present(state) if state.is_terminal()) {
+            return Err(Error::store("Cannot reactivate terminal interruption"));
+        }
+        let before = text_of(old.to_row(), "state").expect("validated");
+        let after = text_of(next.to_row(), "state").expect("validated");
+        return Err(Error::store(format!(
+            "Illegal state transition {before} -> {after}"
+        )));
+    }
+    if !matches!(old.timestamp(Timestamp::Submitted), Null)
+        && matches!(next.timestamp(Timestamp::Submitted), Null)
+    {
+        if !(from == Present(Submitting)
+            && matches!(to, Present(WaitingRetry | Failed))
+            && matches!(old.queue_id(), Null))
+        {
+            return Err(Error::store("Cannot clear possible submission"));
+        }
+    } else if from == Present(Submitting) && to == Present(WaitingRetry) {
+        return Err(Error::store(
+            "A claimed record returns to waiting only with its send disproved",
+        ));
+    }
+    let turn = old.recovery_turn_id();
+    if !matches!(turn, Null) && next.recovery_turn_id() != turn {
+        return Err(Error::store("A recovery turn is written once"));
+    }
+    if old.cancel_requested().literal_true() && !next.cancel_requested().literal_true() {
+        return Err(Error::store("A cancellation cannot be withdrawn"));
+    }
+    if matches!(to, Present(state) if state.is_waiting()) && was_resent(old.to_row()) {
+        return Err(Error::store("A resent continuation never waits again"));
+    }
+    Ok(())
 }
 
 /// `_validated_notice(row)`.
@@ -276,7 +359,7 @@ pub fn is_usage(row: &Row) -> bool {
     text_of(row, "category") == Some(USAGE_LIMIT)
 }
 
-/// `progress_link(row, parent)` (v0.6.27, issue #73, maintainer 2026-12-05): whether a claim of `row` spends no link of its
+/// `progress_link(row, parent)` (v0.6.27, issue #73, 2026-12-05): whether a claim of `row` spends no link of its
 /// chain - a usage limit that ended, after it had made progress, a turn its `parent`'s own continuation started (the
 /// sign the no-progress count took at its birth, `inherited`: no more than its parent's - 0 from v0.6.29, its parent's
 /// own in a row of v0.6.27 or v0.6.28 - where a turn with no progress left one more), its budget not given back since. A usage limit after a turn with no progress, a chain's first record and every other kind spend one link; a

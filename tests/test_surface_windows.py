@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import unittest
 
+import current_words
+
 from codex_auto_resume import interface
 from codex_auto_resume.ui.tray import words
 
@@ -10,6 +12,7 @@ TRAY = Path(__file__).resolve().parents[1] / "src/rust/crates/car-tray"
 
 
 class SurfaceWindowTests(unittest.TestCase):
+    @current_words.installed()
     def test_shell_and_full_card_in_every_catalog(self):
         rows = (TRAY / "tests/plans.jsonl").read_text(encoding="utf-8").splitlines()
         first = json.loads(rows[0])

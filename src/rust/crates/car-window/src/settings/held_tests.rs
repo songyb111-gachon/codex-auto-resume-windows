@@ -1,4 +1,4 @@
-//! What a person sees of a section when it is drawn: ledger LED5, the Settings rows.
+//! What a person sees of a section when it is drawn.
 use super::{
     interaction::{key, page},
     power_tests::labels,
@@ -117,24 +117,24 @@ fn the_startup_switch_and_what_windows_holds() {
     let said = |on: bool| Map::from_iter([("startup_enabled".into(), Value::Bool(on))]);
     // Once Windows holds what the switch shows, nothing is unsaved.
     let mut m = model(&d);
-    m.know(&said(true));
+    m.know(&said(true), false);
     assert!(m.startup && !m.dirty());
     m.startup = false;
     assert!(m.dirty());
-    m.know(&said(false));
+    m.know(&said(false), false);
     assert!(!m.dirty() && !m.startup);
     assert_eq!(m.registered, Some(false));
     // A move before any read survives the first one.
     let mut m = model(&d);
     assert_eq!(m.registered, None);
     m.startup = true;
-    m.know(&said(false));
+    m.know(&said(false), false);
     assert!(m.startup && m.dirty());
     assert_eq!(m.registered, Some(false));
     // One that was not moved follows it, and a status that does not say changes nothing.
     let mut m = model(&d);
-    m.know(&said(true));
-    m.know(&Map::new());
+    m.know(&said(true), false);
+    m.know(&Map::new(), false);
     assert!(m.startup && !m.dirty());
 }
 

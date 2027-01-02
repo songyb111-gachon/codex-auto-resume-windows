@@ -1,4 +1,4 @@
-//! `store.ledger` (seat nu-c, COVERAGE.md T2 #1 and #4): car-store's claim ledger (P11) and errand guard (P8) asked by a
+//! `store.ledger`: car-store's claim ledger (P11) and errand guard (P8) asked by a
 //! scripted ledger, as `tests/rustdiff/diffs_store_ledger.py` asks the reference's store.
 //!
 //! The request is `{home, clock, steps}`; each step is one of
@@ -17,7 +17,9 @@
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Ledger, Plug, Point};
+use car_policy::plug::{
+    Alternative, Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, HookFailed, Plug,
+};
 use car_store::{Options, Store};
 
 use crate::object;
@@ -31,31 +33,27 @@ struct Scripted {
 }
 
 impl Plug for Scripted {
-    fn claim_ledger(
-        &self,
-        connection: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> Hook<Alternative> {
+    fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
         let mut ran = Vec::new();
         for (statement, parameters) in &self.statements {
-            ran.push(match connection.execute(statement, parameters) {
+            ran.push(match q.connection.execute(statement, parameters) {
                 Ok(rows) => Value::Array(vec![
                     Value::from("ok"),
                     Value::Array(rows.into_iter().map(Value::Array).collect()),
                 ]),
-                Err(failed) => Value::Array(vec![Value::from("raised"), Value::from(failed.0)]),
+                Err(failed) => {
+                    Value::Array(vec![Value::from("raised"), Value::from(failed.class())])
+                }
             });
         }
-        let mut words: Vec<&str> = carried.iter().map(|point| point.as_str()).collect();
+        let mut words: Vec<&str> = q.carried.iter().map(|point| point.as_str()).collect();
         words.sort_unstable();
         self.asked
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .push(object([
-                ("record", record.clone()),
-                ("now", Value::Float(now)),
+                ("record", q.record.as_value().clone()),
+                ("now", Value::Float(q.now)),
                 (
                     "carried",
                     Value::Array(words.into_iter().map(Value::from).collect()),
@@ -67,7 +65,8 @@ impl Plug for Scripted {
             Value::Str(word) => Ok(word
                 .as_str()
                 .and_then(Alternative::parse)
-                .map_or(Answer::Defer, Answer::Is)),
+                .map_or(Answer::Defer, Answer::Is)
+                .decision()),
             _ => Ok(Answer::Defer),
         }
     }

@@ -24,6 +24,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+
+from scripts.build import ref26
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,7 +103,7 @@ class ShippedListTests(unittest.TestCase):
         self.assertEqual(shipped, set(self.make.SHIPPED_SCRIPTS))
         self.assertEqual(shipped, set(READERS), "a script ships with no reader named in READERS")
         for script, reader in READERS.items():
-            self.assertIn(script, (ROOT / reader).read_text(encoding="utf-8-sig"), "%s does not read %s" % (reader, script))
+            self.assertIn(script, ref26.source(reader).read_text(encoding="utf-8-sig"), "%s does not read %s" % (reader, script))
 
     def test_a_listed_file_that_is_missing_stops_the_build(self):
         with tempfile.TemporaryDirectory(prefix="car-size-") as work:

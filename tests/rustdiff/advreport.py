@@ -1,4 +1,4 @@
-"""What the compatibility report's and the Stop hook's diffs share (seat S7.3c): the reference runner, the Rust example, a family.
+"""What the compatibility report's and the Stop hook's diffs share: the reference runner, the Rust example, a family.
 
 A family is a script run under the reference tag's own advanced edition (`advref.run`, the lane `src/advanced/tests` runs in:
 the tag's core and advanced trees, CODEX_AR_EDITION=advanced, every home a scratch folder). It makes the homes a case
@@ -15,6 +15,7 @@ Not loaded by run.py on its own (no `diffs_` prefix): diffs_advreport_*.py and d
 """
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import os
@@ -35,10 +36,10 @@ _TESTS: dict = {}
 
 
 def tests_folder(tag: str | None = None) -> Path:
-    """`src/advanced/tests` of the tag (the fixtures and the gh stand-in), taken out of git beside its package, once."""
-    root = advref.package(tag)
+    """`src/advanced/tests` of the tag (the fixtures and the gh stand-in), kept separate from the immutable package."""
     if (tag or advref.reference.TAG) in _TESTS:
         return _TESTS[tag or advref.reference.TAG]
+    advref.package(tag)  # A missing reference is fatal even when its extra fixtures are absent.
     prefix = advref.revision_path(ROOT, tag or advref.reference.TAG, "advanced/tests", missing_ok=True)
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag or advref.reference.TAG,
                               prefix + "/reportfixtures.py", prefix + "/ghfake.py",
@@ -46,6 +47,8 @@ def tests_folder(tag: str | None = None) -> Path:
                              capture_output=True, creationflags=NO_WINDOW)
     if archive.returncode != 0:
         raise unittest.SkipTest("%s's advanced tests are not in this checkout" % (tag or advref.reference.TAG))
+    root = Path(tempfile.mkdtemp(prefix="adv-report-fixtures-"))
+    atexit.register(shutil.rmtree, root, True)
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(root, filter="data")
     _TESTS[tag or advref.reference.TAG] = root / prefix
@@ -183,7 +186,7 @@ class ReportDiff(unittest.TestCase):
         from rustdiff import intended
         for index, (want, got) in enumerate(zip(expected, actual)):
             want, got = untag(want), untag(got)
-            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            # Through the intended differences' rails, each case named by its label and content.
             intended.held_where_named(
                 self, label, cases[index], want, got, diffs.encode(want) == diffs.encode(got),
                 "%s: case %d differs at %s; case %s" % (label, index, advdiff.first_difference(want, got),
@@ -194,7 +197,31 @@ class ReportDiff(unittest.TestCase):
         folder, cases, expected = self.reference(script, label=label)
         self.assertGreaterEqual(len(cases), expect_cases, label)
         before = snapshot(folder) if readonly else None
+        # The tag records answers by position. Rust checks the signed-in user again just before a fork.
+        # Repeat that read's answer, leaving the fork and every subsequent answer at its own request.
+        # Both complete call logs (including the extra question) still go to the comparison.
+        if label in ("gh-publish", "flow"):
+            for case, result in zip(cases, expected):
+                script = case[2] if label == "gh-publish" else case[1]["script"]
+                login = None
+                extra = 0
+                for index, call in enumerate(result["ok"]["calls"]):
+                    argv = call["argv"]
+                    if argv[-4:] == ["GET", "user", "--jq", ".login"]:
+                        login = script[index + extra]
+                    if len(argv) >= 4 and argv[-4] == "POST" and argv[-3].endswith("/forks"):
+                        self.assertIsNotNone(login)
+                        script.insert(index + extra, login)
+                        extra += 1
         actual = self.rust(folder, cases, chunk=chunk)
+        if label in ("gh-publish", "flow"):
+            # This is a digest of the entire process environment, including the random scratch path.
+            # Check every call against the tag before giving that digest a stable name in the record.
+            environment = next(call["env"] for result in expected for call in result["ok"]["calls"])
+            for result in expected + actual:
+                for call in result["ok"]["calls"]:
+                    self.assertEqual(call["env"], environment, label)
+                    call["env"] = "<reference environment>"
         if readonly:
             self.assertEqual(snapshot(folder), before, "%s: the Rust side wrote, made or left something in a home" % label)
         self.same(label, cases, expected, actual)

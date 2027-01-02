@@ -26,11 +26,15 @@ const SPEC: crate::pages::PageSpec = PageSpec {
 };
 const WHEEL: u16 = 0;
 mod answers;
+mod held_press;
 struct Asker;
 impl Page for Asker {
     fn build(&mut self, _: &mut crate::page::View<'_>) {}
     fn receive(&mut self, m: Message, _: &Data, out: &mut Vec<Effect>) {
         match m {
+            Message::Press("versions") => {
+                out.push(Effect::Ask("versions", crate::versions::tests::chosen()))
+            }
             Message::Press("low") => out.push(Effect::Ask("low", question(true))),
             Message::Press("looked at") => {
                 let Ask::Dialog(make) = question(true) else {
@@ -334,7 +338,7 @@ fn a_window_under_a_prompt_of_windows_is_left_on_and_takes_no_input() {
     assert!(owner.free() && !owner.visible());
 }
 
-/// The dialog turns a box itself. A page that was told as well turned it a second time (review 1227).
+/// The dialog turns a box itself. A page that was told as well turned it a second time.
 #[test]
 #[ignore = "gui_lock.sh, a hidden window and its dialogs, never shown"]
 fn a_turn_of_the_wheel_over_a_box_is_not_the_pages_too() {

@@ -1,7 +1,7 @@
 //! DashboardActions.ShowExplain and Dashboard.GateList.
 use crate::{
-    actions::{edition, status, usage_check},
-    display::{Words, items, number, object, text, yes},
+    actions::{edition, once_words, status, usage_check},
+    display::{Words, items, number, object, text},
     page::View,
 };
 use car_machine::json::{Map, Value};
@@ -9,6 +9,7 @@ use car_platform::ui::{
     Point, Rect,
     window::{Event, Pointer, Press},
 };
+use car_surface::popup::once::OnceWords;
 use car_ui::{
     access,
     controls::{Input, chip::Chip},
@@ -109,8 +110,10 @@ fn under(v: &View<'_>, w: &Words<'_>, r: &Map, g: &Map) -> String {
         v.plug.usage_note(&mut extra);
         parts.push(extra);
     }
-    if yes(r, "once_words") {
-        parts.push(w.s("explain.once_words"))
+    match once_words(r) {
+        OnceWords::None => {}
+        OnceWords::There => parts.push(w.s("explain.once_words")),
+        OnceWords::Unread => parts.push(OnceWords::unread(|key| w.s(key))),
     }
     parts.retain(|s| !s.is_empty());
     parts.join("\n")

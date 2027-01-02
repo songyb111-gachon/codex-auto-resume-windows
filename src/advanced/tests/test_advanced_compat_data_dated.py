@@ -1,4 +1,4 @@
-"""The published advanced compatibility data is judged on what it is, never on today's date (the no-upkeep plan, Q3).
+"""The published advanced compatibility data is judged on what it is, never on today's date.
 
 test_advanced_compat_data.PublishedFileTests used to assert `expires_at > time.time()`: from 2027-02-05 every CI run on
 every branch would have been red, and no release could ship. It now asks what the file is on any day (valid by the product's

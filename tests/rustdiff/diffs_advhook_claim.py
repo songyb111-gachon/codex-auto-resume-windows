@@ -18,7 +18,7 @@ from pathlib import Path
 import sqlite3
 import unittest
 
-from rustdiff import advreport, advstore
+from rustdiff import advreport, advstore, intended
 from rustdiff import diffs_advstore as store
 from rustdiff.advstore import CLOCK, THREAD, key
 
@@ -108,10 +108,11 @@ class ClaimDiff(advreport.ReportDiff):
             self.assertEqual(done.returncode, 0, done.stderr[-3000:].decode("utf-8", "replace"))
             actual = json.loads(done.stdout.decode("utf-8"))["results"][0]
             self.assertIn("ok", actual, actual)
-            self.assertEqual(actual["ok"], expected, "%s: the answers" % label)
+            intended.held_where_named(self, label, ops, expected, actual["ok"], expected == actual["ok"])
             python_files, rust_files = advstore.dump_home(twin.python), advstore.dump_home(twin.rust)
             for name in sorted(set(python_files) | set(rust_files)):
-                self.assertEqual(python_files.get(name), rust_files.get(name), "%s: %s differs" % (label, name))
+                left, right = python_files.get(name), rust_files.get(name)
+                intended.held_where_named(self, label + ": " + name, ops, left, right, left == right)
             return expected
         finally:
             twin.close()

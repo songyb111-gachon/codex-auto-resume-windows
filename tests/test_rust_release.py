@@ -1,6 +1,6 @@
-"""The Rust-shaped release archive (scripts/build/rust_release.py, seat S8.1), held on archives built here from stand-ins.
+"""The Rust-shaped release archive (scripts/build/rust_release.py), held on archives built here from stand-ins.
 
-What a Rust release may never lose (D9): every published updater takes it - by the compatibility entry (each tag's
+What a Rust release may never lose: every published updater takes it - by the compatibility entry (each tag's
 Test-Archive accepts it: payload/runtime/python.exe and the content-free stubs) or by the setup handover (v0.6.26's
 Read-SetupHandover and Resolve-SetupProgram) - its standard archive holds nothing of the advanced edition, and
 the same inputs give the same bytes.
@@ -61,7 +61,7 @@ def pe(subsystem: int, dll: bool = False, filler: bytes = b"") -> bytes:
 
 def pe_importing(subsystem: int, dlls=(), delayed=(), dll: bool = False) -> bytes:
     """A PE32+ image of `subsystem` whose import table names `dlls` and whose delay-load table names `delayed`: one
-    section at RVA 0x1000 (file offset 0x200) holding both tables and the names (seat crtfix)."""
+    section at RVA 0x1000 (file offset 0x200) holding both tables and the names."""
     image = bytearray(pe(subsystem, dll=dll))
     optional = 64 + 24
     image[64 + 4:64 + 6] = (0x8664).to_bytes(2, "little")
@@ -130,7 +130,7 @@ def build(folder: Path, edition: str, version: str = VERSION, extra: dict | None
     return make_release.write_archive(stage, folder / "dist" / rust_release.archive_name(edition, version))
 
 
-# The two clean archives, built once for the module (CI-SPEED-PLAN #21: four classes each built the same pair, eight
+# The two clean archives, built once for the module (four classes each built the same pair, eight
 # clean builds where two do): every class that only reads them shares them; a test that changes a stage builds its own.
 # They are read-only files in a folder nothing else writes into, removed by tearDownModule.
 CLEAN = {}
@@ -247,7 +247,7 @@ class LowestWindowsTests(unittest.TestCase):
 
     def test_the_lowest_windows_named_is_the_first_with_every_dll_the_setup_program_loads(self):
         import winget_manifests
-        late = (ROOT / "src/rust/crates/car-installer/build.rs").read_text(encoding="utf-8")
+        late = (ROOT / "src/rust/crates/car-setup/build.rs").read_text(encoding="utf-8")
         self.assertIn('"icuuc.dll"', late, "no longer loaded: the lowest Windows may be an earlier one")
         self.assertIn("icuuc.dll", rust_release.SYSTEM_DLLS)
         release = {"owner": "ExampleUser", "repo": "example", "setup": {}, "setup_asset": {}}
@@ -276,7 +276,8 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(listed, ["setup-handover.json"])
             said = json.loads(read(archive, "setup-handover.json"))
             self.assertEqual(said, {"format": "codex-auto-resume/setup-handover/1", "version": VERSION,
-                                    "edition": edition, "setup": "payload/app/bin/codex-auto-resume-setup.exe"})
+                                    "edition": edition, "setup": "payload/app/bin/codex-auto-resume-setup.exe",
+                                    "place": "1"})
             self.assertIn(said["setup"], names(archive))
             self.assertLessEqual(len(read(archive, "setup-handover.json")), 65536)
 
@@ -326,7 +327,7 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(read(self.standard, entry), read(self.advanced, entry))
 
     def test_the_link_program_is_in_both_archives_the_same_and_windowless(self):
-        """Seat instfix note 3 (Integration 15): setup names app/bin/codex-auto-resume-link.exe as the link handler
+        """setup names app/bin/codex-auto-resume-link.exe as the link handler
         where it is there, so both archives carry it - the standard workspace's one file, a Windows program."""
         self.assertEqual(rust_release.LINK, "payload/app/bin/codex-auto-resume-link.exe")
         self.assertIn(rust_release.LINK, rust_release.RUST_BUILT)
@@ -364,7 +365,7 @@ class LayoutTests(unittest.TestCase):
                                                host=given["host"])
 
     def test_a_proof_registry_build_of_any_rust_binary_stops_the_build(self):
-        """Seat instfix H1 (Integration 15): the installer proofs' core, whose registry is a scratch hive
+        """The installer proofs' core, whose registry is a scratch hive
         (car-proof-registry-build), never reaches an archive - planted in each cargo-built binary in turn."""
         self.assertEqual(rust_release.PROOF_REGISTRY, b"car-proof-registry-build")
         for edition, name in (("standard", "codex-auto-resume.exe"), ("standard", "codex-auto-resume-setup.exe"),
@@ -392,7 +393,7 @@ class LayoutTests(unittest.TestCase):
                     rust_release.stage_edition(Path(work) / "stage", "standard", VERSION, **given)
 
     def test_a_core_with_the_test_forward_that_is_not_the_stub_stops_the_build(self):
-        """Review 9, note 8: the installer proofs' forward (CODEX_AUTO_RESUME_TEST_CORE) never reaches a release."""
+        """The installer proofs' forward (CODEX_AUTO_RESUME_TEST_CORE) never reaches a release."""
         with tempfile.TemporaryDirectory(prefix="car-rust-release-") as work:
             given = stand_ins(Path(work), "standard")
             core = given["bins"] / "codex-auto-resume.exe"
@@ -411,7 +412,7 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(again.read_bytes(), self.standard.read_bytes())
 
     def test_the_installer_is_the_rust_payloads_and_parses(self):
-        # S8.2's installer, as the tree has it; it is run only with its reach outside the home stood in
+        # The installer, as the tree has it; it is run only with its reach outside the home stood in
         # (tests/test_rust_install.py): run whole here it would look for this PC's Codex.
         for archive in (self.standard, self.advanced):
             self.assertEqual(read(archive, "install/install.ps1"), rust_release.INSTALLER.read_bytes())
@@ -428,7 +429,7 @@ class LayoutTests(unittest.TestCase):
 @unittest.skipUnless(legacy.POWERSHELL.is_file(), "the published bootstraps are Windows PowerShell")
 @unittest.skipUnless(tags_present(), "no tag from v0.5.2 in this checkout")
 class PublishedUpdaterTests(unittest.TestCase):
-    """D9's proof: every published bootstrap takes both Rust-shaped archives, and the ways it would refuse one are
+    """Every published bootstrap takes both Rust-shaped archives, and the ways it would refuse one are
     caught."""
 
     @classmethod
@@ -572,7 +573,7 @@ class AuditTests(unittest.TestCase):
                          ["(d) payload/runtime/pythonw.exe holds %s" % rust_edition_audit.audit.PACKAGE])
 
     def test_the_mcp_launcher_is_read_as_every_other_rust_binary(self):
-        # D18: the launcher is car-bin's, and carries the standard library's messages ("capacity overflow") as the core
+        # The launcher is car-bin's, and carries the standard library's messages ("capacity overflow") as the core
         # does. A one-plain-word literal of the advanced window is left out of both; any other literal and any advanced
         # name is still found in the launcher, which no allowance covers.
         audit = rust_edition_audit.audit
@@ -755,7 +756,7 @@ const AFTER: &str = "after the tests";
                          ["(f) %s differs in the advanced archive" % rust_release.HOST])
 
     def test_an_advanced_archive_with_the_standard_core_is_refused(self):
-        """Seat relsmoke: the core and the DLL link car-adv in the advanced build; the standard bytes there are an
+        """The core and the DLL link car-adv in the advanced build; the standard bytes there are an
         advanced archive without the advanced edition."""
         cores = ("payload/app/bin/codex-auto-resume.exe", "payload/app/bin/car_core.dll")
         standard = {name: b"standard " + name.encode() for name in cores}
@@ -769,7 +770,7 @@ const AFTER: &str = "after the tests";
 
 
 class AdvancedOnlyTests(unittest.TestCase):
-    """MW's helper program (car-adv-bin's codex-auto-resume-measure.exe, Integration 14): packed in the advanced archive
+    """MW's helper program (car-adv-bin's codex-auto-resume-measure.exe): packed in the advanced archive
     alone, windowless, and refused by the edition audit wherever a standard archive carries it."""
 
     ENTRY = "payload/app/bin/codex-auto-resume-measure.exe"
@@ -844,7 +845,7 @@ def built_programs(edition: str) -> dict:
 
 
 class ImportTests(unittest.TestCase):
-    """Seat crtfix: every program cargo builds for an archive imports Windows' own DLLs alone - never the Visual C++
+    """Every program cargo builds for an archive imports Windows' own DLLs alone - never the Visual C++
     runtime a clean Windows lacks (VCRUNTIME140.dll: the Rust programs link the C runtime statically, +crt-static in
     both workspaces' tools/rustflags.sh and .cargo/config.toml) - and no program of the standard edition imports a
     networking DLL. rust_release refuses such a program while it stages an archive; where the workspaces are built (the
@@ -887,7 +888,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(rust_release.imports(b"not a program"), [])
         self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll",
                                                                        "api-ms-win-crt-runtime-l1-1-0.dll"])), [])
-        # The package manager's API set car-platform's kernel imports for NU8's Store-package signer.
+        # The package manager's API set car-platform's kernel imports for Store-package signer.
         self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["api-ms-win-appmodel-runtime-l1-1-1.dll"])), [])
         self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["api-ms-win-appmodel-other-l1-1-0.dll"])),
                          ["api-ms-win-appmodel-other-l1-1-0.dll (not one of Windows' own DLLs)"])
@@ -1139,7 +1140,8 @@ class NativeCarrierLoaderTests(unittest.TestCase):
                     with self.subTest(gone=gone):
                         image = source.read_bytes()
                         start, end = make_setup.carried_span(image)
-                        self.assertEqual((image[:start] + image[end:]).count(there), 1)
+                        # The name an import has; the same letters may stand once more as the window's own word for the step.
+                        self.assertIn((image[:start] + image[end:]).count(there), (1, 2))
                         lacking = home / "lacking.exe"
                         lacking.write_bytes(image[:start].replace(there, gone) + image[start:end]
                                             + image[end:].replace(there, gone))

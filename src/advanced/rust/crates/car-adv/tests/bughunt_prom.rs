@@ -1,6 +1,6 @@
-#[path = "../examples/advportfix/gil.rs"]
+#[path = "../examples/advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 
 use std::sync::{Arc, Mutex};
 
@@ -51,8 +51,8 @@ fn a_failed_launch_must_not_tell_the_person_a_continuation_went_to_codex() {
     assert!(!words.contains("A continuation went"), "{words}");
 }
 
-/// PROM-9: standard A8 as the maintainer amended it on 2026-12-22: the schedule is looked at right after consent, and
-/// while it waits none of the others is evaluated - none of them passes either.
+/// Standard A8 as amended on 2026-12-22: the schedule is looked at right after consent, and while it waits none of the
+/// others is evaluated - none of them passes either.
 #[test]
 fn while_quiet_hours_wait_no_other_gate_is_evaluated_as_a8_says() {
     use car_machine::json::Str;
@@ -100,11 +100,13 @@ fn while_quiet_hours_wait_no_other_gate_is_evaluated_as_a8_says() {
 
 #[test]
 fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
-    use car_adv::capabilities::Said;
     use car_adv::engine::supervise::{Bound, Direct};
     use car_adv::engine::updatecheck::{CAPABILITY, IdleUpdateCheck, script_of};
     use car_adv_store::state::scoped::Scoped;
-    use car_policy::plug::{ReadFailed, View};
+    use car_machine::domain::record::Record;
+    use car_machine::domain::states::RecordState;
+    use car_policy::plug::Answer;
+    use car_policy::plug::{Read, View};
     use std::sync::atomic::{AtomicI64, Ordering};
 
     struct Enabled(AdvancedState);
@@ -121,7 +123,7 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
     }
     struct Idle;
     impl View for Idle {
-        fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+        fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
             Ok(vec![])
         }
     }
@@ -133,20 +135,20 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
         Some(text),
         text,
         &|_| None,
-        car_config::Os::here(false, Arc::new(gil::Links)),
+        car_config::Os::here(false, Arc::new(attach::Links)),
     )
     .unwrap();
     let script = script_of(&paths);
     std::fs::create_dir_all(script.parent().unwrap()).unwrap();
     std::fs::write(script, b"").unwrap();
-    let last = gil::NOW as i64;
+    let last = attach::NOW as i64;
     let now = Arc::new(AtomicI64::new(last + 60));
     let clock = now.clone();
     let state = AdvancedState::new(
         paths.clone(),
         Arc::new(car_adv_policy::registry::shipped(false).unwrap()),
         Box::new(move || clock.load(Ordering::SeqCst) as f64),
-        Arc::new(gil::Counter(Mutex::new(0))),
+        Arc::new(attach::Counter(Mutex::new(0))),
     );
     assert!(
         state
@@ -167,13 +169,13 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
         Box::new(|_| Ok(())),
     );
     check.bind_to(Bound::Direct(Arc::new(Enabled(state))));
-    let before = matches!(check.ticked(&Idle), Ok(Said::Defer));
+    let before = matches!(check.ticked(&Idle), Ok(Answer::Defer));
     now.store(last - 60, Ordering::SeqCst);
-    let due = matches!(check.ticked(&Idle), Ok(Said::Errand(_)));
+    let due = matches!(check.ticked(&Idle), Ok(Answer::Is(_)));
     // The neighbours: a week after it is due as ever, a clock set back by months stops nothing, by six days it holds.
     let at = |seconds: i64| {
         now.store(last + seconds, Ordering::SeqCst);
-        matches!(check.ticked(&Idle), Ok(Said::Errand(_)))
+        matches!(check.ticked(&Idle), Ok(Answer::Is(_)))
     };
     let days = [7, 6, -6, -7, -90].map(|days| at(days * 86_400));
     drop(check);

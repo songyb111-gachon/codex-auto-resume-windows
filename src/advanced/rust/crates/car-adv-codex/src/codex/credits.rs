@@ -1,8 +1,11 @@
 //! `codex/credits.py`: Codex's usage read as the reset actions keep it - core's windows, how many reset credits there
-//! are, and when the soonest of them expires - and nothing else (seat S7.2c). Pure.
+//! are, and when the soonest of them expires - and nothing else. Pure.
 
 use car_machine::domain::states::{EPOCH_USAGE, epoch};
-use car_machine::json::{Map, Value};
+use car_machine::json::{
+    Map, Value,
+    Value::{Array, Bool, Null, Object},
+};
 use car_machine::pyval::Py;
 
 use crate::vocabulary::SpendOutcome;
@@ -14,19 +17,19 @@ pub const MAX_COUNT: i64 = 1000;
 
 /// `DETAILED`: the read's params for a detailed read (`{}`).
 pub fn detailed() -> Value {
-    Value::Object(Map::new())
+    Object(Map::new())
 }
 
 /// `LIGHT`: the read's params that leave the credits' details out.
 pub fn light() -> Value {
     let mut map = Map::new();
-    map.insert("excludeResetCreditDetails".into(), Value::Bool(true));
-    Value::Object(map)
+    map.insert("excludeResetCreditDetails".into(), Bool(true));
+    Object(map)
 }
 
-fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+pub(super) fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     match value {
-        Value::Object(map) => map.get(key),
+        Object(map) => map.get(key),
         _ => None,
     }
 }
@@ -40,11 +43,11 @@ fn count(value: Option<&Value>) -> Option<i64> {
 }
 
 /// `_expiry(value)`: whole seconds, none for one that never expires (Codex says so with a null) - or `Err(())` for
-/// anything else, a credit with no `expiresAt` at all among them (bug hunt ADVE-2).
+/// anything else, a credit with no `expiresAt` at all among them.
 fn expiry(value: Option<&Value>) -> Py<Result<Option<Value>, ()>> {
     match value {
         None => Ok(Err(())),
-        Some(Value::Null) => Ok(Ok(None)),
+        Some(Null) => Ok(Ok(None)),
         Some(found) => Ok(
             if epoch(found, EPOCH_USAGE.0, EPOCH_USAGE.1, true, false)? {
                 Ok(Some(found.clone()))
@@ -63,7 +66,7 @@ fn soonest(count: Option<i64>, listed: Option<&Value>) -> Py<(bool, Option<Value
     if count == 0 {
         return Ok((true, None));
     }
-    let Some(Value::Array(listed)) = listed else {
+    let Some(Array(listed)) = listed else {
         return Ok((false, None));
     };
     let mut expiries: Vec<Option<Value>> = Vec::new();
@@ -95,20 +98,19 @@ fn soonest(count: Option<i64>, listed: Option<&Value>) -> Py<(bool, Option<Value
 
 /// `parse(reply)`: `{windows, credits, expiry_known, nearest_expiry, ordinary_usage_allowed}`.
 pub fn parse(reply: &Value) -> Py<Value> {
-    let parsed = car_codex::usage::parse_usage(reply)?;
-    let windows = car_machine::domain::usage::windows_of(&Value::Object(parsed))?;
+    let windows = car_codex::usage::credit_windows(reply).map_err(|fault| fault.class())?;
     let summary =
         get(reply, "rateLimitResetCredits").filter(|summary| matches!(summary, Value::Object(_)));
     let credits = summary.and_then(|summary| count(get(summary, "availableCount")));
     let (known, nearest) = soonest(credits, summary.and_then(|summary| get(summary, "credits")))?;
     let allowed = match get(reply, "ordinaryUsageAllowed") {
-        Some(Value::Bool(on)) => Value::Bool(*on),
-        _ => Value::Null,
+        Some(Bool(on)) => Bool(*on),
+        _ => Null,
     };
     let mut out = Map::new();
     out.insert("windows".into(), windows.map_or(Value::Null, Value::Array));
     out.insert("credits".into(), credits.map_or(Value::Null, Value::from));
-    out.insert("expiry_known".into(), Value::Bool(known));
+    out.insert("expiry_known".into(), Bool(known));
     out.insert("nearest_expiry".into(), nearest.unwrap_or(Value::Null));
     out.insert("ordinary_usage_allowed".into(), allowed);
     Ok(Value::Object(out))
@@ -118,7 +120,7 @@ pub fn parse(reply: &Value) -> Py<Value> {
 pub fn details_listed(reply: &Value) -> bool {
     matches!(
         get(reply, "rateLimitResetCredits").and_then(|summary| get(summary, "credits")),
-        Some(Value::Array(_))
+        Some(Array(_))
     )
 }
 
@@ -149,4 +151,39 @@ pub fn full(windows: &[Value]) -> Py<Vec<Value>> {
         }
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use car_machine::json::from_str;
+
+    #[test]
+    fn unreadable_permission_keeps_both_windows() {
+        let reply = from_str(
+            r#"{
+            "ordinaryUsageAllowed":"yes","rateLimitResetCredits":null,
+            "rateLimitsByLimitId":{"codex":{
+                "primary":{"usedPercent":50,"windowDurationMins":300,"resetsAt":1800000600},
+                "secondary":{"usedPercent":50,"windowDurationMins":10080,"resetsAt":1800000600}
+            }}
+        }"#,
+        )
+        .unwrap();
+        let expected = from_str(r#"{
+            "windows":[
+                {"bucket":"codex","window":"primary","used_percent":50,"window_minutes":300,"reset_at":1800000600},
+                {"bucket":"codex","window":"secondary","used_percent":50,"window_minutes":10080,"reset_at":1800000600}
+            ],
+            "credits":null,"expiry_known":false,"nearest_expiry":null,"ordinary_usage_allowed":null
+        }"#).unwrap();
+        assert_eq!(parse(&reply), Ok(expected));
+    }
+
+    #[test]
+    fn unreadable_permission_keeps_window_conversion_errors() {
+        let raw = r#"{"ordinaryUsageAllowed":"yes","rateLimits":{"primary":{"usedPercent":HUGE}}}"#;
+        let reply = from_str(&raw.replace("HUGE", &"9".repeat(400))).unwrap();
+        assert_eq!(parse(&reply), Err("OverflowError"));
+    }
 }

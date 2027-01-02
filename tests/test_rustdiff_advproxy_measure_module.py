@@ -1,13 +1,14 @@
-"""The advanced proxy finds the reference's `measure` module before the reference has loaded it (Integration 16).
+"""The advanced proxy finds the reference's `measure` module before the reference has loaded it.
 
 The reference imports `codex_auto_resume_advanced.measure` only where a measurement runs (`runtime.run_measurement`'s
-`from . import measure`), after `surfaces.measure` has refused a bad request. The proxy's bridge commands (proxy5d2) and
-car-adv's `run_measurement` (proxy4b3) read that module first - its timing constants, what a test replaced - so in
+`from . import measure`), after `surfaces.measure` has refused a bad request. The proxy's bridge commands and
+car-adv's `run_measurement` read that module first - its timing constants, what a test replaced - so in
 `run.py`'s AdvSurfaceDiff the bridge's `measure {"measurement": "MZ"}`, the scenario's first measurement, raised
 KeyError on Rust where the reference answers `invalid_request`. `proxy4b2_measure._module()` imports it then.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import os
 from pathlib import Path
 import subprocess
@@ -34,12 +35,13 @@ class MeasureModuleTests(unittest.TestCase):
     def test_the_module_is_imported_when_nothing_loaded_it_yet(self):
         environment = {key: value for key, value in os.environ.items() if key != "CODEX_AR_CORE"}
         done = subprocess.run(
-            [sys.executable, "-X", "utf8", "-I", "-c", PROBE, str(ROOT / "tests"), str(ROOT / "src"),
-             str(ROOT / "src" / "advanced" / "src")],
+            [sys.executable, "-X", "utf8", "-I", "-B", "-c", PROBE, str(ROOT / "tests"), str(ref26.roots()[0]),
+             str(ref26.roots(True)[1])],
             capture_output=True, timeout=120, env=environment, cwd=str(ROOT),
             creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])
         self.assertEqual(done.stdout.decode("utf-8", "replace").split(), ["found"])
+        ref26.published()  # An isolated child ignores PYTHONDONTWRITEBYTECODE. The archive must still verify.
 
 
 if __name__ == "__main__":

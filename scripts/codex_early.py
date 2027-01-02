@@ -22,13 +22,15 @@ import traceback
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT / "src/advanced/src")]
-from codex_auto_resume import __version__
-from codex_auto_resume.codex.appserver import PROTOCOL_METHODS
-from codex_auto_resume.codex.transport import Backend, REQUIRED_QUEUE_FLAGS
-from codex_auto_resume.codex.paths import DB_KINDS, newest_generation
-from codex_auto_resume.compat.model import parse_version
-from codex_auto_resume_advanced import autocheck as auto
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+with ref26.tool_imports(advanced=True):
+    from codex_auto_resume import config
+    from codex_auto_resume.codex.appserver import PROTOCOL_METHODS
+    from codex_auto_resume.codex.transport import Backend, REQUIRED_QUEUE_FLAGS
+    from codex_auto_resume.codex.paths import DB_KINDS, newest_generation
+    from codex_auto_resume.compat.model import parse_version
+    from codex_auto_resume_advanced import autocheck as auto
 
 MIB = 1024 * 1024
 LIMIT = 65536
@@ -291,7 +293,7 @@ def handshake(child, home, until):
         child.stdin.flush()
 
     send({"method": "initialize", "id": 1, "params": {
-        "clientInfo": {"name": "codex_auto_resume", "version": __version__},
+        "clientInfo": {"name": "codex_auto_resume", "version": config.read_version(ROOT / config.PLUGIN_MANIFEST)},
         "capabilities": {"experimentalApi": True}}})
     pending = b""
     while time.monotonic() < until:
@@ -320,8 +322,9 @@ def handshake(child, home, until):
 
 def run(argv, args, home, timeout):
     """Start suspended so even the first descendant dies when this call closes its job."""
-    from codex_auto_resume_advanced.codex.wmi_escape import (
-        _kernel, _ExtendedLimits, CREATE_SUSPENDED, JOB_KILL_ON_CLOSE)
+    with ref26.tool_imports(advanced=True):
+        from codex_auto_resume_advanced.codex.wmi_escape import (
+            _kernel, _ExtendedLimits, CREATE_SUSPENDED, JOB_KILL_ON_CLOSE)
     server = "--stdio" in args
     if args[0] in ("app-server", "features"):
         argv = [*argv, *Backend(home, Path(argv[0]))._argv()[1:]]
@@ -481,7 +484,8 @@ def look(version, get=download):
         targets = versions(json.loads(fetch(REGISTRY + "@openai%2fcodex", 32 * MIB)))
     rows = []
     for target in targets:
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP")) as scratch:
+        # A file of the package may still be held when the look is over; the runner takes the folder with it.
+        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP"), ignore_cleanup_errors=True) as scratch:
             root = Path(scratch)
             argv = get(target, root)
             runs = []

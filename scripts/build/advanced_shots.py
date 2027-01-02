@@ -1,4 +1,4 @@
-"""Make the Advanced features pictures (v0.6.16 final, before-after.md P1, P4, P5, P7 and P8): the real window, drawn
+"""Make the Advanced features pictures (v0.6.16 final): the real window, drawn
 offscreen.
 
     python -X utf8 scripts/build/advanced_shots.py                    # every picture, in English and Korean, into docs/images
@@ -28,7 +28,7 @@ tree" before anything is drawn, and a page, a capability, a report or a Custom..
 render mode itself, so no picture is ever drawn of something else. Every read the window makes must be answered: one
 that is not stops the run.
 
-The two pictures of v0.6.16-beta.4's usage numbers, settled at the final's merge (plans/v0616-advshots/STOP-NOTES.md):
+The two pictures of v0.6.16-beta.4's usage numbers, settled at the final's merge:
 
 * P7-after, the Overview at 96 % of the five-hour window with the stop near a limit on. The status card's reason is the
   one the window draws - "Waiting" over the two recoveries, and under them the usage line, the five-hour window at 96 %
@@ -43,7 +43,7 @@ The two pictures of v0.6.16-beta.4's usage numbers, settled at the final's merge
 Into docs/images, the run first holds the window drawn offscreen to today's captured stills (motion_fidelity) and
 records the result, each picture's digest and what it was made from in assets/advanced-shots.json; a page that fails
 stops it. It needs Windows and Cargo; the window is drawn at the stills' pinned scale (150 %) whatever
-the display is. Run it from the main session
+the display is. Run it
 after the stills are made, detached, under plans/proof/gui_lock.sh.
 """
 from __future__ import annotations
@@ -60,11 +60,13 @@ import time
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+ref26.activate()
 
-ADVANCED_SRC = ROOT / "src" / "advanced" / "src"
+ADVANCED_SRC = ref26.roots(True)[1]
+# The edition's own words as this checkout ships them (make_screenshots.shipped is core's).
+WORDS = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
 MANIFEST = ROOT / "assets" / "advanced-shots.json"
 OUT = ROOT / "docs" / "images"
 LOCALES = ("en", "ko")
@@ -80,7 +82,7 @@ WINDOWS = "10.0.26100"
 
 # ---------------------------------------------------------------------------------------------------- the pictures
 class Shot(NamedTuple):
-    """One picture: its name (before-after.md's), its file under docs/images (`-ko` added in Korean), the edition whose
+    """One picture: its name, its file under docs/images (`-ko` added in Korean), the edition whose
     window draws it, the page, the capability open, the seed it is drawn from (VARIANTS), whether the report is
     written and checked first, the part of the open capability's column scrolled to its top
     (report, report.file, report.check, choices), and the choice Custom... is chosen on, with the number typed
@@ -141,7 +143,7 @@ BASE_TURNED = (("compat_report", "armed"), ("reset_message", "armed"), ("reset_c
                ("structured_rules", "armed"), ("unknown_failure_budget", "watched"), ("early_reset", "watched"))
 VARIANTS = {"base": {"turned": (), "five_hour": None},
             "near_limit": {"turned": (("usage_meter", "armed"), ("usage_pause", "armed")), "five_hour": 96}}
-# The seed's words (before-after.md B.20, B.21): the reset message for example-project, the queued messages for
+# The seed's words: the reset message for example-project, the queued messages for
 # example-service - one after the turn now running, one every day at 09:00, thirty times at most.
 RESET_WORDS = "Run the tests again, then carry on with the release notes."
 AFTER_TURN_WORDS = "Now write the tests."
@@ -314,10 +316,13 @@ def advanced_installation(workspace: Path, variant: str = "base"):
     from unittest import mock
     advanced_path()
     from codex_auto_resume import control
-    from codex_auto_resume_advanced import arming, plug, policy
+    from codex_auto_resume_advanced import arming, plug, policy, statement
     from codex_auto_resume_advanced.control import sendnow
     from codex_auto_resume_advanced.report import document, github
     with ExitStack() as stack:
+        stack.enter_context(shots.shipped())
+        stack.enter_context(mock.patch.object(statement.CATALOGS, "directory", WORDS))
+        stack.enter_context(mock.patch.object(statement.CATALOGS, "_cache", {}))
         stack.enter_context(mock.patch.object(shots, "sample_usage", usage_reading(VARIANTS[variant]["five_hour"])))
         core = stack.enter_context(shots.pinned_installation(Path(workspace)))
         # The watcher's wake for a scratch home names its own event, and is not needed: the render asks nobody.
@@ -412,6 +417,7 @@ def read_answers(edition: str, variant: str, locale: str, report: bool = False) 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         workspace = Path(name)
         with ExitStack() as stack:
+            stack.enter_context(shots.shipped())
             # The edition's own kinds of notice, whatever an earlier picture or test registered in this process.
             stack.enter_context(shots.edition_notice_kinds(edition))
             # The machine's power actions pinned: the Dashboard reads Windows' own sleep states and hibernation

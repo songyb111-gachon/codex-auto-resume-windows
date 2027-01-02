@@ -1,4 +1,4 @@
-"""portfixb b3, AUDIT-v0628 :38: `Path(text).resolve()` where the bundled Python 3.14.10's `ntpath.realpath` raises.
+"""`Path(text).resolve()` where the bundled Python 3.14.10's `ntpath.realpath` raises.
 
 The one realpath (car-machine `winpath::realpath_os`) answers Err with the Windows error number where the reference raises
 an OSError its walk does not pass over; car-platform's `paths::realpath` answered the path made absolute there instead. A
@@ -7,7 +7,7 @@ one: CreateFileW opens it, GetFinalPathNameByHandleW answers ERROR_INVALID_HANDL
 [WinError 6]. A person's Codex home is the reachable door (the Settings' `codex_homes`, the Dashboard's Add): `homes.key`
 of such a path raises OSError in the tag, where the port gave a key. car-platform's `paths::resolve_text` is now what every
 product `Os::resolve` answers with (car-control's host, car-codex's system, car-harness's stand-in), the class mapped as
-CPython maps a winerror (`pyfile::os_error_class`). The paths are this PC's devices only by name: every Windows has
+CPython maps a winerror (`files::FileFault`). The paths are this PC's devices only by name: every Windows has
 `\\Device\\Null`, and a device that is not there answers the same 6.
 """
 from __future__ import annotations

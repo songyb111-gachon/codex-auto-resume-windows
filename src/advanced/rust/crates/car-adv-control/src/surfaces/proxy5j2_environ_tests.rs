@@ -1,4 +1,4 @@
-//! Seat proxy5j2: `with_environ` - an environment said with a bridge call is read in place of this process's own,
+//! `with_environ` - an environment said with a bridge call is read in place of this process's own,
 //! for that call only (moved out of surfaces.rs whole, its I15 pin).
 
 use super::*;

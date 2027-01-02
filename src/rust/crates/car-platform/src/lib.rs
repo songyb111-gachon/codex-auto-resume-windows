@@ -1,8 +1,8 @@
-//! car-platform: the Windows layer (PLAN 1.2 row 5, seat S3.1).
+//! car-platform: the Windows layer.
 //!
 //! Replaces the implementation, not the behaviour, of the Python reference's `win/*`, `pwsh.py`, `shortcut.py`,
-//! `startup.py` and `addremove.py`. D3: every Windows call of the core is made here, through the typed `windows`
-//! crate. D15: a panic is caught where Windows calls us back (`power::WakeListener`).
+//! `startup.py` and `addremove.py`. Every Windows call of the core is made here, through the typed `windows`
+//! crate. A panic is caught where Windows calls us back (`power::WakeListener`).
 //!
 //! | here | the reference |
 //! |---|---|
@@ -20,8 +20,8 @@
 //! | `realworld` | (none: the guards that keep a Rust-lane test from a power action, a program of ours, this PC's Credential Manager or the network, `CAR_NO_REAL_POWER`, `CAR_NO_REAL_LAUNCH`, `CAR_NO_REAL_SECRETS`, `CAR_NO_REAL_NETWORK`) |
 //! | `measurehands` | the advanced edition's measurement hands (`measure.py`'s power look, wake timer, Windows build; MW's kernel calls) |
 //! | `wake` | the advanced edition's `win/waketimer.py` and `win/stopflag.py` calls, behind traits a test fills |
-//! | `dpapi`, `credman`, `random` | the advanced edition's `win/dpapi.py`, `credentials.py`'s Credential Manager, `secrets` (S7.2a) |
-//! | `restart`, `job`, `winhttp`, `tls` | the advanced edition's Restart Manager (S7.2b), the courier's job object, HTTPS and STARTTLS (S7.3b) |
+//! | `dpapi`, `credman`, `random` | the advanced edition's `win/dpapi.py`, `credentials.py`'s Credential Manager, `secrets` |
+//! | `restart`, `job`, `winhttp`, `tls` | the advanced edition's Restart Manager, the courier's job object, HTTPS and STARTTLS |
 //! | `ui` (feature `ui`, off by default) | the drawing half of src/gui/*.cs: Direct2D, DirectWrite, WIC and the swap chain (v0.6.29's Rust windows) |
 //! | `network`, `ownprocess`, `power`, `powerdown`, `acl`, `authenticode`, `inventory`, `typeface`, `handover` | the module of the same name in `win/` |
 //!
@@ -37,6 +37,7 @@ pub mod authenticode;
 pub mod cmdline;
 pub mod console;
 pub mod credman;
+pub mod deployment;
 pub mod dpapi;
 pub mod engine;
 pub mod files;
@@ -60,6 +61,9 @@ pub mod paths;
 pub mod power;
 pub mod powerdown;
 pub mod presence;
+#[cfg(any(test, feature = "pseudoconsole"))]
+pub mod pseudoconsole;
+pub mod toast;
 #[rustfmt::skip]
 mod printable_gen;
 pub mod pwsh;
@@ -83,3 +87,4 @@ pub mod wake;
 pub mod widepath;
 pub mod win;
 pub mod winhttp;
+pub mod wmi;

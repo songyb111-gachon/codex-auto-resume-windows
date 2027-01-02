@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use car_engine::Engine;
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
+use car_machine::lax::{Fault as ReadFault, Lax};
 use car_machine::pyval::Py;
 use car_policy::settings::managed::Managed;
 
@@ -20,11 +21,16 @@ fn py<T>(found: Py<T>) -> Res<T> {
     found.map_err(raised)
 }
 
+/// What the engine answered. The loop's words name a fault by its class alone.
+fn answered<T>(found: car_engine::Res<T>) -> Res<T> {
+    found.map_err(|fault| raised(fault.class()))
+}
+
 /// The engine of one Codex home, driven by the loop.
 pub struct Driven(pub Engine);
 
 impl Driven {
-    /// Whether this engine holds a usage-limit record corroborated from `entry`'s unknown tag (NU6).
+    /// Whether this engine holds a usage-limit record corroborated from `entry`'s unknown tag.
     fn corroborated(&self, entry: &Map) -> bool {
         let Ok(Some(keyed)) = self.0.keyed(Some(entry.clone())) else {
             return false;
@@ -46,7 +52,7 @@ impl crate::waking::Sleeper for Driven {
         self.0.wake_pending = Box::new(move || pending());
     }
     fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
-        py(self.0.after_sleep(since, slept, woke)).map(|_| ())
+        answered(self.0.after_sleep(since, slept, woke)).map(|_| ())
     }
     fn woken(&mut self) {
         self.0.woken();
@@ -65,11 +71,14 @@ impl crate::afterwork::Activity for Driven {
 }
 
 impl TickEngine for Driven {
+    fn agent_permission_withdrawn(&mut self) {
+        self.0.agent_permission_withdrawn = true;
+    }
     fn exchange_refunds(&mut self, held: &mut car_engine::announce::Refunds) {
         self.0.exchange_refunds(held);
     }
     fn tick(&mut self) -> Res<()> {
-        py(self.0.tick())
+        answered(self.0.tick())
     }
     fn handover(&mut self, row: Option<&Map>, until: std::time::Instant) -> bool {
         match row {
@@ -78,10 +87,10 @@ impl TickEngine for Driven {
         }
     }
     fn watch_needed(&mut self) -> Res<bool> {
-        py(self.0.watch_needed())
+        answered(self.0.watch_needed())
     }
     fn watch(&mut self) -> Res<()> {
-        py(self.0.between_polls().map_err(|error| error.class()))
+        answered(self.0.between_polls())
     }
     fn last_usage(&mut self) -> Res<Option<(Value, Value)>> {
         Ok(self
@@ -111,8 +120,8 @@ impl TickEngine for Driven {
         self.0.retiring = retiring;
     }
     fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
-        // NU5 (v0.6.27 beta.2): the failed turns since `since` the history did not bring and why, the engine's own look
-        // (`say_passed_over`'s), for the labels of Codex's this version does not know. b2fix: it comes back every minute
+        // v0.6.27 beta.2: the failed turns since `since` the history did not bring and why, the engine's own look
+        // (`say_passed_over`'s), for the labels of Codex's this version does not know. It comes back every minute
         // over the same day, so each failed turn's owner is looked up once in the watcher's run, not at every look.
         let mut read = py(self.0.source.passed_over_remembered(
             since,
@@ -143,7 +152,7 @@ impl TickEngine for Driven {
     }
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>> {
         let read = py(self.0.source.latest_failures(since, &[], true, true))?;
-        // v0.6.27 beta (seat nu-a, NU6): a failure with an unknown tag the usage corroborated is recovered as a usage
+        // v0.6.27 beta: a failure with an unknown tag the usage corroborated is recovered as a usage
         // limit, so the self-check's "Codex reported an error this version does not know ... It is not recovered"
         // leaves it out; every other failure is counted as v0.6.26 counted it.
         Ok(read
@@ -210,6 +219,18 @@ impl car_engine::OnceWords for Words {
             .held()
             .unchanged(interruption_id, seen)?
             .map_or(Value::Null, Value::Bool))
+    }
+    fn try_unchanged(&self, id: &str, seen: Option<&Str>) -> Result<Option<Lax<bool>>, ReadFault> {
+        self.held()
+            .unchanged(id, seen)
+            .map(|answer| answer.map(Lax::Typed))
+            .map_err(ReadFault::from_class)
+    }
+    fn try_remove(&self, id: &str, seen: &Str) -> Result<Lax<bool>, ReadFault> {
+        self.held()
+            .spend(id, seen)
+            .map(Lax::Typed)
+            .map_err(ReadFault::from_class)
     }
     fn remove(&self, interruption_id: &str, words: &Value) -> Py<Value> {
         let Value::Str(seen) = words else {

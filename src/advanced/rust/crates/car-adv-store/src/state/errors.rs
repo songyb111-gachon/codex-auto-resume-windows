@@ -8,6 +8,8 @@
 //! state")`, as the reference does; on core's connection (the claim's) it goes out as the class Python's sqlite3
 //! raises.
 
+use car_adv_machine::raised::RuntimeFault;
+use car_machine::lax::{Fault, FaultKind};
 use std::fmt;
 
 /// A refusal of the advanced state, a Python exception it does not wrap, or SQLite's error before a transaction
@@ -72,7 +74,7 @@ impl Error {
 
     /// `TypeError(message)`.
     pub fn type_error(message: impl Into<String>) -> Error {
-        Error::Python("TypeError", message.into())
+        Error::Python(FaultKind::WrongKind.class(), message.into())
     }
 
     /// The class name the reference raises.
@@ -133,7 +135,32 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Sqlite(source) => Some(source),
+            _ => None,
+        }
+    }
+}
+
+impl From<Error> for Fault {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::State { class, message, .. } | Error::Python(class, message) => {
+                Self::of(class, message)
+            }
+            Error::Sqlite(source) => car_store::Error::Sqlite(source).into(),
+        }
+    }
+}
+
+/// A failure of the runtime's that no refusal of the state stands for: its class and its message.
+impl From<RuntimeFault> for Error {
+    fn from(fault: RuntimeFault) -> Error {
+        Error::Python(fault.class, fault.diagnostic.message().to_owned())
+    }
+}
 
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Error {
@@ -145,7 +172,8 @@ impl From<car_store::Error> for Error {
     fn from(error: car_store::Error) -> Error {
         match error {
             car_store::Error::Sqlite(error) => Error::Sqlite(error),
-            other => Error::Python(other.class(), other.message()),
+            car_store::Error::Store(kind, message) => Error::Python(kind.class(), message),
+            car_store::Error::Python(class, message) => Error::Python(class, message),
         }
     }
 }

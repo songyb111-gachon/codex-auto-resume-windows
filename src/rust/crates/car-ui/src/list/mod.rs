@@ -14,6 +14,7 @@ mod gallery;
 #[cfg(test)]
 mod held_tests;
 pub(crate) mod layer;
+pub mod order;
 pub mod providers;
 #[cfg(test)]
 mod review;
@@ -100,6 +101,7 @@ pub struct List {
     focused: Option<usize>,
     filled: bool,
     menu: Option<String>,
+    secondary: Option<Option<String>>,
     busy: Option<String>,
     warm: Option<usize>,
     departed: Option<usize>,
@@ -148,6 +150,7 @@ impl List {
             focused: None,
             filled: false,
             menu: None,
+            secondary: None,
             busy: None,
             warm: None,
             departed: None,
@@ -185,6 +188,13 @@ impl List {
                 .enumerate()
                 .map(|(i, r)| (r.key.clone(), i))
                 .collect();
+        }
+        if let Some(i) = self.held
+            && self
+                .row_of(&self.rows[i].key)
+                .is_some_and(|j| self.rows[i].switch != rows[j].switch)
+        {
+            self.cancel(at);
         }
         let find = |i: usize| self.index.get(&self.rows.get(i)?.key).copied();
         let first = find(top).unwrap_or(0);
@@ -237,9 +247,15 @@ impl List {
             );
         }
     }
+    fn row_of(&self, key: &str) -> Option<usize> {
+        self.index.get(key).copied()
+    }
     /// Single-record answer when membership and order are unchanged.
     pub fn update_row(&mut self, at: Where<'_>, row: Row) -> Option<Change> {
-        let i = *self.index.get(&row.key)?;
+        let i = self.row_of(&row.key)?;
+        if self.held == Some(i) && row.switch != self.rows[i].switch {
+            self.cancel(at);
+        }
         if row.switch.is_none() {
             self.switches.remove(&row.key);
             if self.held == Some(i) {

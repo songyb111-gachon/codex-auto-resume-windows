@@ -4,6 +4,7 @@ use super::*;
 use car_platform::{
     job,
     spawn::{Child, Spawn, Stream, SystemStarter},
+    win::{self, Handle},
 };
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -16,6 +17,7 @@ pub struct Process {
     child: Option<Child>,
     input: Option<mpsc::Sender<String>>,
     active: Vec<mpsc::Receiver<()>>,
+    cancel: Option<Arc<Handle>>,
 }
 
 impl Process {
@@ -24,6 +26,7 @@ impl Process {
             root: root.to_owned(),
             core: crate::start::core(root),
             child: None,
+            cancel: None,
             input: None,
             active: Vec::new(),
         }
@@ -90,6 +93,10 @@ fn the_process_streams_carry_utf8_lines_in_both_directions() {
 }
 
 impl Transport for Process {
+    fn cancellation(&mut self) -> Option<Arc<Handle>> {
+        self.cancel = event();
+        self.cancel.clone()
+    }
     fn open(&mut self, lines: Lines) -> Result<(), Error> {
         let mut child = SystemStarter
             .launch(&self.program(None))
@@ -119,6 +126,10 @@ impl Transport for Process {
         }
     }
     fn once(&mut self, call: Call, limit: Duration, stop: Arc<AtomicBool>, done: Done) {
+        let stop = Stop {
+            flag: stop,
+            event: self.cancel.clone(),
+        };
         let program = self.program(Some(&call)).with_flags(job::CREATE_SUSPENDED);
         // Retain the completion if even the worker could not be made.
         let (send, receive) = mpsc::channel::<Done>();
@@ -163,8 +174,8 @@ impl Drop for Process {
     }
 }
 
-fn run_once(program: Spawn, argument: String, limit: Duration, stop: &AtomicBool) -> Answer {
-    if stop.load(Ordering::Acquire) {
+fn run_once(program: Spawn, argument: String, limit: Duration, stop: &Stop) -> Answer {
+    if stop.flag.load(Ordering::Acquire) {
         return Err(Error::Closed);
     }
     let start = Instant::now();
@@ -176,7 +187,7 @@ fn collect(
     mut child: Child,
     argument: String,
     limit: Duration,
-    stop: &AtomicBool,
+    stop: &Stop,
     start: Instant,
 ) -> Answer {
     job::resume_bridge(&mut child).map_err(|_| Error::Start)?;
@@ -188,7 +199,7 @@ fn finish(
     mut child: Child,
     argument: String,
     limit: Duration,
-    stop: &AtomicBool,
+    stop: &Stop,
     start: Instant,
 ) -> Answer {
     let answer = read_bridge(&mut child, argument, limit, stop, start);
@@ -198,37 +209,103 @@ fn finish(
     answer
 }
 
+fn event() -> Option<Arc<Handle>> {
+    win::create_event(true, false, None)
+        .0
+        .ok()
+        .and_then(Handle::new)
+        .map(Arc::new)
+}
+
+pub(super) struct Stop {
+    pub(super) flag: Arc<AtomicBool>,
+    pub(super) event: Option<Arc<Handle>>,
+}
+
+impl Stop {
+    pub(super) fn cancel(&self) {
+        self.flag.store(true, Ordering::Release);
+        if let Some(event) = &self.event {
+            let _ = win::set_event(event.raw());
+        }
+    }
+}
+
+// Wake the reader also if the output worker unwinds and drops its sender.
+struct Ready(Option<Arc<Handle>>);
+impl Drop for Ready {
+    fn drop(&mut self) {
+        if let Some(event) = &self.0 {
+            let _ = win::set_event(event.raw());
+        }
+    }
+}
+
+pub(super) fn wait_span(left: Duration, cancellable: bool) -> Duration {
+    if cancellable {
+        left
+    } else {
+        left.min(Duration::from_millis(100))
+    }
+}
+
 fn read_bridge(
     child: &mut Child,
     argument: String,
     limit: Duration,
-    stop: &AtomicBool,
+    stop: &Stop,
     start: Instant,
 ) -> Answer {
     let mut output = child.stdout.take().ok_or(Error::Lost)?;
     let mut input = child.stdin.take().ok_or(Error::Lost)?;
     let (tx, rx) = mpsc::channel();
+    let output_done = stop.event.as_ref().and_then(|_| event());
+    let ready = Ready(output_done.clone());
     worker("bridge once output", move || {
+        let _ready = ready;
+        let sender = tx;
         let mut bytes = Vec::new();
         let result = output
             .read_to_end(&mut bytes)
             .map(|_| bytes)
             .map_err(|_| Error::Lost);
-        let _ = tx.send(result);
+        let _ = sender.send(result);
     })?;
     worker("bridge once input", move || {
         let _ = input.write_all(argument.as_bytes());
     })?;
+    let mut events = stop.event.as_ref().zip(output_done.as_ref());
     let mut exited = false;
     loop {
-        if stop.load(Ordering::Acquire) {
+        if stop.flag.load(Ordering::Acquire) {
             return Err(Error::Closed);
         }
         let left = limit.saturating_sub(start.elapsed());
         if left.is_zero() {
             return Err(Error::Timeout);
         }
-        let slice = left.min(Duration::from_millis(100));
+        let mut slice = wait_span(left, events.is_some());
+        if let Some((cancel, complete)) = events {
+            use std::os::windows::io::AsRawHandle;
+            // Borrow the child's handle for this wait only. Both owners outlive it.
+            let mut target = complete.raw();
+            if !exited {
+                target.0 = child.as_raw_handle();
+            }
+            match car_platform::sync::wait_any(
+                &[Some(cancel.raw()), Some(target)],
+                slice.as_secs_f64(),
+            ) {
+                Some(0) => return Err(Error::Closed),
+                Some(1) => slice = Duration::ZERO,
+                _ => {
+                    // A failed wait and an elapsed deadline have the same result.
+                    // Recheck the clock, retaining the old fallback on failure.
+                    events = None;
+                    continue;
+                }
+            }
+        }
         if !exited {
             exited = child
                 .wait_timeout(slice)
@@ -395,7 +472,11 @@ mod lifetime {
                 fs::copy(std::env::current_exe().unwrap(), dir.join(name)).unwrap();
             }
             let mut child = launch(&dir, "helper.exe", mode, job::CREATE_SUSPENDED);
-            let stop = Arc::new(AtomicBool::new(false));
+            let stop = Arc::new(Stop {
+                flag: Arc::new(AtomicBool::new(false)),
+                event: event(),
+            });
+            assert!(stop.event.is_some());
             let long = Duration::from_secs(240);
             let (ready, result) = if mode == "helper-timeout" {
                 // The limit is counted from a tree that stands: how long three programs take to start is the PC's.
@@ -413,7 +494,7 @@ mod lifetime {
                 });
                 let ready = wait(&dir, "ready");
                 if mode == "helper-close" {
-                    stop.store(true, Ordering::Release)
+                    stop.cancel()
                 }
                 (ready, worker.join().unwrap())
             };
@@ -446,7 +527,10 @@ mod lifetime {
         fs::copy(std::env::current_exe().unwrap(), dir.join("helper.exe")).unwrap();
         let mut child = launch(&dir, "helper.exe", "flood", job::CREATE_SUSPENDED);
         job::resume_bridge(&mut child).unwrap();
-        let stop = AtomicBool::new(false);
+        let stop = Stop {
+            flag: Arc::new(AtomicBool::new(false)),
+            event: event(),
+        };
         let argument = "a".repeat(200_000);
         let limit = Duration::from_secs(60);
         let answer = finish(child, argument, limit, &stop, Instant::now());

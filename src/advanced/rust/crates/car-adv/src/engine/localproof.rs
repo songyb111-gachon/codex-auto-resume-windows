@@ -1,35 +1,35 @@
-//! The local evidence store (v0.6.27 beta; NO-UPKEEP-PLAN NU2, NARROW-TRY-DESIGN section 3, seat nu2): what this PC has
-//! seen of each narrowed route on each Codex engine, kept in `localproof.json` beside `autocheck.json` and `goaltries.json`.
+//! The local evidence store (v0.6.27 beta): what this PC has seen of each narrowed route on each Codex engine, kept in
+//! `localproof.json` beside `autocheck.json` and `goaltries.json`.
 //!
 //! No reference: v0.6.26 has no such file and narrows every part a measurement has not passed on the engine in force.
-//! This module is the store and the maintainer's rules over it; it is wired into no capability (seats NT0-NT4 do that) beyond
-//! the read API here and the statement's `local` field (`arming.rs`, through `seam::Edges::local_proofs`).
+//! This module is the store and the rules over it; it is wired into no capability beyond the read API here and the
+//! statement's `local` field (`arming.rs`, through `seam::Edges::local_proofs`).
 //!
-//! The maintainer's rules (DECISIONS.md "The seven narrowed capabilities", 2026-12-02, Q-A and Q-B; "The product's goal"):
+//! The rules (2026-12-02):
 //!
 //! * **Evidence may OPEN a wider route, never close one the tag opens.** A route gated by evidence ([`Gate::Evidence`])
 //!   opens on an engine after `k` verified outcomes in a row there with none unknown ([`Record::streak`]); one
 //!   contradiction or one unknown puts it back to the narrow route (the streak starts again from nought); a file that is
 //!   there but cannot be read, or one write that failed, puts every evidence-gated route back for the process.
-//! * **A tried route (maintainer 2026-12-04, Q-C revised: reset_credit's automatic spend, [`Gate::Tried`]) is wide on an engine
-//!   with nothing recorded** - its first use there is the try, begun here before it acts and verified as it goes - and
-//!   after one verified outcome in a row; a contradiction or an unknown narrows it until the next verified one. The
-//!   unreadable file, a failed write and every FAIL here still narrow it, as every evidence-gated route.
+//! * **A tried route (reset_credit's automatic spend, [`Gate::Tried`]) is wide on an engine with nothing recorded** -
+//!   its first use there is the try, begun here before it acts and verified as it goes - and after one verified outcome
+//!   in a row; a contradiction or an unknown narrows it until the next verified one. The unreadable file, a failed
+//!   write and every FAIL here still narrow it, as every evidence-gated route.
 //! * **Never a hidden capability.** [`ROUTES`] names capabilities of `registry::definitions()` only (a test holds it);
 //!   nothing here is read by `registry::offered` - hidden ones are let out by the build's table alone, as v0.6.26.
 //! * **Never over a FAIL on the engine in force.** [`standing`] reads the table (build + data in force) as `arming`'s
 //!   `verdict` does; a FAIL made on the engine in force (or where that engine cannot be told) is [`Standing::FailHere`]
 //!   and every [`decide`] answer for it is the narrow route.
-//! * **Q-B: an older engine's FAIL no longer narrows a newer one where the capability checks itself.** A FAIL made on
+//! * **An older engine's FAIL no longer narrows a newer one where the capability checks itself.** A FAIL made on
 //!   another engine is [`Standing::FailElsewhere`], which [`decide`] reads as unsettled: the route's own gate decides.
 //! * A PASS on the engine in force is v0.6.26's wide route; the file is not consulted.
 //!
 //! Content-free: a record is (route, engine version, counts, the last outcome word and when); an attempt in flight is a
 //! digest of a token the caller makes (never a conversation id, never words, never a path). Read and written outside
-//! every launch guard and every SQLite transaction: the store holds only its own mutex, and touches no database (REVIEW-gf
-//! GFR-N1's lesson - a caller wires it where it wires `goaltries.json`, after core lets the guard go).
+//! every launch guard and every SQLite transaction: the store holds only its own mutex, and touches no database (a
+//! caller wires it where it wires `goaltries.json`, after core lets the guard go).
 //!
-//! GF-R's file lessons, built in from the start (REVIEW-gf GFR-2, GFR-3, GFR-3n):
+//! What the file is held to:
 //!
 //! * a file that is there but cannot be read or is damaged is REFUSED: read as empty, never overwritten, every
 //!   evidence-gated route narrow until the process restarts (only a missing file is the empty one);
@@ -37,7 +37,7 @@
 //!   takes the narrow route); the engines' cap drops whole engines, oldest moved first, which can only CLOSE their routes;
 //! * an attempt still in the file when the process starts (its outcome never written: a restart, a lost write) is counted
 //!   UNKNOWN for its route and engine - so a write lost after an attempt on a wide route closes that route at the next
-//!   start instead of leaving a stale "open" behind (GFR-2's "file behind the process").
+//!   start instead of leaving a stale "open" behind.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -98,7 +98,7 @@ impl LocalProof {
         }))
     }
 
-    /// The ONE store of this process for the installation's file (seat nt-c, for every NT seat's capability): made at the
+    /// The ONE store of this process for the installation's file (for every capability): made at the
     /// first ask, the same `Arc` after. Two stores over one file in one process would each take the other's attempts in
     /// flight for an earlier process's (ending them UNKNOWN at their first read) and write over each other's records.
     pub fn shared(paths: &Paths) -> std::sync::Arc<LocalProof> {
@@ -163,7 +163,7 @@ impl LocalProof {
             .0
     }
 
-    /// The maintainer's rules over the store ([`decide`]): whether `route` takes its wider route on `engine` now.
+    /// The rules over the store ([`decide`]): whether `route` takes its wider route on `engine` now.
     pub fn decide(
         &self,
         route: Route,

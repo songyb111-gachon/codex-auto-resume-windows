@@ -12,6 +12,7 @@ next milestone; nothing moves it with time. What it draws glides up to that plac
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import contextlib
 import io
 import os
@@ -240,7 +241,7 @@ class PythonTests(unittest.TestCase):
                         "the watcher is counted once it is started, not before")
 
     def test_the_health_check_counts_each_of_its_checks_once_in_order(self):
-        text = (ROOT / "src" / "codex_auto_resume" / "commands" / "status.py").read_text(encoding="utf-8")
+        text = (ref26.source("src/codex_auto_resume") / "commands" / "status.py").read_text(encoding="utf-8")
         total = int(re.search(r"^DOCTOR_CHECKS = (\d+)$", text, re.M).group(1))
         self.assertEqual(self.counted(text, "cmd_doctor", "check", "DOCTOR_CHECKS"), list(range(1, total + 1)))
 
@@ -285,10 +286,14 @@ class RouteTests(unittest.TestCase):
 
     def test_a_setup_program_asks_only_for_its_window(self):
         setup = source("install")
-        self.assertIn("environment(std::env::vars_os(), out.window())", setup)
-        self.assertRegex(setup, r"\.chain\(\[&VARIABLE, &ANSWERED, &CONFIRM\]\)\s*"
+        self.assertIn("environment(std::env::vars_os(), out.window(), out.confirmation.as_ref())", setup)
+        self.assertRegex(setup, r"!\[VARIABLE, ANSWERED, CONFIRM\]\s*\.iter\(\)\s*"
                                 r"\.any\(\|name\| key\.eq_ignore_ascii_case\(name\)\)")
-        self.assertRegex(setup, r'if window \{\s+for key in \[VARIABLE, ANSWERED\] \{\s+env.push\(\(key.into\(\), "1".into\(\)\)\)')
+        self.assertRegex(setup, r'if window \{\s+env.push\(\(VARIABLE.into\(\), "1".into\(\)\)\);')
+        # An answer about the sign-in goes along only where the window showed the question: a first installation.
+        self.assertIn('Some(Confirmation::SignIn) => env.push((ANSWERED.into(), "1".into())),', setup)
+        self.assertEqual(setup.split("#[cfg(test)]")[0].count("ANSWERED.into()"), 1)
+        self.assertRegex(source("carrier"), r"if flow.mode == crate::Mode::Install && !flow.upgrade\(\) \{\s+Some\(Confirmation::SignIn\)")
 
     def test_the_dashboard_s_update_asks_only_for_its_window_and_keeps_no_progress_line(self):
         dashboard = source("bootstrap", "window")

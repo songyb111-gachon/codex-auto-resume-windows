@@ -1,4 +1,4 @@
-//! `control/conversations.py` (seat S7.3a): the Dashboard's Find a conversation (v0.6.20, issue #50) - the person's own
+//! `control/conversations.py`: the Dashboard's Find a conversation (v0.6.20, issue #50) - the person's own
 //! conversations of the Codex home the watcher drives, with their names, newest first, at most LIMIT, none switched
 //! off for recovery. Read-only and the Dashboard's alone.
 
@@ -38,8 +38,8 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
         Ok(off) => off_set(&off),
         Err(_) => return Ok(refusal(Refusal::StateUnavailable)),
     };
-    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
-    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised.
+    // A Codex home that cannot be named refuses with state_unavailable, as the card's own unreadable turns do; the
+    // reference asked `inuse.home` outside its try and the bridge's hook raised.
     let Ok(home) = codex_home(runtime) else {
         return Ok(refusal(Refusal::StateUnavailable));
     };

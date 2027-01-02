@@ -1,15 +1,21 @@
-//! Python's rules over the values a JSON document holds: truth, hashing, the order of numbers, a dict's `.get`.
+//! The rules for values this program did not make and cannot make again: truth, equality, order, membership, a field of
+//! a document that may be no document.
 //!
-//! The domain's functions take a record, a reading or a document as the Python does - a dict of anything - and
-//! answer what Python answers, including the exception it would raise: an error here is the *name* of the
-//! exception class (`"TypeError"`, `"OverflowError"`, `"AttributeError"`), which the differential harness
-//! compares with the reference's `type(error).__name__`.
+//! They stay for these inputs, each of which may hold any JSON value in any place:
+//!
+//! * rows of `state.sqlite` and the settings an earlier version wrote, whose columns SQLite lets hold any kind
+//!   (`1 == 1.0 == True`, `x or 0`);
+//! * Codex's own output: rollout lines, app-server replies, usage windows, whose fields come and go with its versions;
+//! * what a window, a hook or a command line sends across a boundary as JSON.
+//!
+//! What can be read once into a type of ours is, and is not asked about here again. An `Err` is the kind of refusal by
+//! the name the log and the replies have always given it (`"TypeError"`, `"OverflowError"`, `"AttributeError"`).
 
 use std::cmp::Ordering;
 
 use crate::json::{Int, Value};
 
-/// A result whose error is the name of the Python exception class that would have been raised.
+/// A result whose error is the kind of refusal, by the name it is logged and answered with.
 pub type Py<T> = Result<T, &'static str>;
 
 static NULL: Value = Value::Null;

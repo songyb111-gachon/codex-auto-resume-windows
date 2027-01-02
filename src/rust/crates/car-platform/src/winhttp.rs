@@ -1,4 +1,4 @@
-//! The advanced courier's HTTPS (seat S7.3b; the maintainer's Q4 (a): WinHTTP through `windows`, the system's TLS).
+//! The advanced courier's HTTPS (WinHTTP through `windows`, the system's TLS).
 //!
 //! One synchronous request: the system's certificate store and host-name check (WinHTTP's defaults, never turned
 //! off), TLS 1.2 or later, no redirect followed (a 3xx is answered as it is), no cookie, no authentication, no keep-alive,
@@ -11,7 +11,19 @@
 //! (standard C2). `secure: false` is plain HTTP for a test's own loopback server, and is refused for any host but
 //! 127.0.0.1 before anything is opened.
 
+use std::io;
+use std::net::{TcpListener, TcpStream};
+use std::os::windows::io::AsRawSocket;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+use crate::win;
+use windows::Win32::Foundation::WAIT_OBJECT_0;
+use windows::Win32::Networking::WinSock::{
+    FD_ACCEPT, FD_ACCEPT_BIT, SOCKET, WSAEVENT, WSAEnumNetworkEvents, WSAEventSelect,
+    WSANETWORKEVENTS,
+};
+use windows::Win32::System::Threading::INFINITE;
 
 use windows::Win32::Networking::WinHttp::{
     WINHTTP_ACCESS_TYPE, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY,
@@ -190,7 +202,7 @@ pub fn send(asked: &Asked<'_>) -> Result<Reply, Error> {
     let Some(target) = target(asked.url) else {
         return Err(Error::Refused);
     };
-    // The Rust lane's network guard (`realworld::NO_REAL_NETWORK`, seat guardfix): no address but a test's own
+    // The Rust lane's network guard (`realworld::NO_REAL_NETWORK`): no address but a test's own
     // loopback server, before anything else is asked; recorded by its scheme and host only.
     if target.host != "127.0.0.1"
         && crate::realworld::network_refused(&format!(
@@ -357,6 +369,15 @@ pub fn exclusive_listener(
     port: u16,
     backlog: i32,
 ) -> std::io::Result<std::net::TcpListener> {
+    bind_listener(ip, port, backlog, None)
+}
+
+fn bind_listener(
+    ip: [u8; 4],
+    port: u16,
+    backlog: i32,
+    ready: Option<&win::Handle>,
+) -> io::Result<TcpListener> {
     use std::os::windows::io::FromRawSocket;
     use windows::Win32::Networking::WinSock::{
         AF_INET, IN_ADDR, IN_ADDR_0, IPPROTO_TCP, SO_EXCLUSIVEADDRUSE, SOCK_STREAM, SOCKADDR,
@@ -413,7 +434,91 @@ pub fn exclusive_listener(
         if listen(socket, backlog) != 0 {
             return fail(socket);
         }
+        if let Some(event) = ready
+            && WSAEventSelect(
+                socket,
+                Some(WSAEVENT(event.raw().0 as isize)),
+                FD_ACCEPT as i32,
+            ) != 0
+        {
+            return fail(socket);
+        }
         Ok(std::net::TcpListener::from_raw_socket(socket.0 as u64))
+    }
+}
+
+fn event() -> io::Result<win::Handle> {
+    let (handle, _) = win::create_event(true, false, None);
+    win::Handle::new(handle?).ok_or_else(io::Error::last_os_error)
+}
+
+/// A private manual-reset event. Stopping before the wait is equivalent to stopping during it.
+#[derive(Clone)]
+pub struct ListenerStop(Arc<win::Handle>);
+
+impl ListenerStop {
+    pub fn new() -> io::Result<Self> {
+        event().map(|event| Self(Arc::new(event)))
+    }
+
+    pub fn signal(&self) {
+        let _ = win::set_event(self.0.raw());
+    }
+
+    pub fn stopped(&self, millis: u32) -> bool {
+        win::wait(self.0.raw(), millis) == WAIT_OBJECT_0
+    }
+}
+
+/// The socket drops before the event registered with Winsock.
+pub struct Listener {
+    socket: TcpListener,
+    ready: win::Handle,
+}
+
+impl Listener {
+    pub fn bind(ip: [u8; 4], port: u16, backlog: i32) -> io::Result<Self> {
+        let ready = event()?;
+        let socket = bind_listener(ip, port, backlog, Some(&ready))?;
+        Ok(Self { socket, ready })
+    }
+
+    pub fn port(&self) -> io::Result<u16> {
+        Ok(self.socket.local_addr()?.port())
+    }
+
+    /// Stop wins a tie. Each accept re-enables FD_ACCEPT, including for an already queued peer.
+    pub fn accept(&self, stop: &ListenerStop) -> io::Result<Option<TcpStream>> {
+        let handles = [stop.0.raw(), self.ready.raw()];
+        match win::wait_handles(&handles, INFINITE) {
+            WAIT_OBJECT_0 => return Ok(None),
+            ready if ready.0 == WAIT_OBJECT_0.0 + 1 => {}
+            _ => return Err(io::Error::last_os_error()),
+        }
+        let mut events = WSANETWORKEVENTS::default();
+        // SAFETY: both sockets and the registered event stay open across the calls.
+        // Winsock writes only the local events structure and resets readiness atomically.
+        unsafe {
+            if WSAEnumNetworkEvents(
+                SOCKET(self.socket.as_raw_socket() as usize),
+                WSAEVENT(self.ready.raw().0 as isize),
+                &mut events,
+            ) != 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+            let error = events.iErrorCode[FD_ACCEPT_BIT as usize];
+            if error != 0 {
+                return Err(io::Error::from_raw_os_error(error));
+            }
+            let (stream, _) = self.socket.accept()?;
+            // Accepted sockets inherit the selection. Remove it before restoring blocking reads.
+            if WSAEventSelect(SOCKET(stream.as_raw_socket() as usize), None, 0) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            stream.set_nonblocking(false)?;
+            Ok(Some(stream))
+        }
     }
 }
 

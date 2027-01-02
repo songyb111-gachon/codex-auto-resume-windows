@@ -1,11 +1,12 @@
-//! Seat S7.4: `measure.py`'s MP1-MP3 (the side panel) and MU, MN, MR (the usage read and the reset credit), a child
+//! `measure.py`'s MP1-MP3 (the side panel) and MU, MN, MR (the usage read and the reset credit), a child
 //! of [`crate::measure`] (declared there with `#[path]`, so no `mod.rs` or `lib.rs` changes).
 
 use super::{
-    Context, Found, MeasureSession, Raised, Res, blocked, get, is_dict, is_str_eq, key, object,
+    Context, Found, MeasureSession, ProbeFault, Res, blocked, get, is_dict, is_str_eq, key, object,
     observed, text,
 };
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval;
 
 use crate::codex::credits;
@@ -70,7 +71,7 @@ pub(super) fn mp1(ctx: &mut Context<'_>) -> Res<Found> {
         first.insert(key("detail"), text("full"));
         let mut servers = match mcp_servers(session, &first, 1) {
             Ok(found) => found,
-            Err(Raised::Adapter {
+            Err(ProbeFault::Adapter {
                 method: Some(_), ..
             }) => vec![],
             Err(raised) => return Err(raised),
@@ -160,15 +161,13 @@ pub const MU_TOLERANCE: f64 = 600.0;
 pub const FIVE_HOURS: i64 = 300;
 pub const WEEK: i64 = 10080;
 
-fn py(class: &'static str) -> Raised {
-    Raised::Other(class.into())
-}
-
 /// `window[name]`: a KeyError where it is missing, a TypeError where the window is no mapping.
 fn item<'a>(window: &'a Value, name: &str) -> Res<&'a Value> {
     match window {
-        Value::Object(map) => map.get(&key(name)).ok_or_else(|| py("KeyError")),
-        _ => Err(py("TypeError")),
+        Value::Object(map) => map
+            .get(&key(name))
+            .ok_or_else(|| ProbeFault::of(FaultKind::MissingField)),
+        _ => Err(ProbeFault::of(FaultKind::WrongKind)),
     }
 }
 
@@ -177,14 +176,14 @@ fn windows_of(windows: &Value) -> Res<Vec<Value>> {
     match windows {
         Value::Array(items) => Ok(items.clone()),
         other if !pyval::truthy(other) => Ok(vec![]),
-        _ => Err(py("TypeError")),
+        _ => Err(ProbeFault::of(FaultKind::WrongKind)),
     }
 }
 
 /// `_read(session, params)`: (reply, parsed).
 fn read_usage(session: &mut dyn MeasureSession, params: Value) -> Res<(Value, Value)> {
     let reply = session.call(credits::READ, Some(params))?;
-    let parsed = credits::parse(&reply).map_err(py)?;
+    let parsed = credits::parse(&reply).map_err(|class| ProbeFault::Other(class.into()))?;
     Ok((reply, parsed))
 }
 
@@ -204,7 +203,9 @@ fn running(windows: &Value) -> Res<Keyed> {
     let mut found: Keyed = Vec::new();
     for window in windows_of(windows)? {
         let used = item(&window, "used_percent")?;
-        if !pyval::greater(used, &Value::from(0)).map_err(py)? {
+        if !pyval::greater(used, &Value::from(0))
+            .map_err(|class| ProbeFault::Other(class.into()))?
+        {
             continue;
         }
         if *item(&window, "reset_at")? == Value::Null {
@@ -241,7 +242,9 @@ pub(super) fn mu(ctx: &mut Context<'_>) -> Res<Found> {
         for reading in &seen[1..] {
             let later = running(&field(reading, "windows"))?;
             if let Some((_, later)) = later.iter().find(|(seen, _)| same_key(seen, family)) {
-                let moved = pyval::minus(later, reset_at).map_err(py)?.abs();
+                let moved = pyval::minus(later, reset_at)
+                    .map_err(|class| ProbeFault::Other(class.into()))?
+                    .abs();
                 if moved > drift {
                     drift = moved;
                 }
@@ -363,10 +366,11 @@ fn changed(before: &Value, after: &Value) -> Res<Vec<(Value, bool)>> {
         let Some((_, earlier)) = old.iter().find(|(seen, _)| same_key(seen, &pair)) else {
             continue;
         };
-        let was_full =
-            pyval::less_or_equal(&hundred, item(earlier, "used_percent")?).map_err(py)?;
+        let was_full = pyval::less_or_equal(&hundred, item(earlier, "used_percent")?)
+            .map_err(|class| ProbeFault::Other(class.into()))?;
         let moved = (was_full
-            && pyval::greater(&hundred, item(&window, "used_percent")?).map_err(py)?)
+            && pyval::greater(&hundred, item(&window, "used_percent")?)
+                .map_err(|class| ProbeFault::Other(class.into()))?)
             || !pyval::eq(item(earlier, "reset_at")?, item(&window, "reset_at")?);
         let minutes = item(&window, "window_minutes")?.clone();
         match found.iter_mut().find(|(seen, _)| pyval::eq(seen, &minutes)) {
@@ -394,7 +398,10 @@ pub(super) fn mr(ctx: &mut Context<'_>) -> Res<Found> {
         let before = read_usage(session, credits::detailed())?.1;
         // `credits.full(windows)` reads `windows or ()`.
         let listed = windows_of(&field(&before, "windows"))?;
-        if credits::full(&listed).map_err(py)?.is_empty() {
+        if credits::full(&listed)
+            .map_err(|class| ProbeFault::Other(class.into()))?
+            .is_empty()
+        {
             return Ok(Spent::NoLimit);
         }
         if !pyval::truthy(&field(&before, "credits")) {
@@ -438,7 +445,8 @@ pub(super) fn mr(ctx: &mut Context<'_>) -> Res<Found> {
     };
     let after_count = field(&after, "credits");
     // `after["credits"] == before["credits"] - 1`: the count is an int (codex/credits' `_count`) or None.
-    let expected = pyval::minus(&field(&before, "credits"), &Value::from(1)).map_err(py)?;
+    let expected = pyval::minus(&field(&before, "credits"), &Value::from(1))
+        .map_err(|class| ProbeFault::Other(class.into()))?;
     let down_by_one = matches!(&after_count, Value::Int(found) if found.as_i64().is_some_and(|n| n as f64 == expected));
     let unchanged = pyval::eq(&field(&last, "credits"), &after_count);
     let seen = observed(vec![

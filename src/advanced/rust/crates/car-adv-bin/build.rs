@@ -1,7 +1,7 @@
 //! Every program carries the manifest of version_resource.rs (MANIFEST): no elevation, and paths past 260 characters.
 //!
-//! Every program of this crate carries a version resource made from the manifest (Integration 16, seat relsmoke's alpha
-//! blocker): the standard workspace's car-bin version_resource.rs, as every shipped program of ours.
+//! Every program of this crate carries a version resource made from the manifest: the
+//! standard workspace's car-bin version_resource.rs, as every shipped program of ours.
 use std::path::PathBuf;
 
 include!("../../../../rust/crates/car-bin/version_resource.rs");

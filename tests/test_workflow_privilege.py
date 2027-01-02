@@ -275,9 +275,7 @@ class KoSyncPrivilegeTests(unittest.TestCase):
         """A main commit from before scripts/test_parts.py is split the old way: what those parts load,
         together, is what `unittest discover -s tests` finds - no more, no less - which is what
         tests/test_split_runs.py proves of the runner's parts, so the two ways run the same tests.
-
-        In a fresh interpreter: loading every test module into this one would run the other files'
-        import-time code inside whichever part of a split run holds this test."""
+        Load the modules in a fresh interpreter to isolate their import-time effects."""
         shards = int(re.search(r'(?m)^\s*PARTS: "(\d+)"\s*$', job(self.source, "test")).group(1))
         code = textwrap.dedent("""
             import json, sys, unittest
@@ -293,7 +291,8 @@ class KoSyncPrivilegeTests(unittest.TestCase):
             found = list(ids(unittest.TestLoader().discover("tests", top_level_dir="tests")))
             print(json.dumps({"names": names, "parts": parts, "found": found}))
             """)
-        env = dict(os.environ, PYTHONPATH="src")
+        from scripts.build import ref26
+        env = dict(os.environ, PYTHONPATH=str(ref26.roots()[0]))
         done = subprocess.run([sys.executable, "-c", code, str(shards)], cwd=str(ROOT), env=env, capture_output=True,
                               stdin=subprocess.DEVNULL, timeout=600,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

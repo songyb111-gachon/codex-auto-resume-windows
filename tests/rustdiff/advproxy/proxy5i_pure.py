@@ -1,4 +1,4 @@
-"""Seat proxy5i: module functions of the advanced package a test calls by name, car-adv's (advserve `p5i`,
+"""Module functions of the advanced package a test calls by name, car-adv's (advserve `p5i`,
 ops_proxy5i.rs):
 
     engine.continued   handed(row), words_pass(words)

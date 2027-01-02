@@ -37,12 +37,19 @@ path = "src/bin/link.rs"
 name = "car-core-proof"
 path = "src/bin/proof.rs"
 
+# The setup program with another installation in the product's place, for tests alone (src/bin/setup_proof.rs).
+[[bin]]
+name = "car-setup-proof"
+path = "src/bin/setup_proof.rs"
+
 [dependencies]
 car-control = { path = "../car-control" }
+car-deploy = { path = "../car-deploy" }
 car-platform = { path = "../car-platform" }
 car-watcher = { path = "../car-watcher" }
 car-config = { path = "../car-config" }
 car-machine = { path = "../car-machine" }
+car-place = { path = "../car-place" }
 car-policy = { path = "../car-policy" }
 car-store = { path = "../car-store" }
 # Integration 8: `activate` reads the notices' URIs with car-surface's notice_uris and codex_link (src/uris.rs).

@@ -53,14 +53,14 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+ref26.activate()
 
 import motion_plan  # noqa: E402
 
 PLAN_NAMES = ("readme-en", "readme-ko")
-# The notification card on its own (APNG-storyboard.md section 5): drawn only when named, or with --all - the
+# The notification card on its own: drawn only when named, or with --all - the
 # final's picture pass draws it beside the README's two.
 CARD_PLANS = ("card-en", "card-ko")
 # The README's logo, moving as the icon does while watching (scripts/build/motion_logo.py): by name, or with --all.
@@ -116,7 +116,7 @@ def run(plan: dict, draw, also=()):
     """(delay in ms, scene, picture, whole) for each frame of the plan, drawn by `draw(frame)`, one at a time: a
     frame whose picture is the one before's only lengthens it, so a picture is written once however long it holds.
     The first is always frame 1, even when the next is the same. `whole` is whether the frame is a cut of the plan's
-    state (motion_plan.is_cut), which the assembler writes as one rectangle (v0.6.26 audit M1)."""
+    state (motion_plan.is_cut), which the assembler writes as one rectangle (v0.6.26)."""
     frames, held, _end = schedule(plan, also)
     previous, before = None, None
     for frame, delay in zip(frames, held):
@@ -182,7 +182,7 @@ def render_input(plan: dict) -> str:
                   shots.input_digest(ROOT / "scripts" / "build" / "motion_popup.py")]
     if "tip" in plan:
         # What draws the icon's hover card and says what it says: ui/tray's tip modules and the words they use.
-        package = ROOT / "src" / "codex_auto_resume"
+        package = ref26.source("src/codex_auto_resume")
         files = shots.code_files(TIP_CODE, package)
         parts += [shots.code_digest(files, shots.imported_definitions(package, files)),
                   shots.input_digest(ROOT / "scripts" / "build" / "motion_tip.py")]
@@ -287,7 +287,7 @@ def make(plan: dict, exe: Path | None, work: Path, forms=None) -> object:
     work = (0, 0, edge, strip["top"] if strip else height)
     monitor = (0, 0, edge, height)
     popup_plan, popup, tip = plan.get("popup"), None, None
-    # P6-DESIGN 3.3 C: with CODEX_AR_SURFACE_RENDER the popup, the hover card and the notification card are drawn by the
+    # With CODEX_AR_SURFACE_RENDER the popup, the hover card and the notification card are drawn by the
     # host's render mode (scripts/build/surface_render.py), the plans and everything around them unchanged.
     render = surface_render.session() if plan.get("popup") or plan.get("tip") or plan.get("card") else None
     popup_at, seen_bounds_at_start = (0, 0), {}

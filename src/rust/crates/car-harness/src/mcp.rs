@@ -1,4 +1,4 @@
-//! `mcp.panel` (seat S5.2): car-control's panel pieces over a world, for `tests/rustdiff/diffs_mcp.py` `PanelDiff`.
+//! `mcp.panel`: car-control's panel pieces over a world, for `tests/rustdiff/diffs_mcp.py` `PanelDiff`.
 //!
 //! Request: `{"call": "mcp.panel", "world": {...}, "preference": text|null, "pages": [{"data", "theme", "design",
 //! "text", "face", "day"}, ...]}` (a key left out is the reference's default; `"face": null` asks the Host, as `face=None` does; a face Windows would

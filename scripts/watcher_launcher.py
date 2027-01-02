@@ -46,10 +46,10 @@ CONFIG_NAME = "runtime.json"
 EXIT_SCHEMA_NEWER = 4
 # v0.6.11: the memory guard stopped the watcher between two ticks (app.EXIT_MEMORY_GUARD). Like every
 # code but the one above it is returned as it is, and nothing is started again: a watcher the guard
-# stopped stays stopped until a person starts it. The standard edition has no supervisor (F8).
+# stopped stays stopped until a person starts it. The standard edition has no supervisor.
 EXIT_MEMORY_GUARD = 5
 RELAUNCH_MARK = "CODEX_AUTO_RESUME_RELAUNCHED"
-# v0.6.23 final (R10 of the second round's limits audit): a launcher started to follow a stop another process is about to
+# v0.6.23 final: a launcher started to follow a stop another process is about to
 # ask - the Python choice's restart of the watcher (the advanced edition's, which keeps its own copy of this name). It
 # is started before that stop, so a window closed mid-restart cannot leave the watcher stopped and none started: it waits
 # for the watcher it follows to let go of its mutex, at most AFTER_STOP_WAIT, and starts the watcher as ever; one that is
@@ -190,7 +190,7 @@ def _complain(home: Path, reason: str) -> None:
 
 
 LAUNCH_LOG = "launcher.log"
-# v0.6.26: 200, not 50 - a supervised start writes about four lines, so 50 reached back two days (the third audit's O5).
+# v0.6.26: 200, not 50 - a supervised start writes about four lines, so 50 reached back two days.
 LAUNCH_LOG_LINES = 200
 
 
@@ -228,7 +228,7 @@ def _since() -> str:
 def main(argv=None) -> int:
     here = Path(__file__).resolve().parent
     # A supervised child writes no "launcher started": its supervisor's "watcher started as a supervised child (pid N)"
-    # has named it, and every supervised start wrote the line twice (v0.6.26, the third audit's O5).
+    # has named it, and every supervised start wrote the line twice (v0.6.26).
     if [str(argument) for argument in (argv or [])] != ["run", CHILD_ARGUMENT]:
         _note(here, "launcher started (pid %d)" % os.getpid())
     if os.environ.get(RELAUNCH_MARK):
@@ -375,7 +375,7 @@ def _on_chosen(here: Path, home: Path, start_answer=None):
     whichever Python the watcher ends up under) is asked before its child starts, with its second asking and its
     unsupervised.txt where it names no supervisor, and the child's end is judged by it - RESTART where crash restart
     says so, the restart counted against its cap. Without that question crash restart never restarted a watcher under
-    the chosen Python (X1 of the maintainer's logs of 2026-11-13: nine supervised starts, not one restart row).
+    the chosen Python (logs of 2026-11-13: nine supervised starts, not one restart row).
 
     A launcher started by a program that itself runs under a chosen Python - the Dashboard's Start - starts again under
     the bundled runtime first, so whichever way the watcher is started, the process that can take a bad choice back is

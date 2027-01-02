@@ -12,7 +12,7 @@ use car_ui::{
     list::{Column, List, Row},
     scroll::Wheel,
     theme::{Role, Token},
-    tree::{Change, NodeId},
+    tree::{Change, Label, NodeId},
 };
 use car_window::{
     data::Data,
@@ -20,6 +20,9 @@ use car_window::{
     page::{Ask, Effect, Key, Message, Page, ResultOf, View},
     pages::PageSpec,
 };
+
+mod table;
+use table::{Peer, Standing, Table};
 
 fn typed(s: &str) -> &str {
     s.trim().trim_matches('"').trim()
@@ -34,54 +37,46 @@ impl Catalog {
             _ => String::new(),
         }
     }
-    fn peer(&self, w: &Words<'_>, r: &Map) -> Row {
-        let seen = get(r, "seen");
-        let at = number(r, "written_at");
-        let next = number(r, "next_check_at");
-        let state = match seen {
-            "old" => self.w("fleet.state.not_seen"),
-            "quiet" => self.fill("fleet.state.last_heard", "time", w.clock_time(at)),
-            _ if get(r, "watcher") == "stopped" => self.w("fleet.state.stopped"),
-            _ => self.w(match get(r, "recovery") {
-                "paused" => "fleet.state.paused",
-                "observe_only" => "fleet.state.observing",
-                _ => "fleet.state.running",
-            }),
+    fn peer(&self, w: &Words<'_>, peer: &Peer) -> Row {
+        let state = match peer.standing {
+            Standing::NotSeen => self.w("fleet.state.not_seen"),
+            Standing::LastHeard => {
+                self.fill("fleet.state.last_heard", "time", w.clock_time(peer.written))
+            }
+            Standing::Stopped => self.w("fleet.state.stopped"),
+            Standing::Paused => self.w("fleet.state.paused"),
+            Standing::Observing => self.w("fleet.state.observing"),
+            Standing::Running => self.w("fleet.state.running"),
         };
-        let alias = get(r, "alias");
+        let quiet = peer.standing == Standing::NotSeen;
         let mut row = Row::new(
-            alias,
+            &peer.alias,
             vec![
-                alias.into(),
+                peer.alias.clone(),
                 state,
-                if seen == "old" {
-                    String::new()
+                peer.waiting.map_or_else(String::new, |n| n.to_string()),
+                peer.next
+                    .map_or_else(String::new, |at| self.embed(w.clock_time(at))),
+                if peer.other_clock {
+                    self.w("fleet.state.clock")
+                } else if quiet {
+                    self.embed(w.when(peer.written))
                 } else {
-                    int(r, "pending").to_string()
-                },
-                if next > 0. {
-                    self.embed(w.clock_time(next))
-                } else {
-                    String::new()
-                },
-                match seen {
-                    "clock" => self.w("fleet.state.clock"),
-                    "old" => self.embed(w.when(at)),
-                    _ => self.embed(w.clock_time(at)),
+                    self.embed(w.clock_time(peer.written))
                 },
             ],
         );
-        row.quiet = seen == "old";
+        row.quiet = quiet;
         row
     }
-    fn fleet_list(&self, v: &mut View<'_>, m: &Map) {
+    fn fleet_list(&self, v: &mut View<'_>, m: &Map, table: &Table) {
         let title = self.w("fleet.title");
         let p = card(v, v.host, title.clone());
         let w = Words {
             locale: v.locale,
             data: v.data,
         };
-        let rows: Vec<_> = maps(m, "peers").map(|r| self.peer(&w, r)).collect();
+        let rows = table.rows(self, &w);
         let mut said = self.fleet_stand(get(m, "stand"));
         if said.is_empty() && rows.is_empty() {
             said = self.w("fleet.stand.none");
@@ -114,14 +109,12 @@ impl Catalog {
         )
         .unchosen();
         l.locale = v.locale.into();
+        l.sortable = true;
+        l.mark(table.order);
         let id = put(v, p, Style::default().least(0., h), l);
-        v.nodes.name("other.pcs", id);
-        let pos = Where {
-            rect: v.tree.rect(id),
-            clock: v.clock,
-            flow: v.room.flow,
-            scale: v.room.scale,
-        };
+        v.nodes.name(table::LIST, id);
+        v.nodes.stops.push(id);
+        let pos = at(v, id);
         v.tree.change::<List>(id, |l| Some(l.replace(pos, rows)));
     }
 }
@@ -234,6 +227,7 @@ struct Overview {
     reading: bool,
     revision: u64,
     on: bool,
+    table: Table,
 }
 pub const OVERVIEW: PageSpec = PageSpec {
     name: "edition.overview",
@@ -270,7 +264,8 @@ impl Page for Overview {
         if self.on
             && let Some(m) = &self.fleet
         {
-            c.fleet_list(v, m)
+            self.table.take(maps(m, "peers").map(Peer::read).collect());
+            c.fleet_list(v, m, &self.table)
         }
     }
     fn receive(&mut self, msg: Message, d: &Data, out: &mut Vec<Effect>) {
@@ -327,34 +322,25 @@ impl Page for Overview {
             _ => {}
         }
     }
-    fn input(&mut self, e: &Event, _: Option<Key>, v: &mut View<'_>, _: &mut Vec<Effect>) -> bool {
-        let Event::Pointer(Pointer::Wheel {
-            at,
-            notches,
-            across,
-            ..
-        }) = *e
-        else {
-            return false;
+    fn update(&mut self, v: &mut View<'_>) {
+        self.table.update(v)
+    }
+    fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
+        let (act, part) = match m {
+            Message::Access(table::LIST, act) => (act, None),
+            Message::Virtual(table::LIST, act, part) => (act, Some(part)),
+            _ => return self.receive(m, v.data, out),
         };
-        let Some(id) = v.nodes.id("other.pcs") else {
-            return false;
-        };
-        let pos = Where {
-            rect: v.tree.rect(id),
-            clock: v.clock,
-            scale: v.room.scale,
-            flow: v.room.flow,
-        };
-        if !pos.rect.contains(at) {
-            return false;
-        }
-        let mut used = false;
-        v.tree.change::<List>(id, |l| {
-            used = l.wheel(pos, (notches * 120.) as i32, Wheel::Lines(3), across);
-            used.then_some(Change::Look)
-        });
-        used
+        self.table.access(&self.warm.c, v, act, part)
+    }
+    fn input(
+        &mut self,
+        e: &Event,
+        _: Option<Key>,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+    ) -> bool {
+        self.table.input(&self.warm.c, v, e, out)
     }
 }
 #[test]
@@ -367,7 +353,7 @@ fn quotes_only_on_folder_and_no_old_pending_count() {
             locale: "en",
             data: &d,
         },
-        &crate::tests::map(r#"{"seen":"old","pending":9}"#),
+        &Peer::read(&crate::tests::map(r#"{"seen":"old","pending":9}"#)),
     );
     assert!(old.quiet && old.cells[2].is_empty());
 }

@@ -1,4 +1,4 @@
-//! `model_fallback`'s code (seat S7.2e1; `engine/fallback.py`): another model when one is at capacity (P16 and P8;
+//! `model_fallback`'s code (`engine/fallback.py`): another model when one is at capacity (P16 and P8;
 //! headless only).
 //!
 //! P16 answers the headless route in fallback mode for a server error Codex coded `serverOverloaded`, once its task had
@@ -12,12 +12,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, UnloadedQuestion, View};
 
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
 };
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::headless::{FALLBACK, Owe};
 use crate::state::sql::{self, Row};
 use crate::vocabulary::OptionKey;
@@ -119,16 +120,17 @@ impl Code for ModelFallback {
     }
 
     /// P16: the fallback route, for an unheld conversation at capacity after the Attempts chosen.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let (key, valid) = interruption_key(record);
         if !unheld(record) || !is_text(field(record, "category"), KIND) || !valid {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Some(binding) = self.binding.as_ref().map(rebind) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if self.world.follows.live().is_some() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let attempts = binding
             .with(|scoped| {
@@ -150,7 +152,7 @@ impl Code for ModelFallback {
             || self.defaulted(record)?
             || !self.overloaded(record)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let mut route = self.world.route(CAPABILITY, key.clone(), HOUR, FALLBACK);
         let owed_key = key.clone();
@@ -177,12 +179,12 @@ impl Code for ModelFallback {
         self.world.made(&route);
         let shared = SharedRoute::new(route);
         self.routes = BTreeMap::from([(key_text(&key), shared.clone())]);
-        Ok(Said::Route(Box::new(shared)))
+        Ok(Answer::Is(Unloaded::Route(Box::new(shared))))
     }
 
     /// P8: the run kinds' one path, a model put back cleared from the debt, one Codex would not put back journalled;
     /// then, while a debt is left and no run is live, the errand that puts it back.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let routes: Vec<SharedRoute> = self.routes.values().cloned().collect();
         let mut told = |scoped: &crate::state::scoped::Scoped<'_>,
                         ended: &crate::codex::headless::Ended|
@@ -208,10 +210,10 @@ impl Code for ModelFallback {
             Some(&mut told),
         );
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if self.world.follows.live().is_some() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let tried = self
             .tried
@@ -247,9 +249,9 @@ impl Code for ModelFallback {
             );
         }
         let Some(row) = owed.into_iter().next() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(Restore {
+        Ok(Answer::Is(Box::new(Restore {
             binding: rebind(binding),
             world: self.world.clone(),
             tried: self.tried.clone(),
@@ -258,7 +260,7 @@ impl Code for ModelFallback {
     }
 
     /// Turned off or watched, a model still owed back is put back all the same (`tend = tick`).
-    fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.tick(view))
     }
 }

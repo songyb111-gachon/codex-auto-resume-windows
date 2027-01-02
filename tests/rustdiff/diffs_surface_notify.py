@@ -1,9 +1,9 @@
-"""S6.0, car-surface: notify.py - what every toast says, in every language, its XML document, and what `show` would
+"""car-surface: notify.py - what every toast says, in every language, its XML document, and what `show` would
 hand PowerShell.
 
 * ContentDiff - every `*_content` builder and the sentences beside them (`headline`, `_origin_line`, `held_message`,
   `needs_you_*`, `slept_for`, `objection_message`, `not_resumed_message`, `_local_time`) in all 22 languages, over the
-  identities, conversation ids, categories, holds, times, counts, windows, shares (the share LEFT, the maintainer's rule
+  identities, conversation ids, categories, holds, times, counts, windows, shares (the share LEFT, the display rule
   for a glance surface), versions and power events the tests build, and the odd ones (wrong types, huge ints,
   NaN, right-to-left names, long names, blank names).
 * ToastDiff - `_toast_xml` over generated arguments (escaping, quoting, the five-button and three-line limits, the
@@ -241,7 +241,29 @@ class ContentDiff(Surface):
                       % (len(done["cases"]), failed))
 
 
+# Feed every successfully built localized content map to both transports, including the quiet copy.
+# The tag records its actual argument variables. Rust projects the native request into that same shape.
+LOCALIZED = CONTENT.rsplit("finish(cases, ops)", 1)[0] + r"""
+localized = []
+for case in cases:
+    try:
+        content = run_case(case)
+    except Exception:
+        continue  # ContentDiff checks the exceptions.
+    if isinstance(content, dict) and "title" in content and "body" in content:
+        for quiet in (False, True):
+            localized.append(["notify.show_content", content, quiet, True, 0])
+""" + TOAST.replace("finish(cases, ops)", "finish(localized, ops)")
+
+
 class ToastDiff(Surface):
+    def test_localized_delivery(self):
+        done = self.family(LOCALIZED, label="notify-localized", chunk=500, expect_ops=1000)
+        for result in done["results"]:
+            self.assertEqual(result["ok"]["result"], {"ok": True})
+            self.assertEqual(len(result["ok"]["calls"]), 1)
+        RECORD.append("toast: %d localized deliveries match the tag" % len(done["results"]))
+
     def test_toasts(self):
         done = self.family(TOAST, label="notify-toast")
         started = sum(len(result["ok"]["calls"]) for case, result in zip(done["cases"], done["results"])

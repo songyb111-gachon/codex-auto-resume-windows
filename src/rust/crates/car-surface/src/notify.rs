@@ -1,9 +1,7 @@
 //! `notify.py`: what every toast says (`*_content`, pure), the toast's XML document, and raising it.
 //!
-//! The toast travels as an environment variable into a constant PowerShell script, never as script text (`SCRIPT`,
-//! issue #65: `-Command` plain text, never an encoded command), under the product's AppUserModelID; `show` hands
-//! both to [`PowerShell`](crate::seam::PowerShell), which car-platform's `pwsh` runs with `CREATE_NO_WINDOW`. Nothing
-//! about the interrupted work is disclosed: a name, a project, a shortened time and the exact conversation id.
+//! Only the finished XML, sender and quiet-copy flag cross the native toast boundary.
+//! Only these details of the interrupted work are disclosed: a name, a project, a shortened time and the exact conversation id.
 
 use std::time::Duration;
 
@@ -14,8 +12,11 @@ use car_policy::classify::vocab_gen::needsyou as needsyou_steps;
 use car_policy::classify::{needsyou, reasons};
 
 use crate::notice_uris::{cancel_uri, open_page, power_stop_uri};
-use crate::py::{self, Whole, str_of};
-use crate::seam::PowerShell;
+use crate::notifier::count::{Whole, from_integer};
+use crate::notifier::fields::{self, LimitWords, PowerWords};
+use crate::popup::words::display_value;
+use crate::py;
+use crate::seam::ToastSink;
 use crate::speech::{Speech, format};
 
 pub use crate::codex_link::{
@@ -35,18 +36,6 @@ pub const TIMEOUT_SECONDS: u64 = 20;
 pub fn aumid() -> &'static str {
     PRODUCT_AUMID
 }
-
-/// `_SCRIPT`: the constant the toast's values travel beside.
-pub const SCRIPT: &str = "
-$ErrorActionPreference = 'Stop'
-[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] | Out-Null
-[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType=WindowsRuntime] | Out-Null
-$doc = New-Object Windows.Data.Xml.Dom.XmlDocument
-$doc.LoadXml($env:CODEX_AUTO_RESUME_ARG_XML)
-$toast = New-Object Windows.UI.Notifications.ToastNotification $doc
-if ($env:CODEX_AUTO_RESUME_ARG_SILENT -eq '1') { $toast.SuppressPopup = $true }
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:CODEX_AUTO_RESUME_ARG_AUMID).Show($toast)
-";
 
 /// Windows shows at most five buttons on a toast.
 pub const MAX_TOAST_ACTIONS: usize = 5;
@@ -73,7 +62,7 @@ pub const HELD_MESSAGES: [(&str, &str); 4] = [
 /// `xml.sax.saxutils.escape(text)`: a TypeError-free text only (`.replace` of anything else is an AttributeError).
 fn escape_text(value: &Value) -> Py<String> {
     match value {
-        Value::Str(text) => Ok(py::text_of(text)
+        Value::Str(text) => Ok(crate::popup::words::display_text(text)
             .replace('&', "&amp;")
             .replace('>', "&gt;")
             .replace('<', "&lt;")),
@@ -113,13 +102,12 @@ pub fn action_pairs(
     }
     let empty = Value::Array(Vec::new());
     let more = if or_empty { py::or(more, &empty) } else { more };
-    for entry in py::items(more)? {
-        let (label, target) = py::pair(&entry)?;
-        if pyval::truthy(&label) && pyval::truthy(&target) {
+    for entry in fields::sequence(more)?.iter() {
+        let (label, target) = py::pair(entry)?;
+        if pairs.len() < MAX_TOAST_ACTIONS && pyval::truthy(&label) && pyval::truthy(&target) {
             pairs.push((label, target));
         }
     }
-    pairs.truncate(MAX_TOAST_ACTIONS);
     Ok(pairs)
 }
 
@@ -173,16 +161,14 @@ pub fn toast_xml(title: &Value, body: &Value, toast: &Toast) -> Py<String> {
             "<actions><action activationType=\"system\" arguments=\"dismiss\" content=\"\"/></actions>"
                 .into();
     }
-    let mut lines = vec![title.clone()];
-    lines.extend(py::items(&toast.extra)?);
-    lines.push(body.clone());
-    let lines: Vec<Value> = lines
-        .into_iter()
-        .filter(pyval::truthy)
-        .take(MAX_TOAST_LINES)
-        .collect();
+    let extra = fields::sequence(&toast.extra)?;
+    let lines = std::iter::once(title)
+        .chain(extra.iter())
+        .chain([body])
+        .filter(|line| pyval::truthy(line))
+        .take(MAX_TOAST_LINES);
     let mut text = String::new();
-    for line in &lines {
+    for line in lines {
         text.push_str(&format!("<text>{}</text>", escape_text(line)?));
     }
     let silent = pyval::truthy(&toast.silent);
@@ -212,11 +198,9 @@ pub fn toast_xml(title: &Value, body: &Value, toast: &Toast) -> Py<String> {
     ))
 }
 
-/// `show(title, body, **options)`: best effort, Ok(true) only when PowerShell reported success. The document and the
-/// identity travel as values (`XML`, `AUMID`, and `SILENT` for the history copy). An exception building the document
-/// is raised, as the reference raises it; PowerShell's own failures are Ok(false).
-pub fn show(powershell: &dyn PowerShell, title: &Value, body: &Value, toast: &Toast) -> Py<bool> {
-    if !powershell.available() {
+/// Document errors propagate. Delivery failures, including timeout, are best effort.
+pub fn show(sink: &dyn ToastSink, title: &Value, body: &Value, toast: &Toast) -> Py<bool> {
+    if !sink.available() {
         return Ok(false);
     }
     let silent = matches!(toast.silent, Value::Bool(true));
@@ -234,19 +218,16 @@ pub fn show(powershell: &dyn PowerShell, title: &Value, body: &Value, toast: &To
         ..toast.clone()
     };
     let xml = toast_xml(title, body, &shaped)?;
-    let mut values: Vec<(&str, &str)> = vec![("XML", xml.as_str()), ("AUMID", aumid())];
-    if silent {
-        values.push(("SILENT", "1"));
+    // Keep the old argument limits even though the document no longer travels in the environment.
+    if xml.contains('\0') || xml.chars().count() > car_platform::pwsh::MAX_VALUE {
+        return Ok(false);
     }
-    Ok(matches!(
-        powershell.run(SCRIPT, &values, Duration::from_secs(TIMEOUT_SECONDS)),
-        Ok(0)
-    ))
+    Ok(sink.show(&xml, aumid(), silent, Duration::from_secs(TIMEOUT_SECONDS)))
 }
 
 /// `show_content(content, silent=...)`: raise the toast one of the `*_content` functions describes. A content with
 /// no title or body is a KeyError.
-pub fn show_content(powershell: &dyn PowerShell, content: &Map, silent: bool) -> Py<bool> {
+pub fn show_content(sink: &dyn ToastSink, content: &Map, silent: bool) -> Py<bool> {
     let mut toast = Toast::default();
     for (name, slot) in [
         ("button", &mut toast.button),
@@ -266,22 +247,15 @@ pub fn show_content(powershell: &dyn PowerShell, content: &Map, silent: bool) ->
     }
     let title = content.get("title").ok_or("KeyError")?;
     let body = content.get("body").ok_or("KeyError")?;
-    show(powershell, title, body, &toast)
+    show(sink, title, body, &toast)
 }
 
 // ------------------------------------------------------------------------- the lines
-fn identity_of(identity: &Value) -> Map {
-    match identity {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    }
-}
-
 fn stripped(value: Option<&Value>) -> Option<String> {
     match value {
         Some(Value::Str(text)) => {
-            let text = py::text_of(text);
-            let kept = car_machine::pytext::strip(&text).to_owned();
+            let text = crate::popup::words::display_text(text);
+            let kept = car_machine::chars::strip(&text).to_owned();
             (!kept.is_empty()).then_some(kept)
         }
         _ => None,
@@ -290,9 +264,9 @@ fn stripped(value: Option<&Value>) -> Option<String> {
 
 /// `headline(identity)`: the title, then the project, then the working directory's name, else "Unnamed".
 pub fn headline(speech: &Speech, identity: &Value) -> Py<String> {
-    let identity = identity_of(identity);
+    let cell = |key: &str| pyval::get(identity, key).ok();
     for key in ["name", "project", "cwd_basename"] {
-        if let Some(value) = stripped(identity.get(key)) {
+        if let Some(value) = stripped(cell(key)) {
             return Ok(value);
         }
     }
@@ -300,10 +274,10 @@ pub fn headline(speech: &Speech, identity: &Value) -> Py<String> {
 }
 
 fn second_line(identity: &Value, used: &str) -> Option<String> {
-    let identity = identity_of(identity);
+    let cell = |key: &str| pyval::get(identity, key).ok();
     ["project", "cwd_basename"]
         .into_iter()
-        .filter_map(|key| stripped(identity.get(key)))
+        .filter_map(|key| stripped(cell(key)))
         .find(|value| value != used)
 }
 
@@ -655,7 +629,7 @@ pub fn needs_you_message(speech: &Speech, kind: &Value, minutes: &Value) -> Py<S
         .and_then(car_machine::vocab::Node::as_str)
         .ok_or("KeyError")?;
     let count = match minutes {
-        Value::Int(int) if py::whole_of_int(int).is_positive() => int.to_string(),
+        Value::Int(int) if from_integer(int).is_positive() => int.to_string(),
         _ => "10".to_owned(),
     };
     Ok(speech
@@ -794,10 +768,10 @@ pub fn near_limit_content(
     reset_at: &Value,
     kind: &Value,
 ) -> Py<Map> {
-    if let Some(kind) = near_limit_kind(kind) {
+    if let Some(words) = LimitWords::read(kind) {
         return Ok(content(
-            speech.message(&format!("toast_near_limit_{kind}"))?,
-            speech.message(&format!("near_limit_{kind}_body"))?,
+            speech.message(words.title)?,
+            speech.message(words.body)?,
             None,
             None,
             Vec::new(),
@@ -818,8 +792,8 @@ pub fn near_limit_content(
         }),
     };
     let window = match minutes {
-        Value::Int(int) if py::whole_of_int(int).is_positive() => {
-            let whole = py::whole_of_int(int);
+        Value::Int(int) if from_integer(int).is_positive() => {
+            let whole = from_integer(int);
             if whole.small() == Some(7 * 24 * 60) {
                 say("usage.weekly", &[])?
             } else {
@@ -952,12 +926,12 @@ pub fn update_offered_content(
     )))
 }
 
-/// v0.6.27 beta.2 (NU5): the watcher's notice that Codex marks some conversations in a way this version does not know -
+/// v0.6.27 beta.2: the watcher's notice that Codex marks some conversations in a way this version does not know -
 /// `detail` is `{kind, word, count, pointer}` as the watcher's self-check found them. The title is the Diagnostics page's
 /// own name. Only a kind and plain word can be shown here.
 pub fn unknown_label_content(speech: &Speech, detail: &Value) -> Py<Map> {
     let text_of = |name: &str| match pyval::get(detail, name) {
-        Ok(Value::Str(found)) => found.as_str().map(str::to_owned),
+        Ok(Value::Str(found)) => found.as_str(),
         _ => None,
     };
     let (Some(kind), Some(word)) = (text_of("kind"), text_of("word")) else {
@@ -976,8 +950,8 @@ pub fn unknown_label_content(speech: &Speech, detail: &Value) -> Py<Map> {
         _ => None,
     };
     let (true, true, Some(count)) = (
-        matches!(kind.as_str(), "thread_source" | "originator"),
-        plain(&word),
+        matches!(kind, "thread_source" | "originator"),
+        plain(word),
         count,
     ) else {
         return Err("ValueError");
@@ -985,7 +959,7 @@ pub fn unknown_label_content(speech: &Speech, detail: &Value) -> Py<Map> {
     let pointer = matches!(pyval::get(detail, "pointer"), Ok(Value::Bool(true)));
     Ok(content(
         speech.text("nav.diagnostics", &[])?,
-        car_words::beta::label_text(speech.locale, &kind, &word, count, pointer),
+        car_words::beta::label_text(speech.locale, kind, word, count, pointer),
         None,
         None,
         Vec::new(),
@@ -1023,9 +997,9 @@ pub fn power_grace_content(
     nonce: &Value,
     tasks: bool,
 ) -> Py<Map> {
-    let word = power_word(action);
+    let words = PowerWords::read(action);
     let title = speech
-        .message(&format!("toast_power_grace.{word}"))?
+        .message(words.grace)?
         .replace("{time}", &speech.local_time(until)?);
     let body = speech.message(if tasks {
         "toast_power_grace_body_tasks"
@@ -1035,7 +1009,7 @@ pub fn power_grace_content(
     Ok(content(
         title,
         body,
-        Some(speech.message(&format!("toast_power_stop.{word}"))?),
+        Some(speech.message(words.stop)?),
         Some(power_stop_uri(nonce)),
         vec![speech.message("toast_power_grace_next")?],
         open_button(speech, "settings")?,
@@ -1045,13 +1019,8 @@ pub fn power_grace_content(
 
 /// `power_content(event, detail)`: the power action's notice for `event`.
 pub fn power_content(speech: &Speech, event: &Value, detail: &Value) -> Py<Map> {
-    let empty = Value::Object(Map::new());
-    let detail = match detail {
-        Value::Object(_) => detail,
-        _ => &empty,
-    };
-    let field = |name: &str| pyval::get(detail, name).cloned().unwrap_or(Value::Null);
-    let action = power_word(&field("action"));
+    let field = |name: &str| pyval::get(detail, name).unwrap_or(&car_machine::json::NULL);
+    let action = field("action");
     let tasks = matches!(field("tasks"), Value::Bool(true));
     let plain = |title: String, body: String, page: Option<&str>| -> Py<Map> {
         let more = match page {
@@ -1061,17 +1030,11 @@ pub fn power_content(speech: &Speech, event: &Value, detail: &Value) -> Py<Map> 
         Ok(content(title, body, None, None, Vec::new(), more, None))
     };
     if pyval::is(event, "power_grace") {
-        return power_grace_content(
-            speech,
-            &Value::from(action),
-            &field("until"),
-            &field("nonce"),
-            tasks,
-        );
+        return power_grace_content(speech, action, field("until"), field("nonce"), tasks);
     }
     if pyval::is(event, "power_now") {
         return plain(
-            speech.message(&format!("toast_power_now.{action}"))?,
+            speech.message(PowerWords::read(action).now)?,
             String::new(),
             None,
         );
@@ -1096,7 +1059,7 @@ pub fn power_content(speech: &Speech, event: &Value, detail: &Value) -> Py<Map> 
 
 /// `str(value)`, for a caller that writes a value into a sentence.
 pub fn shown(value: &Value) -> String {
-    str_of(value)
+    display_value(value)
 }
 
 #[cfg(test)]

@@ -1,14 +1,15 @@
-//! Seat S7.4b: `measure.py`'s probes of the account and the automatic check - MAL, MALR (the restart through the
+//! `measure.py`'s probes of the account and the automatic check - MAL, MALR (the restart through the
 //! run's `codex_restart` hand), MPROFILE, MSWAP (the `profile_read` and `account_swap` hands), MAUTO (the
 //! `auto_check` hand) - and their helpers (`_account`, `_mal_read`, `_closed`), a child of [`crate::measure`].
 //!
 //! The account is read only through sessions the run's factory opens; the restart, the profile read and the swap are
-//! hands the caller wires (S7.3d's live ones; a diff's fakes). Nothing here signals a process or reads a sign-in.
+//! hands the caller wires (the live ones; a diff's fakes). Nothing here signals a process or reads a sign-in.
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval;
 
-use super::{Context, Found, Raised, Res, blocked, get, key, observed, text};
+use super::{Context, Found, ProbeFault, Res, blocked, get, key, observed, text};
 use crate::vocabulary::{AutoResult, Measurement, PlanWord, Verdict};
 
 pub const MPROFILE_FIELDS: [&str; 8] = [
@@ -172,7 +173,7 @@ fn words_of(value: Option<&Value>) -> Res<Vec<Value>> {
             .chars()
             .map(|c| text(&c.to_string()))
             .collect(),
-        _ => return Err(Raised::Other("TypeError".into())),
+        _ => return Err(ProbeFault::of(FaultKind::WrongKind)),
     })
 }
 
@@ -475,7 +476,7 @@ pub(super) fn mauto(ctx: &mut Context<'_>) -> Res<Found> {
     let listed = match get(&answered, "results") {
         Some(found) if pyval::truthy(found) => match found {
             Value::Object(map) => map.clone(),
-            _ => return Err(Raised::Other("AttributeError".into())),
+            _ => return Err(ProbeFault::of(FaultKind::MissingAttribute)),
         },
         _ => Map::new(),
     };
@@ -486,7 +487,7 @@ pub(super) fn mauto(ctx: &mut Context<'_>) -> Res<Found> {
             continue;
         };
         // `word in words`: a set asks for a hash.
-        pyval::hashable(word).map_err(|class| Raised::Other(class.into()))?;
+        pyval::hashable(word).map_err(|class| ProbeFault::Other(class.into()))?;
         let Some(result) = pyval::text(word).and_then(crate::vocabulary::parse::<AutoResult>)
         else {
             continue;

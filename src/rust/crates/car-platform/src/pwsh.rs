@@ -155,6 +155,45 @@ pub(crate) fn matches_file(words: &[String], file: &str, arguments: &[&str]) -> 
     words == full || (words.get(..2) == full.get(..2) && words.get(2..) == full.get(5..))
 }
 
+/// How a command line that a release wrote runs its script file. Windows keeps such a line until the entry goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileForm {
+    /// The file alone.
+    Plain,
+    /// Without the logo, with or without the profile and the policy named.
+    Quiet,
+}
+
+/// The form of the `switches` before the file's name, in any case of letters; `None` for every other line.
+pub fn file_form(switches: &[String]) -> Option<FileForm> {
+    let quiet = Switches {
+        no_logo: true,
+        non_interactive: false,
+    };
+    let line = argv("", quiet, Run::File("", &[]));
+    let whole = &line[1..line.len() - 1];
+    let same = |form: &[&String]| {
+        form.len() == switches.len()
+            && form
+                .iter()
+                .zip(switches)
+                .all(|(a, b)| a.eq_ignore_ascii_case(b))
+    };
+    let [logo, .., file] = whole else { return None };
+    if same(&[file]) {
+        return Some(FileForm::Plain);
+    }
+    let every: Vec<_> = whole.iter().collect();
+    (same(&[logo, file]) || same(&every)).then_some(FileForm::Quiet)
+}
+
+/// Whether `program` is Windows PowerShell named without a folder, as the first releases wrote it.
+pub fn is_bare(program: &str) -> bool {
+    under("")
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(program))
+}
+
 /// The argv that runs the constant `script`: the script whole, as the one argument after `-Command`.
 pub fn script_argv(shell: &str, script: &str) -> Vec<String> {
     let switches = Switches {
@@ -183,35 +222,9 @@ impl From<SpawnError> for RunError {
     }
 }
 
-/// The Rust lane's toast guard (seat corefix): where this is set, a toast script is never started. The Python lane has
-/// tests/no_real_toast.py, which stands in front of `subprocess.run`; a Rust process the suite starts
-/// (tests/rustdiff/shim.py's car-core-stub) has no such seam, so the shim sets this to a file of its own, and each
-/// refused toast is one line appended to it, which the shim hands to no_real_toast: the test that reached it fails.
-pub const NO_REAL_TOAST: &str = "CAR_NO_REAL_TOAST";
-/// What every toast script says (`notify::SCRIPT`), and nothing else the product runs does (no_real_toast's TOAST_MARK).
+/// Keep refusing historical scripts in tests as well as native delivery.
+pub use crate::toast::NO_REAL_TOAST;
 pub const TOAST_MARK: &str = "CreateToastNotifier";
-
-/// Whether [`NO_REAL_TOAST`] refuses `script` here, the attempt recorded where the variable names an absolute file.
-fn toast_refused(script: &str) -> bool {
-    let Some(record) = std::env::var_os(NO_REAL_TOAST).filter(|value| !value.is_empty()) else {
-        return false;
-    };
-    if !script.contains(TOAST_MARK) {
-        return false;
-    }
-    let record = PathBuf::from(record);
-    if record.is_absolute() {
-        use std::io::Write;
-        if let Ok(mut file) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&record)
-        {
-            let _ = file.write_all(b"toast\n");
-        }
-    }
-    true
-}
 
 /// Run `script` with `values` available as environment variables; its exit code. `script` must be a constant: it is
 /// the caller's code, not data.
@@ -221,7 +234,7 @@ pub fn run(
     values: &[(&str, Option<&str>)],
     timeout: Duration,
 ) -> Result<i32, RunError> {
-    if toast_refused(script) {
+    if script.contains(TOAST_MARK) && crate::toast::refused() {
         return Err(RunError::PowerShell(PowerShellError(
             "a real toast is refused here",
         )));

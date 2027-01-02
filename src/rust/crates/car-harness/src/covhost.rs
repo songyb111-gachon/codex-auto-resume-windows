@@ -1,4 +1,4 @@
-//! Seat covhost: the T4 pieces no diff reached, for `tests/rustdiff/diffs_covhost.py`.
+//! The T4 pieces no diff reached, for `tests/rustdiff/diffs_covhost.py`.
 //!
 //! * `covhost.oncewords` `{"path", "ops": [[op, ...args], ...]}`: car-control's `OnceWords` over one scratch file, op by
 //!   op, as the reference's `oncewords.OnceWords(path)` is driven - `held`, `words`, `count`, `put` (with a guard that
@@ -15,7 +15,7 @@ use std::path::Path;
 use car_control::host::SystemHost;
 use car_control::oncewords::{OnceWords, Put};
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Answer, Hook, HookFailed, Plug, Surface};
+use car_policy::plug::{Answer, Hook, HookFailed, Plug, Surface, SurfaceFacts, SurfaceFields};
 
 use crate::{object, rejected};
 
@@ -199,8 +199,8 @@ fn hook(spec: Option<&Value>, facts: &Value) -> Hook<Value> {
     }
 }
 
-impl Plug for SurfacePlug {
-    fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
+impl SurfacePlug {
+    fn said(&self, name: Surface, facts: &Value) -> Hook<Value> {
         if name != Surface::Mcp {
             return hook(self.0.get(name.as_str()), facts);
         }
@@ -224,5 +224,12 @@ impl Plug for SurfacePlug {
             _ => None,
         };
         hook(per_tool.or_else(|| self.0.get("mcp_call")), facts)
+    }
+}
+
+impl Plug for SurfacePlug {
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        let said = self.said(q.name, q.fields)?;
+        Ok(said.checked(|said| SurfaceFields::checked(&said)))
     }
 }

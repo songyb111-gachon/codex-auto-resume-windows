@@ -149,14 +149,14 @@ pub fn grade(
     (CheckGrade::AutoChecked, oldest)
 }
 
-/// How the measurement that narrows a route stands for the engine in force, as the narrowing reads it (Q-B).
+/// How the measurement that narrows a route stands for the engine in force, as the narrowing reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
     /// A PASS made on the engine in force: v0.6.26's wide route.
     Pass,
     /// A FAIL made on the engine in force, or a FAIL where the engine in force cannot be told: narrow, always.
     FailHere,
-    /// A FAIL made on another engine: v0.6.26 narrowed on it; under Q-B it is unsettled.
+    /// A FAIL made on another engine: v0.6.26 narrowed on it; now it is unsettled.
     FailElsewhere,
     /// No record, a PASS made elsewhere, a blocked one: unsettled.
     Unsettled,
@@ -182,7 +182,7 @@ impl Standing {
     }
 }
 
-/// The C1 helper (NARROW-TRY-DESIGN section 3): how `measurement` stands for `engine` in `table` (the build's table with
+/// How `measurement` stands for `engine` in `table` (the build's table with
 /// the data in force laid over it, as `Edges::table_for` gives it). The automatic check is not read: v0.6.26's narrowing
 /// (`arming.verdict`) never reads it, so reading it here would narrow where the tag does not.
 pub fn standing(measurement: Measurement, engine: Option<&str>, table: &Table) -> Standing {
@@ -197,14 +197,14 @@ pub fn standing(measurement: Measurement, engine: Option<&str>, table: &Table) -
     }
 }
 
-/// How M2b stands for the Codex in force, as P5 reads it (GOAL-FALLBACK-DESIGN 2.1).
+/// How M2b stands for the Codex in force, as P5 reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum M2bWord {
     /// A PASS made on this very Codex: v0.6.26's channel.
     Pass,
     /// A FAIL made on the Codex in force, or the automatic check's GONE for M2b's calls: DEFER, as v0.6.26.
     Fail,
-    /// No verdict, a PASS on another Codex (the automatic check never stands in), or - v0.6.27 beta.2, Q-B - a FAIL made
+    /// No verdict, a PASS on another Codex (the automatic check never stands in), or - v0.6.27 beta.2 - a FAIL made
     /// only on another Codex: a try, where 2.2 holds.
     Unsettled,
     /// The Codex in force, the view or the table cannot be told: DEFER.
@@ -225,10 +225,10 @@ impl M2bWord {
 /// `settled(M2B, version, table, checked)` as P5's word: the version unknown is Unknown; HERE a pass; FAILED and GONE a
 /// fail; STANDS_IN and UNSETTLED unsettled - a try is never made a PASS by the automatic check.
 ///
-/// v0.6.27 beta.2 (seat nt-c; DECISIONS.md "The seven narrowed capabilities", Q-B "and M2b"): a FAIL made on ANOTHER
+/// v0.6.27 beta.2: a FAIL made on ANOTHER
 /// Codex no longer narrows the try on the one in force - it reads as unsettled (`localproof::standing`'s
 /// `FailElsewhere`), unless the automatic check found M2b's calls GONE on the one in force. A FAIL made on the Codex in
-/// force stays a fail, as v0.6.26 and GF2 had it.
+/// force stays a fail, as v0.6.26 had it.
 pub fn m2b_word(version: Option<&str>, table: &Table, checked: &Results) -> M2bWord {
     if version.is_none() {
         return M2bWord::Unknown;

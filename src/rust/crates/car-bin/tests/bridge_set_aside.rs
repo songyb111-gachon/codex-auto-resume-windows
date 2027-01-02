@@ -1,4 +1,4 @@
-//! Seat guardfix: `bridge serve` - the Dashboard's long-lived bridge - sweeps what an update set aside, as v0.6.26's
+//! `bridge serve` - the Dashboard's long-lived bridge - sweeps what an update set aside, as v0.6.26's
 //! `controlcli.main` starts `sweep_soon(control)` before `serve` (v0.6.24: an update over a stopped watcher starts no
 //! watcher, so the bridge is the only one to remove the renamed `.old-<stamp>` window); the one-shot form starts none.
 //! It FAILED while car-bin's serve left the sweep to the watcher. One test in a file of its own: it sets this

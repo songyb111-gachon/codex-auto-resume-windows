@@ -2,10 +2,9 @@
 use car_codex::source::LocalSource;
 use car_engine::tosession::{sdk_stamp, session_owner};
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::plug::answers::QueuedRoute;
 
 use super::{Runtime, field, key_of};
-use crate::capabilities::Said;
 use crate::codex::home::codex_os;
 use crate::codex::home::requires_vscode;
 
@@ -45,19 +44,17 @@ impl Runtime {
             })
     }
 
-    pub(super) fn route_allowed(&self, record: &Value, answer: &Said) -> bool {
-        if matches!(answer, Said::Route(_)) {
+    /// Whether core may go on with `queued`, or with a route of the capability's own where it is none.
+    pub(super) fn route_allowed(&self, record: &Value, queued: Option<QueuedRoute>) -> bool {
+        let Some(queued) = queued else {
             let restricted = crate::control::resets::codex_home(self)
                 .ok()
                 .and_then(|home| requires_vscode(&home, field(record, "thread_id")));
             return restricted != Some(true);
-        }
+        };
         let thread = field(record, "thread_id");
-        if answer.is(Alternative::QueueForOpen) {
+        if queued == QueuedRoute::QueueForOpen {
             return !self.agents_wait(thread, None, self.host_origin(record));
-        }
-        if !answer.is(Alternative::ToSession) {
-            return true;
         }
         // A v0.6.29 preview could stamp a rejected route. A new P16
         // selection is still unsent, so that option cannot describe it.

@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Str, Value};
-use car_policy::plug::StartRoute;
+use car_policy::plug::{Answer, StartRequest, StartRoute};
 
-use super::{Binding, Code, Raised, Said, Spoke};
+use super::{Binding, Code, Raised, Reply};
 use crate::control::codexstart::{Create, Runner};
 
 #[derive(Default)]
@@ -69,42 +69,32 @@ impl Route {
 
 impl StartRoute for Route {
     fn start(&self, command: &[String]) -> Value {
-        self.run(&command.join(" "))
+        match command {
+            [line] => self.run(line),
+            _ => self.run(&command.join(" ")),
+        }
     }
 
-    /// Core's `_tell` (car-control `codexstart::tell`, Integration 12): the word core made of this route.
+    /// Core's `_tell` (car-control `codexstart::tell`): the word core made of this route.
     fn told(&self, word: &str) {
         Route::told(self, &Value::Str(Str::new(word)));
     }
 }
 
 impl StartWithCodex {
-    /// `StartWithCodex(paths)` with car-platform's PowerShell.
     pub fn new(paths: Paths) -> StartWithCodex {
-        StartWithCodex::with(
+        let home = paths.home.clone();
+        Self::with(
             paths,
-            Arc::new(|script, values, timeout| {
-                car_platform::pwsh::run(
-                    &car_platform::spawn::SystemStarter,
-                    script,
-                    values,
-                    timeout,
-                )
-            }),
-            Arc::new(|| car_platform::pwsh::executable().is_some()),
+            Arc::new(move |line, timeout| Ok(car_platform::wmi::watcher(&home, line, timeout))),
         )
     }
 
-    /// The code with a runner of a test's own (no test starts a real process or reaches WMI).
-    pub fn with(
-        paths: Paths,
-        runner: Runner,
-        available: Arc<dyn Fn() -> bool + Send + Sync>,
-    ) -> StartWithCodex {
+    pub fn with(paths: Paths, runner: Runner) -> StartWithCodex {
         StartWithCodex {
             paths,
             inner: Arc::new(Mutex::new(Inner::default())),
-            create: Create { runner, available },
+            create: Create { runner },
         }
     }
 
@@ -118,8 +108,8 @@ impl StartWithCodex {
 }
 
 impl Code for StartWithCodex {
-    fn start_route(&mut self, _request: &Value) -> Spoke {
-        Ok(Said::StartRoute(Box::new(self.route())))
+    fn start_route(&mut self, _q: StartRequest<'_>) -> Reply<Box<dyn StartRoute>> {
+        Ok(Answer::Is(Box::new(self.route())))
     }
 
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {

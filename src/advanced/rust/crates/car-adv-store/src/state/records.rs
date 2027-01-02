@@ -19,6 +19,31 @@ use crate::vocabulary::{OverrideKind, RecordState};
 
 pub const DAY: f64 = 86400.0;
 
+/// A claim made by a watcher knows the home whose conversation it is pacing.
+/// Callers without that information still count all outstanding work.
+pub struct ClaimTime {
+    pub now: f64,
+    pub home: Option<String>,
+}
+
+impl From<f64> for ClaimTime {
+    fn from(now: f64) -> Self {
+        Self { now, home: None }
+    }
+}
+
+/// A record can have its own spacing, but still waits behind a local launch.
+pub struct RecordPace {
+    pub own: bool,
+    pub home: Option<String>,
+}
+
+impl From<bool> for RecordPace {
+    fn from(own: bool) -> Self {
+        Self { own, home: None }
+    }
+}
+
 /// `_MOVES`: where `move_record` may take a record from where it is.
 fn allowed(from: &Value, to: &str) -> bool {
     match py::text(from).and_then(RecordState::parse) {
@@ -55,13 +80,11 @@ pub fn not_among(capabilities: &[&str]) -> String {
     }
 }
 
-fn number_or_none(value: &Value) -> Option<f64> {
-    py::as_f64(value)
-}
-
 impl AdvancedState {
     fn known(&self, capability: &Value) -> Result<()> {
-        if self.registry.get_value(capability).is_none() {
+        if self.registry.get_value(capability).is_none()
+            || capability == &string(car_adv_policy::cloud::ID)
+        {
             return Err(Error::state("unknown capability"));
         }
         Ok(())
@@ -109,7 +132,7 @@ impl AdvancedState {
             };
             let row = sql::one(
                 connection,
-                "SELECT state FROM records WHERE record_id=?",
+                "SELECT state FROM records WHERE record_id=? AND capability!='cloud_continue'",
                 std::slice::from_ref(record_id),
             )?;
             let Some(row) = row else { return Ok(false) };
@@ -140,7 +163,7 @@ impl AdvancedState {
         connection: &Connection,
         record_id: &Value,
         now: &Value,
-        own_pace: bool,
+        pace: impl Into<RecordPace>,
     ) -> Result<bool> {
         py::key(record_id, "record id")?;
         let now = py::timestamp(now, "time")?;
@@ -150,13 +173,28 @@ impl AdvancedState {
         if !self.attach(connection)? {
             return Ok(false);
         }
+        self.claim_waiting(connection, record_id, now, pace, false)
+    }
+
+    pub(super) fn claim_waiting(
+        &self,
+        connection: &Connection,
+        record_id: &Value,
+        now: f64,
+        pace: impl Into<RecordPace>,
+        cloud: bool,
+    ) -> Result<bool> {
         let row = sql::first(
             connection,
-            &format!("SELECT state, thread_id FROM {ATTACHED}.records WHERE record_id=?"),
+            &format!(
+                "SELECT state, thread_id, capability, claimed_at FROM {ATTACHED}.records WHERE record_id=?"
+            ),
             std::slice::from_ref(record_id),
         )?;
         let Some(row) = row else { return Ok(false) };
-        if !sql::py_eq(&row[0], &string(RecordState::Waiting.as_str())) {
+        if (row[2] == string(car_adv_policy::cloud::ID)) != cloud
+            || !sql::py_eq(&row[0], &string(RecordState::Waiting.as_str()))
+        {
             return Ok(false);
         }
         let thread_id = row[1].clone();
@@ -172,21 +210,13 @@ impl AdvancedState {
             }
         }
         let own = own_paced(self.registry.as_ref());
-        let mut parameters = vec![string(RecordState::InFlight.as_str()), float(now - DAY)];
-        parameters.extend(own.iter().map(|id| string(id)));
-        parameters.extend(own.iter().map(|id| string(id)));
-        parameters.push(thread_id.clone());
-        let ours = sql::first(
-            connection,
-            &format!(
-                "SELECT coalesce(sum(state=?), 0), \
-                 coalesce(sum(CASE WHEN claimed_at > ? AND {among} THEN max(claims, 1) ELSE 0 END), 0), \
-                 max(CASE WHEN {among} THEN claimed_at END) FROM {ATTACHED}.records WHERE thread_id=?",
-                among = not_among(&own)
-            ),
-            &parameters,
-        )?
-        .unwrap_or_default();
+        let RecordPace {
+            own: own_pace,
+            home,
+        } = pace.into();
+        let ours = super::returns::totals(connection, &own, now, &thread_id, home.as_deref())?;
+        let (hook_count, hook_last) =
+            super::seam::hooks::spent_on(connection, ATTACHED, &thread_id, now)?;
         let cores = sql::first(
             connection,
             "SELECT coalesce(sum(CASE WHEN coalesce(submitted_at, last_claim_at) > ? THEN max(attempt_count, 1) \
@@ -194,16 +224,21 @@ impl AdvancedState {
             &[float(now - DAY), thread_id],
         )?
         .unwrap_or_default();
-        let last = [ours.get(2), cores.get(1)]
+        let ([out, own_count, own_last], [core_count, core_last]) =
+            (ours.as_slice(), cores.as_slice())
+        else {
+            return Err(Error::stale());
+        };
+        let last = [own_last, core_last, &hook_last]
             .into_iter()
-            .flatten()
-            .filter_map(number_or_none)
-            .fold(None, |most: Option<f64>, at| {
-                Some(most.map_or(at, |most| most.max(at)))
-            });
-        let in_flight = sql::truthy(ours.first().unwrap_or(&Value::Null));
-        let recent = py::as_f64(ours.get(1).unwrap_or(&Value::Null)).unwrap_or(0.0)
-            + py::as_f64(cores.first().unwrap_or(&Value::Null)).unwrap_or(0.0);
+            .filter_map(py::as_f64)
+            .reduce(f64::max);
+        let in_flight = sql::truthy(out);
+        let recent = hook_count as f64
+            + [own_count, core_count]
+                .into_iter()
+                .filter_map(py::as_f64)
+                .sum::<f64>();
         if in_flight
             || (!own_pace
                 && (recent >= CORE_DAILY_CAP as f64
@@ -222,6 +257,7 @@ impl AdvancedState {
                 record_id.clone(),
             ],
         )?;
+        self.attempt_begun(connection, record_id, &row[2], now, row[3].clone())?;
         Ok(true)
     }
 
@@ -317,13 +353,15 @@ impl AdvancedState {
         })
     }
 
-    /// `renew_override(interruption_id, capability, kind, at=None)`: a new request, or the one it had, unused again.
+    /// `renew_override(interruption_id, capability, kind, at=None)`: a new request, or the one it had, unused again. With
+    /// `counted`, the capability's own code it is counted as goes with it, together or not at all.
     pub fn renew_override(
         &self,
         interruption_id: &Value,
         capability: &Value,
         kind: &Value,
         at: &Value,
+        counted: Option<&str>,
     ) -> Result<()> {
         py::key(interruption_id, "interruption id")?;
         self.known(capability)?;
@@ -336,7 +374,10 @@ impl AdvancedState {
                  VALUES (?,?,?,?,NULL)",
                 &[interruption_id.clone(), capability.clone(), string(kind), float(now)],
             )?;
-            Ok(())
+            match counted {
+                Some(code) => self.count_in(connection, capability, &string(code), now),
+                None => Ok(()),
+            }
         })
     }
 

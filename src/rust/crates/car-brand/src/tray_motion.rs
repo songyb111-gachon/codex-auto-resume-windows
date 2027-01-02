@@ -1,22 +1,23 @@
 //! The parts of `ui/tray/motion.py` that src/gui/Brand.cs is made from: the icon's states and rhythms (ICON_*), the head's
 //! colours, a frame as (position, level), when the next is due, and `IconFrames` - the icon's pixels for one size.
 //!
-//! The notification-area icon itself is the C# host's (PLAN 1.5); scripts/build/make_brand.py writes its motion and frames
+//! The notification-area icon itself is the C# host's; scripts/build/make_brand.py writes its motion and frames
 //! into src/gui/Brand.cs (`Brand.Mark`), so the generator's port needs exactly these, and they live here with it.
 //! `icon_state` (which asks the popup) is the host's and is not here.
 
-use crate::Py;
-use crate::colour::rgb;
+use crate::colour::rgb_checked as rgb;
 use crate::data::Num;
-use crate::days::{DAY_LOOKS, MOTIF_LEAST, MarkShape, mark_colour_of, marks};
+use crate::days::{DAY_LOOKS, MOTIF_LEAST, MarkShape, mark_colour_of_checked, marks_checked};
+use crate::error::{BrandError, Checked, boundary};
 use crate::light::{GLOW, breath, status_fill};
 use crate::mark::{
     ICON_ACCENT, ICON_BOTTOM, ICON_SHAPE, ICON_SUPERSAMPLE, Sample, Samples, icon_head_box,
-    icon_pixel, icon_samples,
+    icon_pixel, icon_samples_checked,
 };
-use crate::pyfmt;
+use crate::number;
 use crate::tokens::palette;
 
+pub use crate::error::tray_motion_boundary::*;
 pub use crate::tables_gen::{
     ICON_BRAND_STATE, ICON_BREATHS, ICON_FOR_LIGHT, ICON_HEAD_PALETTE, ICON_MOTION, ICON_STATES,
     ICON_SWEEPS, ICON_TRAVEL_BREATHS,
@@ -24,7 +25,7 @@ pub use crate::tables_gen::{
 
 /// `ICON_SWEEP`: the stroke, in degrees.
 pub fn icon_sweep() -> f64 {
-    pyfmt::rem(
+    number::rem(
         ICON_SHAPE.at("arc_end").f() - ICON_SHAPE.at("arc_start").f(),
         360.0,
     )
@@ -47,7 +48,7 @@ pub fn icon_brand_state(state: Option<&str>) -> &'static str {
 }
 
 /// `icon_head_colour(state)`: the head's full colour in a state.
-pub fn icon_head_colour(state: Option<&str>) -> Py<[i64; 3]> {
+pub(crate) fn icon_head_colour_checked(state: Option<&str>) -> Checked<[i64; 3]> {
     let token = status_fill(Some(icon_brand_state(state)));
     if token == "active" {
         return rgb(ICON_ACCENT.s());
@@ -55,19 +56,16 @@ pub fn icon_head_colour(state: Option<&str>) -> Py<[i64; 3]> {
     let theme = ICON_HEAD_PALETTE
         .find(token)
         .map_or("light", |each| each.s());
-    rgb(palette(Some(theme), Some("soft"))?.at(token).s())
+    rgb(palette(Some(theme), Some("soft"))
+        .map_err(BrandError::from_word)?
+        .at(token)
+        .s())
 }
 
 /// `icon_level_colour(colour, level)`: the head's colour at breathing `level`.
-pub fn icon_level_colour(colour: [i64; 3], level: f64) -> Py<[i64; 3]> {
-    let top = motion("levels").f() as i64 - 1;
-    if level.is_nan() {
-        return Err("ValueError");
-    }
-    if level.is_infinite() {
-        return Err("OverflowError");
-    }
-    let level = 0.max(top.min(level.trunc() as i64));
+pub(crate) fn icon_level_colour_checked(colour: [i64; 3], level: f64) -> Checked<[i64; 3]> {
+    let top = number::truncate_integer(motion("levels").f())? - 1;
+    let level = number::truncate_integer(level)?.clamp(0, top);
     let amount = motion("dim").f() * (top - level) as f64 / top as f64;
     let target = rgb(icon_dim_toward())?;
     Ok(dim_colour(colour, target, amount))
@@ -81,15 +79,15 @@ fn dim_colour(colour: [i64; 3], target: [i64; 3], amount: f64) -> [i64; 3] {
 }
 
 /// `_breath_level(elapsed_ms, cycle_ms)`: full brightness at the start of a cycle, dimmest halfway, full again.
-pub fn breath_level(elapsed_ms: f64, cycle_ms: f64) -> Py<i64> {
+pub(crate) fn breath_level_checked(elapsed_ms: f64, cycle_ms: f64) -> Checked<i64> {
     let top = motion("levels").f() - 1.0;
-    Ok(pyfmt::round_int(
-        top * (1.0 - breath(elapsed_ms, cycle_ms)?),
+    Ok(number::round_int(
+        top * (1.0 - breath(elapsed_ms, cycle_ms).map_err(BrandError::from_word)?),
     ))
 }
 
 /// `icon_turn(state, elapsed_ms)`: how far along the stroke the head has swept, in degrees, or None.
-pub fn icon_turn(state: Option<&str>, elapsed_ms: f64) -> Py<Option<f64>> {
+pub(crate) fn icon_turn_checked(state: Option<&str>, elapsed_ms: f64) -> Checked<Option<f64>> {
     let Some(state) = state.filter(|name| ICON_SWEEPS.has(name)) else {
         return Ok(None);
     };
@@ -115,63 +113,68 @@ pub fn icon_turn(state: Option<&str>, elapsed_ms: f64) -> Py<Option<f64>> {
     } else {
         2.0 * out + hold + beat * motion("recover_rest").f()
     };
-    let into = pyfmt::rem(elapsed_ms, cycle) - start;
+    let into = number::NonzeroDivisor::new(cycle)?.remainder_of(elapsed_ms) - start;
     if into < 0.0 || into >= 2.0 * out + hold {
         return Ok(if into < 0.0 { None } else { Some(0.0) });
     }
     Ok(Some(
-        icon_sweep() * breath(pyfmt::min(into, pyfmt::max(out, into - hold)), 2.0 * out)?,
+        icon_sweep()
+            * breath(number::min(into, number::max(out, into - hold)), 2.0 * out)
+                .map_err(BrandError::from_word)?,
     ))
 }
 
 /// `icon_frame(state, elapsed_ms, reduced=, fine=)`: (head position, breathing level) for one frame.
-pub fn icon_frame(
+pub(crate) fn icon_frame_checked(
     state: Option<&str>,
     elapsed_ms: f64,
     reduced: bool,
     fine: i64,
-) -> Py<(i64, i64)> {
-    let positions = motion("positions").f() as i64 * fine;
-    let top = motion("levels").f() as i64 - 1;
+) -> Checked<(i64, i64)> {
+    let positions = number::truncate_integer(motion("positions").f())? * fine;
+    let top = number::truncate_integer(motion("levels").f())? - 1;
     if reduced {
         return Ok((0, top));
     }
-    if let Some(turn) = icon_turn(state, elapsed_ms)? {
+    if let Some(turn) = icon_turn_checked(state, elapsed_ms)? {
         let name = state.unwrap_or_default();
         let level = match ICON_TRAVEL_BREATHS.find(name) {
-            Some(rhythm) => breath_level(elapsed_ms, GLOW.at(rhythm.s()).f())?,
+            Some(rhythm) => breath_level_checked(elapsed_ms, GLOW.at(rhythm.s()).f())?,
             None => top,
         };
         if positions == 0 {
-            return Err("ZeroDivisionError");
+            return Err(BrandError::ZeroDivisor);
         }
-        let position = pyfmt::round_int(turn / (360.0 / positions as f64)).rem_euclid(positions);
+        let position = number::round_int(turn / (360.0 / positions as f64)).rem_euclid(positions);
         return Ok((position, level));
     }
     if let Some(rhythm) = state.and_then(|name| ICON_BREATHS.find(name)) {
-        return Ok((0, breath_level(elapsed_ms, GLOW.at(rhythm.s()).f())?));
+        return Ok((
+            0,
+            breath_level_checked(elapsed_ms, GLOW.at(rhythm.s()).f())?,
+        ));
     }
     Ok((0, top))
 }
 
 /// `icon_frame_ms(state, elapsed_ms, reduced=, fine=)`: how soon the next frame is due, in ms, or None.
-pub fn icon_frame_ms(
+pub(crate) fn icon_frame_ms_checked(
     state: Option<&str>,
     elapsed_ms: f64,
     reduced: bool,
     fine: i64,
-) -> Py<Option<i64>> {
+) -> Checked<Option<i64>> {
     if reduced {
         return Ok(None);
     }
-    if icon_turn(state, elapsed_ms)?.is_some() {
+    if icon_turn_checked(state, elapsed_ms)?.is_some() {
         if fine > 1 && state == Some("watching") {
-            let glide = motion("glide_frame_ms").f() as i64;
+            let glide = number::truncate_integer(motion("glide_frame_ms").f())?;
             let (beat, sweeps) = (GLOW.at("monitoring_ms").f(), motion("sweep_breaths").f());
             let out = beat * sweeps * motion("sweep_out").f();
             let hold = beat * sweeps * motion("sweep_hold").f();
             let cycle = beat * (motion("breaths").f() + sweeps);
-            let into = pyfmt::rem(elapsed_ms, cycle);
+            let into = number::NonzeroDivisor::new(cycle)?.remainder_of(elapsed_ms);
             if into - beat * motion("breaths").f() >= 2.0 * out + hold {
                 let each = (glide as f64 / (1000.0 / 64.0)).ceil() * (1000.0 / 64.0);
                 return Ok(Some(
@@ -180,10 +183,12 @@ pub fn icon_frame_ms(
             }
             return Ok(Some(glide));
         }
-        return Ok(Some(motion("turn_frame_ms").f() as i64));
+        return Ok(Some(number::truncate_integer(motion("turn_frame_ms").f())?));
     }
     if state.is_some_and(|name| ICON_BREATHS.find(name).is_some()) {
-        return Ok(Some(motion("breathe_frame_ms").f() as i64));
+        return Ok(Some(number::truncate_integer(
+            motion("breathe_frame_ms").f(),
+        )?));
     }
     Ok(None)
 }
@@ -201,7 +206,7 @@ pub fn icon_motion_allowed(
 }
 
 /// `_mark_cover(size, look)`: for each pixel the look's mark falls on, (hits, red, green, blue); row by row.
-fn mark_cover(size: i64, shapes: &[MarkShape]) -> Py<Vec<Option<[i64; 4]>>> {
+fn mark_cover(size: i64, shapes: &[MarkShape]) -> Checked<Vec<Option<[i64; 4]>>> {
     let steps = 4i64;
     let unit = 32.0 / size as f64;
     let mut cover = vec![None; (size * size) as usize];
@@ -212,7 +217,7 @@ fn mark_cover(size: i64, shapes: &[MarkShape]) -> Py<Vec<Option<[i64; 4]>>> {
                 for sx in 0..steps {
                     let x = (px as f64 + (sx as f64 + 0.5) / steps as f64) * unit;
                     let y = (py as f64 + (sy as f64 + 0.5) / steps as f64) * unit;
-                    if let Some(hit) = mark_colour_of(shapes, x, y)? {
+                    if let Some(hit) = mark_colour_of_checked(shapes, x, y)? {
                         hits.push(hit);
                     }
                 }
@@ -242,8 +247,8 @@ fn marked(pixel: [i64; 3], cover: [i64; 4]) -> [i64; 3] {
     ]
 }
 
-fn byte(value: i64) -> Py<u8> {
-    u8::try_from(value).map_err(|_| "ValueError")
+fn byte(value: i64) -> Checked<u8> {
+    u8::try_from(value).map_err(|_| BrandError::InvalidValue)
 }
 
 /// The icon's frames for one size (`IconFrames`): the mark without its head as top-down BGRA, and for each head
@@ -260,25 +265,25 @@ pub struct IconFrames {
 
 impl IconFrames {
     /// `IconFrames(size, fine, look)`.
-    pub fn new(size: i64, fine: i64, look: Option<&str>) -> Py<IconFrames> {
+    pub(crate) fn new_checked(size: i64, fine: i64, look: Option<&str>) -> Checked<IconFrames> {
         if size <= 0 || fine < 1 {
-            return Err("ValueError");
+            return Err(BrandError::InvalidValue);
         }
-        let positions = motion("positions").f() as i64 * fine;
+        let positions = number::truncate_integer(motion("positions").f())? * fine;
         let look = look.filter(|name| !name.is_empty());
         let body = match look {
             Some(name) => {
-                let colours = DAY_LOOKS.find(name).ok_or("KeyError")?.list();
+                let colours = DAY_LOOKS.find(name).ok_or(BrandError::MissingKey)?.list();
                 Some((colours[0].s(), colours[1].s()))
             }
             None => None,
         };
         let mark = match look {
-            Some(name) if size >= MOTIF_LEAST.i() => mark_cover(size, &marks(name)?)?,
+            Some(name) if size >= MOTIF_LEAST.i() => mark_cover(size, &marks_checked(name)?)?,
             _ => vec![None; (size * size) as usize],
         };
         let mut ground = vec![0u8; (size * size * 4) as usize];
-        let rows = icon_samples(
+        let rows = icon_samples_checked(
             size,
             &Samples {
                 no_head: true,
@@ -305,7 +310,7 @@ impl IconFrames {
         for position in 0..positions {
             let angle = ICON_SHAPE.at("arc_end").f() - 360.0 * position as f64 / positions as f64;
             let bounds = icon_head_box(size, Some(angle));
-            let samples = icon_samples(
+            let samples = icon_samples_checked(
                 size,
                 &Samples {
                     head_angle: Some(angle),
@@ -327,7 +332,7 @@ impl IconFrames {
     }
 
     /// `compose(position, head)`: one frame, the head at `position` in `head` (red, green, blue).
-    pub fn compose(&self, position: i64, head: [i64; 3]) -> Py<Vec<u8>> {
+    pub(crate) fn compose_checked(&self, position: i64, head: [i64; 3]) -> Checked<Vec<u8>> {
         let size = self.size;
         let mut pixels = self.ground.clone();
         let (bounds, rows) = &self.heads[position.rem_euclid(self.heads.len() as i64) as usize];
@@ -361,4 +366,13 @@ impl IconFrames {
 /// The supersample count a pixel's samples come in (ICON_SUPERSAMPLE squared).
 pub fn whole() -> i64 {
     ICON_SUPERSAMPLE.i() * ICON_SUPERSAMPLE.i()
+}
+
+impl IconFrames {
+    boundary!(new(size: i64, fine: i64, look: Option<&str>) -> IconFrames = Self::new_checked);
+
+    pub fn compose(&self, position: i64, head: [i64; 3]) -> crate::Py<Vec<u8>> {
+        self.compose_checked(position, head)
+            .map_err(BrandError::word)
+    }
 }

@@ -89,7 +89,7 @@ fn the_same_look_supplies_both_readers_and_keeps_errors_local() {
         )),
         bytes(&Value::Array(rows))
     );
-    let failed = crate::Failure::Other("StoreError".to_owned());
+    let failed = crate::Failure::of(car_machine::lax::FaultKind::Store);
     let tiers = std::mem::replace(&mut look.tiers, Err(failed.clone()));
     assert!(control.pending_with(&store, &look, None).is_err());
     assert_eq!(control.get_status_with(&store, &look).unwrap(), status);
@@ -107,18 +107,21 @@ fn the_same_look_supplies_both_readers_and_keeps_errors_local() {
 
 #[test]
 fn only_the_rendered_status_asks_the_edition_and_uses_its_newer_reading() {
-    use car_policy::plug::{Answer, EXTRA, Guarded, Hook, Plug, Surface};
+    use car_policy::plug::{
+        Answer, EXTRA, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields,
+    };
     use car_surface::wire::StatusSnapshot;
     use std::sync::{Arc, Mutex};
 
     struct Meter(Arc<Mutex<Vec<Value>>>);
     impl Plug for Meter {
-        fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
-            if name != Surface::Status {
+        fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+            if q.name != Surface::Status {
                 return Ok(Answer::Defer);
             }
-            self.0.lock().unwrap().push(facts.clone());
-            Ok(Answer::Is(json::from_str(r#"{"meter":{"read_at":1700000000,"windows":[{"bucket":"codex","window_minutes":300,"used_percent":21}]}}"#).unwrap()))
+            self.0.lock().unwrap().push(q.fields.clone());
+            let added = json::from_str(r#"{"meter":{"read_at":1700000000,"windows":[{"bucket":"codex","window_minutes":300,"used_percent":21}]}}"#).unwrap();
+            Ok(Answer::Is(SurfaceFields::checked(&added).unwrap()))
         }
     }
     let calls = Arc::new(Mutex::new(Vec::new()));

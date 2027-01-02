@@ -19,7 +19,7 @@ fn pid(row: &Value) -> Option<u32> {
     u32::try_from(n.as_i64()?).ok().filter(|n| *n != 0)
 }
 
-fn packaged(row: &Value) -> bool {
+pub(super) fn packaged(row: &Value) -> bool {
     let Value::Str(name) = field(row, "family") else {
         return false;
     };
@@ -39,15 +39,11 @@ fn database_proof(system: &dyn System, lock: &str, user: &Value) -> bool {
         .is_ok_and(|holders| matches!(holders.as_slice(),[only] if pyval::eq(only,user)))
 }
 
-/// The user is the raw unique Restart Manager result, before any intersection
-/// with the named inventory. Absence from that inventory is allowed.
-pub(super) fn writer(
-    system: &dyn System,
-    rows: &[Value],
-    app: &Value,
-    user: &Value,
-    locks: &[String],
-) -> Option<String> {
+/// The candidate may be absent from the inventory. Only two raw
+/// singleton answers can establish the writer, even with outside proof.
+pub(super) fn writer(app: &Value, look: &lock_read::Look<'_>) -> Option<String> {
+    let (system, rows) = (look.system, look.rows);
+    let user = look.candidate()?;
     let main = pid(app)?;
     let id = pid(user)?;
     if main == id
@@ -91,13 +87,12 @@ pub(super) fn writer(
     let package_origin = row.is_some_and(|row| {
         packaged(row) && under_app(system, rows, row, field(app, "pid")).unwrap_or(false)
     });
-    if !(package_origin && database_proof(system, locks.first()?, user)
+    if !(package_origin && database_proof(system, look.locks.first()?, user)
         || system.connected(main, id))
     {
         return None;
     }
-    let users = system.resource_users(locks).ok()?;
-    if !matches!(users.as_slice(),[still] if pyval::eq(still,user))
+    if !look.confirm().ok()?
         || !same_process(&live, &system.process_identity(process).ok()?)
         || !same_process(app, &current()?)
     {
@@ -127,7 +122,7 @@ pub(crate) fn discover(
         }
         let lock = path.to_str()?.to_owned();
         let main = live_main(system, rows, || {
-            system.resource_users(std::slice::from_ref(&lock))
+            super::desktop::lock_owner(system, rows, &lock)
         })
         .ok()?;
         super::conversation_writer(system, rows, &main, &lock)
@@ -145,8 +140,11 @@ pub(crate) fn discover(
     };
     let folder = std::path::Path::new(home).join("thread-writer-locks");
     let mut locks = Vec::new();
+    // Match the home listing bound. Keep one complete inventory, never a
+    // prefix that could hide a different writer past the last name read.
+    const MAX_ENTRIES: usize = 1024;
     for (index, entry) in std::fs::read_dir(&folder).ok()?.enumerate() {
-        if index == 256 {
+        if index == MAX_ENTRIES {
             return None;
         }
         let entry = entry.ok()?;
@@ -161,17 +159,13 @@ pub(crate) fn discover(
     if locks.is_empty() {
         return None;
     }
-    let users = system.resource_users(&locks).ok()?;
-    let [user] = users.as_slice() else {
-        return None;
-    };
+    let look = lock_read::Look::new(system, rows, &locks).ok()?;
+    let user = look.candidate()?;
     // No unscoped pairing was possible with several roots. Only one
     // verified writer across the whole batch can suggest a build here.
     let Some(app) = app else {
-        let main = live_main(system, rows, || Ok(users.clone())).ok()?;
-        return desktop::checked_writer(system, rows, &main, &locks, users)
-            .ok()?
-            .0;
+        let main = live_main(system, rows, || Ok(vec![user.clone()])).ok()?;
+        return desktop::checked_writer(&main, &look).ok()?;
     };
     // Ordinary discovery has already judged the desktop engines. A failed
     // child must not get a second probe as an outside candidate.
@@ -181,5 +175,5 @@ pub(crate) fn discover(
     {
         return None;
     }
-    writer(system, rows, &app, user, &locks)
+    writer(&app, &look)
 }

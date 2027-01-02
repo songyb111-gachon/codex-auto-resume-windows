@@ -1,5 +1,5 @@
-//! F2 (AUDIT-v0628, seat fixa): a one-key object whose key is a tag word and whose value is no text (`{"type": 5}`)
-//! names no code of Codex's: no code, and not a tagged form, so `unknown_code` would not report `type`.
+//! A one-key object whose key is a tag word and whose value is no text (`{"type": 5}`) names no code of Codex's: no
+//! code, and not a tagged form, so `unknown_code` would not report `type`.
 
 use car_machine::json::{Value, from_str};
 use car_policy::classify::failures::{shape, unknown_code};

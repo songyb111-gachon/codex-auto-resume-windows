@@ -1,4 +1,4 @@
-"""S7.2e2: window_anchor's code (`engine/anchor.py` `WindowAnchor`, P8) and config.toml's reader, as the v0.6.26 final
+"""window_anchor's code (`engine/anchor.py` `WindowAnchor`, P8) and config.toml's reader, as the v0.6.26 final
 has them, held equal to car-adv's `engine::anchor`.
 
 `declared_servers` and `config_unreadable` over generated config.toml files (tables, dotted keys, inline tables, arrays

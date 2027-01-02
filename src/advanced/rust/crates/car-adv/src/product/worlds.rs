@@ -1,4 +1,4 @@
-//! The capabilities' live worlds (seat S7.3d2): what each code's constructor defaults to in the reference where a
+//! The capabilities' live worlds: what each code's constructor defaults to in the reference where a
 //! test hands nothing - the sessions over `inuse.backend(paths)`, the Codex home `inuse.home(paths)` read afresh, core's
 //! pairing for the app, Windows' idle time and `codex:` handler, the Desktop's pipe and the package's catalogs.
 //!
@@ -11,7 +11,7 @@
 //! | [`steer_world`] | `ipc.steer_turn`, `latest_status`, `latest_started`, `holders`, `held_by_app`, `inuse.home` |
 //! | [`capability_open`] | `Session(inuse.backend(paths), capability=CAPABILITY)` (codex_chat, marker_free_continuation, prompt_queue, goal_continuation) |
 //! | [`turn_running`] | `promptqueue.turn_in_progress(paths, thread)` |
-//! | [`narrowing`] | (no reference; v0.6.27 beta.2, seat nt-a) keep_going's and subagent_parent's narrowed routes: the view's engine, `compatdata.table_for`, [`local_proof`] |
+//! | [`narrowing`] | (no reference; v0.6.27 beta.2) keep_going's and subagent_parent's narrowed routes: the view's engine, `compatdata.table_for`, [`local_proof`] |
 //!
 //! Every hand here reaches this PC; none is exercised by a test (the diffs hand each code its scripted world). The
 //! tests prove only what each world makes of an answer it cannot get ([`tests`]: no home, no engine).
@@ -247,19 +247,19 @@ pub fn words(catalogs: Arc<crate::statement::Catalogs>) -> Words {
     )
 }
 
-/// The installation's local evidence (`config/advanced/localproof.json`, seat nu2's `engine::localproof`), ONE per
-/// process and advanced folder (v0.6.27 beta.2, seat nt-a): a `LocalProof` reads its file once and writes it whole, so
+/// The installation's local evidence (`config/advanced/localproof.json`, `engine::localproof`), ONE per
+/// process and advanced folder (v0.6.27 beta.2): a `LocalProof` reads its file once and writes it whole, so
 /// two of them over one file would each overwrite what the other kept. Every capability that keeps local evidence takes
 /// it from here.
 pub fn local_proof(paths: &Paths) -> Arc<crate::engine::localproof::LocalProof> {
-    // REVIEW-nt NTR-1: the one static is `LocalProof::shared`'s (through `narrowed::shared`; beta.2 integration), so
+    // The one static is `LocalProof::shared`'s (through `narrowed::shared`; beta.2 integration), so
     // reset_credit and parallel_dispatch hold the very same store as keep_going and subagent_parent.
     crate::engine::narrowed::shared(paths)
 }
 
-/// keep_going's and subagent_parent's narrowed routes (v0.6.27 beta.2, seat nt-a; NARROW-TRY-DESIGN 2.4, 2.5): the Codex
-/// the view names, this build's table with the advanced data in force laid over it (as `_m2b()` reads them; either
-/// failing: nothing is widened), and the installation's [`local_proof`].
+/// keep_going's and subagent_parent's narrowed routes (v0.6.27 beta.2): the Codex the view names, this build's table
+/// with the advanced data in force laid over it (as `_m2b()` reads them; either failing: nothing is widened), and the
+/// installation's [`local_proof`].
 pub fn narrowing(
     paths: &Paths,
     edges: Arc<dyn Edges + Send + Sync>,
@@ -348,7 +348,7 @@ fn engine_of(view: &Value) -> Option<String> {
     }
 }
 
-/// P5's word for M2b (v0.6.27 beta, seat GF2): `settled(M2B, ...)` for the Codex the view names, over this build's
+/// P5's word for M2b (v0.6.27 beta): `settled(M2B, ...)` for the Codex the view names, over this build's
 /// table with the advanced data laid over it and what the automatic check found of it; any failure to read the view or
 /// the table Unknown (no try), the automatic check unreadable as none found (as `Arming.checked` reads it).
 pub fn m2b_word_of(edges: &dyn Edges) -> M2bWord {
@@ -376,7 +376,7 @@ pub fn m2b_word_from(
     m2b_word(Some(&version), &table, &checked)
 }
 
-/// v0.6.27 beta.2 (seat nt-c): how `measurement` stands for the Codex the view names, over this build's table with the
+/// v0.6.27 beta.2: how `measurement` stands for the Codex the view names, over this build's table with the
 /// advanced data laid over it (`crate::proof::standing`, Q-B's one helper), and that Codex. A view that cannot be read
 /// names no Codex (a FAIL is then FailHere: narrow, as v0.6.26); a table that cannot be read is Unsettled (as
 /// v0.6.26's `failed`, which reads an unavailable verdict as not failed).
@@ -392,7 +392,7 @@ pub fn standing_of(
     (engine, standing)
 }
 
-/// usage_analytics' local evidence (beta.2, seat nt-c): the process's one store, and MTOK's standing asked each pass.
+/// usage_analytics' local evidence (beta.2): the process's one store, and MTOK's standing asked each pass.
 pub fn analytics_proof(
     paths: &Paths,
     edges: Arc<dyn Edges + Send + Sync>,
@@ -405,7 +405,7 @@ pub fn analytics_proof(
     }
 }
 
-/// goal_continuation's world: v0.6.26's, and the Goal try's three seams (seat GF2) - whether the app holds the
+/// goal_continuation's world: v0.6.26's, and the Goal try's three seams - whether the app holds the
 /// conversation (`app_holds`, open_to_send's look), the Codex the view names, and `goaltries.json` in the advanced
 /// folder.
 pub fn goal_world(paths: &Paths, edges: Arc<dyn Edges + Send + Sync>) -> GoalWorld {
@@ -552,7 +552,7 @@ pub fn turn_running(paths: &Paths) -> TurnRunning {
 }
 
 // ------------------------------------------------------------------ the seams the runtime's defaults name
-type Raised = crate::capabilities::Raised;
+use crate::capabilities::Raised;
 
 struct SettingsHome<'a>(&'a Paths);
 
@@ -749,9 +749,7 @@ impl crate::report::document::Facts for Facts {
     }
 }
 
-/// `report.flow.Flow(paths)` with every default: gh through the job object, the home's kept mutex, `time.sleep` and
-/// `time.time`, the watcher's report through `compatio.reader_view`, `config.version()`, this Windows, the Codex home
-/// in use, the local clock, Windows' random tokens, and gh never taken from the installation's home or `app\src`.
+/// The report uses the installed defaults, excluding the installation and app source from gh lookup.
 pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow::Config {
     let (viewing, root) = (paths.clone(), project_root.to_string_lossy().into_owned());
     let host_root = root.clone();
@@ -793,6 +791,7 @@ pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow:
         local_clock: Arc::new(car_platform::localclock::Crt),
         tokens: Arc::new(crate::credentials::SystemTokens),
         unsafe_extra: vec![Path::new(&root).join("src").to_string_lossy().into_owned()],
+        #[cfg(feature = "proxy-test")]
         patched: None,
     }
 }

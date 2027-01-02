@@ -1,4 +1,4 @@
-//! The W1 list owns its switches and scroll bars. Save identities across a new host.
+//! The list owns its switches and scroll bars. Save identities across a new host.
 use super::*;
 use crate::{
     header::Card,
@@ -77,9 +77,6 @@ pub(crate) fn countdown(w: &Words<'_>, r: &Map) -> String {
     } else {
         w.countdown(at - w.data.now)
     }
-}
-fn numeric(m: &Map, k: &str) -> bool {
-    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
 }
 pub(crate) type Record = (PendingRow, Row);
 pub(crate) fn records(v: &View<'_>, pending: bool) -> Option<Vec<Record>> {

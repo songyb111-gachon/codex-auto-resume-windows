@@ -1,7 +1,7 @@
 """The window modules run on one Python per edition (the maintainer, 2026-12-08: "하나로 줄이자").
 
 tests/data/window_modules.json lists the test files every test of which needs the settings window compiled. Until the
-Rust gate came to dev (gate 2, merged into v0.6.27-beta.6 on the maintainer's word of 2026-12-12, seat gate2int) test.yml
+Rust gate came to dev in v0.6.27-beta.6 test.yml
 ran them on Python 3.13 alone - the quick run's Python - in each edition's lane, and 3.14 and 3.15 dealt only the rest of
 the lane into their parts (scripts/test_parts.py --window-modules without). From then every job that runs the suite runs
 it on one Python, the release's (python_support.json's release_build): test.yml calls rust.yml's lanes and runs the
@@ -63,7 +63,7 @@ def listed() -> list[str]:
 
 
 POLICY = json.loads((ROOT / "scripts" / "python_support.json").read_text(encoding="utf-8"))
-# The Python the window modules run on: every job that runs the suite runs the release's (seat gate2int).
+# The Python the window modules run on: every job that runs the suite runs the release's.
 WINDOW_PYTHON = POLICY["release_build"]
 
 
@@ -334,7 +334,7 @@ class RunnerTests(unittest.TestCase):
 
 class WorkflowTests(unittest.TestCase):
     """The window modules run on one Python in each edition: the release's, the one every job that runs the suite runs.
-    Until gate 2 came to dev (seat gate2int, 2026-12-12) test.yml ran them on 3.13 alone and 3.14 and 3.15 without them;
+    Until the Rust checks reached dev test.yml ran them on 3.13 alone and 3.14 and 3.15 without them;
     from then test.yml runs no Python lane of its own, python-lanes.yml runs both lanes whole each week on the release's
     Python, and no workflow runs a lane without its window modules."""
 

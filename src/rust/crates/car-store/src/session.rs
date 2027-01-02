@@ -10,12 +10,15 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use car_machine::domain::record::Record;
-use car_machine::json::{Str, Value};
+use car_machine::domain::session::SessionSettings;
+use car_machine::json::Value;
+use car_machine::lax::{Decode, FaultKind, Number};
 use rusqlite::{Connection, OpenFlags};
 
 use crate::columns::{notice_select, record_select};
 use crate::errors::{Error, Kind, Result};
 use crate::migrations::migrate;
+use crate::policy::SessionSwitch;
 use crate::schema::{
     SCHEMA_VERSION, TABLES_V4, marked, readable_from, table_set, tables, validate_schema,
     write_mark,
@@ -56,31 +59,31 @@ pub fn wall_clock() -> f64 {
 
 /// Only held while publishing or consuming a fully written file.
 pub(crate) fn publication_lock(path: &Path) -> std::io::Result<std::fs::File> {
-    use car_machine::pyfile;
+    use car_machine::files;
     for _ in 0..100 {
-        match pyfile::sole(path) {
-            Err(e) if e.raw_os_error() == Some(pyfile::IN_USE) => {
+        match files::sole(path) {
+            Err(e) if e.raw_os_error() == Some(files::IN_USE) => {
                 std::thread::sleep(Duration::from_millis(5));
             }
             result => return result,
         }
     }
-    pyfile::sole(path)
+    files::sole(path)
 }
 
-/// The one question the store asks of Windows about a path (cut C3, as [`crate::open::Windows`]): whether it is a
+/// The one question the store asks of Windows about a path (as [`crate::open::Windows`]): whether it is a
 /// symbolic link as Python's `Path.is_symlink()` says. A junction is not one, so a junction redirecting the state
 /// folder is not refused, as the reference does not refuse it. car-platform has the one probe
 /// (`car_platform::links::is_symlink`); the harness and the entry points wire it in.
 pub trait Links: Send + Sync {
     /// Publish a new state without replacing an existing one.
     fn publish(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        car_machine::pyfile::rename(from, to)
+        car_machine::files::rename(from, to)
     }
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
     /// Whether `path` is a symbolic link or a junction (any name-surrogate reparse point), which the store refuses for
-    /// its state folder, F1 (AUDIT-v0628), where the reference asked `is_symlink()` alone. A probe that cannot tell a
+    /// its state folder, where the reference asked `is_symlink()` alone. A probe that cannot tell a
     /// junction from a folder answers as `is_symlink` does.
     fn is_name_surrogate(&self, path: &Path) -> bool {
         self.is_symlink(path)
@@ -111,7 +114,7 @@ pub(crate) fn connect_with_timeout(path: &Path, timeout: Duration) -> rusqlite::
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(car_machine::pyfile::extended(path), flags)?;
+    let connection = Connection::open_with_flags(car_machine::files::extended(path), flags)?;
     connection.busy_timeout(timeout)?;
     cap_page_cache(&connection, "main")?;
     Ok(connection)
@@ -149,6 +152,7 @@ pub struct Store {
     connection: Option<Connection>,
     pub(crate) unwritten_owners: crate::folders::Unwritten,
     pub(crate) usage_request_seen: std::cell::RefCell<Option<crate::schedule::Request>>,
+    pub(crate) claimed_under: std::cell::RefCell<Option<Box<crate::plugclaims::Under>>>,
     /// The schema the open upgraded from, or None.
     pub migrated_from: Option<i64>,
     /// How a record is read: `SELECT *`, or this version's own columns in a later version's readable state.
@@ -171,6 +175,7 @@ impl Store {
             connection: None,
             unwritten_owners: Default::default(),
             usage_request_seen: Default::default(),
+            claimed_under: Default::default(),
             migrated_from: None,
             record_sql: "SELECT * FROM interruptions".into(),
         };
@@ -179,8 +184,8 @@ impl Store {
             Err(error) => {
                 store.close();
                 match error {
-                    Error::Store(..) | Error::Python(..) => Err(error),
                     Error::Sqlite(_) => Err(Error::store("Cannot open valid auto-resume state")),
+                    other => Err(other),
                 }
             }
         }
@@ -254,7 +259,11 @@ impl Store {
             }
             let current = integer(connection, "PRAGMA user_version", &[])?;
             let newer = current > SCHEMA_VERSION;
-            validate_schema(connection, newer)?;
+            if newer {
+                validate_schema(connection, true)?;
+            } else {
+                crate::schema::validate_form(connection, current)?;
+            }
             let records = if newer {
                 record_select()
             } else {
@@ -266,7 +275,7 @@ impl Store {
             if writing && current == SCHEMA_VERSION && !marked(connection)? {
                 write_mark(connection)?;
             }
-            read_settings(connection)?;
+            read_session(connection)?;
             if check || migrated_from.is_some() {
                 if integer_text(connection, "PRAGMA quick_check")? != "ok" {
                     return Err(Error::store("State integrity check failed"));
@@ -325,7 +334,7 @@ impl Store {
         begin(self.open_connection()?, Begin::Immediate, body)
     }
 
-    /// `_transaction()` for core's errand guard alone (seat fix72, issue #72): a write transaction on this connection
+    /// `_transaction()` for core's errand guard alone (issue #72): a write transaction on this connection
     /// with nothing ATTACHed to it. A plug's ledger attaches its own file here inside core's claim (P11,
     /// `ledger_holds`) and leaves it attached for the rest of the process; every `BEGIN IMMEDIATE` then reserves that
     /// file too. An errand's body writes that file on a connection of its own (window_anchor stamps its start,
@@ -460,9 +469,15 @@ impl Store {
                 "Cannot take a copy of the state before upgrading it",
             ));
         }
-        let target = target.to_string_lossy().into_owned();
-        execute(self.connection(), "VACUUM INTO ?", &[string(&target)])
-            .map_err(|_| Error::store("Cannot take a copy of the state before upgrading it"))?;
+        let name = string(&target.to_string_lossy());
+        if execute(self.connection(), "VACUUM INTO ?", &[name]).is_err() {
+            // Half a copy is none, and the next try makes its own.
+            let _ = std::fs::remove_file(&target);
+            return Err(Error::store(
+                "Cannot take a copy of the state before upgrading it",
+            ));
+        }
+        crate::migrations::keep_one_copy(&self.state_dir, version, &target);
         Ok(())
     }
 
@@ -473,7 +488,7 @@ impl Store {
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
         {
-            return Err(Error::Python("ValueError", "not a PRAGMA name".into()));
+            return Err(Error::typed(FaultKind::InvalidValue, "not a PRAGMA name"));
         }
         Ok(crate::value::scalar(
             self.open_connection()?,
@@ -586,46 +601,25 @@ pub struct SettingsFacts {
     pub observe_only: bool,
 }
 
-impl SettingsFacts {
-    pub fn into_row(self) -> Row {
-        let mut settings = Row::new();
-        settings.insert(Str::lit("enabled"), Value::Bool(self.enabled));
-        settings.insert(Str::lit("armed_at"), self.armed_at);
-        settings.insert(
-            Str::lit("poll_seconds"),
-            crate::value::int(self.poll_seconds),
-        );
-        settings.insert(Str::lit("observe_only"), Value::Bool(self.observe_only));
-        settings
-    }
+pub(crate) fn read_settings_facts(connection: &Connection) -> Result<SettingsFacts> {
+    read_session(connection).map(SettingsFacts::from)
 }
 
-pub(crate) fn read_settings_facts(connection: &Connection) -> Result<SettingsFacts> {
+pub(crate) fn read_session(connection: &Connection) -> Result<SessionSettings> {
     let found = rows(connection, "SELECT * FROM settings", &[])?;
     if found.len() != 1 || !crate::value::py_eq(get(&found[0], "singleton"), &crate::value::int(1))
     {
         return Err(Error::store("Invalid settings"));
     }
     let row = &found[0];
-    let enabled = flag(get(row, "enabled"), "enabled")?;
-    timestamp(get(row, "armed_at"), "armed_at", false)?;
-    let armed_at = get(row, "armed_at").clone();
+    let enabled = SessionSwitch::Enabled.stored(row)?;
+    let armed_at = get(row, "armed_at");
+    timestamp(armed_at, "armed_at", false)?;
+    let armed_at = Number::decode(armed_at).ok_or_else(|| Error::store("Invalid armed_at"))?;
     let poll = crate::validate::integer(get(row, "poll_seconds"), "poll_seconds")?;
-    if !(5..=3600).contains(&poll)
-        || (enabled && crate::value::py_eq(&armed_at, &crate::value::int(0)))
-    {
-        return Err(Error::store("Invalid settings"));
-    }
-    let observe_only = flag(
-        row.get("observe_only").unwrap_or(&crate::value::int(0)),
-        "observe_only",
-    )?;
-    Ok(SettingsFacts {
-        enabled,
-        armed_at,
-        poll_seconds: poll,
-        observe_only,
-    })
+    let session = SessionSettings::new(enabled, armed_at, poll, false)
+        .ok_or_else(|| Error::store("Invalid settings"))?;
+    Ok(session.with_observe_only(SessionSwitch::ObserveOnly.stored(row)?))
 }
 
 /// `time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(seconds))`.

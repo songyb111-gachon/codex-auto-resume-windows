@@ -2,16 +2,19 @@
 //! words only while one is still to go.
 
 use car_machine::json::Value;
-use car_machine::pyval;
+use car_machine::{pyval, scalar::scalar_text};
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::occasion::occasion;
 use super::py;
-use super::resets::{gate_word, paced_wait};
+use super::resets::gate_word;
+use super::returns::paced_wait;
 use super::schema::WORDS_MOST;
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, py_eq, string};
+use super::unlaunched::{Kind, left};
 use crate::vocabulary::{
     PromptEvery, PromptReason, PromptState, PromptTrigger, RecordState, Refusal, WhileRunning,
 };
@@ -131,6 +134,10 @@ impl Default for When {
     }
 }
 
+pub fn retry_at(row: &Row) -> Option<f64> {
+    super::freshness::number_of(sql::get(row, "retry_at")).filter(|t| t.is_finite() && *t > 0.)
+}
+
 fn pending_words() -> Vec<Value> {
     sql::words(PENDING)
 }
@@ -245,7 +252,7 @@ impl AdvancedState {
                 return Err(Error::refused(Refusal::InvalidRequest.as_str()));
             };
             when.check_edit(connection, prompt_id,self.folder())?;
-            let until = if py::py_str(trigger) == PromptTrigger::Recurring.as_str() {
+            let until = if scalar_text(trigger) == PromptTrigger::Recurring.as_str() {
                 sql::get(&row, "until").clone()
             } else {
                 Value::Null
@@ -259,7 +266,7 @@ impl AdvancedState {
                 &until,
                 &when.while_running,
                 current,
-                py_eq(&when.at, sql::get(&row, "due_at")) && py_eq(&string(&py::py_str(trigger)), sql::get(&row, "trigger")),
+                py_eq(&when.at, sql::get(&row, "due_at")) && py_eq(&string(&scalar_text(trigger)), sql::get(&row, "trigger")),
             )?;
             let sent = sql::get(&row, "sent_count");
             let exhausted = pyval::less_or_equal(&when.occurrences, sent).map_err(|class| Error::python(class, "'<='"))?;
@@ -307,7 +314,7 @@ impl AdvancedState {
     /// `prompts(thread_id=None, pending=True)`: the prompts in queue order.
     pub fn prompts(&self, thread_id: &Value, pending: &Value) -> Result<Vec<Row>> {
         let mut clauses: Vec<String> = Vec::new();
-        let mut values: Vec<Value> = Vec::new();
+        let mut values = vec![float(self.now(&Value::Null)?)];
         if !matches!(thread_id, Value::Null) {
             clauses.push("p.thread_id=?".into());
             values.push(py::word(py::thread(thread_id)?));
@@ -327,14 +334,10 @@ impl AdvancedState {
                 } else {
                     format!(" WHERE {}", clauses.join(" AND "))
                 };
-                sql::all(
-                    connection,
-                    &format!("{SELECT}{filter} ORDER BY p.thread_id, p.position"),
-                    &values,
-                )
+                sql::all(connection, &super::returns::listing(&filter), &values)
             }
         })?;
-        Ok(rows.into_iter().map(prompt_row).collect())
+        Ok(rows.into_iter().map(super::returns::listed).collect())
     }
 
     /// `prompt(prompt_id)`.
@@ -643,42 +646,11 @@ impl AdvancedState {
     pub fn end_prompts(&self, reason: &Value, thread_id: &Value, at: &Value) -> Result<i64> {
         let reason = py::closed(reason, PromptReason::ALL, "reason")?;
         let now = self.now(at)?;
-        let mut clauses = vec!["p.state IN (?,?,?)", "(c.state IS NULL OR c.state=?)"];
-        let mut values = pending_words();
-        values.push(string(RecordState::Waiting.as_str()));
-        if !matches!(thread_id, Value::Null) {
-            clauses.push("p.thread_id=?");
-            values.push(py::word(py::thread(thread_id)?));
-        }
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(0);
-            };
-            let rows = sql::tuples(
-                connection,
-                &format!(
-                    "SELECT p.prompt_id, p.record_id FROM prompts p LEFT JOIN records c ON c.record_id = p.record_id \
-                     WHERE {}",
-                    clauses.join(" AND ")
-                ),
-                &values,
-            )?;
-            for row in &rows {
-                sql::exec(
-                    connection,
-                    "UPDATE prompts SET state=?, reason=?, words=NULL, finished_at=? WHERE prompt_id=?",
-                    &[string(PromptState::Cancelled.as_str()), string(reason), float(now), row[0].clone()],
-                )?;
-                if !matches!(row[1], Value::Null) {
-                    sql::exec(
-                        connection,
-                        "UPDATE records SET state=?, finished_at=? WHERE record_id=?",
-                        &[string(RecordState::Cancelled.as_str()), float(now), row[1].clone()],
-                    )?;
-                }
-            }
-            Ok(rows.len() as i64)
-        })
+        let thread = match thread_id {
+            Value::Null => None,
+            id => Some(py::thread(id)?),
+        };
+        self.end_queue(reason, thread, now, None)
     }
 
     /// `prompt_moved(record_id, move, at=None, queue_id=None, gate=None, reason=None)`: what core told of a prompt's
@@ -695,7 +667,7 @@ impl AdvancedState {
     ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
         let now = self.now(at)?;
-        let movement = py::py_str(movement);
+        let movement = scalar_text(movement);
         self.transaction(false, |connection| {
             let Some(connection) = connection else {
                 return Ok(None);
@@ -707,11 +679,12 @@ impl AdvancedState {
                 std::slice::from_ref(record_id),
             )?;
             let Some(row) = row else { return Ok(None) };
-            if !py::is_word(sql::get(&row, "state"), PENDING) {
+            if !py::is_word(sql::get(&row, "state"), PENDING) || self.of_another(connection, record_id, &movement)? {
                 return Ok(None);
             }
             let prompt = sql::get(&row, "prompt_id").clone();
             if movement == "sent" {
+                left(connection, Kind::Prompt, record_id)?;
                 sql::exec(
                     connection,
                     "UPDATE prompts SET sent_at=coalesce(launching_at, ?), launching_at=coalesce(launching_at, ?) \
@@ -726,15 +699,11 @@ impl AdvancedState {
                     )?;
                 }
             } else if movement == "released" || movement == "not_started" {
-                if sql::truthy(sql::get(&row,"withdraw")) {
-                    super::prompt_save::stop_released(connection,record_id,now)?;
-                    return Ok(Some(super::resets::moved(string(PROMPT_QUEUE), false)));
+                if sql::get(&row, "sent_at") != &car_machine::json::NULL
+                    || self.hand_back(connection, record_id, now, movement == "released")? == Back::No
+                {
+                    return Ok(None);
                 }
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), record_id.clone(), string(RecordState::InFlight.as_str())],
-                )?;
                 sql::exec(
                     connection,
                     "UPDATE prompts SET launching_at=NULL WHERE prompt_id=?",
@@ -779,9 +748,6 @@ impl AdvancedState {
                     std::slice::from_ref(record_id),
                 )?;
             } else if movement == "waiting" {
-                if py::is_word(gate, &["usage"]) && py::is_word(reason, &["usage_recheck_failed"]) {
-                    super::prompt_save::refund_image(connection, record_id)?;
-                }
                 paced_wait(connection, record_id, gate, reason, now)?;
                 let (gate, reason) = (gate_word(gate)?, gate_word(reason)?);
                 if !(py_eq(sql::get(&row, "gate"), &gate) && py_eq(sql::get(&row, "gate_reason"), &reason)) {
@@ -816,32 +782,6 @@ impl AdvancedState {
     /// `prompts_in_flight()`: every prompt whose occurrence is in flight.
     pub fn prompts_in_flight(&self) -> Result<Vec<Row>> {
         self.watched_prompts(|| None)
-    }
-
-    /// `release_unlaunched_prompts(after, at=None)`.
-    pub fn release_unlaunched_prompts(&self, after: &Value, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(0);
-            };
-            let after = py::minus_operand(after)?;
-            let keys = sql::tuples(
-                connection,
-                "SELECT c.record_id FROM prompts p JOIN records c ON c.record_id = p.record_id WHERE p.state=? \
-                 AND p.launching_at IS NULL AND p.sent_at IS NULL AND c.state=? AND c.claimed_at IS NOT NULL \
-                 AND c.claimed_at <= ?",
-                &[string(PromptState::Ready.as_str()), string(RecordState::InFlight.as_str()), float(now - after)],
-            )?;
-            for key in &keys {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=? WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
-                )?;
-            }
-            Ok(keys.len() as i64)
-        })
     }
 }
 

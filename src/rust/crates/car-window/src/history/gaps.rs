@@ -1,5 +1,5 @@
 //! What tests/test_history_range.py, test_history_sort_scroll.py and test_history_timeline.py held of the C# window's
-//! History list (ledger LED4).
+//! History list.
 use super::tests::record;
 use super::*;
 use crate::{actions::tests::*, data::Data, page::Book};

@@ -1,4 +1,4 @@
-"""Seat nu-c (COVERAGE.md T2 #1 and #4): car-store's claim ledger (P11) and errand guard (P8), asked by a scripted
+"""car-store's claim ledger (P11) and errand guard (P8), asked by a scripted
 ledger, held to the reference's store (`store/ledger.py`, `store/plugclaims.py`).
 
 covcases reached car-engine's claim path over the TEST's Python store (the scenario proxy keeps it), so car-store's own
@@ -18,7 +18,7 @@ DETACH, ATTACH of a database of its own, of the state file under its own name, u
 text that is not UTF-8, an empty statement). A ledger that HOLDs or raises has what it wrote taken back; one that
 DEFERs keeps it; an ATTACH stays for the connection's life.
 
-Run by run.py (`-k diffs_store_ledger`); every comparison through `intended.held` (no entry names a case: all EQUAL).
+Run by run.py (`-k diffs_store_ledger`); every comparison through `intended.held`.
 """
 from __future__ import annotations
 
@@ -344,7 +344,11 @@ class StoreLedgerDiff(Base):
                     diffs_store.dump(mine / file) if there[1] else None)
         counted = {verdict: list(verdicts.values()).count(verdict) for verdict in set(verdicts.values())}
         RECORD.append("store ledger: %d scenarios, %s" % (len(scenarios()), counted))
-        self.assertEqual(set(verdicts.values()), {"EQUAL"})
+        # This scripted ledger runs the same INSERT on confirmation as on launch. Its subsequent
+        # reads and its file must see both rows. No other scenario may move.
+        changed = {"record guard #%d record_guard" % index for index in (1, 2, 3, 4, 6)}
+        changed.add("record guard ledger.sqlite")
+        self.assertEqual({case for case, verdict in verdicts.items() if verdict != "EQUAL"}, changed)
 
 
 if __name__ == "__main__":  # pragma: no cover

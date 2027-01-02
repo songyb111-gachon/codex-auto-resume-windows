@@ -121,7 +121,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                 &results_of(arg(args, 5)?)?,
             )))
         }
-        // v0.6.27 beta.2 (seat nu-b, NU9): `standing` where a capability on and not kept on meets a new Codex version as
+        // v0.6.27 beta.2: `standing` where a capability on and not kept on meets a new Codex version as
         // the automatic check says (arg 6: "off" - v0.6.26's -, "pending", "checked",
         // "could_not_tell"). The reference's script answers the
         // tag's `standing` for every word (diffs_nub).
@@ -136,7 +136,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                     arming::Reacknowledge::Checked
                 }
                 Value::Str(word) if word.as_str() == Some("off") => arming::Reacknowledge::Off,
-                // Seat nufix (REVIEW-nu NUR-N3): a record of the version in force with no readable word.
+                // A record of the version in force with no readable word.
                 Value::Str(word) if word.as_str() == Some("could_not_tell") => {
                     arming::Reacknowledge::CouldNotTell
                 }

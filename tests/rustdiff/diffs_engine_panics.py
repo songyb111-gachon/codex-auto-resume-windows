@@ -1,13 +1,12 @@
-"""D15 inside the engine (review 6, S1): a panic where the reference catches an exception costs what the exception
+"""Engine panic handling: a panic where the reference catches an exception costs what the exception
 costs there - one record's look, one send - and never the tick.
 
 Each case runs one scenario twice in this process, on two worlds built alike (test_engine's Harness: a Store, a codexsim
-home, the real LocalSource and SimBackend, one clock): once with the checkout's Python Engine, whose seam object RAISES
+home, the real LocalSource and SimBackend, one clock): once with the published Python Engine, whose seam object RAISES
 at one call, and once with car-engine through the scenario proxy (engineproxy.py), whose same seam object makes
-car-harness PANIC at that call (`engineproxy.Panic`) - what a panic in S3.3's transport, car-codex or car-policy would
+car-harness PANIC at that call (`engineproxy.Panic`) - what a panic in transport, car-codex or car-policy would
 be there. After every step the two worlds must be equal: whether the step raised, every record's state, error,
-counters and schedule, the engine's log, the notifications and the backend's sends. (The checkout's engine is the tag's
-but for detect.py's HistoryNotYet, which no world here meets: each has a conversation.)
+counters and schedule, the engine's log, the notifications and the backend's sends.
 
 The cases: a send that panics (the reference's `except Exception: {"outcome": "unknown"}`), one record's look that
 panics beside another that sends (`eligibility_check_failed_no_submission`), an observation that panics (observe's own

@@ -13,11 +13,11 @@ From the repository root, on any PYTHONPATH (it sets its own). Exit 0 when every
 difference (intended.py), 1 when one differs, fails or an intended entry is stale, 2 when the binaries are missing. The reference tag must be in the checkout (CI: fetch the
 tags; a missing tag on CI fails, as tests/released.py has it). CARGO_BUILD_JOBS defaults to 4.
 
-CAR_INTENDED_COLLECT (seat fixa's authoring aid in intended.py: an unnamed difference is written to the file it names
-and its case passes) makes this refuse to run (exit 2) unless --authoring is given, and on CI always (seat guardfix,
-REVIEW-gate2 NOTE 4); an authoring run that collected a difference ends with 1, never as a pass.
+CAR_INTENDED_COLLECT (authoring aid in intended.py: an unnamed difference is written to the file it names
+and its case passes) makes this refuse to run (exit 2) unless --authoring is given, and on CI always.
+An authoring run that collected a difference ends with 1, never as a pass.
 
-Parts (seat diffci; the maintainer's T6 of 2026-12-06): a FAMILY is one module of cases (`diffs`, every `diffs_*.py`, every
+Parts: a FAMILY is one module of cases (`diffs`, every `diffs_*.py`, every
 `*_diffs.py`), the unit a part takes whole. `--part K/N` runs the K-th of N parts: scripts/test_parts.py's own `deal`
 (longest first, each to the lightest part, deterministic) over each family's seconds in tests/data/rustdiff_durations.json,
 which `--seconds` (one part's figures) and `--refresh-seconds` (every part's into the table) keep; a family the table lacks
@@ -51,8 +51,8 @@ UNMEASURED_RATE = 35.0
 
 
 def families() -> list[str]:
-    """Every family the run loads, in its order: `diffs` (S0.4's proof), every `diffs_*.py` beside it (S1.1, S1.2:
-    diffs_leaves_machine, diffs_store, ...) and every `*_diffs.py` (S3.1: platform_diffs, ...). Each seat's cases are a
+    """Every family the run loads, in its order: `diffs`, every `diffs_*.py` beside it (
+    diffs_leaves_machine, diffs_store, ...) and every `*_diffs.py` (platform_diffs, ...). Each family's cases are a
     module of their own with its own RECORD, and none edits another's."""
     return (["diffs"] + sorted(path.stem for path in HERE.glob("diffs_*.py"))
             + sorted(path.stem for path in HERE.glob("*_diffs.py")))
@@ -137,17 +137,16 @@ def family_of(test_id: str) -> str:
 
 
 # The cases whose subject IS the act a real-world guard refuses, so that with the guard set the Rust side can only differ
-# from the reference (which reads no guard): a program of ours started (car-platform spawn.rs), a toast shown, gh started
+# from the reference (which reads no guard): a program of ours started (car-platform spawn.rs), gh started
 # (the network guard), the live process table read (the process guard). A whole run with every guard set had exactly these
 # red (the alpha's run of 574 tests: SpawnDiff, OpenerDiff x2, ToastDiff, PortFixAGhDiff, LiveQuestions; green
 # rerun without the guards), and MwLiveTests starts the measurement helper through WMI. On CI only (GITHUB_ACTIONS=true:
 # a runner that is thrown away after its job) each class runs after the rest with just its own guards taken out of the
 # environment, its class fixtures included, and every guard is back before the next; on a person's PC nothing is lifted
-# (the house rule: every guard in every run), so there these cases stay red under the full guards, as before.
+# (the house rule: every guard in every run). ToastDiff now uses a recorder and keeps its guard everywhere.
 UNGUARDED = {
     "diffs_spawnfix2.SpawnDiff": ("CAR_NO_REAL_LAUNCH",),
     "diffs_ui_opener.OpenerDiff": ("CAR_NO_REAL_LAUNCH",),
-    "diffs_surface_notify.ToastDiff": ("CAR_NO_REAL_TOAST",),
     "diffs_portfixa.PortFixAGhDiff": ("CAR_NO_REAL_NETWORK",),
     "platform_live_diffs.LiveQuestions": ("CAR_NO_REAL_PROCESSES",),
     "diffs_advmw.MwLiveTests": ("CAR_NO_REAL_LAUNCH",),
@@ -231,7 +230,7 @@ def authored(code: int, before: int, environ=None) -> int:
     return code
 
 
-# Seat rdfix: rustdiff.yml's first run (48893220292) failed parts on two things a GitHub runner has and the PC the families
+# rustdiff.yml's first run (48893220292) failed parts on two things a GitHub runner has and the PC the families
 # were written and gate 1 was run on has not. Every run now has this PC's, before any family is imported, and every process
 # either side starts inherits them (reference.scratch_environment copies os.environ):
 # * TEMP and TMP in their long form. A runner's are 8.3 short names (the home folder as RUNNER~1), so every scratch
@@ -333,22 +332,13 @@ def main(argv=None) -> int:
     for entry in (ROOT / "src", ROOT / "tests"):
         if str(entry) not in sys.path:
             sys.path.insert(0, str(entry))
+    if str(ROOT) not in sys.path:
+        sys.path.append(str(ROOT))  # the tests some families take their worlds from import scripts.build
     import importlib
 
     from rustdiff import core, refpython, reference
     if args.reference_python:
         refpython.select(args.reference_python)
-    # Every family is imported, a part's too, so each sees the import-time setup a whole run has; a part loads the tests
-    # of its own families only (`selected`).
-    modules = [importlib.import_module("rustdiff." + name) for name in families()]
-    if args.part:
-        index, count = args.part
-        share = set(deal(count)[index - 1])
-        selected = [module for module in modules if module.__name__.rsplit(".", 1)[-1] in share]
-        print("part %d/%d: %s" % (index, count, " ".join(sorted(share))), flush=True)
-    else:
-        selected = modules
-
     if args.build:
         core.build()
         core.build_rest()
@@ -363,6 +353,21 @@ def main(argv=None) -> int:
     except RuntimeError as error:
         print("reference Python: %s" % error, file=sys.stderr)
         return 2
+    if reference.TAG == reference.STAND_IN:
+        reference.ref26.reference_path()
+    else:
+        sys.path.insert(0, str(reference.raw()))
+    # Every family is imported, a part's too, so each sees the import-time setup a whole run has; a part loads the tests
+    # of its own families only (`selected`).
+    modules = [importlib.import_module("rustdiff." + name) for name in families()]
+    if args.part:
+        index, count = args.part
+        share = set(deal(count)[index - 1])
+        selected = [module for module in modules if module.__name__.rsplit(".", 1)[-1] in share]
+        print("part %d/%d: %s" % (index, count, " ".join(sorted(share))), flush=True)
+    else:
+        selected = modules
+
     print("reference %s on %s; rust %s" % (reference.TAG, python, shown), flush=True)
     if args.pattern:
         unittest.defaultTestLoader.testNamePatterns = ["*%s*" % each for each in args.pattern]
@@ -419,10 +424,10 @@ def main(argv=None) -> int:
     shown: set = set()
     for module in modules:
         for line in getattr(module, "RECORD", []):
-            if line not in shown:  # the seats' modules may share one list
+            if line not in shown:  # modules may share one list
                 shown.add(line)
                 print(line)
-    # Gate check 1 (DECISIONS.md): every remaining difference is an intended entry resting on the maintainer's word.
+    # Every remaining difference needs an approved entry.
     from rustdiff import intended
     lines, holds = intended.report(outcomes)
     for line in lines:

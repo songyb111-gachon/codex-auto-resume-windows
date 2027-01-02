@@ -14,6 +14,9 @@ use std::time::{Duration, Instant};
 
 use super::mime;
 
+/// What the session says for this PC in EHLO and HELO: an address literal (RFC 5321, 4.1.3), always this one. smtplib gives
+/// `socket.getfqdn()` there; no name of the PC leaves it here.
+const THIS_PC: &str = "[127.0.0.1]";
 const MAXLINE: usize = 8192;
 const MAXCHALLENGE: u32 = 5;
 
@@ -36,8 +39,6 @@ pub trait Wire: Send + Sync {
     fn connect(&self, host: &str, port: u16, timeout: i64) -> std::io::Result<Box<dyn Stream>>;
     /// `context.wrap_socket(stream, server_hostname=host)`.
     fn secure(&self, stream: Box<dyn Stream>, host: &str) -> Result<Box<dyn Stream>, Handshake>;
-    /// `socket.getfqdn()` as smtplib names this PC to the server (EHLO's argument).
-    fn local_hostname(&self) -> String;
 }
 
 /// What smtplib raises.
@@ -65,7 +66,6 @@ pub enum Error {
 /// One session.
 pub struct Session {
     stream: BufReader<Box<dyn Stream>>,
-    local_hostname: String,
     esmtp: Option<Vec<(String, String)>>,
     helo_done: bool,
     challenges: u32,
@@ -141,8 +141,7 @@ impl Session {
 
     fn ehlo(&mut self) -> Result<i64, Error> {
         self.esmtp = None;
-        let name = self.local_hostname.clone();
-        self.putcmd("ehlo", &name)?;
+        self.putcmd("ehlo", THIS_PC)?;
         let (code, message) = self.getreply()?;
         if code == -1 && message.is_empty() {
             return Err(Error::Smtp);
@@ -182,7 +181,7 @@ impl Session {
                     .position(|b| !(b.is_ascii_alphanumeric() || *b == b'-'))
                     .unwrap_or(bytes.len());
                 let feature = each[..end].to_ascii_lowercase();
-                let params = py_strip(&each[end..]).to_owned();
+                let params = car_machine::chars::strip(&each[end..]).to_owned();
                 let append = feature == "auth";
                 put(feature, params, append);
             }
@@ -206,8 +205,7 @@ impl Session {
         }
         let code = self.ehlo()?;
         if !(200..=299).contains(&code) {
-            let name = self.local_hostname.clone();
-            let (code, _) = self.docmd("helo", &name)?;
+            let (code, _) = self.docmd("helo", THIS_PC)?;
             if !(200..=299).contains(&code) {
                 return Err(Error::Response(code));
             }
@@ -245,7 +243,6 @@ impl Session {
         match wire.secure(stream, host) {
             Ok(stream) => Ok(Session {
                 stream: BufReader::new(stream),
-                local_hostname: session.local_hostname,
                 esmtp: None,
                 helo_done: false,
                 challenges: 0,
@@ -387,17 +384,13 @@ fn parse_code(code: &[u8]) -> Option<i64> {
         return None;
     }
     let text = std::str::from_utf8(code).ok()?;
-    let parsed = car_machine::pytext::parse_int(text, 10)?;
+    let parsed = car_machine::scalar::parse_int(text, 10)?;
     let magnitude = i64::try_from(parsed.magnitude?).ok()?;
     Some(if parsed.negative {
         -magnitude
     } else {
         magnitude
     })
-}
-
-fn py_strip(text: &str) -> &str {
-    car_machine::pytext::strip(text)
 }
 
 /// `_quote_periods`: every line that starts with a period has it doubled.
@@ -433,7 +426,6 @@ pub fn open(
     };
     let mut session = Session {
         stream: BufReader::new(stream),
-        local_hostname: String::new(),
         esmtp: None,
         helo_done: false,
         challenges: 0,
@@ -442,9 +434,6 @@ pub fn open(
     if code != 220 {
         return Err(Error::Response(code));
     }
-    // smtplib's `__init__` names this PC (`socket.getfqdn()`) after `connect` read the 220, never before it: a banner
-    // that never ends, or one that refuses, asks no name (seat proxy5b3)
-    session.local_hostname = wire.local_hostname();
     Ok(session)
 }
 
@@ -569,11 +558,10 @@ pub fn stand_in() -> Option<std::rc::Rc<dyn Factory>> {
 /// loopback server, every connection made to `loopback` whatever the host, and no TLS (`plain`).
 ///
 /// The time in all is the stream's own deadline ([`Timed`]): each read and write waits at most what is left of it. Not
-/// a timer that shuts the socket from another thread: on Windows that shutdown waits for the read in progress (seat
-/// proxy5b, measured: a timer that woke at 1.0 s returned from `shutdown` at 21 s), so a server that trickled a reply
-/// held the session for as long as it went on - where the reference closes the handle (A7) and the read returns at once.
+/// a timer that shuts the socket from another thread: on Windows that shutdown waits for the read in progress
+/// (measured: a timer that woke at 1.0 s returned from `shutdown` at 21 s), so a server that trickled a reply held the
+/// session for as long as it went on - where the reference closes the handle and the read returns at once.
 pub struct TcpWire {
-    pub local_hostname: String,
     /// A test's own server: every connection goes to 127.0.0.1 at this port, and nothing is encrypted.
     pub loopback: Option<u16>,
     deadline: Instant,
@@ -581,10 +569,9 @@ pub struct TcpWire {
 
 impl TcpWire {
     /// A wire whose sockets are all cut `whole` from now (the reference's clock starts as `mail` begins).
-    pub fn new(local_hostname: String, loopback: Option<u16>, whole: Duration) -> TcpWire {
+    pub fn new(loopback: Option<u16>, whole: Duration) -> TcpWire {
         let now = Instant::now();
         TcpWire {
-            local_hostname,
             loopback,
             deadline: now
                 .checked_add(whole)
@@ -647,7 +634,7 @@ fn resolved(
 ) -> std::io::Result<Vec<std::net::SocketAddr>> {
     let (told, answer) = std::sync::mpsc::channel();
     std::thread::Builder::new().spawn(move || {
-        // D15: a panic ends this thread alone; nothing told is read as no answer
+        // A panic ends this thread alone; nothing told is read as no answer
         let _ = car_machine::caught::catch(|| told.send(ask()));
     })?;
     answer
@@ -707,10 +694,6 @@ impl Wire for TcpWire {
             Err(car_platform::tls::Error::Tls(_)) => Err(Handshake::Tls),
             Err(car_platform::tls::Error::Io(_)) => Err(Handshake::Io),
         }
-    }
-
-    fn local_hostname(&self) -> String {
-        self.local_hostname.clone()
     }
 }
 

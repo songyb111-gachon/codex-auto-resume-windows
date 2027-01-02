@@ -1,4 +1,4 @@
-//! `control/chat.py` (seat S7.3a): the Dashboard's chat with a conversation (codex_chat, v0.6.19) - the conversation's
+//! `control/chat.py`: the Dashboard's chat with a conversation (codex_chat, v0.6.19) - the conversation's
 //! last turns and the page's own messages to it read, one message added for core to send at its next look, and the
 //! one still waiting cancelled. The Dashboard's alone; the watcher alone sends.
 
@@ -7,14 +7,15 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, field, get, int, length, list, object, shown, text, with};
+use super::kit::{among, field, get, int, length, object, shown, text, with};
 use super::resets::{
-    Result, arg, call, codex_home, generation, on, refused_here, stale, switched_off, wake,
+    Result, arg, codex_home, generation, on, refused_here, stale, state, switched_off, wake,
 };
 use crate::codex::conversation::Conversation;
 use crate::codex::home::codex_os;
 use crate::codex::turns::Failure;
 use crate::state::Error;
+use crate::state::sql::Row;
 use crate::vocabulary::{ChatReason, ChatState, Refusal};
 
 pub const CAPABILITY: &str = "codex_chat";
@@ -35,11 +36,11 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
     if !ids::is_uuid(thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
-    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised.
+    // A Codex home that cannot be named refuses with state_unavailable, as the card's own unreadable turns do; the
+    // reference asked `inuse.home` outside its try and the bridge's hook raised.
     let Ok(home) = codex_home(runtime) else {
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
@@ -54,13 +55,9 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
         }
         Err(Failure::Raised(class)) => return Err(Error::python(class, "")),
     };
-    let read = || -> Result<(Vec<Map>, Value)> {
-        let rows = list(&call(
-            runtime,
-            "chats",
-            &[],
-            &[("thread_id", thread.clone())],
-        )?);
+    let read = || -> Result<_> {
+        let mut rows = state(runtime, "chats")?.chats(thread, &Value::Bool(false), &int(50))?;
+        elsewhere(runtime, &reader.home, &mut rows)?;
         Ok((rows, generation(runtime)?))
     };
     let Ok((rows, generation)) = read() else {
@@ -98,6 +95,13 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
             object(vec![("full", Value::Bool(limit_full(runtime, now)))]),
         ),
     ]))
+}
+
+/// Takes from `rows` what was written for this conversation id in another Codex home: it is no word of this one's.
+fn elsewhere(runtime: &dyn Context, home: &str, rows: &mut Vec<Row>) -> Result<()> {
+    let others = runtime.state().elsewhere(CAPABILITY, home)?;
+    rows.retain(|row| !others.has(row));
+    Ok(())
 }
 
 /// `limit_full(runtime, now)`: some window at 100 per cent whose reset is still ahead, as the watcher last read it.
@@ -150,7 +154,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !ids::is_uuid(&thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     if switched_off(runtime, &thread) {
@@ -169,6 +173,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             &record,
             &Value::Float(runtime.now()),
             &arg(argument, "generation"),
+            codex_home(runtime).ok().as_deref(),
         )
     })();
     match wrote {
@@ -200,35 +205,28 @@ pub fn cancel(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if named && !crate::state::py::is_int(&chat_id) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    let pending = call(
-        runtime,
-        "chats",
-        &[],
-        &[
-            ("thread_id", thread.clone()),
-            ("pending", Value::Bool(true)),
-        ],
-    )?;
-    let Some(row) = list(&pending)
-        .into_iter()
+    let mut pending = state(runtime, "chats")?.chats(&thread, &Value::Bool(true), &int(50))?;
+    if let (false, Ok(home)) = (named, codex_home(runtime)) {
+        elsewhere(runtime, &home, &mut pending)?;
+    }
+    let Some(row) = pending
+        .iter()
         .find(|row| !named || get(row, "chat_id") == chat_id)
     else {
         return Ok(refused_here(Refusal::BeingSent, runtime));
     };
-    let cancelled = match call(
-        runtime,
-        "cancel_chat",
-        &[text(ChatReason::Cancelled.as_str())],
-        &[
-            ("record_id", get(&row, "record_id")),
-            ("thread_id", thread.clone()),
-            ("at", at),
-        ],
-    ) {
+    let cancelled = match state(runtime, "cancel_chat").and_then(|store| {
+        store.cancel_chat(
+            &text(ChatReason::Cancelled.as_str()),
+            &get(row, "record_id"),
+            &thread,
+            &at,
+        )
+    }) {
         Ok(cancelled) => cancelled,
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     };
-    if !pyval::truthy(&cancelled) {
+    if cancelled == 0 {
         return Ok(refused_here(Refusal::BeingSent, runtime));
     }
     Ok(accepted(runtime, view(runtime, &thread)))

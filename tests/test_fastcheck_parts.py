@@ -56,6 +56,18 @@ class FastCheckPartsTests(unittest.TestCase):
         self.runs["long-days"] = re.search(r"(?m)^        run: python -X utf8 tests/fastcheck\.py (.+) --keep ",
                                            LONG_DAYS.read_text(encoding="utf-8")).group(1)
 
+    def test_engine_builds_preserve_the_frames_for_bounded_allocations(self):
+        for edition, package in (("standard", "car-harness"), ("advanced", "car-adv")):
+            with self.subTest(edition):
+                step = fastcheck.cargo("actions", edition, "repeat_engine")
+                line = ["cargo", "test", "--locked", "-p", package, "--test", "repeat_engine",
+                        "--config", "profile.test.package.car-engine.opt-level=0",
+                        "--config", "profile.test.package.car-codex.opt-level=0"]
+                if edition == "advanced":
+                    line += ["--config", "profile.test.package.car-adv.opt-level=0"]
+                self.assertEqual(step.build, line + ["--no-run"])
+                self.assertEqual(step.command, line + ["--", "--nocapture"])
+
     def test_the_jobs_together_run_every_step_once(self):
         whole = fastcheck.steps([part for part in fastcheck.PARTS if part not in ELSEWHERE], fastcheck.EDITIONS, Path("keep"), False)
         together = [step for line in self.runs.values() for step in asked(line)]

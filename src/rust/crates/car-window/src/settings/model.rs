@@ -65,9 +65,7 @@ pub fn bounds(field: &Map) -> Bounds {
     }
 }
 pub fn limited(f: &Map) -> bool {
-    yes(f, "managed")
-        && text(f, "type") == Some("integer")
-        && matches!(f.get("ceiling"), Some(Value::Int(_) | Value::Float(_)))
+    yes(f, "managed") && text(f, "type") == Some("integer") && numeric(f, "ceiling")
 }
 pub fn held(f: &Map) -> bool {
     yes(f, "managed") && !limited(f)
@@ -203,9 +201,10 @@ impl Model {
             self.set("notices_stay", Value::Array(chosen));
         }
     }
-    pub fn know(&mut self, status: &Map) {
+    /// `sent`: a save under way asks for the switch itself. What stands there then is that, or what the person changed since.
+    pub fn know(&mut self, status: &Map, sent: bool) {
         if let Some(Value::Bool(registered)) = status.get("startup_enabled") {
-            if self.startup == self.registered.unwrap_or(false) {
+            if !sent && self.startup == self.registered.unwrap_or(false) {
                 self.startup = *registered
             }
             self.registered = Some(*registered);

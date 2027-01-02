@@ -1,6 +1,6 @@
 //! The real-engine guard: no test reaches this PC's installed Codex.
 //!
-//! Twice (2026-11-27) a test reached real engine discovery and started the codex.exe of the maintainer's running Codex
+//! Twice (2026-11-27) a test reached real engine discovery and started the codex.exe of a running Codex
 //! app. As `ipc_pipe` refuses the Desktop's real pipe, this module names what is this PC's real engine, and the places
 //! that find, list or start an engine refuse it where the guard is on: in a crate's own tests (`cfg!(test)`, each
 //! caller's), and in every process where [`SWITCH`] (`CAR_NO_REAL_ENGINE`) is set (car-harness, every rustdiff run and
@@ -33,7 +33,7 @@ pub fn switched() -> bool {
     std::env::var_os(SWITCH).is_some()
 }
 
-fn known(folder: &GUID) -> Option<String> {
+pub(crate) fn known(folder: &GUID) -> Option<String> {
     // SAFETY: the folder id is a constant; the string Windows returns is ours to free with CoTaskMemFree.
     let path = unsafe { SHGetKnownFolderPath(folder, KNOWN_FOLDER_FLAG(0), None) }.ok()?;
     // SAFETY: a NUL-terminated string from the call above.

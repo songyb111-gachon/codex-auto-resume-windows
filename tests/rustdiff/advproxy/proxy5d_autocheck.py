@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5d for `autocheck`: the automatic check's grade and its record, car-adv's (`autocheck`)
+"""The forwarders for `autocheck`: the automatic check's grade and its record, car-adv's (`autocheck`)
 through advserve's `p5d` call (examples/advserve/ops_proxy5d/autocheck.rs), with the reference's signatures - the
 private names a test calls too.
 

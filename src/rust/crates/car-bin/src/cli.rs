@@ -4,7 +4,7 @@
 //!
 //! Lines are written as Python's text streams on Windows write them: `\r\n` at each line's end (no `--json` or line is
 //! ever written without one). Text is UTF-8 (the reference writes the console's code page where nothing reconfigured
-//! it; AUDIT-v0628 records the difference).
+//! it).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -16,12 +16,22 @@ use car_control::{Control, Failure};
 use car_machine::json::{Map, Options, Str, Value, to_string};
 use car_machine::pyval;
 use car_policy::plug::Guarded;
+use car_policy::settings::keys;
 use car_store::open::{OpenState, Opened};
 
 use crate::argparse::Namespace;
 use crate::seam::{Backend, History, Outside, ShortcutFailure};
 
+mod cancel;
+mod command;
 mod compat;
+mod report;
+use report::{Report, compat_view};
+mod downgrade;
+mod pending;
+use command::Command;
+use downgrade::Downgrade;
+use pending::Pending;
 mod switching;
 use compat::*;
 use switching::not_stopped;
@@ -252,18 +262,16 @@ impl App {
         let host = Arc::clone(&machine.host);
         let environ = |name: &str| host.environ(name);
         let windows = || host.windows_languages();
-        let language = match settings.get("interface_language") {
-            Some(Value::Str(text)) => text.as_str().map(str::to_owned),
+        let language = match keys::interface_language().lookup(&settings) {
+            Some(Value::Str(text)) => text.as_str(),
             _ => None,
         };
-        car_words::l10n::set_preference(language.as_deref(), &environ, &windows);
+        car_words::l10n::set_preference(language, &environ, &windows);
         let codex_exe_override =
             codex_exe
                 .map(str::to_owned)
-                .or_else(|| match settings.get("codex_exe") {
-                    Some(value @ Value::Str(text)) if pyval::truthy(value) => {
-                        text.as_str().map(str::to_owned)
-                    }
+                .or_else(|| match keys::codex_exe().lookup(&settings) {
+                    Some(Value::Str(text)) if !text.is_empty() => text.as_str().map(str::to_owned),
                     _ => None,
                 });
         let codex_home = match codex_home {
@@ -275,7 +283,7 @@ impl App {
         };
         // `self.lock_dir = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / ...`, read at construction: where
         // there is no LOCALAPPDATA and no profile `Path.home()` raises RuntimeError, out of every command that builds
-        // an App (portfixc). The folder itself is the watcher's (car-watcher's App).
+        // an App. The folder itself is the watcher's (car-watcher's App).
         if machine
             .env("LOCALAPPDATA")
             .is_none_or(|found| found.is_empty())
@@ -371,7 +379,7 @@ impl App {
 }
 
 fn pyval_float(value: &Value) -> Option<f64> {
-    car_machine::pytext::to_float(value).ok()
+    car_machine::scalar::number_of(value).ok()
 }
 
 /// `str(StoreError)`, as `main` prints it.
@@ -413,7 +421,7 @@ pub fn progress(machine: &Machine, io: &mut Io, step: &str, done: i64, total: i6
 }
 
 fn text_of(value: Option<&Value>) -> String {
-    car_machine::pytext::py_str(value.unwrap_or(&car_machine::json::NULL))
+    car_machine::scalar::scalar_text(value.unwrap_or(&car_machine::json::NULL))
 }
 
 fn get<'a>(row: &'a Map, name: &str) -> &'a Value {
@@ -464,40 +472,32 @@ pub fn app_of(machine: &Machine, global: &Global) -> Result<App, CliError> {
 
 /// `cli.main(argv)` over parsed arguments.
 pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
-    let text = |name: &str| args.get(name).text().map(str::to_owned);
-    let home = text("home");
-    let codex_exe = text("codex_exe");
-    let codex_home = text("codex_home");
-    let command = text("command").unwrap_or_default();
-    let global = Global {
-        home: home.as_deref(),
-        codex_exe: codex_exe.as_deref(),
-        codex_home: codex_home.as_deref(),
-        quiet: args.get("quiet").on(),
-        command: &command,
-    };
-    let done = match command.as_str() {
-        "enable" => cmd_enable(machine, &global, args, io),
-        "disable" => cmd_disable(machine, &global, args, io),
-        "status" => cmd_status(machine, &global, io),
-        "pending" => cmd_pending(machine, &global, args, io),
-        "cancel" => cmd_cancel(machine, &global, args, io),
-        "logs" => cmd_logs(machine, &global, args, io),
-        "run" => cmd_run(machine, &global, args),
-        "stop" => cmd_stop(machine, &global, io),
-        "install" => cmd_install(machine, &global, args, io),
-        "uninstall" => {
-            // Settings, history and logs stay unless `--purge` is given (STANDARDS D10); `--keep-state` says the default.
-            let purge = args.get("purge").on();
-            let keep_logs = !purge || args.get("keep_logs").on();
+    let (global, command) = Command::read(args);
+    let done = match command {
+        Command::Enable { thread, hours } => cmd_enable(machine, &global, thread, hours, io),
+        Command::Disable(thread) => cmd_disable(machine, &global, thread, io),
+        Command::Status => cmd_status(machine, &global, io),
+        Command::Pending { all, json } => cmd_pending(machine, &global, all, json, io),
+        Command::Cancel(thread) => cmd_cancel(machine, &global, thread, io),
+        Command::Logs(count) => cmd_logs(machine, &global, count, io),
+        Command::Run { once, poll } => cmd_run(machine, &global, once, poll),
+        Command::Stop => cmd_stop(machine, &global, io),
+        Command::Install { previous, startup } => {
+            cmd_install(machine, &global, previous, startup, io)
+        }
+        Command::Uninstall { purge, keep_logs } => {
             return uninstall(machine, global.home, purge, keep_logs, io);
         }
-        "doctor" => cmd_doctor(machine, &global, io),
-        "compat" => cmd_compat(machine, &global, args, io),
-        "activate" => cmd_activate(machine, &global, args, io),
-        "diagnostics" => cmd_diagnostics(machine, &global, args, io),
-        "downgrade-state" => cmd_downgrade_state(machine, &global, args, io),
-        _ => Err(CliError(format!("unknown command {command}"))),
+        Command::Doctor => cmd_doctor(machine, &global, io),
+        Command::Compat { import, live, json } => {
+            cmd_compat(machine, &global, import, live, json, io)
+        }
+        Command::Activate(uri) => cmd_activate(machine, &global, uri, io),
+        Command::Diagnostics(out) => cmd_diagnostics(machine, &global, out, io),
+        Command::Downgrade { target, stop } => {
+            cmd_downgrade_state(machine, &global, target, stop, io)
+        }
+        Command::Unknown => Err(CliError(format!("unknown command {}", global.command))),
     };
     finish(done, io)
 }
@@ -513,17 +513,22 @@ fn finish(done: Done, io: &mut Io) -> i32 {
 }
 
 // ------------------------------------------------------------------------------------------------ records.py
-fn cmd_enable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_enable(
+    machine: &Machine,
+    global: &Global,
+    named: Option<&str>,
+    hours: Option<f64>,
+    io: &mut Io,
+) -> Done {
     let mut app = app_of(machine, global)?;
     app.require_settings()?;
-    let named = args.get("thread_id").text();
     let thread = named.map(canonical_thread_id).transpose()?;
     if thread.is_none() && app.host().managed().disable_auto_resume {
         return Err(CliError(
             "recovery is paused by your administrator (DisableAutoResume)".to_owned(),
         ));
     }
-    let lookback = app.lookback_asked(args)?;
+    let lookback = app.lookback_asked(hours)?;
     let now = app.host().now();
     let opened = app.open_to_enable()?;
     app.store_lookback(lookback)?;
@@ -545,7 +550,7 @@ fn cmd_enable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
             Opened::Legacy(store) => store.set_enabled(true, now).map_err(store_error)?,
         }
         drop(opened);
-        let hours = app.setting_f64("detection_lookback_hours");
+        let hours = app.setting_f64(keys::detection_lookback_hours().name());
         app.info(
             io,
             &format!("auto-resume enabled by user (lookback {hours:.1}h)"),
@@ -560,11 +565,11 @@ fn cmd_enable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
     Ok(EXIT_OK)
 }
 
-fn cmd_disable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_disable(machine: &Machine, global: &Global, thread: Option<&str>, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     let now = app.host().now();
     let opened = app.open_state()?;
-    if let Some(thread) = args.get("thread_id").text() {
+    if let Some(thread) = thread {
         let thread = canonical_thread_id(thread)?;
         match &opened {
             Opened::Store(store) => store
@@ -593,47 +598,6 @@ fn cmd_disable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     Ok(EXIT_OK)
 }
 
-/// `_record_view(row)`.
-fn record_view(app: &App, row: &Map) -> Result<Map, CliError> {
-    let record = Value::Object(row.clone());
-    let local = |name: &str| -> Value {
-        let value = get(row, name);
-        if pyval::truthy(value) {
-            Value::from(app.format_local(value))
-        } else {
-            Value::Null
-        }
-    };
-    let code = car_machine::domain::public::public_code(&record)
-        .map_err(|class| CliError(class.to_owned()))?;
-    let reason = car_machine::domain::public::public_reason(&record)
-        .map_err(|class| CliError(class.to_owned()))?;
-    let mut view = Map::new();
-    let mut put = |key: &str, value: Value| {
-        view.insert(Str::from(key), value);
-    };
-    put("thread_id", get(row, "thread_id").clone());
-    put("interruption_id", get(row, "interruption_id").clone());
-    put("state", get(row, "state").clone());
-    put("code", Value::from(code));
-    put("reason", reason);
-    put(
-        "detected_at",
-        Value::from(app.format_local(get(row, "detected_at"))),
-    );
-    put("reset_at", local("reset_at"));
-    put("limit_type", get(row, "limit_type").clone());
-    put("uncertain", get(row, "uncertain").clone());
-    put("next_retry_at", local("next_retry_at"));
-    put("retry_count", get(row, "retry_count").clone());
-    put("attempt_count", get(row, "attempt_count").clone());
-    put("resumed_at", local("resumed_at"));
-    put("last_error", get(row, "last_error").clone());
-    put("queue_id", get(row, "queue_id").clone());
-    put("cancel_requested", get(row, "cancel_requested").clone());
-    Ok(view)
-}
-
 /// `"%d" % value`.
 fn percent_d(value: &Value) -> String {
     match value {
@@ -644,26 +608,22 @@ fn percent_d(value: &Value) -> String {
     }
 }
 
-fn cmd_pending(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_pending(machine: &Machine, global: &Global, all: bool, json: bool, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     let store = app.open_store()?;
-    let rows = if args.get("all").on() {
+    let rows = if all {
         store.all_records()
     } else {
         store.pending()
     }
     .map_err(store_error)?;
-    let mut views = Vec::new();
-    for row in &rows {
-        let thread = text_of(Some(get(row, "thread_id")));
-        let enabled = store.thread_enabled(&thread).map_err(store_error)?;
-        let mut view = record_view(&app, row)?;
-        view.insert(Str::from("thread_enabled"), Value::Bool(enabled));
-        views.push(view);
-    }
+    let views = rows
+        .into_iter()
+        .map(|row| Pending::read(&app, &store, row))
+        .collect::<Result<Vec<_>, _>>()?;
     drop(store);
-    if args.get("json").on() {
-        let listed = Value::Array(views.into_iter().map(Value::Object).collect());
+    if json {
+        let listed = Value::Array(views.into_iter().map(Pending::into_value).collect());
         let text = to_string(&listed, &Options::wire().indent(2))
             .map_err(|_| CliError("Out of range float values are not JSON compliant".to_owned()))?;
         for line in text.split('\n') {
@@ -676,83 +636,14 @@ fn cmd_pending(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
         return Ok(EXIT_OK);
     }
     for view in &views {
-        let field = |name: &str| view.get(name).cloned().unwrap_or(Value::Null);
-        io.say(&format!("thread {}", text_of(Some(&field("thread_id")))));
-        io.say(&format!(
-            "  status       : {}{}",
-            text_of(Some(&field("code"))),
-            if pyval::truthy(&field("thread_enabled")) {
-                ""
-            } else {
-                "  (thread disabled)"
-            }
-        ));
-        io.say(&format!(
-            "  state        : {}",
-            text_of(Some(&field("state")))
-        ));
-        io.say(&format!(
-            "  detected     : {}",
-            text_of(Some(&field("detected_at")))
-        ));
-        let reset = field("reset_at");
-        let limit = field("limit_type");
-        io.say(&format!(
-            "  reset        : {}  [{}{}]",
-            if pyval::truthy(&reset) {
-                text_of(Some(&reset))
-            } else {
-                "unknown".to_owned()
-            },
-            if pyval::truthy(&limit) {
-                text_of(Some(&limit))
-            } else {
-                "unknown".to_owned()
-            },
-            if pyval::truthy(&field("uncertain")) {
-                ", uncertain"
-            } else {
-                ""
-            }
-        ));
-        let next = field("next_retry_at");
-        io.say(&format!(
-            "  next check   : {}",
-            if pyval::truthy(&next) {
-                text_of(Some(&next))
-            } else {
-                "-".to_owned()
-            }
-        ));
-        io.say(&format!(
-            "  retries      : {} launch retries, {} reservations",
-            percent_d(&field("retry_count")),
-            percent_d(&field("attempt_count"))
-        ));
-        if pyval::truthy(&field("resumed_at")) {
-            io.say(&format!(
-                "  resumed      : {}",
-                text_of(Some(&field("resumed_at")))
-            ));
-        }
-        if pyval::truthy(&field("last_error")) {
-            io.say(&format!(
-                "  last reason  : {}",
-                text_of(Some(&field("last_error")))
-            ));
-        }
-        let key = text_of(Some(&field("interruption_id")));
-        io.say(&format!(
-            "  interruption : {}",
-            key.chars().take(16).collect::<String>()
-        ));
+        view.show(io);
     }
     Ok(EXIT_OK)
 }
 
-fn cmd_cancel(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_cancel(machine: &Machine, global: &Global, thread: &str, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
-    let thread = canonical_thread_id(args.get("thread_id").text().unwrap_or_default())?;
+    let thread = canonical_thread_id(thread)?;
     let now = app.host().now();
     let opened = app.open_state()?;
     // `_told_off(app, thread_id)` right after the cancel, inside the store's `with` (v0.6.26 commands/records.py
@@ -793,10 +684,8 @@ fn cmd_cancel(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
     Ok(EXIT_OK)
 }
 
-fn cmd_logs(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_logs(machine: &Machine, global: &Global, count: i64, io: &mut Io) -> Done {
     let paths = machine.paths(global.home).map_err(CliError)?;
-    let count = args.get("lines").int().unwrap_or(0);
-    let count = i64::try_from(count).unwrap_or(if count < 0 { i64::MIN } else { i64::MAX });
     for line in car_config::logbook::tail(paths.path(Which::LogFile), count) {
         io.say(&line);
     }
@@ -804,19 +693,13 @@ fn cmd_logs(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -
 }
 
 // ------------------------------------------------------------------------------------------------ watcher.py
-fn cmd_run(machine: &Machine, global: &Global, args: &Namespace) -> Done {
-    let app = app_of(machine, global)?;
-    app.require_settings()?;
-    let poll = args.get("poll").int();
-    Ok(machine
-        .outside
-        .run_watcher(&app, args.get("once").on(), poll))
-}
+mod foreground;
+use foreground::cmd_run;
 
 fn cmd_stop(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     car_control::lifecycle::cancel_owed_start(&app.paths);
-    // Asked again while the mutex is held and no signal has landed (car-control `StopAsking`, seat stopfix).
+    // Asked again while the mutex is held and no signal has landed (car-control `StopAsking`).
     let (signalled, running) =
         car_control::lifecycle::stop_and_wait(app.host(), app.state_dir(), 40, 0.25);
     if signalled {
@@ -840,9 +723,8 @@ fn cmd_stop(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     Ok(EXIT_OK)
 }
 
-fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_activate(machine: &Machine, global: &Global, uri: &str, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
-    let uri = args.get("uri").text().unwrap_or_default().to_owned();
     let opened = |io: &mut Io, result: Result<bool, crate::seam::Raised>, line: &str| {
         let Ok(ok) = result else {
             return Ok(EXIT_ERROR);
@@ -857,7 +739,7 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
         );
         Ok(if ok { EXIT_OK } else { EXIT_ERROR })
     };
-    match crate::uris::parse(&uri) {
+    match crate::uris::parse(uri) {
         crate::uris::Activation::Chat(thread) => opened(
             io,
             machine.outside.open_chat(&app.paths.home, &thread),
@@ -871,9 +753,9 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
         crate::uris::Activation::PowerStop => {
             let done = machine
                 .outside
-                .power_stop(&app, &uri, &mut |line| app.info(io, line));
+                .power_stop(&app, uri, &mut |line| app.info(io, line));
             if matches!(done.as_str(), "failed" | "refused") {
-                machine.outside.activation_failed(&app, &uri);
+                machine.outside.activation_failed(&app, uri);
             }
             Ok(i32::from(done != "stopped"))
         }
@@ -883,7 +765,7 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
         }
         crate::uris::Activation::Cancel { id, .. } => {
             let (thread, requested) =
-                match crate::uris::retry(app.host(), || cancel_once(&app, &id, io), |_| true) {
+                match crate::uris::retry(app.host(), || cancel::once(&app, &id, io), |_| true) {
                     Ok(Ok(thread)) => thread,
                     Ok(Err(code)) => return Ok(code),
                     Err(()) => {
@@ -891,7 +773,7 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
                             io,
                             "activation: the state stayed busy; the cancel was not recorded",
                         );
-                        machine.outside.activation_failed(&app, &uri);
+                        machine.outside.activation_failed(&app, uri);
                         return Ok(EXIT_ERROR);
                     }
                 };
@@ -915,84 +797,7 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
     }
 }
 
-/// One try of the activation's cancel: the thread, an exit code already decided, or a busy store (retried).
-fn cancel_once(app: &App, id: &str, io: &mut Io) -> Result<Result<(String, bool), i32>, ()> {
-    let now = app.host().now();
-    let opened = app.open_state().map_err(|_| ())?;
-    let found = match &opened {
-        Opened::Legacy(store) => store.cancel_for_notice(id, now).map_err(|_| ())?,
-        Opened::Store(store) => match store.get(id).map_err(|_| ())? {
-            Some(record) => {
-                let result = store
-                    .cancel_interruption(id, now, "toast")
-                    .map_err(|_| ())?;
-                let requested = car_surface::notifier::cancel_requested(
-                    result.as_ref().and_then(|m| m.get("effects")),
-                );
-                let thread = text_of(Some(get(&record, "thread_id")));
-                let kept =
-                    result.is_some_and(|map| map.get("changed") == Some(&Value::Bool(false)));
-                Some((thread, !kept, requested))
-            }
-            None => None,
-        },
-    };
-    drop(opened);
-    let Some((thread, changed, requested)) = found else {
-        app.info(io, "activation ignored: no record for that interruption");
-        return Ok(Err(EXIT_ERROR));
-    };
-    if !changed {
-        app.info(
-            io,
-            &format!(
-                "thread {thread}: the notification's cancel changed nothing; it had already finished"
-            ),
-        );
-        io.say(&format!(
-            "thread {thread} had already finished; nothing changed"
-        ));
-        return Ok(Err(EXIT_OK));
-    }
-    Ok(Ok((thread, requested)))
-}
-
 // ------------------------------------------------------------------------------------------------ status.py
-fn view_status(app: &App, view: &Value) -> String {
-    let status = match view {
-        Value::Object(map) => map.get("status").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    let word = status.clone();
-    let text = match word.as_str_value() {
-        Some("ok") => "report ok",
-        Some("absent") => "no report yet - is the watcher running?",
-        Some("invalid") => "report unreadable",
-        Some("stale") => "report too old - is the watcher ticking?",
-        Some("engine_changed") => "the engine changed since the last check",
-        _ => "report unreadable",
-    };
-    let mut text = text.to_owned();
-    let field = |name: &str| match view {
-        Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    if status.as_str_value() == Some("ok") && pyval::truthy(&field("checked_at")) {
-        text.push_str(&format!(
-            ", checked {}",
-            app.format_local(&field("checked_at"))
-        ));
-    }
-    let acting = field("acting");
-    if pyval::truthy(&acting) && acting != field("overall") {
-        text.push_str(&format!(
-            "; the watcher is still acting on {} - restart it to re-check",
-            text_of(Some(&acting))
-        ));
-    }
-    text
-}
-
 trait StrValue {
     fn as_str_value(&self) -> Option<&str>;
 }
@@ -1006,7 +811,7 @@ impl StrValue for Value {
     }
 }
 
-/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`. `app_server` (NU11, NU11-13-DESIGN 1.8): the engine
+/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`. `app_server`: the engine
 /// was accepted on the second route, which is capped at COMPATIBLE, so only the compatible word and the checks-only form
 /// say it; every other word is as it was.
 fn engine_words(word: Option<&str>, app_server: bool) -> (&'static str, &'static str) {
@@ -1053,101 +858,6 @@ fn engine_words_on_queue(word: Option<&str>) -> (&'static str, &'static str) {
             "local checks pass",
             "its local checks pass - `codex queue` still offers --thread/--message",
         ),
-    }
-}
-
-/// `_reported_words(view)`.
-fn reported_words(view: &Value) -> String {
-    let reported = match view {
-        Value::Object(map) => match map.get("reported") {
-            Some(Value::Object(reported)) => reported.clone(),
-            _ => Map::new(),
-        },
-        _ => Map::new(),
-    };
-    let qualifier = " (others' reports; changes nothing)";
-    match reported.get("state").and_then(StrValue::as_str_value) {
-        Some("reported") => {
-            let count = |name: &str| match reported.get(name) {
-                Some(value @ Value::Int(_)) => percent_d(value),
-                Some(Value::Bool(on)) => i64::from(*on).to_string(),
-                _ => "0".to_owned(),
-            };
-            let mut text = format!(
-                "worked {}, failed {}, neither {}",
-                count("worked"),
-                count("failed"),
-                count("neither")
-            );
-            let both = count("both");
-            if both.parse::<i128>().map(|each| each > 0).unwrap_or(true) {
-                text.push_str(&format!(", counted in both {both}"));
-            }
-            text + qualifier
-        }
-        Some("none_yet") => format!("none yet{qualifier}"),
-        Some("rejected") => format!("could not be read{qualifier}"),
-        _ => "-".to_owned(),
-    }
-}
-
-/// `_capability_lines(view, only_problems=...)`.
-fn capability_lines(view: &Value, only_problems: bool) -> Result<Vec<String>, CliError> {
-    let mut lines = Vec::new();
-    let Value::Object(view) = view else {
-        return Err(CliError("TypeError".to_owned()));
-    };
-    let Some(Value::Object(capabilities)) = view.get("capabilities") else {
-        return Err(CliError("KeyError".to_owned()));
-    };
-    for (name, entry) in capabilities {
-        let Value::Object(entry) = entry else {
-            return Err(CliError(
-                "TypeError: an entry is not subscriptable".to_owned(),
-            ));
-        };
-        let reason = text_of(Some(&index(&Value::Object(entry.clone()), "reason")?));
-        if reason == "not_implemented" {
-            continue;
-        }
-        let state = text_of(Some(&index(&Value::Object(entry.clone()), "state")?));
-        if only_problems && ["COMPATIBLE", "CHECKED", "VERIFIED"].contains(&state.as_str()) {
-            continue;
-        }
-        let detail = match entry.get("registry_reason") {
-            Some(value) if pyval::truthy(value) => format!("{reason} ({})", text_of(Some(value))),
-            _ => reason,
-        };
-        lines.push(format!(
-            "  {:<26} {:<12} {detail}",
-            String::from_utf8_lossy(name.as_bytes()),
-            state
-        ));
-    }
-    Ok(lines)
-}
-
-fn compat_view(app: &App) -> Value {
-    app.host().compat_view(&app.state_dir(), &app.settings)
-}
-
-/// `view[name]`: a TypeError for a view that is not a dict, a KeyError for a missing key (the reference's traceback).
-fn index(view: &Value, name: &str) -> Result<Value, CliError> {
-    match view {
-        Value::Object(map) => map
-            .get(name)
-            .cloned()
-            .ok_or_else(|| CliError(format!("KeyError: '{name}'"))),
-        _ => Err(CliError(
-            "TypeError: the view is not subscriptable".to_owned(),
-        )),
-    }
-}
-
-fn view_field(view: &Value, name: &str) -> Value {
-    match view {
-        Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
     }
 }
 
@@ -1228,11 +938,11 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
         )),
     }
     let view = compat_view(&app);
-    let overall = index(&view, "overall")?;
+    let report = Report::read(&view)?;
     io.say(&format!(
         "compatibility    : {} ({})",
-        text_of(Some(&overall)),
-        view_status(&app, &view)
+        report.overall(),
+        report.status(&app)
     ));
     io.say(&format!("pending          : {}", pending.len()));
     let mut states: Vec<(&Str, &Value)> = counts.iter().collect();
@@ -1246,7 +956,7 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     }
     io.say(&format!(
         "lookback         : {:.1} h",
-        app.setting_f64("detection_lookback_hours")
+        app.setting_f64(keys::detection_lookback_hours().name())
     ));
     io.say(&format!(
         "state file       : {}",
@@ -1288,7 +998,7 @@ fn autostart_line(app: &App) -> (bool, String) {
 /// Which part of a sign-in value's command line is missing, in the words the health check says, or None: its program
 /// and the script (or folder) after the program's options, the first missing one named. A Rust installation's value
 /// names its watcher host and its home (`host_command`), not an interpreter and a launcher, so a person reads which of
-/// those is missing (maintainer 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
+/// those is missing; a Python version's value keeps the reference's words.
 fn autostart_missing(argv: &[String], exists: &dyn Fn(&str) -> bool) -> Option<&'static str> {
     let script = car_platform::cmdline::script_index(argv);
     let mut parts: Vec<&String> = argv.iter().take(1).collect();
@@ -1357,10 +1067,11 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
                 None
             }
         };
+        let live = live.as_ref().map(Report::read).transpose()?;
         if let Some(live) = &live {
-            let overall = text_of(Some(&index(live, "overall")?));
+            let overall = live.overall();
             io.say(&format!("compatibility    : {overall} (checked now)"));
-            for line in capability_lines(live, true)? {
+            for line in live.capabilities(true)? {
                 io.say(&line);
             }
             if overall == "incompatible" || overall == "failed_here" {
@@ -1368,15 +1079,16 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
             }
         }
         progress(machine, io, "check", 2, DOCTOR_CHECKS);
-        let report = compat_view(&app);
+        let stored = compat_view(&app);
+        let report = Report::read(&stored)?;
         io.say(&format!(
             "watcher's report : {} ({})",
-            text_of(Some(&index(&report, "overall")?)),
-            view_status(&app, &report)
+            report.overall(),
+            report.status(&app)
         ));
         io.say(&format!(
             "reported         : {}",
-            reported_words(live.as_ref().unwrap_or(&report))
+            live.as_ref().unwrap_or(&report).reported()
         ));
         progress(machine, io, "check", 3, DOCTOR_CHECKS);
         io.say(&format!("codex home       : {}", app.codex_home));
@@ -1490,16 +1202,16 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
 
 // ------------------------------------------------------------------------------------------------ install.py
 /// The command line that starts this installation's watcher at sign-in: the Rust host, every word quoted, with the
-/// home (S8.2's finding: v0.6.26's `setup --keep-state` re-registers only a value `startup.belongs_to` knows).
+/// home (v0.6.26's `setup --keep-state` re-registers only a value `startup.belongs_to` knows).
 pub fn watcher_command(home: &str) -> String {
-    // car-platform's one spelling, which the Dashboard's Start at sign-in writes too (review install2 S2).
+    // car-platform's one spelling, which the Dashboard's Start at sign-in writes too.
     car_platform::startup::host_command(home)
 }
 
 /// The link handler: `"<home>\app\bin\codex-auto-resume-link.exe" "--home" "<home>" "activate" "%1"`, the windowless
-/// program that starts the core with no console window (review install2 note 3: the shell starts a handler plainly,
+/// program that starts the core with no console window (the shell starts a handler plainly,
 /// so the console core named here would open a window for as long as `activate` runs). Where an installation has no
-/// such program, the core itself, as PLAN 6.4 first wrote it.
+/// such program, the core itself.
 pub fn protocol_command(home: &str) -> String {
     let bin = Path::new(home).join("app").join("bin");
     let windowless = bin.join(crate::LINK_PROGRAM);
@@ -1574,7 +1286,13 @@ fn edition_changed(
 }
 
 /// Starts no recovery, so settings that cannot be read do not stop it (E5): an update over a damaged file is finished.
-fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_install(
+    machine: &Machine,
+    global: &Global,
+    previous: Option<&str>,
+    startup: bool,
+    io: &mut Io,
+) -> Done {
     let app = app_of(machine, global)?;
     let opened = app.open_state()?;
     let enabled = match &opened {
@@ -1586,11 +1304,11 @@ fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     drop(opened);
     io.say(&format!("owned state directory : {}", app.paths.state_dir));
     io.say(&format!("owned log directory   : {}", app.paths.logs_dir));
-    if let Some(previous) = args.get("edition_from").text() {
+    if let Some(previous) = previous {
         edition_changed(machine, &app, previous, io)?;
     }
     forget_edition_left(&app.paths);
-    if args.get("startup").on() {
+    if startup {
         let (command, changed) = switching::install_startup(&app)?;
         app.info(
             io,
@@ -1615,7 +1333,9 @@ fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     } else {
         io.say("login autostart       : not requested (use install --startup to opt in)");
     }
-    let notifications = app.settings.get("notifications").is_none_or(pyval::truthy);
+    let notifications = keys::notifications()
+        .lookup(&app.settings)
+        .is_none_or(pyval::truthy);
     if notifications {
         let icon = app
             .paths
@@ -1846,10 +1566,10 @@ fn cmd_uninstall(
     Ok(EXIT_OK)
 }
 
-fn cmd_diagnostics(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_diagnostics(machine: &Machine, global: &Global, out: Option<&str>, io: &mut Io) -> Done {
     let paths = machine.paths(global.home).map_err(CliError)?;
     let control = machine.control(paths);
-    let target = match args.get("out").text() {
+    let target = match out {
         Some(out) => PathBuf::from(out),
         None => std::env::current_dir().unwrap_or_default().join(format!(
             "codex-auto-resume-diagnostics-{}.json",
@@ -1881,10 +1601,15 @@ fn with_mutex<T>(app: &App, timeout: f64, work: impl FnOnce() -> T) -> Result<T,
     Ok(done)
 }
 
-fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
+fn cmd_downgrade_state(
+    machine: &Machine,
+    global: &Global,
+    target: i64,
+    stop: bool,
+    io: &mut Io,
+) -> Done {
     let app = app_of(machine, global)?;
-    let target = i64::try_from(args.get("to").int().unwrap_or(0)).unwrap_or(0);
-    if args.get("stop_watcher").on() {
+    if stop {
         let mut asking = car_control::lifecycle::StopAsking::first(app.host(), app.state_dir());
         let (_, waited) = asking.while_held(40, 0.25);
         if asking.signalled() {
@@ -1904,7 +1629,8 @@ fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io:
             }
             Ok(Ok(result)) => result,
         };
-        if !pyval::truthy(get(&result, "changed")) {
+        let result = Downgrade::read(&result);
+        if !result.changed {
             io.say("downgrade: nothing");
             return Ok(EXIT_OK);
         }
@@ -1912,16 +1638,16 @@ fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io:
             io,
             &format!(
                 "state downgraded to schema {target} ({} records kept)",
-                percent_d(get(&result, "rows"))
+                result.rows
             ),
         );
         io.say(&format!(
             "downgrade: converted {} {} {} {} {}",
-            percent_d(get(&result, "rows")),
-            percent_d(result.get("made_final").unwrap_or(&Value::from(0))),
-            percent_d(result.get("conversations_off").unwrap_or(&Value::from(0))),
-            percent_d(result.get("unfollowed_off").unwrap_or(&Value::from(0))),
-            i64::from(pyval::truthy(get(&result, "observe_only_paused")))
+            result.rows,
+            result.made_final.shown,
+            result.conversations_off.shown,
+            result.unfollowed_off.shown,
+            i64::from(result.paused)
         ));
         return Ok(EXIT_OK);
     }
@@ -1933,13 +1659,14 @@ fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io:
         }
         Ok(result) => result.map_err(store_error)?,
     };
-    if !pyval::truthy(get(&result, "changed")) {
+    let result = Downgrade::read(&result);
+    if !result.changed {
         io.say(&format!(
             "the state is already schema {target} or older; nothing to do"
         ));
         return Ok(EXIT_OK);
     }
-    let rows = percent_d(get(&result, "rows"));
+    let rows = result.rows;
     app.info(
         io,
         &format!("state downgraded to schema {target} ({rows} records kept)"),
@@ -1947,20 +1674,19 @@ fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io:
     io.say(&format!(
         "state rewritten as schema {target}; {rows} records kept, and a copy of the previous state was saved beside it"
     ));
-    let count = |name: &str| int_of(get(&result, name));
-    if count("made_final") != 0 {
-        io.say(&format!("{} continuation(s) already handed to Codex were marked final: the older release could not follow them, and never sends them again", percent_d(get(&result, "made_final"))));
+    if result.made_final.nonzero {
+        io.say(&format!("{} continuation(s) already handed to Codex were marked final: the older release could not follow them, and never sends them again", result.made_final.shown));
     }
-    if count("extra_home_rows") != 0 {
-        io.say(&format!("{} record(s) of other Codex homes were kept, and none of them is waiting any more: the older release watches one home", percent_d(get(&result, "extra_home_rows"))));
+    if result.extra_home_rows.nonzero {
+        io.say(&format!("{} record(s) of other Codex homes were kept, and none of them is waiting any more: the older release watches one home", result.extra_home_rows.shown));
     }
-    if count("conversations_off") != 0 {
-        io.say(&format!("{} conversation(s) were switched off because they waited for you to say so; switch them back on in the older release to let them resume", percent_d(get(&result, "conversations_off"))));
+    if result.conversations_off.nonzero {
+        io.say(&format!("{} conversation(s) were switched off because they waited for you to say so; switch them back on in the older release to let them resume", result.conversations_off.shown));
     }
-    if count("unfollowed_off") != 0 {
-        io.say(&format!("{} conversation(s) were switched off because Codex may still deliver a continuation the older release could not follow, and it would take a failure of that one for a new task; switch them back on in the older release when you want them to resume", percent_d(get(&result, "unfollowed_off"))));
+    if result.unfollowed_off.nonzero {
+        io.say(&format!("{} conversation(s) were switched off because Codex may still deliver a continuation the older release could not follow, and it would take a failure of that one for a new task; switch them back on in the older release when you want them to resume", result.unfollowed_off.shown));
     }
-    if pyval::truthy(get(&result, "observe_only_paused")) {
+    if result.paused {
         io.say("observe-only became a pause: resume recovery in the older release when you want it to send");
     }
     io.say("install the older release now; starting this version's watcher again upgrades the state again");
@@ -1979,7 +1705,7 @@ pub fn backend(codex_exe: &str, version: &str) -> Backend {
 mod engine_route_words_tests {
     use super::*;
 
-    /// NU11 (NU11-13-DESIGN 1.8): off the second route every word is the reference's; on it only the compatible word and
+    /// off the second route every word is the reference's; on it only the compatible word and
     /// the checks-only form say so, and the words that cannot come from that route are untouched.
     #[test]
     fn the_route_changes_two_forms_and_nothing_else() {
@@ -2076,7 +1802,7 @@ mod autostart_missing_tests {
     }
 
     /// A Rust installation's sign-in value names its watcher host and its home: the health check says which of those
-    /// is missing, never an interpreter or a launcher the installation does not have (maintainer 2026-12-05, seat pyword).
+    /// is missing, never an interpreter or a launcher the installation does not have.
     #[test]
     fn a_rust_value_names_its_program_and_its_home_folder() {
         let value = words(&["C:/h/app/bin/CodexAutoResume.exe", "--home", "C:/h", "run"]);

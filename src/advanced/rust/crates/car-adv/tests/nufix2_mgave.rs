@@ -1,14 +1,13 @@
-//! Seat nufix2 (v0.6.27 beta.3; REVIEW-nu11's answer to nu12a's question, NU11-13-DESIGN 2.3): MGAVE reads a Codex
-//! history whose `thread_turns` has no byte-bound column (`rollout_end_byte_offset`) as core's reader does - the bound
-//! `NULL`, every such turn counted under `offsets_missing` and read up to its file's end - instead of answering BLOCKED
-//! "the Codex home's history could not be read" on that engine for good.
+//! MGAVE reads a Codex history whose `thread_turns` has no byte-bound column (`rollout_end_byte_offset`) as core's
+//! reader does - the bound `NULL`, every such turn counted under `offsets_missing` and read up to its file's end -
+//! instead of answering BLOCKED "the Codex home's history could not be read" on that engine for good.
 //!
 //! Each home is a scratch folder of this process's own, removed at the end; the clock is a fixed one; nothing of the
 //! machine is read and no engine is started.
 
 use std::path::{Path, PathBuf};
 
-use car_adv::measure::{self, BackendView, Raised, Request, Seams, Timing, World};
+use car_adv::measure::{self, BackendView, ProbeFault, Request, Seams, Timing, World};
 use car_adv_machine::vocabulary::Measurement;
 use car_machine::json::{Map, Value};
 
@@ -126,7 +125,7 @@ fn mgave(scratch: &Path, home: &Path) -> (String, Map) {
         directory: Some(&evidence),
         timing: Timing::default(),
     };
-    let answer: Result<Map, Raised> =
+    let answer: Result<Map, ProbeFault> =
         measure::run(Measurement::Mgave, &mut seams, request, &mut Fixed);
     let answer = match answer {
         Ok(answer) => answer,

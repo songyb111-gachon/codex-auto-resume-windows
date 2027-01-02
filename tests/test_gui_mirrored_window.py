@@ -39,9 +39,9 @@ class MirrorSourceTests(unittest.TestCase):
         self.assertNotRegex((UI / "paint/depth.rs").read_text(encoding="utf-8"), r"\b(?:flow|Flow|mirrored)\b")
 
     def test_inserted_numbers_keep_their_own_direction(self):
-        self.assertIn("l10n::embedded(&Value::from(value), self.0)",
+        self.assertIn("l10n::embedded_text(value, self.0)",
                       (CRATES / "car-installer/src/words.rs").read_text(encoding="utf-8"))
-        self.assertIn("l10n::embedded(&Value::from(v.to_string()), self.locale)",
+        self.assertIn("l10n::embedded_text(&v.to_string(), self.locale)",
                       (WINDOW / "display.rs").read_text(encoding="utf-8"))
         self.assertIn("let count = |v: f64| w.embed(", (WINDOW / "own_report.rs").read_text(encoding="utf-8"))
         raw = re.compile(r'\.replace\(\s*"\{[a-z_]+\}",\s*&(?:\w+\.to_string\(\)|number\()')

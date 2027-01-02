@@ -1,4 +1,4 @@
-"""What the stage-4 baseline tools share (RUSTIFY-DESIGN 3.3 and 5, seat R0): the statistics, the table, the scratch
+"""What the baseline tools share: the statistics, the table, the scratch
 environment of a program we start, and the report file. Not a test module and not a diff: `run.py` never loads it.
 
 The tools that use it (each prints one table and, with `--json`, writes the numbers):
@@ -80,7 +80,7 @@ def write_report(path, found: dict) -> None:
 
 
 def guards(base: Path) -> dict:
-    """What keeps this PC's per-user state out of reach of a program of ours (seat corefix, shim.stub_environment): the
+    """What keeps this PC's per-user state out of reach of a program of ours (shim.stub_environment): the
     registry is a private hive in `base`, no toast is shown, no Desktop pipe is opened, no engine is found, and the Desktop
     folder is the scratch tree's. A program that registers a protocol handler, a Run value or a Start-menu entry does it
     there, never in HKCU. Every program of ours gets these, the Python reference's included."""

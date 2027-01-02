@@ -1,15 +1,8 @@
-//! What the store refuses with (store/errors.py).
-//!
-//! Four, and each is a different answer: the state is unreadable, it belongs to a newer release, an
-//! older one still owns it, or a row is not shaped the way this release writes rows. Python raises each
-//! as its own class, all four `StoreError`s; the control layer maps them to its error codes, so the class
-//! is kept here as a [`Kind`], with the message word for word.
-//!
-//! Beside them, the few Python exceptions the store lets through unwrapped - a `ValueError` for an
-//! argument outside a closed list, an `OverflowError` for an `int` too large to be a time - as
-//! [`Error::Python`], named by their class.
+//! The store owns four refusal kinds. Reports from other boundaries retain their own family,
+//! even when the public class happens to match one of those four kinds.
 
-use car_machine::lax::Fault;
+use car_machine::lax::{DatabaseCause, Fault, FaultKind};
+use std::error::Error as _;
 use std::fmt;
 
 /// Which of the four `StoreError` classes.
@@ -26,14 +19,17 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The Python class name.
-    pub fn class(self) -> &'static str {
+    fn fault_kind(self) -> FaultKind {
         match self {
-            Kind::Store => "StoreError",
-            Kind::UpgradePending => "UpgradePending",
-            Kind::StateFromNewerVersion => "StateFromNewerVersion",
-            Kind::RecordSchemaMismatch => "RecordSchemaMismatch",
+            Self::Store => FaultKind::Store,
+            Self::UpgradePending => FaultKind::UpgradePending,
+            Self::StateFromNewerVersion => FaultKind::NewerState,
+            Self::RecordSchemaMismatch => FaultKind::RecordSchemaMismatch,
         }
+    }
+
+    pub fn class(self) -> &'static str {
+        self.fault_kind().class()
     }
 }
 
@@ -42,10 +38,9 @@ impl Kind {
 pub enum Error {
     /// One of the four store errors, with its message.
     Store(Kind, String),
-    /// A Python exception the store does not wrap: its class name and message.
+    /// Kept until the control opener and its exhaustive matches can migrate together.
     Python(&'static str, String),
-    /// SQLite's error, inside the store only: every way out turns it into a `StoreError` with the
-    /// sentence Python's store gives at that place.
+    /// Native until the transaction owner has dealt with rollback and commit.
     Sqlite(rusqlite::Error),
 }
 
@@ -55,29 +50,54 @@ impl Error {
         Error::Store(Kind::Store, message.into())
     }
 
-    /// The Python class name the reference raises for this.
+    pub fn reported(class: &'static str, message: impl Into<String>) -> Self {
+        Self::Python(class, message.into())
+    }
+
+    pub fn typed(kind: FaultKind, message: impl Into<String>) -> Self {
+        Self::reported(kind.class(), message)
+    }
+
+    pub fn into_fault(self) -> Fault {
+        self.into()
+    }
+
     pub fn class(&self) -> &'static str {
         match self {
             Error::Store(kind, _) => kind.class(),
-            Error::Python(class, _) => class,
-            Error::Sqlite(_) => "OperationalError",
+            Self::Python(class, _) => class,
+            Self::Sqlite(_) => FaultKind::DatabaseOperation.class(),
         }
     }
 
     /// `str(exc)`.
     pub fn message(&self) -> String {
         match self {
-            Error::Store(_, message) | Error::Python(_, message) => message.clone(),
+            Self::Store(_, message) | Self::Python(_, message) => message.clone(),
             Error::Sqlite(error) => error.to_string(),
         }
     }
 
-    /// The typed class and message after translation at a public store boundary.
+    fn database_cause(&self) -> DatabaseCause {
+        if self.is_busy() {
+            DatabaseCause::BusyOrLocked
+        } else if self.is_integrity() {
+            DatabaseCause::Constraint
+        } else {
+            DatabaseCause::Other
+        }
+    }
+
+    /// Borrowed conversion copies a native result code and its original optional message.
+    /// Move the error into a fault to retain non-copyable driver errors as well.
     pub fn fault(&self) -> Option<Fault> {
         match self {
-            Error::Store(kind, message) => Some(Fault::of(kind.class(), message.clone())),
-            Error::Python(class, message) => Some(Fault::of(class, message.clone())),
-            Error::Sqlite(_) => None,
+            Error::Store(kind, message) => Some(Fault::new(kind.fault_kind(), message.clone())),
+            Self::Python(class, message) => Some(Fault::of(class, message.clone())),
+            Error::Sqlite(error) => Some(match copy_result(error) {
+                Some(source) => Fault::database(self.database_cause(), source),
+                None => Fault::database(self.database_cause(), error.to_string()),
+            }),
         }
     }
 
@@ -112,7 +132,14 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Sqlite(source) => Some(source),
+            Self::Store(..) | Self::Python(..) => None,
+        }
+    }
+}
 
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Error {
@@ -120,14 +147,45 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+fn copy_result(error: &rusqlite::Error) -> Option<rusqlite::Error> {
+    match error {
+        rusqlite::Error::SqliteFailure(code, message) => {
+            Some(rusqlite::Error::SqliteFailure(*code, message.clone()))
+        }
+        rusqlite::Error::InvalidParameterName(name) => {
+            Some(rusqlite::Error::InvalidParameterName(name.clone()))
+        }
+        rusqlite::Error::InvalidQuery => Some(rusqlite::Error::InvalidQuery),
+        _ => None,
+    }
+}
+
+impl From<Error> for Fault {
+    fn from(error: Error) -> Self {
+        let cause = error.database_cause();
+        match error {
+            Error::Sqlite(source) => Fault::database(cause, source),
+            Error::Store(kind, message) => Fault::new(kind.fault_kind(), message),
+            Error::Python(class, message) => Fault::of(class, message),
+        }
+    }
+}
+
 impl From<Fault> for Error {
     fn from(fault: Fault) -> Self {
-        let kind = match fault.class() {
-            "StoreError" => Kind::Store,
-            "UpgradePending" => Kind::UpgradePending,
-            "StateFromNewerVersion" => Kind::StateFromNewerVersion,
-            "RecordSchemaMismatch" => Kind::RecordSchemaMismatch,
-            class => return Error::Python(class, fault.message().to_owned()),
+        if let Some(source) = fault
+            .source()
+            .and_then(|source| source.downcast_ref::<rusqlite::Error>())
+            .and_then(copy_result)
+        {
+            return Error::Sqlite(source);
+        }
+        let kind = match fault.kind() {
+            Some(FaultKind::Store) => Kind::Store,
+            Some(FaultKind::UpgradePending) => Kind::UpgradePending,
+            Some(FaultKind::NewerState) => Kind::StateFromNewerVersion,
+            Some(FaultKind::RecordSchemaMismatch) => Kind::RecordSchemaMismatch,
+            _ => return Self::reported(fault.class(), fault.message()),
         };
         Error::Store(kind, fault.message().to_owned())
     }

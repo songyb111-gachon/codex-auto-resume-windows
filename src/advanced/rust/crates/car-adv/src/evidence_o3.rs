@@ -1,8 +1,7 @@
-//! Seat O3: every probe's prerequisites, row family by row family (the maintainer's audit answer O3; audit0 wrote the
-//! table and its first rows). For each measurement: a blocked record the probe's asking branch writes is completed with
-//! a PASS (taken), then each observation it must hold is made to contradict a pass - changed, or left out - and the PASS
-//! is refused with `PASS_CONTRADICTED`, the file byte for byte as it was, while a FAIL is taken; `outcome` of the
-//! contradicted completion settles nothing, of the allowed one the pass.
+//! Every probe's prerequisites, row family by row family. For each measurement: a blocked record the probe's asking
+//! branch writes is completed with a PASS (taken), then each observation it must hold is made to contradict a pass -
+//! changed, or left out - and the PASS is refused with `PASS_CONTRADICTED`, the file byte for byte as it was, while a
+//! FAIL is taken; `outcome` of the contradicted completion settles nothing, of the allowed one the pass.
 
 use super::*;
 
@@ -364,7 +363,7 @@ fn m6b_is_the_persons_alone() {
 }
 
 // ------------------------------------------------------------------------------------------------ measure_route.rs
-/// MQR (seat nu11p): the schema listing the route and each of R1, R2 and R3 holding; R4 (the refused add) is no row.
+/// MQR: the schema listing the route and each of R1, R2 and R3 holding; R4 (the refused add) is no row.
 #[test]
 fn mqr_rows() {
     rows(
@@ -382,7 +381,7 @@ fn mqr_rows() {
             ("r3_ok", None),
         ],
     );
-    // R4 decides only design 1.3's error row: whatever it saw, a person's PASS is not contradicted by it.
+    // R4 decides only the error row: whatever it saw, a person's PASS is not contradicted by it.
     let here = folder("mqr-r4");
     for observed in [
         r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "refusal_code": -32000, "error_row_holds": false}"#,

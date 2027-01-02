@@ -1,13 +1,13 @@
-//! `codex/restart.py` (seat S7.2b): the Codex restart a person agreed to after Codex's own sign-in (account_switch),
+//! `codex/restart.py`: the Codex restart a person agreed to after Codex's own sign-in (account_switch),
 //! and the automatic switch's (account_auto_switch).
 //!
 //! Measured on codex-cli 0.166: only a full restart of the app - its main process ended, then started again - brings
 //! it up signed in as the new account. [`busy`] says when it may not (a turn running or something queued in Codex -
 //! core's own judgement, the power action's - or a recovery of core's waiting or running; a reading that fails is
 //! busy too). [`restart`] then: finds the app's main as core finds it (none running is NOT_RUNNING, several FAILED);
-//! asks Windows to close it and waits END_SECONDS, then ends it only if it is still there and waits KILL_SECONDS
-//! (neither: NOT_ENDED); calls `between` once it is gone; starts it again through its own codex: link to the newest own
-//! conversation and waits START_SECONDS for its main (NOT_STARTED); and reads the account afresh (RESTARTED or
+//! asks Windows to close it (one that could not be asked is left as it is: FAILED) and gives it END_SECONDS from then,
+//! then ends it only if it is still there and waits KILL_SECONDS (neither: NOT_ENDED); calls `between` once it is gone;
+//! starts it again through its own codex: link to the newest own conversation and waits START_SECONDS for its main (NOT_STARTED); and reads the account afresh (RESTARTED or
 //! SIGNED_OUT).
 //!
 //! Each step's hands are a seam ([`Hands`]); a test fills every one and nothing real is asked, ended or started.
@@ -45,8 +45,9 @@ pub const QUEUED: &str = "queued";
 pub const UNKNOWN: &str = "unknown";
 
 /// What `restart` does to the world (the reference's `Hands`): core's process list read afresh, a process's creation
-/// time (None where it has ended), Windows' request to close it, its end, the newest own conversation, the link handed
-/// to Windows, the account read afresh, and the clock. `system` is what core's pairing rules ask of Windows.
+/// time (None where it has ended), Windows' request to close it (whether it closed; None where it could not be asked), its
+/// end, the newest own conversation, the link handed to Windows, the account read afresh, and the clock. `system` is what
+/// core's pairing rules ask of Windows.
 pub trait Hands {
     fn system(&self) -> &dyn System;
     fn inventory(&self) -> Result<Vec<Value>, Fault>;
@@ -144,12 +145,15 @@ pub fn restart(
             Err(_) => Err(()),
         }
     };
-    let asked = hands
-        .ask_close(&pid, &created)
-        .is_ok_and(|answer| is_true(&answer));
+    let since = hands.now();
+    // Closed or not, it was asked; None: it never was.
+    let asked = matches!(hands.ask_close(&pid, &created), Ok(Value::Bool(_)));
+    let left = (END_SECONDS - (hands.now() - since)).max(0.0);
     // Closed on Windows' request, or closed although Windows did not say so (looked at once more, at once).
-    let how = if (asked && until(hands, END_SECONDS, &gone)) || until(hands, 0.0, &gone) {
+    let how = if (asked && until(hands, left, &gone)) || until(hands, 0.0, &gone) {
         CLOSED
+    } else if !asked {
+        return Ok((FAILED, None)); // it was given no chance to save anything: it is not ended
     } else {
         let ended = hands
             .end_process(&pid, &created)
@@ -318,11 +322,8 @@ impl Hands for LiveHands {
         })
     }
     fn ask_close(&self, pid: &Value, created: &Value) -> Result<Value, Fault> {
-        Ok(Value::Bool(crate::win::appclose::ask_close(
-            &crate::win::appclose::Windows,
-            pid,
-            created,
-        )))
+        let asked = crate::win::appclose::ask_close(&crate::win::appclose::Windows, pid, created);
+        Ok(asked.map_or(Value::Null, Value::Bool))
     }
     fn end_process(&self, pid: &Value, created: &Value) -> Result<Value, Fault> {
         Ok(Value::Bool(crate::win::appclose::end_process(
@@ -366,3 +367,6 @@ impl Hands for LiveHands {
         std::thread::sleep(std::time::Duration::from_secs_f64(seconds.max(0.0)));
     }
 }
+
+#[cfg(test)]
+mod tests;

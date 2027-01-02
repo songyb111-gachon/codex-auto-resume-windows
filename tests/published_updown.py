@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import legacy_bootstraps as legacy  # noqa: E402
+import make_setup  # noqa: E402
 import rust_release as release  # noqa: E402
 
 ARCHIVES = "CAR_PUBLISHED_ARCHIVES"
@@ -23,15 +24,17 @@ GUARDS["CODEX_AUTO_RESUME_CODEX_EXE"] = "D:/car-no-codex/codex.exe"
 
 
 def plan():
-    """A final cannot pin itself until after publication. Require both pins for every earlier Rust final."""
+    """A final cannot pin itself until after publication. Require both pins for every earlier Rust final, and take the
+    tree's own version too once both are there: after its release the tree goes on under that number until the next."""
     manifest = json.loads((ROOT / "scripts/release.json").read_text(encoding="utf-8"))
     current = release.version()
+    pinned = all(current in edition["sha256"] for edition in (manifest, manifest["advanced"]))
 
     def wanted(number):
-        return (re.fullmatch(r"\d+\.\d+\.\d+", number) and
-                legacy.order("0.6.27") <= legacy.order(number) < legacy.order(current))
+        return (re.fullmatch(r"\d+\.\d+\.\d+", number) and legacy.order("0.6.27") <= legacy.order(number) and
+                (legacy.order(number) < legacy.order(current) or (pinned and number == current)))
 
-    versions = [tag[1:] for tag in legacy.published(ROOT, current) if wanted(tag[1:])]
+    versions = [tag[1:] for tag in legacy.published(ROOT, current) + ["v" + current] if wanted(tag[1:])]
     if not versions:
         raise AssertionError("no earlier Rust finals found (fetch the tags)")
     assets = []
@@ -48,7 +51,8 @@ def plan():
             name = release.archive_name(edition, version)
             if name != template["archive"].format(version=version):
                 raise AssertionError(f"release.json names another archive for {name}")
-            assets.append(dict(version=version, edition=edition, name=name, digest=digest))
+            assets.append(dict(version=version, edition=edition, name=name, digest=digest,
+                               setup=make_setup.setup_name(edition, version)))
     return assets
 
 
@@ -64,12 +68,15 @@ def verified(folder, assets):
     return pairs
 
 
-def recovery_states(version):
-    """Read the matching tag's vocabulary, across the move of rust/ into src/."""
-    tag = "v" + version
+def recovery_states(version=None):
+    """Read the matching tag's vocabulary, across the move of rust/ into src/. No version: this tree's."""
     suffix = "rust/crates/car-machine/src/vocab_gen.rs"
-    path, = legacy._git(ROOT, "ls-tree", "-r", "--name-only", tag, "--", suffix, "src/" + suffix).decode().splitlines()
-    vocab = legacy._git(ROOT, "show", tag + ":" + path).decode()
+    if version is None:
+        vocab = (ROOT / "src" / suffix).read_text(encoding="utf-8")
+    else:
+        tag = "v" + version
+        path, = legacy._git(ROOT, "ls-tree", "-r", "--name-only", tag, "--", suffix, "src/" + suffix).decode().splitlines()
+        vocab = legacy._git(ROOT, "show", tag + ":" + path).decode()
     domain = vocab.split("pub mod domain_states {")[1].split("\n}")[0]
 
     def names(field):
@@ -78,26 +85,14 @@ def recovery_states(version):
     return names("STATES"), names("WAITING")
 
 
-# Exit without unwinding the installer's finally (which would put the original back).
-# Each anchor must still occur exactly once in the installer in the built archive.
-CUTS = {
-    "record": "else { [IO.File]::Move($temp, $pendingPath) }",
-    "tag": "Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion "
-           "-Fresh:$fresh -Keep:$retainStartup -CommitChoice:(-not $provisional)",
-    "journal": "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan }",
-    "moved": "$moved += @{ from = $aside; to = $pair.dst }",
-    "both": "if ($pair.src -eq 'app') { Set-InstallTag }",
-    "copied": "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }",
-    "committed": "if ($canRestore) { Complete-Migration -Moved $moved }",
-    "configured": "Save-PendingInstall -Version (Get-AppVersion -Root $AppDir) -From $edition -Running $needStart",
-    "finished": "[IO.File]::Delete($pendingPath)",
-}
-CUT_EXIT = 86
+# Where a run of this tree's installer ends without a word: before or after what it asks its core. Everything between two of
+# them is cut in the setup program's own tests. No watcher runs here, so none is asked to stop (test_bughunt_install has that).
+CUTS = ("claim-home:after", "verify-home:before", "setup:before", "setup:after", "doctor:before")
 
 
 class Stage:
     """The archive's own script, assets and binaries. Only the installer gets Scratch's registry and watcher."""
-    def __init__(self, scratch, archive, edition, version, interrupt=False):
+    def __init__(self, scratch, archive, edition, version):
         import test_rust_install as proofs
 
         self.version = version
@@ -112,16 +107,11 @@ class Stage:
         self.core = (programs / "codex-auto-resume.exe").replace(self.path / "core.exe")
         self.host = (programs / release.HOST_EXE).replace(self.path / "host.exe")
         shutil.copyfile(proofs.RELEASE["standard"] / proofs.PROOF_CORE, programs / "codex-auto-resume.exe")
+        shutil.copyfile(proofs.RELEASE["standard"] / proofs.PROOF_SETUP, programs / "codex-auto-resume-setup.exe")
         proofs.copy_python(programs, host=True)
         (payload / "CodexAutoResumeSettings.exe").write_bytes(proofs.window(b"published"))
         installer = self.path / "install/install.ps1"
         script = proofs.compose(installer.read_bytes().decode("utf-8"), scratch.lock)
-        if interrupt:
-            for name, anchor in CUTS.items():
-                if script.count(anchor) != 1:
-                    raise AssertionError(f"check the {name} interruption point in {archive}")
-                script = script.replace(anchor, anchor + "\r\n" +
-                                        "if ($env:CAR_CUT -ceq '%s') { [Environment]::Exit(%d) }" % (name, CUT_EXIT))
         installer.write_bytes(script.encode("utf-8"))
 
 

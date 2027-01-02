@@ -16,7 +16,7 @@ engine of SoakWorld.cs, an installation whose settings keep every surface off), 
 
 `--warmup` starts (default 2) are made and not counted: the first one creates the state and every first file read is
 cold. A start is ended by the stop event the product itself names (soak's `signal_stop`), by pid after `--stop-seconds`.
-RUSTIFY-DESIGN asks for 20 cold starts and a median and p90; the goal is 0.9 s median for Rust (S6.2b measured 1.02 s for
+Use 20 cold starts and a median and p90; the goal is 0.9 s median for Rust (previously 1.02 s for
 Rust against 3.65 s for the Python watcher). A PC that is busy does not give a baseline: the table says how many CPUs
 were idle only by the numbers it prints, so run it through plans/proof/quiet.sh.
 
@@ -45,7 +45,7 @@ BEAT_SECONDS = 0.02
 
 
 class GuardedWorld(soak.World):
-    """soak.py's scratch world with seat corefix's guards in every environment it hands a process: the registry a private
+    """soak.py's scratch world with the shim's guards in every environment it hands a process: the registry a private
     hive, no toast, no Desktop pipe (`baseline_common.guards`), over the scratch profile and home it already names."""
 
     def environment(self) -> dict:
@@ -61,8 +61,8 @@ def make_world(engine: str, core_dir: Path, reference: str | None, work: Path | 
     tools.mkdir()
     source = None
     if engine == "python":
-        import released
-        source = released.package(common.reference_tag(reference))
+        from rustdiff.reference import raw
+        source = raw(common.reference_tag(reference))
     elif not (Path(core_dir) / "car_core.dll").is_file():
         shutil.rmtree(base, ignore_errors=True)
         raise SystemExit("no car_core.dll in %s: build it with `cargo build --release --locked` in src/rust/ (or name --core-dir)"

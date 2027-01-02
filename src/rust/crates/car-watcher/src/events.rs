@@ -1,4 +1,4 @@
-//! What the watcher says to its host (P6-DESIGN 1.5, the event table car-host's `abi.rs` holds): one queue the host
+//! What the watcher says to its host (the event table car-host's `abi.rs` holds): one queue the host
 //! pulls with `next_event`. Startup is asynchronous. Only shutdown waits for a host reply.
 //!
 //! Each event is `{"kind": ..., <its fields in the table's order>}`; `ended` is always the last.
@@ -20,7 +20,7 @@ pub const SURFACE_WAIT_SECONDS: f64 = 5.0;
 #[derive(Default)]
 struct Queue {
     hidden: bool,
-    events: VecDeque<Value>,
+    events: VecDeque<Queued>,
     /// The host said the icon came up (`tray_started`) or went (`closed`).
     started: Option<bool>,
     attempts: u8,
@@ -28,11 +28,25 @@ struct Queue {
     closed: bool,
     ended: bool,
     /// The host asked this watcher to stop (`car_stop`), whenever it asked: kept, so a stop that comes before the
-    /// watcher's stop event exists is not lost (REVRACE F1).
+    /// watcher's stop event exists is not lost.
     stop_asked: bool,
 }
 
+struct Queued {
+    kind: &'static str,
+    payload: Value,
+}
+
 impl Queue {
+    // Leave room for the three startup attempts, closing and the final event.
+    // Once a host falls behind, only its newest view of each kind matters.
+    fn push_view(&mut self, value: Queued) {
+        if self.events.len() >= 48 {
+            self.events.retain(|prior| prior.kind != value.kind);
+        }
+        self.events.push_back(value);
+    }
+
     fn tray_can_start(&self) -> bool {
         !self.ended && !self.closing && (!self.closed || self.attempts == 0) && self.attempts < 3
     }
@@ -45,6 +59,7 @@ impl Queue {
 pub struct Events {
     pub(crate) pending: car_surface::notice_inbox::Pending,
     pub(crate) hosted: bool,
+    pub(crate) supervised_child: bool,
     queue: Mutex<Queue>,
     ready: Condvar,
     inbox: Inbox<Notice>,
@@ -52,21 +67,73 @@ pub struct Events {
     clicks: Arc<crate::plugnotices::Clicks>,
 }
 
-fn event<const N: usize>(kind: &str, fields: [(&str, Value); N]) -> Value {
+fn event<const N: usize>(kind: &'static str, fields: [(&str, Value); N]) -> Queued {
     crate::numbers::COUNTS.event(kind);
     let mut map = Map::new();
     map.insert("kind".into(), Value::from(kind));
     for (name, value) in fields {
         map.insert(name.into(), value);
     }
-    Value::Object(map)
+    Queued {
+        kind,
+        payload: Value::Object(map),
+    }
+}
+
+pub(crate) struct Stops {
+    pub shared: car_platform::sync::StopEvent,
+    pub console: Option<car_platform::sync::StopEvent>,
+}
+
+impl Stops {
+    pub fn wait(&self, seconds: f64) -> bool {
+        match &self.console {
+            Some(other) => {
+                car_platform::sync::wait_any(&[self.shared.raw(), other.raw()], seconds).is_some()
+            }
+            None => self.shared.wait(seconds),
+        }
+    }
 }
 
 impl Events {
+    pub(crate) fn open_stop(
+        &self,
+        state: &str,
+    ) -> Result<Stops, car_machine::domain::errors::AdapterError> {
+        let mut stop = car_platform::sync::StopEvent::new(state)?;
+        if self.supervised_child {
+            stop.enter_supervised()?;
+        } else {
+            stop.enter()?;
+        }
+        // Replay requests made in this process before the event was ready.
+        if self.stop_asked() {
+            let _ = stop.signal();
+        }
+        // Only a host that won the watcher mutex listens for this invocation's interrupt.
+        let console = if self.hosted
+            && let Ok(run) = std::env::var(crate::cliengine::CONSOLE_RUN)
+            && run.len() == 32
+            && run.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            let target = crate::cliengine::console_target(state, &run);
+            let mut event = car_platform::sync::StopEvent::new(&target)?;
+            event.enter_supervised()?;
+            Some(event)
+        } else {
+            None
+        };
+        Ok(Stops {
+            shared: stop,
+            console,
+        })
+    }
+
     pub fn new() -> Events {
         Events::default()
     }
-    pub(crate) fn for_host() -> Self {
+    pub fn for_host() -> Self {
         Self {
             hosted: true,
             ..Self::default()
@@ -77,12 +144,16 @@ impl Events {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn push(&self, value: Value) {
+    fn push(&self, value: Queued) {
         let mut queue = self.lock();
         if queue.ended {
             return;
         }
-        queue.events.push_back(value);
+        if value.kind == "surfaces" {
+            queue.events.push_back(value);
+        } else {
+            queue.push_view(value);
+        }
         self.ready.notify_all();
     }
 
@@ -92,7 +163,7 @@ impl Events {
         let mut queue = self.lock();
         loop {
             if let Some(found) = queue.events.pop_front() {
-                return Some(found);
+                return Some(found.payload);
             }
             let now = Instant::now();
             if now >= until {
@@ -107,7 +178,7 @@ impl Events {
     }
 
     /// Queue the surfaces before any snapshot, without waiting for the host. The catalog's
-    /// locale and letters go with it, so the first frame is drawn in that language (DECISIONS.md's addendum).
+    /// locale and letters go with it, so the first frame is drawn in that language.
     pub fn start_surfaces(
         &self,
         icon: &str,
@@ -140,6 +211,10 @@ impl Events {
         ));
         // Keep the update loop alive even if the host already replied.
         true
+    }
+
+    pub(crate) fn wants_tray(&self, hidden: bool) -> bool {
+        self.hosted && !hidden
     }
 
     pub(crate) fn tray_can_start(&self) -> bool {
@@ -184,6 +259,13 @@ impl Events {
         let _ = self.wait(SURFACE_WAIT_SECONDS, |queue| queue.closed);
     }
 
+    /// The popup owns the original. Only the queued event needs an independent copy.
+    pub(crate) fn queue_retained(&self, shared: &crate::surface::Shared, popup: Value) {
+        if let Some(snapshot) = &shared.snapshot {
+            self.queue_snapshot(Value::Object(snapshot.clone()), popup);
+        }
+    }
+
     /// The tray's snapshot and the popup's ready view (`surface::Shared::field`).
     pub fn queue_snapshot(&self, snapshot: Value, popup: Value) {
         self.push(event(
@@ -196,9 +278,7 @@ impl Events {
         let mut queue = self.lock();
         if !queue.ended {
             queue.hidden = matches!(settings,Value::Object(m) if m.get("show_tray")==Some(&Value::Bool(false)));
-            queue
-                .events
-                .push_back(event("settings", [("settings", settings.clone())]));
+            queue.push_view(event("settings", [("settings", settings.clone())]));
             self.ready.notify_all();
         }
     }
@@ -260,13 +340,16 @@ impl Events {
 
     /// The stack's `WM_NOTICE`: every notice taken from the inbox, each a `notice` event under a new id. False once
     /// the watcher ended (the notice is then the toast's). The check, the take and the events are one step under the
-    /// queue's lock (REVRACE F5): an `end` between them dropped a notice its poster was told the host had.
+    /// queue's lock: an `end` between them dropped a notice its poster was told the host had.
     fn hand_over(&self) -> bool {
         let mut queue = self.lock();
         if queue.ended || queue.closing || queue.hidden {
             return false;
         }
-        let Some(batch) = self.inbox.take_if_fits(self.room()) else {
+        let Some(batch) = self
+            .inbox
+            .take_if_fits(self.room().min(48usize.saturating_sub(queue.events.len())))
+        else {
             return false;
         };
         for notice in batch {
@@ -280,14 +363,15 @@ impl Events {
         true
     }
 
-    /// `show_demo`'s `inbox.post(notice)` as the event table carries it (S6.2b4): the made-up card as one `demo`
+    /// `show_demo`'s `inbox.post(notice)` as the event table carries it: the made-up card as one `demo`
     /// event under an id of its own, while the host's card stack is attached; False otherwise (nothing is shown). One
-    /// step under the queue's lock, as `hand_over` (REVRACE F5).
+    /// step under the queue's lock, as `hand_over`.
     pub fn post_demo(&self, notice: &Notice) -> bool {
         let mut queue = self.lock();
         if queue.ended
             || queue.closing
             || queue.hidden
+            || queue.events.len() >= 48
             || self.room() == 0
             || !self.inbox.attached()
         {
@@ -427,6 +511,33 @@ mod tests {
     }
 
     #[test]
+    fn foreground_tray_without_a_host_does_not_start() {
+        assert!(Events::for_host().wants_tray(false));
+        assert!(!Events::new().wants_tray(false));
+    }
+
+    #[test]
+    fn slow_host_gets_the_latest_view_and_an_end() {
+        let events = Events::for_host();
+        for i in 0..200 {
+            events.queue_settings(&Value::from(i));
+            events.queue_snapshot(i.into(), Value::Null);
+        }
+        events.end(0);
+        let queue = events.lock();
+        assert!(queue.events.len() <= 65);
+        let last = |key: &str| {
+            queue.events.iter().rev().find_map(|v| match &v.payload {
+                Value::Object(m) => m.get(key),
+                _ => None,
+            })
+        };
+        assert_eq!(last("snapshot"), Some(&199.into()));
+        assert_eq!(last("settings"), Some(&199.into()));
+        assert_eq!(last("kind"), Some(&"ended".into()));
+    }
+
+    #[test]
     fn closed_before_start_is_a_bounded_refusal() {
         let events = Events::new();
         let request = || events.start_surfaces("", &crate::surface::catalog(), &NULL, "", "");
@@ -499,7 +610,7 @@ mod tests {
         }
     }
 
-    /// REVRACE F5: a notice posted while the watcher ends is either the host's (a `notice` event before `ended`) or the
+    /// A notice posted while the watcher ends is either the host's (a `notice` event before `ended`) or the
     /// poster's to toast (`post` false) - never told taken and then dropped. A post and an end raced many times over.
     #[test]
     fn a_notice_handed_over_as_the_watcher_ends_is_never_lost() {

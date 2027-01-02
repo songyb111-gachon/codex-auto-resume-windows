@@ -64,12 +64,33 @@ impl PowerControl for car_control::Control {
         Ok(car_control::Control::power_show(self, nonce, shown, None))
     }
     fn plug_power(&self, facts: &Value) -> Res<Option<Value>> {
-        Ok(self.plug().power(facts))
+        Ok(self
+            .plug()
+            .power_question(facts.into())
+            .map(PowerAnswer::into_value))
+    }
+    fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
+        self.plug().recoveries()
     }
 }
 
+/// Core's records, and after them the recoveries the plug keeps itself. Where it cannot say, the PC stays on.
+pub(super) fn recoveries(store: &Store, control: &dyn PowerControl) -> Res<Vec<Value>> {
+    let kept = control.plug_recoveries().ok_or_else(|| py("HookFailed"))?;
+    let rows = store.all_records()?.into_iter();
+    Ok(rows
+        .chain(kept.iter().map(|each| each.row()))
+        .map(Value::Object)
+        .collect())
+}
+
 /// The last notice may take seconds. Recheck both Codex and recoveries after it.
-pub(super) fn still_idle(look: &mut Look, threads: &[String], now: f64) -> Res<bool> {
+pub(super) fn still_idle(
+    look: &mut Look,
+    control: &dyn PowerControl,
+    threads: &[String],
+    now: f64,
+) -> Res<bool> {
     let Some(engine) = look.engine.as_deref_mut() else {
         return Ok(false);
     };
@@ -77,8 +98,7 @@ pub(super) fn still_idle(look: &mut Look, threads: &[String], now: f64) -> Res<b
         return Ok(false);
     }
     let window = follow_window(Some(engine));
-    for row in look.store.all_records()? {
-        let row = Value::Object(row);
+    for row in recoveries(look.store, control)? {
         if decision::is_open(&row).map_err(py)?
             || car_machine::domain::states::still_followed(&row, &Value::Float(now), &window)
                 .map_err(py)?
@@ -106,7 +126,7 @@ pub(super) fn homes_known(look: &Look) -> bool {
         && car_control::aside::unresolved_homes(&look.store.state_dir).is_some_and(|s| s.is_empty())
 }
 impl AfterWork {
-    /// `_start`: step 15 - a countdown, shown, said once, and logged.
+    /// `_start`: a countdown, shown, said once, and logged.
     pub(super) fn start(&mut self, armed: &Value, now: f64, look: &Look) -> Res<()> {
         let grace = key(armed, "grace_seconds")?;
         let enabled_since = look.store.settings_facts()?.armed_at;
@@ -137,10 +157,15 @@ impl AfterWork {
         if started - now >= 1. && !self.show(armed, shown_map("grace", None, Some(until)))? {
             return Ok(());
         }
+        let Some(elapsed_start) = (self.elapsed)() else {
+            return self.wait(Some(armed), Some(FAILED_LOOK), false, look);
+        };
         self.countdown = Some(Countdown {
             enabled_since,
             nonce: nonce.clone(),
-            started,
+            elapsed_start,
+            elapsed_last: elapsed_start,
+            duration: number(&grace)?,
             last_look: started,
             until,
         });
@@ -151,7 +176,7 @@ impl AfterWork {
         Ok(())
     }
 
-    /// `_finish`: step 16 - the end written first, under the lock; then the keep-awake request let go, the line, the
+    /// `_finish`: the end written first, under the lock; then the keep-awake request let go, the line, the
     /// last notice, and Windows asked, once.
     pub(super) fn finish(
         &mut self,
@@ -187,7 +212,7 @@ impl AfterWork {
             crate::fail::guarded(|| (look.notice)(NOW, map([("action", action.clone())]), true));
         let result = if AfterWork::paused(look.store, look.settings, look.managed).unwrap_or(true) {
             Ok("paused".into())
-        } else if !still_idle(look, threads, (self.clock)()).unwrap_or(false)
+        } else if !still_idle(look, self.control.as_ref(), threads, (self.clock)()).unwrap_or(false)
             || running.is_some_and(|c| {
                 look.store
                     .settings_facts()

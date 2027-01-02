@@ -1,4 +1,4 @@
-//! The P12 workers of the scenario proxy's engine (seat proxy5h2): car-engine's pool sends from threads of its own
+//! The P12 workers of the scenario proxy's engine: car-engine's pool sends from threads of its own
 //! (`engine/launches.py`, car-engine `launches.rs`), and each worker's store and send are the test's Python objects.
 //!
 //! The reference's workers are Python threads: each opens the engine's `open_store()` and calls
@@ -26,8 +26,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_engine::launches::{Opener, WorkerStore};
-use car_engine::seam::WorkerSend;
+use car_engine::seam::{GuardBody, GuardReply, TryWorkerSend, WorkerSend};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 
 /// Every line of stdin, read by one thread: a worker's answer to that worker, everything else to the tick thread.
@@ -133,10 +134,8 @@ fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
         ("args", Value::Array(args)),
     ]))?;
     let answer = answer.recv().map_err(|_| "OSError")?;
-    if let Some(Value::Str(raised)) = answer.get("raise") {
-        return Err(crate::proxy::class_word(
-            raised.as_str().unwrap_or("Exception"),
-        ));
+    if let Some(class) = crate::facade::proxy::exception(&answer) {
+        return Err(class);
     }
     if answer.contains_key("panic") {
         panic!("the Python side asked this worker's call to panic: {name}");
@@ -175,9 +174,12 @@ struct AskWorkerStore;
 
 impl WorkerStore for AskWorkerStore {
     fn submission_guard(&self, key: &str, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        self.try_submission_guard(key, body).map_err(|e| e.class())
+    }
+    fn try_submission_guard(&self, key: &str, body: GuardBody<'_, bool>) -> GuardReply {
         let permitted = match ask("worker.guard_enter", vec![Value::from(key)])? {
             Value::Bool(permitted) => permitted,
-            _ => return Err("TypeError"),
+            _ => return Err(Fault::from_class("TypeError")),
         };
         let found = body(permitted);
         ask("worker.guard_exit", Vec::new())?;
@@ -185,25 +187,30 @@ impl WorkerStore for AskWorkerStore {
     }
 
     fn close(&self) -> Py<()> {
+        self.try_close().map_err(|e| e.class())
+    }
+    fn try_close(&self) -> Result<(), Fault> {
         let closed = ask("worker.close", Vec::new()).map(|_| ());
         ended();
-        closed
+        closed.map_err(Fault::from_class)
     }
 }
 
 /// The test backend's send as a worker calls it (`Backend::worker_send`): the worker's own store's launch guard, by
 /// its key, entered by the test's backend on the Python side (as AskBackend's inline send hands the key).
 pub fn send() -> WorkerSend {
-    Arc::new(
-        |thread_id: &str, prompt: &Str, guard: &dyn car_engine::LaunchGuard| {
-            ask(
-                "worker.send",
-                vec![
-                    Value::from(thread_id),
-                    Value::Str(prompt.clone()),
-                    guard.key().map_or(Value::Null, Value::from),
-                ],
-            )
-        },
+    Arc::new(send_request)
+}
+pub fn try_send() -> TryWorkerSend {
+    Arc::new(|id, words, guard| send_request(id, words, guard).map_err(Fault::from_class))
+}
+fn send_request(thread_id: &str, prompt: &Str, guard: &dyn car_engine::LaunchGuard) -> Py<Value> {
+    ask(
+        "worker.send",
+        vec![
+            Value::from(thread_id),
+            Value::Str(prompt.clone()),
+            guard.key().map_or(Value::Null, Value::from),
+        ],
     )
 }

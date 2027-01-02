@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5b (proxy completion part 5, the REST): call `p5b`, `method` the function's dotted
-//! name, `args` its arguments, `session` the runtime or state it takes, `asker` the test's side of the call.
+//! advserve's calls (the REST): call `p5b`, `method` the function's dotted name, `args` its arguments, `session` the
+//! runtime or state it takes, `asker` the test's side of the call.
 //!
 //! **The asked Secrets backend** ([`Asked`]): car-adv's `Secrets::new(registry, backend)` over a `credman::Backend`
 //! whose every target (`CodexAutoResume/advanced/<capability>/<name>`) is mapped back to (capability, name) and asked
@@ -129,9 +129,11 @@ fn card_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault>
     use car_adv_control::control::courier as card;
     let asker = field(line, "asker").clone();
     let shared = runtime_of(line)?;
-    let code = || match &ask(&asker, "code", vec![]) {
-        Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+    let code = || {
+        Ok(match &ask(&asker, "code", vec![]) {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        })
     };
     let start = |extra: &[&str]| {
         let extra = Value::Array(extra.iter().map(|each| text(each)).collect());
@@ -158,16 +160,16 @@ fn card_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault>
         run: &run,
     };
     let backend = Asked::new(&asker);
-    Ok(shared.enter(|runtime| {
+    shared.enter(|runtime| {
         let secrets = Secrets::new(&runtime.registry, backend.clone());
-        match method {
+        Ok(match method {
             "card.view" => card::view(runtime, &secrets),
-            "card.save" => card::save(runtime, &arg(args, 0), &secrets, &seams),
+            "card.save" => card::save(runtime, &arg(args, 0), &secrets, &seams)?,
             "card.forget" => card::forget(runtime, &arg(args, 0), &secrets),
             "card.test" => card::test(runtime, &arg(args, 0), &secrets, &seams),
             _ => card::feed_refresh(runtime, &seams),
-        }
-    }))
+        })
+    })
 }
 
 fn keep_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {

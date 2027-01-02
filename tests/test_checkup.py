@@ -17,6 +17,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+import current_words
 from codexsim import BASE  # noqa: E402
 from codex_auto_resume import checkup, controlcli, diagnostics, logbook  # noqa: E402
 from codex_auto_resume.codex import LocalSource, values  # noqa: E402
@@ -46,6 +47,7 @@ class CheckupCase(ControlTestCase):
         with Store(self.paths.state_dir) as store:
             store.set_enabled(on, BASE - 600)
 
+    @current_words.installed()
     def run_check(self, **kwargs):
         return checkup.run(self.control, now=NOW, presence=lambda: dict(QUIET), locale="en", **kwargs)
 

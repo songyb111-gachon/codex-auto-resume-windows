@@ -39,6 +39,7 @@ pub(super) struct Edition {
     asking: bool,
     early: bool,
     report: Option<std::rc::Rc<std::cell::Cell<bool>>>,
+    closing: Option<fn(&str) -> bool>,
     page: Option<Key>,
     warm: Option<Key>,
     generation: u64,
@@ -50,6 +51,15 @@ struct Shared {
     call: Call,
     generation: u64,
     waiting: Vec<(Key, Key)>,
+}
+
+pub(super) struct PendingCall {
+    pub page: Key,
+    pub tag: Key,
+    pub work: Work,
+    pub update: bool,
+    pub stopping: bool,
+    pub message: Option<String>,
 }
 
 impl Edition {
@@ -129,6 +139,7 @@ impl Book {
         e.held = plug.held_tabs().iter().map(|p| p.name).collect();
         e.page = Some(tab.name);
         e.report = plug.shared_flag("report");
+        e.closing = plug.closing();
         e.waiting = plug.catalog().is_none();
         if e.waiting
             && let Some(words) = plug.kept_catalog(locale)
@@ -288,8 +299,18 @@ impl Book {
     }
 
     pub(super) fn submit(&mut self, k: Key, key: Key, c: Call, work: Work, d: &mut Data) {
-        if self.pending.values().any(|p| p.page == k && p.tag == key) {
-            return;
+        if let Some((&id, pending)) = self
+            .pending
+            .iter()
+            .find(|(_, p)| p.page == k && p.tag == key)
+        {
+            match (pending.work, work) {
+                (Work::Attempt(old), Work::Attempt(new)) if new > old => {
+                    // Timed attempts have their own reply address, never a shared read.
+                    self.pending.remove(&id);
+                }
+                _ => return,
+            }
         }
         if work == Work::Action && d.busy.waiting() {
             self.deliver(k, Message::Reply(key, Err(crate::bridge::Error::Lost)), d);
@@ -334,7 +355,7 @@ impl Book {
                 },
             );
         }
-        if work != Work::Read {
+        if !matches!(work, Work::Read | Work::Attempt(_)) {
             d.busy.change(work == Work::Card, true)
         }
         self.next += 1;
@@ -345,19 +366,12 @@ impl Book {
                 tag: key,
                 work,
                 update: c.command == "update",
-                stopping: matches!(
-                    c.command.as_str(),
-                    "enabled"
-                        | "cancel"
-                        | "cancel-thread"
-                        | "cancel-all"
-                        | "stop-watcher"
-                        | "power-disarm"
-                        | "thread-enabled"
-                        | "interruption-recovery"
-                        | "startup"
-                ) || (k == "settings" && matches!(key, "save" | "startup.read"))
-                    || (k == "overview" && key == "check"),
+                // Two reads are asked so that an order can follow them.
+                stopping: c.outlasts_close(self.edition.closing)
+                    || matches!(
+                        (k, key),
+                        ("settings", "startup.read") | ("overview", "check")
+                    ),
                 message: (c.command == "conversation-message").then(|| c.argument.clone()),
             },
         );
@@ -377,11 +391,18 @@ impl Book {
         let Some(p) = self.pending.remove(&id) else {
             return;
         };
-        if p.stopping && !matches!(a, Ok(Reply::Ok(_))) {
+        let refused = match &a {
+            // The edition says no within an answer that arrived.
+            Ok(Reply::Ok(m)) => crate::display::object(m, "result").is_some_and(|r| {
+                crate::display::text(r, "refusal").is_some() && !crate::display::yes(r, "done")
+            }),
+            _ => true,
+        };
+        if p.stopping && refused {
             self.closing = false;
             self.close = false;
         }
-        if p.work != Work::Read {
+        if !matches!(p.work, Work::Read | Work::Attempt(_)) {
             d.busy.change(p.work == Work::Card, false)
         }
         if let Some(argument) = p.message
@@ -440,6 +461,8 @@ impl Book {
 
 #[cfg(test)]
 mod closing;
+#[cfg(test)]
+mod unsent;
 
 #[test]
 fn a_failed_detached_build_is_logged_once_and_does_not_hold_later_pages() {

@@ -1,4 +1,4 @@
-//! `open_to_send`'s code (seat S7.2e1b; `engine/opentarget.py`): a recovery or a scheduled message that waits only
+//! `open_to_send`'s code (`engine/opentarget.py`): a recovery or a scheduled message that waits only
 //! because the Codex app does not have its conversation open gets that exact conversation opened, once, through Codex's
 //! own link - at P8, as an errand, inside core's errand guard.
 //!
@@ -9,7 +9,7 @@
 //! open: loaded, or not_loaded after LOOKS looks.
 //!
 //! Its seams ([`OpenWorld`]): the idle time (core's `win/powerdown.idle_seconds`), the `codex:` handler
-//! (`control/opencodex.handler_registered`, S7.3a's), the app running (core's `codex/pairing.app_running_now`), the link
+//! (`control/opencodex.handler_registered`), the app running (core's `codex/pairing.app_running_now`), the link
 //! handed to Windows (core's `codex_link`), and the app's hold of one conversation (`inuse.backend(paths).loaded`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,10 +19,11 @@ use car_config::Paths;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states as states;
 use car_policy::classify::gates::{PASS, UNKNOWN, WAIT, decode_gates};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::emptyreply::{rebind, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use super::resetwatch::core_records;
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{
@@ -46,17 +47,6 @@ pub const APP_CLOSED: &str = "desktop_app_unavailable";
 pub const GATE: &str = "thread_available";
 pub const RESET_MESSAGE: &str = "reset_message";
 const NOT_CHECKED: &str = "not_checked";
-
-/// Core's records that may be candidates: waiting, and those a queue item holds (queue_for_open's).
-pub fn looked_at() -> Vec<&'static str> {
-    states::WAITING
-        .iter()
-        .chain(states::IN_FLIGHT)
-        .chain(states::OBSERVING)
-        .chain(states::CLAIMED)
-        .copied()
-        .collect()
-}
 
 /// `record_of(kind, identity)`: the 64-hex record id an open is kept under - the edition's own record id as it is, a
 /// digest of core's interruption id.
@@ -182,14 +172,19 @@ fn candidates(
 ) -> Vec<Candidate> {
     let mut found = Vec::new();
     memory.for_open.clear();
-    if let Ok(rows) = view.records_in(&looked_at()) {
+    use car_machine::domain::states::RecordState as At;
+    let looked_at = [
+        At::is_waiting,
+        At::is_in_flight,
+        At::is_observing,
+        At::is_claimed,
+    ];
+    if let Ok(rows) = core_records(view, &looked_at) {
         for row in rows {
-            let Some(kind) = core_candidate(&row, start) else {
+            let Some(kind) = core_candidate(row.as_value(), start) else {
                 continue;
             };
-            let Value::Object(map) = &row else {
-                continue;
-            };
+            let map = row.to_row();
             let key = sql::get(map, "interruption_id").clone();
             found.push((
                 "core".to_owned(),
@@ -355,7 +350,7 @@ impl Look {
         if handle.turned_off().map_err(|_| ())? {
             return Ok(());
         }
-        handle.table_writing().map_err(|_| ())?;
+        handle.writing().map_err(|_| ())?;
         let opened = scoped
             .state
             .add_open(&thread, &word(&record), &Value::Float(now))
@@ -368,7 +363,7 @@ impl Look {
         };
         guards(&mut body).map_err(|_| ())?;
         if !handed {
-            handle.table_writing().map_err(|_| ())?;
+            handle.writing().map_err(|_| ())?;
             scoped
                 .state
                 .settle_open(&Value::from(opened), &word(OpenOutcome::Refused.as_str()))
@@ -404,7 +399,7 @@ fn settle(scoped: &Scoped<'_>, memory: &mut Memory, found: &[Candidate]) {
             continue;
         };
         memory.pending.remove(&open);
-        let settled = scoped.handle().table_writing().and_then(|()| {
+        let settled = scoped.handle().writing().and_then(|()| {
             scoped
                 .state
                 .settle_open(&Value::from(open), &word(outcome.as_str()))
@@ -434,9 +429,9 @@ impl Code for OpenTarget {
     }
 
     /// P8: the errand, where there is an open to settle or a candidate.
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let wanted = binding.with(|scoped| {
             let options = scoped.options().ok()?;
@@ -448,9 +443,9 @@ impl Code for OpenTarget {
             )
         });
         if wanted.flatten() != Some(true) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             paths: self.paths.clone(),
             binding: rebind(binding),
             world: self.world.clone(),

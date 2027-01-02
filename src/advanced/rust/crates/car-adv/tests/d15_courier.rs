@@ -1,8 +1,7 @@
-//! D15 (seat d15b): a panic on one of the advanced edition's courier, Codex-session or self-check threads costs what
-//! the v0.6.26 reference's `except` or `finally` cost there, and never more - the local API keeps answering after a
-//! request whose handler panicked, the headless follower lets its run go whatever its session does on the way out,
-//! and the self-check's scratch folder is removed after an engine check that panicked. Each test fails on the code
-//! before the seat (D15-PANIC-PLAN.md section 3).
+//! A panic on one of the advanced edition's courier, Codex-session or self-check threads costs what the v0.6.26
+//! reference's `except` or `finally` cost there, and never more - the local API keeps answering after a request whose
+//! handler panicked, the headless follower lets its run go whatever its session does on the way out, and the
+//! self-check's scratch folder is removed after an engine check that panicked. Each test fails on the code before that.
 
 use std::cell::RefCell;
 use std::io::{Read, Write};

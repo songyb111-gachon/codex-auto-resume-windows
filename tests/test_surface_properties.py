@@ -13,6 +13,7 @@ mechanically against every file that ships, which is worth more than a sentence.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import os
 from pathlib import Path
@@ -24,7 +25,6 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # srcscan lives next to this file
@@ -48,7 +48,7 @@ def shipped(*globs):
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True)
         names.extend(name for name in listing.stdout.splitlines()
                      if not name.startswith("scripts/build/"))
-    return [ROOT / name for name in names if (ROOT / name).is_file()]
+    return [srcscan.source(name) for name in names if srcscan.source(name).is_file()]
 
 
 class HomeLockTests(unittest.TestCase):
@@ -113,7 +113,7 @@ class HomeLockTests(unittest.TestCase):
             "with HomeLock(%r, base=%r):\n"
             "    print('held', flush=True)\n"
             "    time.sleep(30)\n"
-        ) % (str(ROOT / "src"), str(self.home), str(self.base))
+        ) % (str(srcscan.PYTHON), str(self.home), str(self.base))
         child = subprocess.Popen([sys.executable, "-c", program],
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
         try:
@@ -167,7 +167,7 @@ class WakeEventTests(unittest.TestCase):
             "    started = time.monotonic()\n"
             "    fired = wait_any([wake.handle], %r)\n"
             "    print('%%s %%.2f' %% (fired, time.monotonic() - started), flush=True)\n"
-        ) % (str(ROOT / "src"), self.name, seconds)
+        ) % (str(srcscan.PYTHON), self.name, seconds)
         child = subprocess.Popen([sys.executable, "-c", program],
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
         self.assertEqual(child.stdout.readline().strip(), "waiting",
@@ -338,7 +338,7 @@ class NoBrowserTests(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
             for match in self.FORBIDDEN.finditer(text):
-                offenders.append("%s: %s" % (path.relative_to(ROOT), match.group()))
+                offenders.append("%s: %s" % (srcscan.logical(path).relative_to(ROOT), match.group()))
         self.assertEqual(sorted(offenders), [],
                          "the window would no longer be only a Windows window")
 
@@ -357,7 +357,7 @@ class NoBrowserTests(unittest.TestCase):
         cargo = (ROOT / "src/rust/crates/car-window/Cargo.toml").read_text(encoding="utf-8")
         deps = cargo.split("[dependencies]", 1)[1].split("[dev-dependencies]", 1)[0]
         self.assertEqual(set(re.findall(r"(?m)^([\w-]+)\s*=", deps)), {
-            "car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"})
+            "car-brand", "car-installer", "car-machine", "car-place", "car-platform", "car-surface", "car-ui", "car-words"})
         self.assertNotIn("[target.", cargo)
 
 
@@ -386,7 +386,7 @@ class NoGuiAutomationTests(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
             for match in self.FORBIDDEN.finditer(text):
-                offenders.append("%s: %s" % (path.relative_to(ROOT), match.group()))
+                offenders.append("%s: %s" % (srcscan.logical(path).relative_to(ROOT), match.group()))
         self.assertEqual(sorted(offenders), [],
                          "something that ships can now drive a window it does not own")
 
@@ -440,7 +440,7 @@ class JournalIsWriteOnlyTests(unittest.TestCase):
                          "the set of things that read the journal has changed")
 
     def test_the_timeline_is_the_only_control_call_that_reads_it(self):
-        records = (ROOT / "src" / "codex_auto_resume" / "control"
+        records = (ref26.source("src/codex_auto_resume") / "control"
                    / "records.py").read_text(encoding="utf-8")
         # One call site, inside `timeline`.
         self.assertEqual(records.count(".events("), 1)

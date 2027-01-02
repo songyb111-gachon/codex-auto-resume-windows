@@ -36,6 +36,7 @@ pub struct Draft {
     pub steer: bool,
     pub words: String,
     pub hour: i32,
+    pub minute: i32,
     pub times: i32,
     pub depends: bool,
     pub queue: bool,
@@ -58,19 +59,8 @@ pub enum Step {
 pub fn editable(row: &Map) -> bool {
     get(row, "state") == "waiting" || get(row, "state") == "held" && get(row, "reason").is_empty()
 }
-fn next_hour(now: f64, hour: i32) -> Option<i64> {
-    if !(0..24).contains(&hour) {
-        return None;
-    }
-    let tm = Crt.localtime(now).ok()?;
-    let at = |day| Crt.mktime(tm.year, tm.mon, day, hour.into(), 0, 0).ok();
-    let today = at(tm.mday)?;
-    Some(if today <= now + 60. {
-        at(tm.mday + 1)?
-    } else {
-        today
-    } as i64)
-}
+pub(crate) mod time;
+use time::next_time;
 pub fn mb(bytes: f64) -> String {
     crate::figures::Numbers::user().megabytes(bytes)
 }
@@ -100,11 +90,10 @@ impl Draft {
             _ => "after_turn",
         };
         let due = number(r, "due_at");
-        let hour = if due > 0. && trigger != "after_turn" {
-            Crt.localtime(due).ok().map_or(9, |t| t.hour as i32)
-        } else {
-            9
-        };
+        let (hour, minute) = (due > 0. && trigger != "after_turn")
+            .then(|| Crt.localtime(due).ok())
+            .flatten()
+            .map_or((9, 0), |t| (t.hour as i32, t.min as i32));
         Some(Self {
             names,
             thread,
@@ -115,13 +104,14 @@ impl Draft {
                 None
             },
             revision: edit.map(|m| Value::Object(m.clone())),
-            original: (trigger.into(), hour, r.get("due_at").cloned()),
+            original: (trigger.into(), hour * 60 + minute, r.get("due_at").cloned()),
             trigger: trigger.into(),
             steer: edit.is_none()
                 && c.rows()
                     .any(|m| get(m, "id") == "steer_send" && get(m, "state") == "armed"),
             words: get(r, "words").replace("\r\n", "\n").replace('\n', "\r\n"),
             hour,
+            minute,
             times: int(r, "occurrences").clamp(1, 30),
             depends: yes(r, "depends"),
             queue: get(r, "while_running") == "queue",
@@ -175,6 +165,9 @@ impl Draft {
     fn wrong_thread(&self) -> bool {
         matches!(&self.revision, Some(Value::Object(old)) if get(old, "thread_id") != self.thread)
     }
+    pub fn minute_of_day(&self) -> i32 {
+        self.hour * 60 + self.minute
+    }
     pub fn ready(&self) -> bool {
         !self.words.trim().is_empty()
             && !self.thread.is_empty()
@@ -212,12 +205,14 @@ impl Draft {
                     "trigger".into(),
                     if series { "recurring" } else { "at_time" }.into(),
                 );
-                let at =
-                    if self.original.0 == t && self.original.1 == self.hour && self.id.is_some() {
-                        self.original.2.clone()?
-                    } else {
-                        next_hour(now, self.hour)?.into()
-                    };
+                let at = if self.original.0 == t
+                    && self.original.1 == self.minute_of_day()
+                    && self.id.is_some()
+                {
+                    self.original.2.clone()?
+                } else {
+                    next_time(now, self.hour, self.minute)?.into()
+                };
                 a.insert("at".into(), at);
                 if series {
                     a.insert("every".into(), t.into());
@@ -286,7 +281,7 @@ struct Initial {
     thread: String,
     words: String,
     trigger: String,
-    hour: i32,
+    minute_of_day: i32,
     times: i32,
     depends: bool,
     queue: bool,
@@ -298,7 +293,7 @@ impl From<&Draft> for Initial {
             thread: d.thread.clone(),
             words: d.words.clone(),
             trigger: d.trigger.clone(),
-            hour: d.hour,
+            minute_of_day: d.minute_of_day(),
             times: d.times,
             depends: d.depends,
             queue: d.queue,
@@ -310,17 +305,21 @@ pub struct Editor {
     initial: Initial,
     pub draft: Rc<RefCell<Draft>>,
     pub ui: crate::compose::Form,
-    find: Option<Sheet>,
+    pub(crate) find: Option<Sheet>,
     finding: bool,
     saving: Option<(Key, Initial)>,
     /// What the last Save asked for: the row read after it is ours only while it says the same.
     committed: Map,
+    /// What was last sent to be saved was a new message, no change of one.
+    added: bool,
     /// Save was pressed: the page is called to do it.
     pub asked: bool,
     /// What the dialog is to be told of the answer it asked to give.
     settled: Option<bool>,
     saved: Option<String>,
     closed: bool,
+    closing: bool,
+    discard: bool,
 }
 impl Editor {
     pub fn dirty(&self) -> bool {
@@ -329,7 +328,7 @@ impl Editor {
         d.words != was.words
             || d.thread != was.thread
             || d.trigger != was.trigger
-            || d.hour != was.hour
+            || d.minute_of_day() != was.minute_of_day
             || d.times != was.times
             || d.depends != was.depends
             || d.queue != was.queue
@@ -355,6 +354,8 @@ impl Editor {
         }
         out.push(ui.ask(c, prompts, draft.clone()));
         Some(Self {
+            closing: false,
+            discard: false,
             initial,
             draft,
             ui,
@@ -362,6 +363,7 @@ impl Editor {
             finding: false,
             saving: None,
             committed: Map::new(),
+            added: false,
             asked: false,
             settled: None,
             saved: None,
@@ -370,7 +372,15 @@ impl Editor {
     }
     pub fn route(&mut self, k: Key, s: &Session, e: Option<&Event>) {
         if k == "compose" {
+            if self.discard {
+                s.discard();
+                return;
+            }
             self.ui.route(s, e, &self.draft);
+            if s.guard_close(self.dirty()) {
+                self.closing = true;
+                s.call();
+            }
             self.asked |= s.requested();
             if self.asked || self.draft.borrow().next.is_some() {
                 s.call()
@@ -394,7 +404,7 @@ impl Editor {
     pub fn handles(k: Key) -> bool {
         matches!(
             k,
-            "compose" | "compose.pick" | "compose.find" | FIND | REFRESH
+            "compose" | "compose.pick" | "compose.find" | "compose.discard" | FIND | REFRESH
         ) || SAVE.contains(&k)
     }
     /// What was pressed in the dialog, which is open still.
@@ -456,6 +466,7 @@ impl Editor {
         draft.saving = true;
         self.saving = Some((cmd, Initial::from(&*draft)));
         self.committed.clone_from(&args);
+        self.added = draft.id.is_none();
         out.push(call(cmd, args, true))
     }
     fn refresh(&self, draft: &mut Draft, out: &mut Vec<Effect>) {
@@ -474,11 +485,7 @@ impl Editor {
         let id = int(r, "prompt");
         if id > 0 {
             let row = self.returned(r, id);
-            if b.id.is_none()
-                && row.is_some()
-                && (b.thread != self.initial.thread || b.trigger == "steer")
-            {
-                b.request = car_platform::random::token_hex(16).ok();
+            if row.is_some() && self.second_add(&mut b) {
                 return;
             }
             b.id = Some(id);
@@ -486,6 +493,14 @@ impl Editor {
             b.revision = None;
             self.restore(&mut b, row.filter(|m| self.committed_as(m)));
         }
+    }
+    fn second_add(&self, b: &mut Draft) -> bool {
+        if self.added && (b.thread != self.initial.thread || b.trigger == "steer") {
+            b.id = None;
+            b.request = car_platform::random::token_hex(16).ok();
+            return true;
+        }
+        false
     }
     fn returned<'a>(&self, r: &'a Map, id: i32) -> Option<&'a Map> {
         maps(r, "prompts").find(|m| {
@@ -502,8 +517,8 @@ impl Editor {
             let (was, is) = (asked.get(k).unwrap_or(&unsaid), row.get(k));
             is.is_none_or(|is| {
                 is == was
-                    || crate::joined::numeric(row, k)
-                        && crate::joined::numeric(asked, k)
+                    || car_window::display::numeric(row, k)
+                        && car_window::display::numeric(asked, k)
                         && number(row, k) == number(asked, k)
             })
         };
@@ -531,7 +546,7 @@ impl Editor {
             b.revision = Some(Value::Object(row.clone()));
             b.original = (
                 self.initial.trigger.clone(),
-                self.initial.hour,
+                self.initial.minute_of_day,
                 row.get("due_at").cloned(),
             );
             b.had_images = !self.initial.pictures.is_empty();
@@ -546,6 +561,17 @@ impl Editor {
         out: &mut Vec<Effect>,
     ) -> Finish {
         match m {
+            Message::Answered("compose", ResultOf::Called) if std::mem::take(&mut self.closing) => {
+                out.push(car_window::prompts::over(car_window::prompts::careful(
+                    &c.locale,
+                    "compose.discard",
+                    d.word(&c.locale, "confirm.close_message"),
+                    &d.word(&c.locale, "action.close"),
+                )));
+            }
+            Message::Answered("compose.discard", answer) => {
+                self.discard = matches!(answer, ResultOf::Dialog(Outcome::Accept, _));
+            }
             Message::Answered("compose", ResultOf::Called) => self.called(c, d, out),
             Message::Answered("compose", _) => {
                 self.closed = true;
@@ -584,6 +610,10 @@ impl Editor {
                     let row =
                         b.id.filter(|_| yes(&r, "done"))
                             .and_then(|id| self.returned(&r, id));
+                    if row.is_some() && self.second_add(&mut b) {
+                        b.error.clear();
+                        return Finish::Open;
+                    }
                     self.restore(&mut b, row.filter(|m| self.committed_as(m)));
                     b.error = if b.wrong_thread() {
                         c.w("refused.choice")
@@ -601,7 +631,7 @@ impl Editor {
             Message::Reply(FIND, answer) => {
                 self.finding = false;
                 if !self.closed && self.draft.borrow().id.is_none() {
-                    let sheet = Sheet::find(c, &result(answer));
+                    let sheet = Sheet::find(c, &result(answer)).ordered(shared);
                     out.push(car_window::prompts::over(sheet.ask(c, "compose.find")));
                     self.find = Some(sheet)
                 }
@@ -615,7 +645,7 @@ impl Editor {
                     if let Some(s) = shared {
                         let mut state = s.borrow_mut();
                         state.adopt("advanced-prompts", &r, d);
-                        if k != "advanced-steer" && crate::joined::numeric(&r, "prompt") {
+                        if k != "advanced-steer" && car_window::display::numeric(&r, "prompt") {
                             state.saved = Some(format!("prompt {}", int(&r, "prompt")))
                         }
                     }
@@ -655,3 +685,6 @@ pub enum Finish {
     Closed,
     Saved(String),
 }
+
+#[cfg(test)]
+mod closing;

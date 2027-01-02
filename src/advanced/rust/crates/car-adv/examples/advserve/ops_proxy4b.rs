@@ -1,9 +1,8 @@
-//! advserve's calls of seat proxy4b (proxy completion part 4, the REST families): module functions of the advanced
-//! package a test calls by name, answered by car-adv's (advproxy `proxy4b_*.py` forward them). Call `p4b` with `method`
-//! the function's dotted name: `args` its arguments as JSON, `session` the runtime it takes (where it takes one). What
-//! the reference reads of core's own modules is asked of the test back (`{"ask": "p4b", "name": ...}`), answered with
-//! the test's core as the reference reads it - a patch of the test's is what car-adv meets. A raise is the class the
-//! reference raises.
+//! advserve's calls (the REST families): module functions of the advanced package a test calls by name, answered by
+//! car-adv's (advproxy `proxy4b_*.py` forward them). Call `p4b` with `method` the function's dotted name: `args` its
+//! arguments as JSON, `session` the runtime it takes (where it takes one). What the reference reads of core's own
+//! modules is asked of the test back (`{"ask": "p4b", "name": ...}`), answered with the test's core as the reference
+//! reads it - a patch of the test's is what car-adv meets. A raise is the class the reference raises.
 
 use car_machine::json::Value;
 
@@ -14,7 +13,7 @@ fn arg(args: &[Value], at: usize) -> Value {
     args.get(at).cloned().unwrap_or(Value::Null)
 }
 
-/// One question to the test's side of seat proxy4b, `name` with `fields`: its answer, or the class it raised.
+/// One question to the test's side, `name` with `fields`: its answer, or the class it raised.
 fn ask(line: &Value, name: &str, fields: Vec<(&str, Value)>) -> Result<Value, Fault> {
     let mut all = vec![
         ("session", field(line, "asker").clone()),
@@ -101,14 +100,14 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let folder = arg(&args, 0);
             Ok(Value::Object(shared.enter(|runtime| {
                 car_adv_control::control::earlycheck::view_in(runtime, word(&folder))
-            })))
+            })?))
         }
         "earlycheck.check" => {
             let shared = runtime_of(line)?;
             let folder = arg(&args, 0);
             Ok(shared.enter(|runtime| {
                 car_adv_control::control::earlycheck::check_in(runtime, word(&folder))
-            }))
+            })?)
         }
         other => Err(Fault::new("AttributeError", other)),
     }

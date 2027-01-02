@@ -1,5 +1,4 @@
-//! Restart the watcher if it stops unexpectedly (`crash_restart`, v0.6.19): P13's answers (seat S7.2e2,
-//! `engine/supervise.py`).
+//! Restart the watcher if it stops unexpectedly (`crash_restart`, v0.6.19): P13's answers (`engine/supervise.py`).
 //!
 //! With this capability on, the launcher asks P13 before it runs the watcher and this answers SUPERVISE: the launcher
 //! runs the watcher as a child of its own and waits for it. Once the child ended the launcher asks again, with its exit
@@ -11,17 +10,17 @@
 //! at the next abnormal end it answers DEFER and one notice of its own kind (`restart_gave_up`) says it was left
 //! stopped. It never kills anything (E8), and answers RESTART only in a launcher it answered SUPERVISE in.
 //!
-//! This file also holds [`Bound`], what `bind(scoped)` hands every S7.2e2 code: the runtime's [`Binding`], or (for the
-//! harness) a state of its own - the Python `Scoped` object a test binds directly - and the small helpers the other
-//! S7.2e2 files share (no seat adds a module: P7-DESIGN 2.1).
+//! This file also holds [`Bound`], what `bind(scoped)` hands each of these codes: the runtime's [`Binding`], or (for
+//! the harness) a state of its own - the Python `Scoped` object a test binds directly - and the small helpers their
+//! files share.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::plug::{Answer, SupervisionDecision, SupervisionFacts};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::scoped::Scoped;
 use crate::state::{Error, sql};
 use crate::win::stopflag::StopFlag;
@@ -43,7 +42,7 @@ pub const PHASE_ENDED: &str = "ended";
 /// The notice of its own kind, and core's notifier event that raises it.
 pub const GAVE_UP: &str = "restart_gave_up";
 
-// ---------------------------------------------------------------------------------------------- Bound (all S7.2e2)
+// ---------------------------------------------------------------------------------------------- Bound (shared)
 /// A state a harness binds a code to directly (the Python test's `state.scoped(capability, on=..., ...)`).
 pub trait Direct: Send + Sync {
     /// `f(scoped)` once, with the capability's `Scoped`.
@@ -155,7 +154,7 @@ pub fn system_flag(paths: &Paths) -> Result<Box<dyn Flag>, Raised> {
         .map_err(|_| Raised::new("AdapterError"))
 }
 
-/// `gave_up_notice(paths)` until the entry points hand core's notifier (S6.1/S7.3d: `config.load_settings`,
+/// `gave_up_notice(paths)` until the entry points hand core's notifier (`config.load_settings`,
 /// `settings.notification_enabled(values, GAVE_UP)`, `notifier.build`/`deliver`): not shown.
 pub fn no_notice(_paths: &Paths) -> Result<bool, Raised> {
     Ok(false)
@@ -197,38 +196,38 @@ impl CrashRestart {
     }
 
     /// `supervise(facts)`.
-    pub fn answer(&mut self, facts: &Value) -> Spoke {
+    fn answer(&mut self, facts: &Value) -> Reply<SupervisionDecision> {
         if !matches!(facts, Value::Object(_)) || self.bound.is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let phase = field(facts, "phase");
         if *phase == word(PHASE_START) {
             // The stop event is held from now on, so a stop asked while the child runs is still seen once it ended.
             self.flag()?.hold()?;
             self.supervising = true;
-            return Ok(Said::Word(Alternative::Supervise));
+            return Ok(Answer::Is(SupervisionDecision::Supervise));
         }
         if *phase == word(PHASE_ENDED) && self.supervising {
             let code = field(facts, "exit_code").clone();
             let clean = field(facts, "clean").clone();
             return self.ended(&code, &clean);
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 
-    fn ended(&mut self, code: &Value, clean: &Value) -> Spoke {
+    fn ended(&mut self, code: &Value, clean: &Value) -> Reply<SupervisionDecision> {
         let Value::Int(number) = code else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if number
             .as_i64()
             .is_some_and(|n| NEVER_RESTARTED.contains(&n))
             || matches!(clean, Value::Bool(true))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         if self.flag()?.signalled()? {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let bound = self.bound.clone().expect("bound before");
         let recent = bound.with(|scoped| -> Result<usize, Error> {
@@ -241,7 +240,7 @@ impl CrashRestart {
         });
         // Restarts that cannot be counted are not made.
         let Some(Ok(recent)) = recent else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if recent >= CAP {
             let _ = bound.with(|scoped| -> Result<(), Error> {
@@ -251,17 +250,17 @@ impl CrashRestart {
             });
             // A notice not shown leaves it stopped all the same.
             let _ = (self.notify)(&self.paths);
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         if self.flag()?.wait(RESTART_DELAY)? {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let noted = bound.with(|scoped| scoped.handle().restarts_noted(code, &Value::Bool(true)));
         if !matches!(noted, Some(Ok(true))) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         bound.read(|scoped| scoped.count(&word("restarted")))?;
-        Ok(Said::Word(Alternative::Restart))
+        Ok(Answer::Is(SupervisionDecision::Restart))
     }
 }
 
@@ -271,8 +270,8 @@ impl Code for CrashRestart {
         Some(Ok(()))
     }
 
-    fn supervise(&mut self, facts: &Value) -> Spoke {
-        self.answer(facts)
+    fn supervise(&mut self, q: SupervisionFacts<'_>) -> Reply<SupervisionDecision> {
+        self.answer(q.fields)
     }
 }
 

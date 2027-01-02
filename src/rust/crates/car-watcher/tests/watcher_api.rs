@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use car_machine::json::{Map, Value};
 use car_watcher::api::{Act, Watcher};
 
-/// The power-action guard, before any App is made (REVIEW-std F3): App always hands the real port (afterwork.rs
+/// The power-action guard, before any App is made: App always hands the real port (afterwork.rs
 /// `ThisPowerdown` -> `powerdown::act`) and car-platform's `cfg!(test)` holds only its own unit tests. Both ways: the
 /// variable every runner of the repository sets and the in-process switch.
 fn refuse_power_actions() {
@@ -24,7 +24,7 @@ fn refuse_power_actions() {
 const GUARD_CHILD: &str = "CAR_WATCHER_POWER_GUARD_CHILD";
 const GUARD_TEST: &str = "this_harness_refuses_every_power_action";
 
-/// REVIEW-std F3: the harness's own setup holds the power-action guard, whatever the runner's environment says. Asked
+/// The harness's own setup holds the power-action guard, whatever the runner's environment says. Asked
 /// of the guard's own query (`powerdown::refuses`); no power action is armed or taken. The check runs in a child of
 /// this test binary with the variable removed, so neither the outer runner nor the other test of this file sets it.
 #[test]
@@ -220,7 +220,7 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
     assert_eq!(refusals, vec![refused; 4], "{refusals:?}");
     let log = std::fs::read_to_string(home.join("logs").join("auto-resume.log")).expect("log");
     assert!(log.contains("watcher started (pid"), "{log}");
-    // O4: the variable this harness sets is said once, at the start.
+    // The variable this harness sets is said once, at the start.
     assert_eq!(
         log.matches(car_watcher::watchloop::POWER_TURNED_OFF_LINE)
             .count(),

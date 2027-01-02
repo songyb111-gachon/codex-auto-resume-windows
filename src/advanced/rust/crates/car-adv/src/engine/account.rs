@@ -1,4 +1,4 @@
-//! `engine/account.py` (seat S7.2b): the watcher's side of account_switch - which account is signed in, and what waits
+//! `engine/account.py`: the watcher's side of account_switch - which account is signed in, and what waits
 //! when it changes.
 //!
 //! At P8, as an errand, on the watcher's first tick and then at most every LOOK_EVERY seconds while the capability
@@ -22,14 +22,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use super::resetwatch::{core_waiting, waits_for_usage};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::account;
 use crate::codex::authfile::Fault;
 use crate::state::scoped::Scoped;
 use crate::state::seam::Tokens;
-use crate::vocabulary::{OptionKey, RuleReason, RuleState};
+use crate::vocabulary::{OptionKey, RuleState};
 
 pub const CAPABILITY: &str = account::CAPABILITY;
 pub const SALT: &str = "salt";
@@ -84,8 +85,17 @@ pub fn forget(
     let caught = |fault: &Fault| {
         fault.is_os() || ["SecretError", "StateError"].contains(&fault.class.as_str())
     };
+    if state.complete_holds().is_err() {
+        return Ok(false);
+    }
     match state.account_seen() {
-        Ok(None) | Err(_) => Ok(false),
+        Ok(None) => {
+            if state.has_account_history().unwrap_or(false) {
+                let _ = state.end_account_seen();
+            }
+            Ok(false)
+        }
+        Err(_) => Ok(false),
         Ok(Some(_)) => match secrets.delete(CAPABILITY, SALT) {
             Ok(_) => Ok(state.end_account_seen().unwrap_or(false)),
             Err(fault) if caught(&fault) => Ok(false),
@@ -95,8 +105,8 @@ pub fn forget(
 }
 
 /// `forget(state)` with Windows' own Credential Manager under the shipped registry (`secrets=None`, arming's
-/// `_end_account`): what `seam::Edges::account_forget` calls, as `control::hookplugin::follow_real` is for `hook_follow`
-/// (Integration 10). Credential Manager is asked only where the account seen is still kept.
+/// `_end_account`): what `seam::Edges::account_forget` calls, as `control::hookplugin::follow_real` is for
+/// `hook_follow`. Credential Manager is asked only where the account seen is still kept.
 pub fn forget_real(state: &crate::state::session::AdvancedState) -> Result<bool, Fault> {
     forget(state, &LiveSecrets)
 }
@@ -160,6 +170,14 @@ impl AccountWatch {
 }
 
 fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Result<(), Fault> {
+    let Ok(home) = crate::codex::home::codex_home(&scoped.state.paths) else {
+        return Ok(());
+    };
+    if home.is_empty() {
+        return Ok(());
+    }
+    scoped.handle().account_guard(false).map_err(state_fault)?;
+    let row = scoped.state.previous_account(&home).map_err(state_fault)?;
     let found = (inner.seams.read)();
     let Some(identity) = account::identity(&found)? else {
         return Ok(()); // failed, or no one signed in: nothing changes
@@ -168,52 +186,80 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         Value::Object(map) => map.get("plan_word").cloned().unwrap_or(Value::Null),
         _ => Value::Null,
     };
-    scoped.handle().account_guard(false).map_err(state_fault)?;
-    let row = scoped.state.account_seen().map_err(state_fault)?;
+    let latest = scoped.state.account_seen().map_err(state_fault)?;
     let since = scoped.since().map_err(state_fault)?;
-    let mut salt: Option<String> = None;
-    if let Some(row) = &row {
+    let older = |row: &crate::state::sql::Row| {
         let read_at = row.get("read_at").cloned().unwrap_or(Value::Null);
-        let older = matches!(since, Value::Int(_) | Value::Float(_) | Value::Bool(_))
-            && pyval::less(&read_at, &since).map_err(|class| Fault::new(class, "<"))?;
-        if !older {
-            salt = inner.seams.secrets.read(CAPABILITY, SALT)?;
-        }
+        Ok::<_, Fault>(
+            matches!(since, Value::Int(_) | Value::Float(_) | Value::Bool(_))
+                && pyval::less(&read_at, &since).map_err(|class| Fault::new(class, "<"))?,
+        )
+    };
+    let mut salt: Option<String> = None;
+    if let Some(row) = &latest
+        && !older(row)?
+    {
+        salt = inner.seams.secrets.read(CAPABILITY, SALT)?;
     }
+    // Seen before the watching was turned on anew, perhaps by an older version and with another salt: no comparison.
+    let row = match row {
+        Some(row) if older(&row)? => None,
+        row => row,
+    };
     let at = Value::Float(now);
     let save = |digest: &str| -> Result<(), Fault> {
         scoped.handle().account_guard(true).map_err(state_fault)?;
         scoped
             .state
-            .save_account_seen(&text(digest), &plan, &at)
+            .save_account_in(Some(&home), &text(digest), &plan, &at)
             .map_err(state_fault)
     };
-    let Some(salt) = salt else {
-        // The first reading since it was turned on (or a salt that is gone): a new salt, and nothing held.
-        let salt = account::new_salt(inner.seams.tokens.as_ref());
-        inner.seams.secrets.write(CAPABILITY, SALT, &salt)?;
-        save(&account::digest(&identity, &text(&salt))?)?;
-        return Ok(());
+    let pending = scoped.state.retrying_holds(&home).map_err(state_fault)?;
+    // A change seen in another home whose recoveries are not held yet: they are before its mark goes.
+    let elsewhere = !pending
+        && scoped
+            .state
+            .mark(CAPABILITY, "holds_pending")
+            .map_err(state_fault)?
+            .is_some();
+    let first = salt.is_none() || row.is_none();
+    let salt = match salt {
+        Some(salt) => salt,
+        None => {
+            let salt = account::new_salt(inner.seams.tokens.as_ref());
+            inner.seams.secrets.write(CAPABILITY, SALT, &salt)?;
+            salt
+        }
     };
     let seen = account::digest(&identity, &text(&salt))?;
     let row = row.unwrap_or_default();
-    if row
-        .get("identity_digest")
-        .is_some_and(|kept| pyval::eq(kept, &text(&seen)))
-    {
+    let same = first
+        || row
+            .get("identity_digest")
+            .is_some_and(|kept| pyval::eq(kept, &text(&seen)));
+    if same && !pending && !elsewhere {
         save(&seen)?;
         return Ok(());
     }
     let read_at = row.get("read_at").cloned().unwrap_or(Value::Null);
     let ours = (inner.seams.ours)(&identity, &read_at);
-    let waiting = if ours {
+    // A failed hold must block the next offer, even after a restart before the next account reading.
+    scoped.handle().writing().map_err(state_fault)?;
+    if !pending && !same {
+        let rules = counting_rules(scoped, &home)?;
+        scoped
+            .state
+            .begin_holds(&home, &seen, now, &rules)
+            .map_err(state_fault)?;
+    }
+    let waiting = if ours && !elsewhere {
         0
     } else {
         hold_waiting(inner, view, now)?
     };
-    let held = waiting + hold_rules(scoped)?;
+    let held = waiting + scoped.state.counting_holds().map_err(state_fault)?;
     save(&seen)?;
-    // v0.6.20 (the pair audit, V20-2): when, for window_anchor - whose window stamps are the other account's.
+    // v0.6.20: when, for window_anchor - whose window stamps are the other account's.
     scoped
         .stamp(
             &text(OptionKey::AccountChangedAt.as_str()),
@@ -238,15 +284,14 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
 
 /// `_hold_waiting(view, now)`: every recovery of core's still waiting for a usage limit, held for the person.
 fn hold_waiting(inner: &Inner, view: &dyn View, now: f64) -> Result<i64, Fault> {
-    let rows = view
-        .records_in(car_machine::vocab_gen::domain_states::WAITING)
-        .map_err(|failed| Fault::new(failed.0, "a view read failed"))?;
+    let rows =
+        core_waiting(view).map_err(|failed| Fault::new(failed.class(), "a view read failed"))?;
     let mut keys: Vec<String> = Vec::new();
     for row in &rows {
-        if !rule_get(row, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT)) {
+        if !waits_for_usage(row) {
             continue;
         }
-        let key = rule_get(row, "interruption_id")
+        let key = rule_get(row.as_value(), "interruption_id")
             .ok_or_else(|| Fault::new("KeyError", "interruption_id"))?;
         let key = match key {
             Value::Str(found) => found.as_str().unwrap_or_default().to_owned(),
@@ -285,55 +330,40 @@ fn at_least(low: i64, value: &Value) -> Value {
 }
 
 /// `_hold_rules()`: every reset rule still counting, held as over a gap in its count, for what it had left to count.
-fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
-    let windows = scoped.state.windows().map_err(state_fault)?;
+fn counting_rules(scoped: &Scoped<'_>, home: &str) -> Result<Vec<(i64, i64)>, Fault> {
     let rules = scoped
         .state
         .reset_rules(&Value::Null, &Value::Bool(true))
         .map_err(state_fault)?;
-    let mut held = 0;
+    let rules = scoped.state.local_rules(home, rules).map_err(state_fault)?;
+    let windows = scoped.state.windows().map_err(state_fault)?;
+    let mut held = Vec::new();
     for rule in rules {
-        let rule = Value::Object(rule);
-        if !rule_get(&rule, "state")
-            .is_some_and(|state| pyval::is(state, RuleState::Counting.as_str()))
-        {
+        let field = |key| crate::state::sql::get(&rule, key);
+        if !pyval::is(field("state"), RuleState::Counting.as_str()) {
             continue;
         }
-        let key = (
-            rule_get(&rule, "bucket").cloned().unwrap_or(Value::Null),
-            rule_get(&rule, "minutes").cloned().unwrap_or(Value::Null),
-        );
         let row = windows
             .iter()
-            .find(|((bucket, minutes), _)| pyval::eq(bucket, &key.0) && pyval::eq(minutes, &key.1))
-            .map(|(_, row)| Value::Object(row.clone()));
-        let base = rule_get(&rule, "base").cloned().unwrap_or(Value::Null);
-        // `count(rule, row) - rule["base"]`: engine/resetwatch's own count (S7.2d), as the tag imports it
-        let counted = match (&row, &rule) {
-            (Some(Value::Object(row)), Value::Object(counting)) if !matches!(base, Value::Null) => {
-                minus(&crate::engine::resetwatch::count(counting, row), &base)
+            .find(|((bucket, minutes), _)| {
+                pyval::eq(bucket, field("bucket")) && pyval::eq(minutes, field("minutes"))
+            })
+            .map(|(_, row)| row);
+        let base = field("base");
+        let counted = match row {
+            Some(row) if !matches!(base, Value::Null) => {
+                minus(&crate::engine::resetwatch::count(&rule, row), base)
             }
             _ => Value::from(0),
         };
-        let ordinal = rule_get(&rule, "ordinal").cloned().unwrap_or(Value::Null);
-        let left = minus(&ordinal, &at_least(0, &counted));
-        let changes = vec![
-            ("state".to_owned(), text(RuleState::Held.as_str())),
-            ("reason".to_owned(), text(RuleReason::CountGap.as_str())),
-            ("ordinal".to_owned(), at_least(1, &left)),
-            ("base".to_owned(), Value::Null),
-            ("adopted_at".to_owned(), Value::Null),
-        ];
-        if scoped.handle().resets_writing().is_err() {
-            continue;
-        }
-        if let Ok(true) = scoped.state.change_rule(
-            rule_get(&rule, "rule_id").unwrap_or(&Value::Null),
-            &text(RuleState::Counting.as_str()),
-            &changes,
-        ) {
-            held += 1;
-        }
+        let left = minus(field("ordinal"), &at_least(0, &counted));
+        let whole = |v: &Value| match v {
+            Value::Int(n) => n
+                .as_i64()
+                .ok_or_else(|| state_fault(crate::state::Error::stale())),
+            _ => Err(state_fault(crate::state::Error::stale())),
+        };
+        held.push((whole(field("rule_id"))?, whole(&at_least(1, &left))?));
     }
     Ok(held)
 }
@@ -361,21 +391,27 @@ impl Code for AccountWatch {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Some(now) = binding.with(|scoped| scoped.now()) else {
-            return Ok(Said::Defer);
+        let Some(now) = binding.with(|scoped| {
+            if !scoped.handle().is_on() {
+                // Shadow ticks are recorded, but their errands never run.
+                let _ = scoped.state.complete_holds();
+            }
+            scoped.now()
+        }) else {
+            return Ok(Answer::Defer);
         };
         let mut inner = lock(&self.inner);
         if let Some(looked) = inner.looked
             && (0.0..LOOK_EVERY).contains(&(now - looked))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         inner.looked = Some(now);
-        Ok(Said::Errand(Box::new(LookErrand {
+        Ok(Answer::Is(Box::new(LookErrand {
             inner: Arc::clone(&self.inner),
             binding: Arc::clone(binding),
             now,

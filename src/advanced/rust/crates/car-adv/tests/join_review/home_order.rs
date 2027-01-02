@@ -21,12 +21,10 @@ fn add_here(runtime: &Runtime, words: &str) -> Value {
 fn watched(runtime: &Runtime) -> Vec<Value> {
     let code = runtime.code("prompt_queue").unwrap();
     let mut code = code.try_borrow_mut().unwrap();
-    let Some(Ok(car_adv::capabilities::Said::Value(Value::Array(ref keys)))) =
-        code.watched_due(&On)
-    else {
+    let Some(Ok(keys)) = code.watched_due(&On) else {
         panic!("no watched result")
     };
-    keys.clone()
+    keys.into_iter().map(Value::Str).collect()
 }
 
 fn two_homes(name: &str, check: impl FnOnce(&Runtime)) {
@@ -45,13 +43,13 @@ fn a_foreign_head_does_not_block_or_reorder_local_rows() {
     two_homes("order", |runtime| {
         let state = &runtime.state;
         let old = state.prompt(&1.into()).unwrap();
-        let offered = runtime.records(&On).unwrap();
+        let offered = core_takes(runtime, &On).unwrap();
         assert_eq!(offered.len(), 1);
         assert_eq!(field(&offered[0], "words"), text("second one"));
         assert_eq!(state.prompt(&1.into()).unwrap(), old);
-        assert_eq!(runtime.records(&On).unwrap(), offered);
+        assert_eq!(core_takes(runtime, &On).unwrap(), offered);
         state.cancel_prompt(&2.into(), &Value::Null).unwrap();
-        let next = runtime.records(&On).unwrap();
+        let next = core_takes(runtime, &On).unwrap();
         assert_eq!(field(&next[0], "words"), text("second two"));
         let list = ask(runtime, "advanced-prompts", Map::new());
         let Value::Array(ref rows) = field(&list, "prompts") else {
@@ -59,7 +57,7 @@ fn a_foreign_head_does_not_block_or_reorder_local_rows() {
         };
         assert_eq!(field(&rows[0], "gate_reason"), text("other_home"));
         drive(runtime, "First");
-        let own = runtime.records(&On).unwrap();
+        let own = core_takes(runtime, &On).unwrap();
         assert_eq!(field(&own[0], "words"), text("for first only"));
     });
 }
@@ -78,7 +76,7 @@ fn watched_selection_keeps_the_local_head() {
             )
             .unwrap();
         assert!(watched(runtime).is_empty());
-        assert!(runtime.records(&On).unwrap().is_empty());
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
     });
 }
 
@@ -89,7 +87,7 @@ fn foreign_waiting_and_ready_rows_expire_without_taking_a_local_turn() {
             let state = &runtime.state;
             if ready {
                 drive(runtime, "First");
-                assert_eq!(runtime.records(&On).unwrap().len(), 1);
+                assert_eq!(core_takes(runtime, &On).unwrap().len(), 1);
                 drive(runtime, "Second");
             }
             state
@@ -102,7 +100,7 @@ fn foreign_waiting_and_ready_rows_expire_without_taking_a_local_turn() {
                     Ok(())
                 })
                 .unwrap();
-            let offered = runtime.records(&On).unwrap();
+            let offered = core_takes(runtime, &On).unwrap();
             let old = state.prompt(&1.into()).unwrap().unwrap();
             assert_eq!(old["reason"], text("expired"));
             assert_eq!(old["state"], text("done"));
@@ -110,7 +108,27 @@ fn foreign_waiting_and_ready_rows_expire_without_taking_a_local_turn() {
             assert_eq!(offered.len(), 1);
             assert_eq!(field(&offered[0], "words"), text("second one"));
             drive(runtime, "First");
-            assert!(runtime.records(&On).unwrap().is_empty());
+            assert!(core_takes(runtime, &On).unwrap().is_empty());
         });
     }
+}
+
+#[test]
+fn switching_off_the_local_conversation_leaves_its_copy_alone() {
+    struct Off;
+    impl car_policy::plug::View for Off {
+        fn read_thread_enabled(&self, _: &str) -> car_policy::plug::Read<bool> {
+            Ok(false)
+        }
+    }
+    two_homes("local-off", |runtime| {
+        let state = &runtime.state;
+        let first = state.prompt(&1.into()).unwrap();
+        assert!(core_takes(runtime, &Off).unwrap().is_empty());
+        assert_eq!(state.prompt(&1.into()).unwrap(), first);
+        for id in [2, 3] {
+            let row = state.prompt(&id.into()).unwrap().unwrap();
+            assert_eq!(row["reason"], text("conversation_off"));
+        }
+    });
 }

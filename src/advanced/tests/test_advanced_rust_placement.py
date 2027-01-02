@@ -9,7 +9,7 @@ Physical ownership follows extracted libraries independently of the Python stack
     the longest that exists), else by `PLACED` - the port's own modules, which have no Python twin (the plug's entry
     points in `product`, the generated tables, the measurement harness's parts). Every module is on exactly one item;
     an entry of PLACED that the Python placement could give, or that names no module, fails.
-  * `PORT_EDGES` - the item edges the Rust paths make that the Python imports do not (test_advanced_stack.EDGES), each
+  * `PORT_EDGES` - the item edges the Rust paths make that the Python imports do not (EDGES), each
     with what makes it. Only shrinks: an entry that is no longer an edge, or that the Python graph has, fails. Every
     other Rust edge is one of the Python graph's.
 
@@ -18,7 +18,6 @@ Nothing is built or imported; the sources are read as text, comments and a file'
 from __future__ import annotations
 
 from collections import defaultdict
-import importlib.util
 from pathlib import Path
 import re
 import unittest
@@ -34,29 +33,96 @@ CRATES = ROOT / "src" / "advanced" / "rust" / "crates"
 INVENTORY = Path(__file__).with_name("rust_placement.txt")
 
 
-def _stack():
-    spec = importlib.util.spec_from_file_location("advanced_stack_for_rust",
-                                                  Path(__file__).with_name("test_advanced_stack.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+# Published module assignments and edges against which the Rust port is checked.
+PACKAGE = "codex_auto_resume_advanced"
 
+def _q(name: str) -> str:
+    return PACKAGE if name == "" else PACKAGE + "." + name
 
-STACK = _stack()
-MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY, RETIRED, TOOLING = (
-    STACK.MACHINE, STACK.PLATFORM, STACK.CODEX, STACK.COURIER, STACK.STORE, STACK.ENGINE, STACK.HOOK, STACK.CONTROL,
-    STACK.POLICY, STACK.RETIRED, STACK.TOOLING)
+MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY = (
+    "machine", "platform", "codex", "courier", "store", "engine", "hook", "control", "policy")
+
+RETIRED, TOOLING = "retired", "tooling"
+
+REFERENCE_CRATES = (MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY)
+
+ITEMS = REFERENCE_CRATES + (RETIRED, TOOLING)
+
+ITEM = {_q(name): item for item, names in {
+    # Every word the rest of it stores, journals or answers with.
+    MACHINE: ("vocabulary",),
+    # Windows calls and where a secret goes.
+    PLATFORM: ("credentials", "win", "win.appclose", "win.dpapi", "win.stopflag", "win.waketimer"),
+    # The App Server methods that live only here, the one-turn session, and what is read of Codex's own files.
+    CODEX: ("codex", "codex.account", "codex.authfile", "codex.conversation", "codex.credits", "codex.goals",
+            "codex.headless", "codex.inuse", "codex.ipc", "codex.lineage", "codex.protocol", "codex.restart",
+            "codex.sessions", "codex.swap", "codex.threads", "codex.tokens", "codex.turns", "codex.wmi_escape",
+            "autocheck", "compatdata"),
+    # The channel's own process and what it speaks: Telegram, the local page, the outbox.
+    COURIER: ("courier", "courier.__main__", "courier.address", "courier.api", "courier.channels", "courier.feed",
+              "courier.http", "courier.keep", "courier.launch", "courier.outbox", "courier.page",
+              "courier.resident", "courier.telegram"),
+    # config/advanced/advanced.sqlite, the claim ledger over both editions' records, the account profiles,
+    # the images and the watcher's own log.
+    STORE: ("state", "state.account", "state.analytics", "state.arming", "state.chat", "state.choices",
+            "state.continuations", "state.journal", "state.meter", "state.opens", "state.prompts", "state.records",
+            "state.resets", "state.restarts", "state.runs", "state.schema", "state.session", "state.spend",
+            "state.steers", "ledger", "profiles", "images", "watchlog"),
+    # What the plug's points ask of it, one module per capability, and the runtime that asks the registry.
+    ENGINE: ("", "plug", "runtime", "engine", "engine.account", "engine.admitted", "engine.analytics",
+             "engine.anchor", "engine.autoswitch", "engine.capacity", "engine.chat", "engine.compact",
+             "engine.continued", "engine.credits", "engine.earlyreset", "engine.emptyreply",
+             "engine.everyconversation", "engine.fallback", "engine.feed", "engine.fleet", "engine.foropen",
+             "engine.goal", "engine.headless", "engine.hookclaims", "engine.keepgoing", "engine.markerfree",
+             "engine.oncemore", "engine.opentarget", "engine.parallel", "engine.powertasks", "engine.promptqueue",
+             "engine.push", "engine.remote", "engine.resetmessage", "engine.resetwatch", "engine.retries",
+             "engine.sessions", "engine.silent", "engine.steer", "engine.subagent", "engine.supervise",
+             "engine.updatecheck", "engine.usage", "engine.usagestop", "engine.wake", "engine.wrapwords"),
+    # The hook Codex runs, read and answered.
+    HOOK: ("hook", "hook.format", "hook.handler"),
+    # The Dashboard's bridge commands and a model's MCP tools (P10), the commands behind them, and the
+    # compatibility report this PC's records make.
+    CONTROL: ("surfaces", "control", "control.account", "control.analytics", "control.autoswitch", "control.chat",
+              "control.codexstart", "control.conversations", "control.courier", "control.earlycheck",
+              "control.fleet", "control.follow", "control.hookplugin", "control.keepgoing", "control.opencodex",
+              "control.powertasks", "control.prompts", "control.remote", "control.resets", "control.sendnow",
+              "control.steer", "report", "report.document", "report.flow", "report.github", "report.records"),
+    # What a capability is and who turns it on: the registry, the arming, the statements, the standards a
+    # capability may depart from, what an administrator's keys allow, and the build-time table of measurements.
+    POLICY: ("registry", "arming", "policy", "standards", "statement", "measured"),
+    # No Python picker in the Rust edition.
+    RETIRED: ("control.pythons", "courier.pythonorg", "pythoncheck"),
+    # run from a checkout by a person.
+    TOOLING: ("measure", "evidence"),
+}.items() for name in names}
+
+EDGES = {
+    (CODEX, CONTROL), (CODEX, MACHINE), (CODEX, PLATFORM), (CODEX, POLICY), (CODEX, STORE),
+    (CONTROL, CODEX), (CONTROL, COURIER), (CONTROL, ENGINE), (CONTROL, HOOK), (CONTROL, MACHINE),
+    (CONTROL, PLATFORM), (CONTROL, POLICY), (CONTROL, RETIRED), (CONTROL, STORE),
+    (COURIER, CODEX), (COURIER, CONTROL), (COURIER, ENGINE), (COURIER, MACHINE), (COURIER, PLATFORM),
+    (COURIER, POLICY),
+    (ENGINE, CODEX), (ENGINE, CONTROL), (ENGINE, COURIER), (ENGINE, MACHINE), (ENGINE, PLATFORM),
+    (ENGINE, POLICY), (ENGINE, RETIRED), (ENGINE, STORE), (ENGINE, TOOLING),
+    (HOOK, ENGINE), (HOOK, MACHINE), (HOOK, POLICY), (HOOK, STORE),
+    (POLICY, CODEX), (POLICY, CONTROL), (POLICY, COURIER), (POLICY, ENGINE), (POLICY, MACHINE),
+    (POLICY, RETIRED), (POLICY, STORE),
+    (RETIRED, COURIER), (RETIRED, MACHINE),
+    (STORE, CODEX), (STORE, CONTROL), (STORE, COURIER), (STORE, ENGINE), (STORE, MACHINE), (STORE, PLATFORM),
+    (STORE, POLICY),
+    (TOOLING, CODEX), (TOOLING, CONTROL), (TOOLING, ENGINE), (TOOLING, MACHINE), (TOOLING, POLICY),
+    (TOOLING, STORE),
+}
 
 # The port's own modules: no Python module of their path.
 PLACED = {
+    "cloud": POLICY, "cloud_failure": POLICY, "cloud_time": POLICY,
+    "cloud_time::tests": POLICY, "cloud_course": POLICY, "cloud_course::tests": POLICY,
     # the capability's code, its make table and the two codes the table names (plug.py's hooks and registry's makes)
     "capabilities": ENGINE, "capabilities::report": ENGINE, "capabilities::stophook": ENGINE,
     "capabilities::codexstart": ENGINE, "capabilities::sendnow": ENGINE, "capabilities::opencodex": ENGINE,
     # the runtime as the control layer's cards borrow it (control::context)
     "capabilities::live": ENGINE,
-    # seat proxy5h: the test seam a code's own method asks first (a test's patch.object of the reference's class
-    # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
-    "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
     "compat_views": POLICY, "seam": POLICY, "assessment": POLICY,
     # the foundations: Python's JSON and time, and the shared borrow guard
@@ -67,53 +133,54 @@ PLACED = {
     # measure.py's probes, split by the port into files of their own
     "measure_accounts": TOOLING, "measure_held": TOOLING, "measure_history": TOOLING, "measure_looks": TOOLING,
     "measure_scratch": TOOLING, "measure_stage4": TOOLING, "measure_usage": TOOLING,
-    # seat b3int (I15 split): measure_history.rs's line and token readers, a child of it (`#[path] mod tokens`)
+    # measure_history.rs's line and token readers, a child of it (`#[path] mod tokens`)
     "measure_history_tokens": TOOLING,
-    # seat O3: evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
+    # what a measurement fails with, a child of measure.rs, and its tests
+    "measure_fault": TOOLING, "measure_fault_tests": TOOLING,
+    # evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
     # beside evidence, on the item the Python placement gives evidence.py
     "evidence_o3": TOOLING,
-    # seat b3int (I15 split): evidence_o3's rows of measure_accounts and measure_held, test-only children of it
+    # evidence_o3's rows of measure_accounts and measure_held, test-only children of it
     # (`#[path] mod`) that bring evidence_o3.rs under its pin - beside it, on its item
     "evidence_o3_accounts": TOOLING, "evidence_o3_held": TOOLING,
-    # seat a1b17: measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
+    # measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
     # beside measure, on the item the Python placement gives measure.py
     "measure_try_tests": TOOLING,
-    # seat goalback: m2b-try's release tests (beta.2's L2, finding A), a test-only child of measure_try_tests
+    # m2b-try's release tests, a test-only child of measure_try_tests
     # (`#[cfg(test)]`, `#[path] mod goalback`) that keeps that file under I15's 700 lines - beside it, on its item
     "measure_try_goalback_tests": TOOLING,
-    # seat b3int (I15 split): measure.rs's audit M2b tests (seat fixb's F21/F22), moved unchanged to a test-only file
+    # measure.rs's M2b regression tests, moved unchanged to a test-only file
     # of their own (`#[cfg(test)] #[path] mod audit_m2b_tests`, `#![cfg(test)]`) as the m2b-try tests were
     "measure_audit_m2b_tests": TOOLING,
-    # NU7 now uses the policy proof model directly, without the engine's live evidence store.
+    # Use the policy proof model directly, without the engine's live evidence store.
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": CODEX,
-    # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
+    # Arming regression tests live beside arming.rs in their own file.
     "arming_nur_tests": POLICY, "arming_words_tests": POLICY,
     "registry_beta_tests": POLICY,
-    # seat localproof (9c266e8f0, I15 split): arming.rs's reads of engine::localproof for a surface (Diagnostics'
+    # 9c266e8f0: arming.rs's reads of engine::localproof for a surface (Diagnostics'
     # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
     # placement gives arming.py
     "arming_localproof": POLICY, "arming_owed": POLICY,
+    # the keys of arming's answers, which the registry's own words lend
+    "arming_keys": POLICY, "arming_keys_tests": POLICY,
     "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,
-    # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
+    # eec9034c9: the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
     "measure_route": TOOLING,
-    # seat b3int (I15 split): measure_route.rs's R4/R4b refused adds, a child of it (`#[path] mod refusals`)
+    # measure_route.rs's refused adds, a child of it (`#[path] mod refusals`)
     "measure_route_refusals": TOOLING,
-    # seat mqrdisp (2026-12-10): MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
+    # MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
     "measure_route_send": TOOLING,
-    # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
+    # The installed edition's entry points: edition.load, the plug's options and edges, each role's live world
     "product::account_runner": ENGINE, "product::courier_runtime": ENGINE, "product": ENGINE,
     "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
-    # seat smallbeh (b8b766f35): product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
+    # b8b766f35: product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
     # source_tree_tests`) that keeps product/mod.rs under its pin - beside product, on its item
     "product::source_tree_tests": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
-    # seat b3int (I15 split): product::measuring's MSWAP hand, a child of it
+    # product::measuring's MSWAP hand, a child of it
     "product::measuring::mswap": TOOLING,
-    # seat page: the test seam control::steer and control::sendnow ask first (a test's patch of steer.latest_status or
-    # sendnow.wake, while car-adv answers the page's bridge; the product installs none) - beside its only two callers
-    "asked": CONTROL,
-    # seat advmem: the soak's look at what the runtime and its codes hold (feature `soak-probe`, never in a shipped
+    # The soak's look at what the runtime and its codes hold (feature `soak-probe`, never in a shipped
     # build), asked by the plug - beside the runtime it reads
     "memprobe": ENGINE,
 }
@@ -180,7 +247,7 @@ def code(path: Path) -> str:
 def python_item(module: str):
     dotted = module.replace("::", ".")
     while dotted:
-        item = STACK.ITEM.get(STACK._q(dotted))
+        item = ITEM.get(_q(dotted))
         if item is not None:
             return item
         dotted = dotted.rpartition(".")[0]
@@ -273,7 +340,7 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(rows, INVENTORY.read_text(encoding="utf-8").splitlines())
 
     def test_every_module_is_on_one_item(self):
-        unplaced = sorted(module for module in modules() if item_of(module) not in STACK.ITEMS)
+        unplaced = sorted(module for module in modules() if item_of(module) not in ITEMS)
         self.assertEqual(unplaced, [], "place each in PLACED (or give it a Python twin's path)")
 
     def test_placed_names_only_modules_the_python_placement_cannot_give(self):
@@ -284,7 +351,7 @@ class PlacementTests(unittest.TestCase):
 
     def test_a_module_with_a_python_twin_sits_where_the_twin_does(self):
         for module in modules():
-            twin = STACK.ITEM.get(STACK._q(module.replace("::", ".")))
+            twin = ITEM.get(_q(module.replace("::", ".")))
             if twin is not None:
                 with self.subTest(module=module):
                     self.assertEqual(item_of(module), twin)
@@ -292,7 +359,7 @@ class PlacementTests(unittest.TestCase):
     def test_every_rust_edge_is_the_python_graphs_or_a_listed_port_edge(self):
         found = edges()
         new = {edge: sorted(made)[:4] for edge, made in found.items()
-               if edge not in STACK.EDGES and edge not in PORT_EDGES}
+               if edge not in EDGES and edge not in PORT_EDGES}
         self.assertEqual(new, {}, "an edge the Python graph does not have: list it in PORT_EDGES with what makes it")
 
     def test_each_port_edge_is_still_one_and_not_the_python_graphs(self):
@@ -300,7 +367,7 @@ class PlacementTests(unittest.TestCase):
         for edge in PORT_EDGES:
             with self.subTest(edge=edge):
                 self.assertIn(edge, found, "no longer an edge: take it out")
-                self.assertNotIn(edge, STACK.EDGES, "the Python graph has it: take it out")
+                self.assertNotIn(edge, EDGES, "the Python graph has it: take it out")
 
 
 if __name__ == "__main__":

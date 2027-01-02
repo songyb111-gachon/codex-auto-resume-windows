@@ -1,4 +1,4 @@
-//! Seat nu-c (COVERAGE.md T2 #1, found by tests/rustdiff/diffs_store_ledger.py): what a plug's ledger meets when it runs
+//! What a plug's ledger meets when it runs
 //! a statement on the claim's handle, as `sqlite3.Connection.execute` answers it in v0.6.26's `_LedgerConnection` -
 //! a statement the authorizer refuses raises `DatabaseError` (SQLITE_AUTH), not `OperationalError`; an empty text or a
 //! comment is no rows; anything after the first statement but white space and comments is `ProgrammingError`, the rest
@@ -8,7 +8,7 @@
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+use car_policy::plug::{Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, Plug};
 use car_store::Store;
 use car_store::session::Links;
 
@@ -33,19 +33,14 @@ struct Runs {
 }
 
 impl Plug for Runs {
-    fn claim_ledger(
-        &self,
-        connection: &mut dyn Ledger,
-        _record: &Value,
-        _now: f64,
-        _carried: &[Point],
-    ) -> Hook<Alternative> {
+    fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+        let connection = q.connection;
         let mut seen = self.seen.lock().expect("the log");
         for statement in &self.statements {
             seen.push(
                 connection
                     .execute(statement, &[])
-                    .map_err(|failed| failed.0),
+                    .map_err(|failed| failed.class()),
             );
         }
         Ok(Answer::Defer)

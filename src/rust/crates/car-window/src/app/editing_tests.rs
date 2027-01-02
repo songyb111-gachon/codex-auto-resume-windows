@@ -15,8 +15,7 @@ use car_ui::{
 mod written;
 
 const WORDS: &str = "setting.custom_message";
-type Scene = super::super::Scene;
-type Surface<'a> = super::super::Surface<'a>;
+use super::super::{Scene, Surface};
 
 /// Settings' own words, with the keyboard in them.
 fn written(surface: &mut Surface<'_>, s: &mut Scene, d: &mut Data) {

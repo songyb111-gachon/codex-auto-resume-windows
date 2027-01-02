@@ -46,7 +46,7 @@ pub fn casefold(text: &str) -> String {
 /// `str.isalnum()` of one character: Python's `isalpha` (the reference interpreter's table) or a numeric character.
 fn is_alnum(c: char) -> bool {
     let mut buffer = [0u8; 4];
-    crate::codex::turns::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
+    car_machine::chars::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
 }
 
 fn reserved(upper: &str) -> bool {
@@ -68,7 +68,7 @@ pub fn alias_valid(value: &Value) -> bool {
     };
     let count = text.chars().count();
     (1..=ALIAS_MOST).contains(&count)
-        && text == car_machine::pytext::strip(text)
+        && text == car_machine::chars::strip(text)
         && text.chars().all(|c| is_alnum(c) || c == ' ' || c == '-')
         && !reserved(&text.to_uppercase())
 }

@@ -2,7 +2,7 @@ use super::*;
 
 fn handed_over(runtime: &Runtime, age: i64) {
     save(runtime);
-    assert_eq!(runtime.records(&On).unwrap().len(), 1);
+    assert_eq!(core_takes(runtime, &On).unwrap().len(), 1);
     runtime
         .state
         .writing(|db| {
@@ -36,7 +36,7 @@ fn ended(runtime: &Runtime) {
     assert_eq!(row["record_state"], text("finished"));
     assert_eq!(row["withdraw"], Value::Bool(false));
     drive(runtime, "First");
-    assert!(runtime.records(&On).unwrap().is_empty());
+    assert!(core_takes(runtime, &On).unwrap().is_empty());
     assert_eq!(runtime.state.prompt(&1.into()).unwrap().unwrap(), row);
     inuse::forget(&runtime.paths.home);
 }
@@ -45,9 +45,9 @@ fn ended(runtime: &Runtime) {
 fn a_driven_home_still_watches_and_withdraws_after_a_day() {
     scratch("flight-local", &["prompt_queue"], |runtime| {
         handed_over(runtime, 86401);
-        assert_eq!(runtime.records(&Paused).unwrap().len(), 1);
+        assert_eq!(core_takes(runtime, &Paused).unwrap().len(), 1);
         assert_eq!(cancel(runtime), text("withdrawing"));
-        let watch = runtime.records(&Paused).unwrap();
+        let watch = core_takes(runtime, &Paused).unwrap();
         assert_eq!(field(&watch[0], "withdraw"), Value::Bool(true));
         inuse::forget(&runtime.paths.home);
     });
@@ -59,7 +59,7 @@ fn an_absent_home_ends_unproven_after_a_day_even_while_paused() {
         handed_over(runtime, 86000);
         drive(runtime, "Second");
         let before = runtime.state.prompt(&1.into()).unwrap();
-        assert!(runtime.records(&Paused).unwrap().is_empty());
+        assert!(core_takes(runtime, &Paused).unwrap().is_empty());
         assert_eq!(runtime.state.prompt(&1.into()).unwrap(), before);
         runtime
             .state
@@ -71,7 +71,7 @@ fn an_absent_home_ends_unproven_after_a_day_even_while_paused() {
                 Ok(())
             })
             .unwrap();
-        assert!(runtime.records(&Paused).unwrap().is_empty());
+        assert!(core_takes(runtime, &Paused).unwrap().is_empty());
         ended(runtime);
     });
 }
@@ -96,10 +96,10 @@ fn cancel_keeps_a_foreign_hand_over_in_sight_until_its_home_gives_it_back() {
                 assert_eq!(field(&rows[0], "reason"), text("withdraw_refused"));
                 assert_eq!(field(&rows[0], "gate_reason"), text("other_home"));
                 assert_eq!(field(&rows[0], "occurrences"), 1.into(), "no later one");
-                assert!(runtime.records(&Paused).unwrap().is_empty());
+                assert!(core_takes(runtime, &Paused).unwrap().is_empty());
                 if back {
                     drive(runtime, "First");
-                    let watch = runtime.records(&Paused).unwrap();
+                    let watch = core_takes(runtime, &Paused).unwrap();
                     assert_eq!(field(&watch[0], "withdraw"), Value::Bool(true));
                     inuse::forget(&runtime.paths.home);
                 } else {
@@ -111,7 +111,7 @@ fn cancel_keeps_a_foreign_hand_over_in_sight_until_its_home_gives_it_back() {
                             Ok(())
                         })
                         .unwrap();
-                    assert!(runtime.records(&Paused).unwrap().is_empty());
+                    assert!(core_takes(runtime, &Paused).unwrap().is_empty());
                     ended(runtime);
                 }
             },
@@ -146,7 +146,7 @@ fn an_unproven_end_in_an_absent_home_is_told_once_like_any_other() {
             };
             handed_over(runtime, 86000);
             drive(runtime, "Second");
-            assert!(runtime.records(&Paused).unwrap().is_empty());
+            assert!(core_takes(runtime, &Paused).unwrap().is_empty());
             assert_eq!(told(), (text("armed"), Value::Null, 0, 0));
             let aged = "UPDATE prompts SET sent_at=unixepoch()-86401";
             // An end the state refused is no end yet.
@@ -162,7 +162,7 @@ fn an_unproven_end_in_an_absent_home_is_told_once_like_any_other() {
                     Ok(())
                 })
                 .unwrap();
-            assert!(runtime.records(&Paused).unwrap().is_empty());
+            assert!(core_takes(runtime, &Paused).unwrap().is_empty());
             assert_eq!(told(), (text("armed"), Value::Null, 0, 0));
             runtime
                 .state
@@ -173,7 +173,7 @@ fn an_unproven_end_in_an_absent_home_is_told_once_like_any_other() {
                 .unwrap();
             let state = if keep_on { "armed" } else { "off" };
             for _ in 0..2 {
-                assert!(runtime.records(&Paused).unwrap().is_empty());
+                assert!(core_takes(runtime, &Paused).unwrap().is_empty());
                 assert_eq!(told(), (text(state), text("submission_unknown"), 1, 1));
             }
             ended(runtime);

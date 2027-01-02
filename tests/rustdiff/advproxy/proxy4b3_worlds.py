@@ -1,4 +1,4 @@
-"""The worlds of seat proxy4b3 (proxy completion part 4, the REST families, continued again): the seams car-adv asks the
+"""The seams car-adv asks the
 test back for (`{"ask": "world", "seam": ...}`, worlds.py `answer`), registered in worlds.SEAMS by one line there.
 
     p4b3_follow  car-adv's `follow::Replaced` (advserve ops_proxy4b3.rs): whether the test replaced the reference's

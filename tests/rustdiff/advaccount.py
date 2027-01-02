@@ -1,4 +1,4 @@
-"""What the S7.2b diffs (diffs_advaccount_*.py) share: the saved accounts' acts - `codex/authfile`, `codex/account`,
+"""What the diffs (diffs_advaccount_*.py) share: the saved accounts' acts - `codex/authfile`, `codex/account`,
 `codex/restart`, `codex/swap`, `win/appclose`, `engine/account`, `engine/autoswitch` - run by the v0.6.26 final's own
 advanced edition and by car-adv's `advaccount` probe on the same inputs, held equal.
 
@@ -9,7 +9,7 @@ tag's `src` and `src/advanced/src` first on its path and every home a scratch fo
 car-adv's example `advaccount`, started with the same environment, in a scratch folder of its own.
 
 Nothing real is asked of anyone: the sign-in files are synthetic ones the test writes in a scratch folder; the seal is
-S7.1a's stand-in (`SEALED:` and the bytes), never DPAPI; the saved accounts' lock, Credential Manager, the private
+The stand-in (`SEALED:` and the bytes), never DPAPI; the saved accounts' lock, Credential Manager, the private
 access list, the process list, the Restart Manager, TerminateProcess, Codex's sessions, the runner of `codex
 login`/`logout`, the restart's hands and the clocks are scripted stand-ins on both sides that log what they are asked.
 `secrets.token_hex` is one counter both sides use. Each side runs on its own copy of the folders the test made
@@ -892,7 +892,21 @@ def snapshot(root: Path) -> dict:
         elif path.suffix == ".sqlite":
             connection = sqlite3.connect("file:%s?mode=ro" % path.as_posix(), uri=True)
             try:
-                found[key] = {"dump": list(connection.iterdump())}
+                lines = list(connection.iterdump())
+                if path.name == "advanced.sqlite" and any('INSERT INTO "options"' in line for line in lines):
+                    from rustdiff import advturns
+                    rows = {table: [list(row) for row in connection.execute("SELECT * FROM " + table)]
+                            for table in ("options", "reset_rules", "readings", "prompts", "chat_messages", "continuations")}
+                    before = [row[1] for row in rows["options"]]
+                    advturns.named_homes(rows, root)
+                    names = dict(zip(before, (row[1] for row in rows["options"])))
+                    for index, line in enumerate(lines):
+                        if line.startswith('INSERT INTO "options"'):
+                            for old, new in names.items():
+                                if old != new:
+                                    line = line.replace("'%s'" % old, "'%s'" % new)
+                            lines[index] = line
+                found[key] = {"dump": lines}
             finally:
                 connection.close()
         elif path.is_file():
@@ -913,7 +927,7 @@ def sign_in(email: str, refresh: str = "r0") -> str:
 
 
 class AdvAccountDiff(unittest.TestCase):
-    """A diff of S7.2b's modules: `same(label, cases, setup=)` runs one request through both sides, each on its own copy
+    """Account module comparison: `same(label, cases, setup=)` runs one request through both sides, each on its own copy
     of what `setup(root)` makes, and holds every answer, every stand-in call and every file left equal."""
 
     @classmethod
@@ -931,7 +945,7 @@ class AdvAccountDiff(unittest.TestCase):
         self.assertEqual(len(want), len(got), label)
         from rustdiff import intended
         for index, (one, other) in enumerate(zip(want, got)):
-            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            # Through the intended differences' rails, each case named by its label and content.
             intended.held_where_named(
                 self, label, cases[index], one, other, diffs.encode(one) == diffs.encode(other),
                 "%s: case %d differs at %s; case %s" % (label, index, advdiff.first_difference(one, other),
@@ -954,7 +968,7 @@ class AdvAccountDiff(unittest.TestCase):
             self.compare(label, batch, want, got)
             if one_by_one:
                 # Compare every byte of files present on only one side too. A switch that failed
-                # after replacement keeps its intent for the next watcher (hunt H10-19).
+                # after replacement keeps its intent for the next watcher.
                 from rustdiff import intended
                 intended.held_where_named(
                     self, label + ", files only on one side", batch[0],

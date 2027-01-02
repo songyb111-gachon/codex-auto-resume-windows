@@ -28,10 +28,11 @@ import subprocess
 import sys
 
 import source_tree
+import srcscan
 
 ROOT = Path(__file__).resolve().parents[1]
 ADVANCED = ROOT / "src" / "advanced"
-ADVANCED_SRC = ADVANCED / "src"
+ADVANCED_SRC = srcscan.ADVANCED
 # The package's name. The suite may spell it; in src/ only edition.py does (tests/test_edition.py).
 PACKAGE = "codex_auto_resume_advanced"
 # What every shipped file under src/advanced/ says in its first lines, so that an audit of the
@@ -55,10 +56,11 @@ def overlay(where, *, package=True, replace=None) -> Path:
     def skip(folder, names):
         ignored = _SKIP(folder, names)
         if Path(folder) == ROOT / "src":
-            ignored.update(source_tree.NESTED)
+            ignored.update(source_tree.NESTED | {"codex_auto_resume"})
         return ignored
 
     shutil.copytree(ROOT / "src", src, ignore=skip)
+    shutil.copytree(srcscan.PYTHON / "codex_auto_resume", src / "codex_auto_resume", ignore=_SKIP)
     if package:
         shutil.copytree(ADVANCED_SRC / PACKAGE, src / PACKAGE, ignore=_SKIP)
         for name, text in (replace or {}).items():
@@ -90,4 +92,4 @@ def tracked(*trees: str) -> list[str]:
     names = sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name)
     if not names:
         raise RuntimeError("git lists nothing under src/advanced/ for %s" % ", ".join(trees))
-    return names
+    return srcscan.with_python(names, advanced="src" in trees)

@@ -720,9 +720,9 @@ takes them out.
 or that something needs you.
 
 **What it risks.** Whoever runs a service you choose, and anyone who can read your topic, webhook or chat,
-sees when your recoveries happen; each service sees this PC's address, and over HTTPS the courier's name. An
-e-mail server is told this computer's name instead, its DNS name or else its Windows name: encrypted on port 465,
-but on port 587 in a greeting that goes before the encryption starts. An ntfy topic
+sees when your recoveries happen; each service sees this PC's address, and over HTTPS the courier's name. From
+v0.6.31 an e-mail server is greeted with the fixed `[127.0.0.1]` and is not told this computer's name; up to
+v0.6.30 it was, and on port 587 before the encryption started. An ntfy topic
 can be read by anyone who knows its name. Every HTTP request is HTTPS with the certificate checked and no
 redirect followed, and an e-mail's sign-in and message go only over a connection encrypted and checked the same way; a server that wants another way of signing in, or a network that inspects secure
 connections, refuses the message, which is tried again and dropped, never sent another way. Twenty refusals
@@ -732,7 +732,7 @@ written or sent.
 **Departs from** [C1](STANDARDS.md#c-network) and [C2](STANDARDS.md#c-network) (no network code, and one
 shipped file reaching the network: the courier is a second), [C3](STANDARDS.md#c-network) (only the listed
 hosts: here also the ones you type, and api.telegram.org), [C8](STANDARDS.md#c-network) (each service sees
-this PC's address and the courier's name, or, for e-mail, this computer's name), [D1](STANDARDS.md#d-privacy-and-the-data-it-keeps) (an event,
+this PC's address and, over HTTPS, the courier's name), [D1](STANDARDS.md#d-privacy-and-the-data-it-keeps) (an event,
 its kind and the time leave the PC, to services you chose), [D6](STANDARDS.md#d-privacy-and-the-data-it-keeps)
 (notices are Windows notices only), [F6](STANDARDS.md#f-footprint-on-the-machine) (the courier is a process
 of its own beside the listed ones) and [F8](STANDARDS.md#f-footprint-on-the-machine) (a second process
@@ -768,7 +768,8 @@ a schedule) and [C8](STANDARDS.md#c-network) (the status page sees this PC's add
 you choose and keep in sync with a tool of your own - OneDrive, Syncthing, whatever you already use - and
 the Overview gains an **Other PCs** list of the files your other PCs put there: each one's name, whether its
 watcher runs, how many recoveries wait, its next check and when it wrote. There is nothing to press on a
-row: it only reads. This program never contacts another PC, and there is no network code in it: whatever
+row: it only reads. From v0.6.31 a press on a heading puts the list in order by it: once for up, again for down, a
+third time for the usual order, which stands until you choose. This program never contacts another PC, and there is no network code in it: whatever
 moves the file is your tool. The folder may also be a network share (`\\server\share\...`, or a drive letter
 mapped to one): Windows reaches it, and this program only opens files there. The file holds the status the
 status file for other tools holds (counts by closed state, the usage last read, the version, the engine's word) and the name you give this PC, and no
@@ -1284,7 +1285,9 @@ automations are the official way to schedule work; these wait for usage and go t
 
 A message is scheduled with **Schedule...** - on this capability's card on the Advanced features page, or under
 Pending's list, where it stands in one place after Cancel all and Rescan whatever row is chosen - both opening the same
-editor. From then on it is managed on Pending, whose one list holds
+editor. From v0.6.31 its times are every quarter of an hour (before, whole hours); a message saved with another minute keeps it. To pick
+the conversation, **Find a conversation...** searches them by name, and from v0.6.31 a press on its heading sorts the list: up, down, then the
+usual order again. From then on it is managed on Pending, whose one list holds
 every message still to go and every reset rule still to act as rows after the recoveries (from v0.6.19; v0.6.19-beta.2 had a Scheduled tab for them).
 There is no tab strip and the list stays flat; its **Kind** column tells a recovery, a scheduled message (with what it
 does while a turn runs) and a reset rule apart, and a row says the conversation, where it stands and when it goes,
@@ -1560,7 +1563,8 @@ hour and - with three readings over fifteen minutes at least, and only when the 
 around when none would be left at that pace, beside the reset time. A flat list shows each project's input, cached input,
 output, reasoning and turns over the last 7, 30 or 90 days (**Days shown**; 7 by default), a total line, and each
 project's conversations on demand; a project is named as Codex names it, else by its folder's name, read when the
-page is shown and never kept. **Save as CSV...** writes the numbers - day, project, the five counts, and lifetime
+page is shown and never kept. From v0.6.31 **Order** puts the projects, and the conversations in each, by name instead of by the largest use
+first, which stays the usual order. **Save as CSV...** writes the numbers - day, project, the five counts, and lifetime
 totals where only those are known - to a file you choose in the save dialog. A conversation the rollout files gave
 nothing for shows its lifetime total, as Codex keeps it. Where these counts failed their measurement (MTOK) on your
 Codex, no rollout file is read at all and the list shows each conversation's lifetime total instead. Where they were not
@@ -1895,6 +1899,11 @@ kept on and every choice; the advanced edition installed after the standard one 
 and every advanced capability starts off. Codex's own copy of the plugin can stay the old edition's until Codex
 lets it be replaced; the installer and the Dashboard's Diagnostics page say so while it is.
 
+**When the advanced edition is left.** Messages it still has waiting in Codex's queue are taken back. From v0.6.31 that
+happens only once the new version has started in its place; if anything fails before that, the advanced edition comes back
+with them. Saved accounts you asked to delete with the change are set aside first and deleted once it has finished; where it was
+cut off before that, the next setup program or update of v0.6.31 or later puts them back.
+
 The Dashboard has a way too: **Install another version...** on the Diagnostics page lists every
 version of both editions from v0.6.2 on (the advanced edition's from v0.6.11-alpha), and a row of
 the other edition is a change of edition. Its confirmation says what the change means, as the
@@ -1912,7 +1921,8 @@ against the digest pinned for that edition and version in the installed copy's `
 where there is one, and otherwise against the `.sha256` published beside it, as the [guide](GUIDE.md)
 explains. A pre-release never has a pinned digest, so it is checked against its published checksum;
 finals are pinned for both editions from v0.6.11 on. A pre-release it offers is your edition's too, and is installed only if you
-say yes (C5, I12, K2). *Install another version...* offers the pre-releases of either edition as it
+say yes (C5, I12, K2). From v0.6.31 the Dashboard puts an update in its place itself; a change of edition is still done by
+the other edition's own setup program. *Install another version...* offers the pre-releases of either edition as it
 offers releases, and installs one only after you confirm it; an older one, or one of the other
 edition, takes `-Force`, which the confirmation passes (I12, amended by the maintainer on 2026-10-03).
 
@@ -1986,4 +1996,4 @@ headings as the last four bullets below.
   measurement M4 failed on 2026-10-31), and Arabic and Hebrew (offered from
   v0.6.20, every surface mirrored for them). Watching
   several Codex homes, which the standard edition gains, was built in v0.6.16-beta, and the winget manifests for both
-  editions in v0.6.16 ([WINGET.md](WINGET.md)).
+  editions in v0.6.16.

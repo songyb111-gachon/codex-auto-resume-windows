@@ -1,4 +1,4 @@
-//! The soak's memory probe (seat soakmem), built only with the feature `soak-probe`: what SQLite holds.
+//! The soak's memory probe, built only with the feature `soak-probe`: what SQLite holds.
 //!
 //! Never in a shipped build. `sqlite3_memory_used` and its high-water mark are every connection's of this process
 //! together (the state's, and each short read of Codex's databases), and so is `page_caches`; `cache_used` is one

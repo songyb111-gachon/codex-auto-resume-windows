@@ -1,5 +1,4 @@
-//! `runtime.py` (seat S7.2a): the registry's capabilities, asked at the plug's points, each in the state a person put
-//! it in.
+//! The registry's capabilities, asked at the plug's points, each in the state a person put it in.
 //! At every point the plug is asked at, each capability whose code answers there is taken in the registry's order, and
 //! what it may do depends only on where it stands (`crate::arming`): off, it is not asked; watched, its answer is
 //! journalled as what it would have done and never taken; on, its answer is taken - a restriction (HOLD) at once, any
@@ -7,24 +6,11 @@
 //! have a unit left (the unit is spent at the claim, `crate::ledger`). The module's docstring at the tag is the
 //! specification; every function below names the part it ports.
 //!
-//! | here | `runtime.py` |
-//! |---|---|
-//! | this module | `Runtime.__init__`, `states`, `_rearmed_silent`, `_code_of`, `action`, `_tripped`, `_said_raised`, `wants`, `_once`, `_paired`, the module's helpers |
-//! | [`ask`] | `ask` and what it calls (`_takes`, `_ceiling`, `_conflict`, `_send_again`, `_alone`, `_remember`, `_first`, ...) |
-//! | [`claim`] | `claim` (P11) and `partition` (P12) |
-//! | [`records`] | `records` (P2), `_holders`, `_watched_records`, `conversation_off`, `_own_record_answer`, `_pictured_answer` |
-//! | [`tick`] | `tick` (P8), `resident` (P22), `_auto_check`, `_Errands` |
-//! | [`moved`] | `moved` (P14) and its tripwires, `_record_moved` |
-//! | [`start`] | `start_route` (P9), `supervise` (P13), `_held_start` |
-//! | [`lists`] | `eligibility` (P19), `sessions` (P18) |
-//! | [`measurement`] | `run_measurement`, `complete_measurement` (seat S7.4) |
-//!
-//! # How it is held
-//!
 //! Each runtime has a reentrant turn. A hook holds only its own code cell while calling back in through Scoped.
 pub(crate) mod agent_host;
 pub mod ask;
 pub mod claim;
+pub mod fault;
 pub mod faults;
 pub mod lists;
 pub mod measurement;
@@ -46,8 +32,8 @@ use car_machine::json::{Map, Value};
 use car_machine::textset::TextSet;
 use car_policy::plug::Point;
 
-use crate::arming::{Arming, CoreView, Lent, Memo, States};
-use crate::capabilities::{Binding, Code, Maker, Raised, Said};
+use crate::arming::{Arming, CoreView, Lent, Memo, Read, States};
+use crate::capabilities::{Binding, Code, Maker, Raised};
 use crate::kept::Kept;
 use crate::registry::{CapabilityDef, Registry};
 use crate::seam::{Edges, Unavailable};
@@ -56,8 +42,11 @@ use crate::state::seam::Tokens;
 use crate::state::{AdvancedState, Error as StateError};
 use crate::statement::Catalogs;
 use crate::vocabulary::{ArmingState, CapabilityKind, JournalCode, OffReason};
+use car_adv_machine::raised::RuntimeResult;
 
 mod values;
+pub(crate) use fault::caught;
+pub use fault::{HookFault, HookResult};
 pub use values::*;
 
 /// `REFRESH_SECONDS`: how long what every capability stands at is taken as read, between ticks.
@@ -108,24 +97,7 @@ pub fn own_record_point(point: Point) -> bool {
     )
 }
 
-/// A Python exception that escapes a runtime method (and so the plug's hook, which `Guarded` counts as failed).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Raise(pub &'static str);
-
-/// What a runtime method returns where the reference could raise.
-pub type Py<T> = Result<T, Raise>;
-
-/// `except StateError:` - a refusal of the state is caught (None); any other exception goes on.
-pub(crate) fn caught<T>(result: Result<T, StateError>) -> Py<Option<T>> {
-    match result {
-        Ok(found) => Ok(Some(found)),
-        Err(StateError::Python(class, _)) => Err(Raise(class)),
-        Err(_) => Ok(None),
-    }
-}
-
-use car_adv_machine::Gil;
-use car_adv_machine::outside_the_gil;
+use car_adv_machine::{RuntimeTurn, without_runtime_turns};
 
 // ------------------------------------------------------------------ the runtime
 
@@ -152,7 +124,7 @@ pub struct Options {
     pub tokens: Arc<dyn Tokens>,
     /// The watcher's log (core's logbook at INFO), for `_said_raised`; None writes nothing, as a process with no log.
     pub log: Option<LogSink>,
-    /// `autocheck.tend(paths, clock=...)`, the tick's; None asks nothing (a runtime of the tests', S7.2c's seam).
+    /// `autocheck.tend(paths, clock=...)`, the tick's; None asks nothing (a runtime of the tests').
     pub auto_check: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
@@ -187,7 +159,7 @@ pub fn make_raised(raised: Raised) {
 /// An entry of `_acted`: (point, capability, word) - an answer's word, or None where it was none (P12's).
 pub(crate) type Acted = (Point, String, Option<String>);
 
-/// `Runtime`: every field the reference keeps, held as cells under the [`Gil`].
+/// `Runtime`: every field the reference keeps, held as cells under the [`RuntimeTurn`].
 pub struct Runtime {
     faulted: faults::Faulted<Arc<AdvancedState>>,
     pub state: Arc<AdvancedState>,
@@ -220,16 +192,15 @@ pub struct Runtime {
     pub(crate) texted: Kept<BTreeMap<String, Vec<String>>>,
     pub(crate) noted: Kept<TextSet>,
     pub(crate) skipped: Kept<HashSet<(String, String)>>,
-    pub(crate) records_turn: Kept<usize>,
-    pub(crate) start_held: Kept<Value>,
-    pub(crate) supervise_held: Kept<Value>,
+    records: records::Handed,
+    held: start::HeldReasons,
     pub(crate) refused_tripped: Kept<Option<f64>>,
     pub(crate) me: Kept<Weak<Shared>>,
 }
 
-/// A runtime as the plug holds it: the runtime and its lock.
+/// A runtime as the plug holds it: the runtime and its turn.
 pub struct Shared {
-    gil: Gil,
+    turn: RuntimeTurn,
     runtime: Runtime,
 }
 
@@ -252,7 +223,7 @@ impl Shared {
         ));
         let faults = Arc::new(crate::state::faults::Faults::default());
         let shared = Arc::new(Shared {
-            gil: Gil::default(),
+            turn: RuntimeTurn::default(),
             runtime: Runtime {
                 faulted: faults::Faulted {
                     inner: state.clone(),
@@ -286,9 +257,8 @@ impl Shared {
                 texted: Kept::new(BTreeMap::new()),
                 noted: Kept::new(TextSet::new()),
                 skipped: Kept::new(HashSet::new()),
-                records_turn: Kept::new(0),
-                start_held: Kept::new(Value::Null),
-                supervise_held: Kept::new(Value::Null),
+                records: records::Handed::default(),
+                held: start::HeldReasons::new(),
                 refused_tripped: Kept::new(None),
                 me: Kept::new(Weak::new()),
             },
@@ -297,14 +267,14 @@ impl Shared {
         shared
     }
 
-    /// Run `body` with the runtime, under its GIL.
+    /// Run `body` with the runtime, in its turn.
     pub fn enter<R>(&self, body: impl FnOnce(&Runtime) -> R) -> R {
-        self.gil.enter(|| body(&self.runtime))
+        self.turn.enter(|| body(&self.runtime))
     }
 }
 
 /// `f(state.scoped(capability, on=..., verdict=self.arming.verdict, armed=...))` for a code's [`Binding`]. Public as a
-/// **test seam** (seat proxy5a3): the advanced proxy reaches a shipped code's own `Scoped` by it (`code._scoped`, advserve
+/// **test seam**: the advanced proxy reaches a shipped code's own `Scoped` by it (`code._scoped`, advserve
 /// `code_scoped`); the product calls it through `Binding::with` alone.
 pub fn scoped_for<R>(shared: &Shared, capability: &str, f: impl FnOnce(&Scoped<'_>) -> R) -> R {
     shared.enter(|runtime| {
@@ -348,12 +318,13 @@ impl AsText for Value {
     }
 }
 
-/// The engine's view as `Arming.sweep` reads it: `view.get(key)`.
+/// The engine's view as `Arming.sweep` reads it.
 pub(crate) struct Swept<'a>(pub &'a dyn car_policy::plug::View);
 
 impl CoreView for Swept<'_> {
     fn get(&self, key: &str) -> Result<Value, Unavailable> {
-        self.0.get(key).map_err(|_| Unavailable)
+        let found = self.0.read_record(key).map_err(|_| Unavailable)?;
+        Ok(found.map_or(Value::Null, |row| Value::Object(row.into_row())))
     }
 }
 
@@ -394,34 +365,44 @@ impl Runtime {
     }
 
     /// `states(fresh=False, live=())`: what every capability stands at, read again past REFRESH_SECONDS.
-    pub fn states(&self, fresh: bool, live: &[&str]) -> States {
-        let now = self.now();
-        let stale = match self.at.get() {
-            None => true,
-            Some(at) => !(0.0 <= now - at && now - at < REFRESH_SECONDS),
-        };
-        if fresh || stale {
-            let read = self.arming().read(None, None, live);
-            *self.states.borrow_mut() = read.states;
-            *self.since.borrow_mut() = read.since;
-            self.unreadable.set(read.failed);
-            self.at.set(Some(now));
-            if !read.failed {
-                let since: Vec<String> = self
-                    .since
-                    .borrow()
-                    .iter()
-                    .map(|(id, _)| id.clone())
-                    .collect();
-                for capability in since {
-                    if self.states.borrow().state_of(&capability) != ArmingState::Armed {
-                        self.down_at.borrow_mut().insert(capability, now);
-                    }
-                }
-                self.rearmed_silent();
-            }
+    pub fn states(&self, fresh: bool, live: &[&str]) -> RuntimeResult<States> {
+        self.states_with(fresh, live, &self.arming())
+    }
+
+    fn states_with(
+        &self,
+        fresh: bool,
+        live: &[&str],
+        arming: &Arming<'_>,
+    ) -> RuntimeResult<States> {
+        if let Some(now) = self.refresh_at(fresh) {
+            self.cache(now, arming.read(None, None, live)?);
         }
-        self.states.borrow().clone()
+        Ok(self.states.borrow().clone())
+    }
+
+    fn refresh_at(&self, fresh: bool) -> Option<f64> {
+        let now = self.now();
+        let recent = self
+            .at
+            .get()
+            .is_some_and(|at| (0.0..REFRESH_SECONDS).contains(&(now - at)));
+        (fresh || !recent).then_some(now)
+    }
+
+    fn cache(&self, now: f64, read: Read) {
+        *self.states.borrow_mut() = read.states;
+        *self.since.borrow_mut() = read.since;
+        self.unreadable.set(read.failed);
+        self.at.set(Some(now));
+        if !read.failed {
+            for (capability, _) in self.since.borrow().iter() {
+                if self.standing(capability) != ArmingState::Armed {
+                    self.down_at.borrow_mut().insert(capability.clone(), now);
+                }
+            }
+            self.rearmed_silent();
+        }
     }
 
     /// `self._states.get(capability, OFF)`, as the last read left it.
@@ -508,29 +489,6 @@ impl Runtime {
         }
     }
 
-    /// `_said_raised(definition)`: one line in the watcher's log for a hook that raised - the capability, the
-    /// exception's type (and the type it came from) and this edition's frames it passed. Never its message.
-    fn said_raised(&self, definition: &CapabilityDef, raised: &Raised) {
-        let Some(log) = &self.log else {
-            return;
-        };
-        let cause = raised
-            .cause
-            .as_ref()
-            .map(|cause| format!(" (from {cause})"))
-            .unwrap_or_default();
-        let at = raised
-            .at
-            .as_ref()
-            .filter(|at| !at.is_empty())
-            .map(|at| format!(" at {at}"))
-            .unwrap_or_default();
-        log(&format!(
-            "advanced {}: a hook raised {}{}{}",
-            definition.id, raised.class, cause, at
-        ));
-    }
-
     /// `_tripped(definition, record=None)`: a hook raised - off from here on, or, kept on (K8), passed over for
     /// `record` alone; a point with no record skips only the call it raised in.
     pub(crate) fn tripped(
@@ -538,19 +496,21 @@ impl Runtime {
         definition: &CapabilityDef,
         record: Option<&Value>,
         raised: &Raised,
-    ) {
-        self.said_raised(definition, raised);
+    ) -> RuntimeResult<()> {
+        if let Some(log) = &self.log {
+            log(&raised.log_line(&definition.id));
+        }
         let turned = self
             .arming()
-            .trip(&definition.id, OffReason::HookException)
+            .trip(&definition.id, OffReason::HookException)?
             .unwrap_or(false);
-        if turned || !self.arming().kept(&definition.id) {
+        if turned || !self.arming().kept(&definition.id)? {
             let mut states = self.states.borrow_mut();
             match states.0.iter_mut().find(|(id, _)| id == &definition.id) {
                 Some(held) => held.1 = ArmingState::Off,
                 None => states.0.push((definition.id.clone(), ArmingState::Off)),
             }
-            return;
+            return Ok(());
         }
         if let Some(key @ Value::Str(_)) = record.map(|record| field(record, "interruption_id")) {
             let mut skipped = self.skipped.borrow_mut();
@@ -559,6 +519,7 @@ impl Runtime {
             }
             skipped.insert((definition.id.clone(), key_value(key)));
         }
+        Ok(())
     }
 
     /// Whether `(capability, record)` is passed over (K8).
@@ -569,15 +530,15 @@ impl Runtime {
     }
 
     /// `wants(point)`: whether a capability registered at `point` is on or watched now.
-    pub fn wants(&self, point: Point) -> bool {
+    pub fn wants(&self, point: Point) -> RuntimeResult<bool> {
         let definitions = self.registry.at(point);
         if definitions.is_empty() {
-            return false;
+            return Ok(false);
         }
-        let states = self.states(false, &[]);
-        definitions
+        let states = self.states(false, &[])?;
+        Ok(definitions
             .iter()
-            .any(|definition| states.state_of(&definition.id) != ArmingState::Off)
+            .any(|definition| states.state_of(&definition.id) != ArmingState::Off))
     }
 
     fn noted_once(&self, key: String) -> bool {
@@ -600,7 +561,7 @@ impl Runtime {
         point: Point,
         word: &str,
         record: Option<&Value>,
-    ) -> Py<()> {
+    ) -> HookResult<()> {
         let key = record.map_or_else(|| "None".to_owned(), key_of);
         let noted = format!(
             "o{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}",
@@ -634,7 +595,7 @@ impl Runtime {
         other: &str,
         record: &Value,
         reason: Option<&str>,
-    ) -> Py<()> {
+    ) -> HookResult<()> {
         let noted = format!(
             "p{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}",
             code.as_str(),
@@ -683,8 +644,8 @@ impl Runtime {
     }
 
     /// `code` borrowed for one call. A call of the same code already on this thread is Python's RecursionError; one on
-    /// another thread - which let the GIL go while SQLite or the state's lock made it wait ([`outside_the_gil`]) - is
-    /// waited for, outside the GIL, where Python would run the two interleaved: never a raise that trips the capability
+    /// another thread - which let the turn go while SQLite or the state's lock made it wait
+    /// ([`without_runtime_turns`]) - is waited for with this one's turn let go: never a raise that trips the capability
     /// for a call that merely waits.
     fn borrowed<'a>(&'a self, capability: &str, code: &'a CodeCell) -> Result<Calling<'a>, Raised> {
         let me = std::thread::current().id();
@@ -752,7 +713,7 @@ impl Releases {
             .generation
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        outside_the_gil(|| {
+        without_runtime_turns(|| {
             let mut now = self
                 .generation
                 .lock()

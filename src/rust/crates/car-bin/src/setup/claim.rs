@@ -3,7 +3,7 @@
 //! The answer is what lets install.ps1 move, replace and delete by name inside the folder: a claimed home's `app` is
 //! moved aside, its `runtimes` removed whole. So a name counts as Windows compares it - `App` is the folder `app`
 //! opens, and every name the installer writes over or deletes counts, not only the four v0.6.26 asked for. A folder that
-//! cannot be read is not an empty one. (REV-INST-1, a deliberate difference from v0.6.26.)
+//! cannot be read is not an empty one. (A deliberate difference from v0.6.26.)
 
 use std::io::{ErrorKind, Read};
 use std::os::windows::fs::MetadataExt;
@@ -24,6 +24,13 @@ pub(super) fn before_launcher(machine: &Machine, home: &str) -> Result<(), CliEr
     {
         return Err(CliError(super::words(machine, "setup_incomplete")));
     }
+    // Written over, a file with a second name would change under that name too, wherever that is.
+    for name in [ICON_NAME, RUNTIME_CONFIG] {
+        let path = Path::new(home).join(name);
+        if path.is_file() && car_platform::files::regular_identity(&path).is_none() {
+            std::fs::remove_file(&path).map_err(|error| CliError(error.to_string()))?;
+        }
+    }
     Ok(())
 }
 
@@ -43,8 +50,11 @@ pub(super) fn location(
             // This limit is for a new location. An older installation
             // still needs verify-home, repair and its uninstaller.
             let os = car_config::Os::here(false, std::sync::Arc::new(car_control::host::Probe));
-            if car_config::Paths::new(Some(&home), "", env, os).and_then(|paths| paths.owns_home())
-                != Ok(true)
+            if car_config::Paths::new(Some(&home), "", env, os).and_then(|paths| {
+                paths
+                    .owns_home()
+                    .map_err(car_machine::lax::FaultKind::class)
+            }) != Ok(true)
             {
                 return Err(CliError(super::NO_HOME.to_owned()));
             }

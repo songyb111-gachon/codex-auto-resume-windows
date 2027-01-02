@@ -1,8 +1,8 @@
 """The diffs: each runs one input through the reference (reference.py) and through Rust (core.py) and holds
-the outputs equal byte for byte (D12). Run by run.py, never by the lanes' discovery: tests/rustdiff has no
+the outputs equal byte for byte. Run by run.py, never by the lanes' discovery: tests/rustdiff has no
 __init__.py, which unittest's discovery needs to enter a folder (README.md says what each file is).
 
-S0.4's proof, end to end:
+The check, end to end:
 * DefaultsDiff - the bridge's `defaults` on a fresh scratch home: the reply line and settings.json from the
   tag's controlcli and from car-core-stub, and the reply against tests/golden/bridge/defaults.json.
 * StateFixtureDiff - a state.sqlite the tag's own store writes (one record in each state it knows, as
@@ -30,7 +30,7 @@ from rustdiff import core, reference
 ROOT = core.ROOT
 GOLDEN = ROOT / "tests" / "golden" / "bridge"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# What each diff saw, for run.py to print and README.md to record.
+# What each diff saw, for run.py to print.
 RECORD: list[str] = []
 
 
@@ -64,7 +64,7 @@ def spellings(folder) -> list[str]:
     """`folder` as it was written and as Windows spells it (`os.path.realpath`: the long names where it was written with
     8.3 ones, as a GitHub runner's TEMP is - C:\\Users\\RUNNER~1\\... for C:\\Users\\runneradmin\\...), the longer first.
     A path under a scratch folder comes back in either spelling: the one a side was handed, or the one `Path.resolve()`
-    gives. A normaliser that names a side's own folder replaces both, never one (seat ci83)."""
+    gives. A normaliser that names a side's own folder replaces both, never one."""
     text = str(folder)
     return sorted({text, os.path.realpath(text)}, key=len, reverse=True)
 
@@ -75,7 +75,7 @@ def golden_line(command: str, case: int = 0) -> bytes:
     return (json.dumps(document["cases"][case]["reply"], ensure_ascii=False) + "\n").encode("utf-8")
 
 
-# The channel's floats (REVIEW-int5 S3). The wire writes JSON with allow_nan=False and car-harness reads requests with
+# The channel's floats. The wire writes JSON with allow_nan=False and car-harness reads requests with
 # serde, so a NaN or an infinity cannot cross as itself: each goes as a one-key object, {"$float": "nan"}, {"$float":
 # "inf"} or {"$float": "-inf"}, both ways - the reference's family scripts tag their cases and answers (`TAGGING` is in
 # leaves.PRELUDE and codexdiff.SCRIPT), car-harness turns a tag into the float before a case runs and its own NaN and
@@ -200,7 +200,8 @@ SEAMS = {
     # PYTHONPATH="src;tests", as every local run: tests/sitecustomize.py installs it.
     "sitecustomize": ("src;tests", ""),
     # A test_parts lane: PYTHONPATH=src, and the lane's work() installs it.
-    "test_parts": ("src", "sys.path.insert(0, %r)\nimport test_parts\ntest_parts.rust_core()" % str(ROOT / "scripts")),
+    "test_parts": ("src", "sys.path.insert(0, %r)\nimport test_parts\ntest_parts.rust_core()\n"
+                          "test_parts.suite_path()" % str(ROOT / "scripts")),
 }
 
 

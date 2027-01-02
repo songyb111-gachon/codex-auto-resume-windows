@@ -1,4 +1,4 @@
-"""Seat coreproxy-settings (TESTS-RUST-DESIGN 8 row 3c): the functions of `codex_auto_resume.settings` (and of
+"""The functions of `codex_auto_resume.settings` (and of
 `settings_schema`, `config`, `managed`, `ownvalues`) under CODEX_AR_CORE=rust are car-policy's and car-config's own
 (car-harness coreproxy_settings.rs), answered from the arguments the test passed.
 

@@ -1,4 +1,4 @@
-//! NU13 (v0.6.27 beta.3; plans/v0627-rust/NU11-13-DESIGN.md section 3): the "worked here" grade - how many recoveries this
+//! The "worked here" grade - how many recoveries this
 //! product made on this computer, with the exact Codex version a compatibility view names, worked, failed or neither.
 //!
 //! It is a count and nothing else. It reads what the own report already reads (`ownreport::reading` over the state, read
@@ -8,7 +8,7 @@
 //! record is graded by the reporter's own rule (`evidence::graded`, over the record the report would write). It takes the
 //! newest [`NEWEST`] placed records where the own report would refuse as too many.
 //!
-//! What it never does (section 3.3): it is not an input of any gate, state or word of the ladder, it lifts nothing
+//! What it never does: it is not an input of any gate, state or word of the ladder, it lifts nothing
 //! (INCOMPATIBLE, FAILED_HERE and UNKNOWN stay what the registry and the local checks made them), it says nothing of why a
 //! record failed, it is written nowhere and sent nowhere, and it is attached to a view only as one more key, `local`,
 //! after `reported`, by [`Control::with_local`] - the view's own words are returned untouched.
@@ -178,7 +178,7 @@ fn health_check_line(text: &str) -> bool {
 
 /// The engine lines the watcher itself wrote: `evidence::engine_timeline` without the health checks' lines. A doctor
 /// or status run beside the watcher names the engine ITS discovery finds (the command-line build while the Codex app is
-/// not asked), not the one the watcher drives (seat v23w2).
+/// not asked), not the one the watcher drives.
 fn watcher_timeline(lines: &[(f64, String)]) -> Vec<(f64, String)> {
     lines
         .iter()
@@ -201,7 +201,7 @@ fn watcher_starts(lines: &[(f64, String)]) -> Vec<f64> {
 /// The watcher's engine lines at or after `end` that tell what the watcher ran next: the first of them, and - where
 /// the log names the watcher's starts after `end` - every one before the second of those starts, so the whole first run
 /// after it (a watcher on a PC with the Codex app names the command-line build first and the app's engine once it takes
-/// it up). With no start after `end` named, the first line alone (seat v23w's rule).
+/// it up). With no start after `end` named, the first line alone.
 fn next_run<'a>(watcher: &'a [(f64, String)], starts: &[f64], end: f64) -> Vec<&'a (f64, String)> {
     let mut later = watcher.iter().filter(|(when, _)| *when >= end);
     let Some(first) = later.next() else {
@@ -251,8 +251,15 @@ fn could_be_on(row: &Row, watcher: &[(f64, String)], starts: &[f64], version: &s
 }
 
 impl Control {
-    /// The grade of `version` (`codex-cli X`, canonical) from this home's own records, computed now.
-    fn count_worked(&self, version: &str) -> Worked {
+    /// The grade of `version` (`codex-cli X`, canonical) from this home's own records, computed now. None: something it
+    /// is counted from is there and could not be read just now.
+    fn count_worked(&self, version: &str) -> Option<Worked> {
+        let mut unread = false;
+        let worked = self.count_read(version, &mut unread);
+        (!unread).then_some(worked)
+    }
+
+    fn count_read(&self, version: &str, unread: &mut bool) -> Worked {
         {
             let mut counts = COMPUTED
                 .lock()
@@ -266,7 +273,10 @@ impl Control {
             Ok((_schema, rows, _hidden, _paused)) => rows,
             // No state yet: this product has recovered nothing here, which is "none yet", not "cannot tell".
             Err(reading::Refused::Code(reading::NO_STATE)) => return Worked::of(NONE_YET),
-            Err(_) => return Worked::unavailable(),
+            Err(why) => {
+                *unread = matches!(why, reading::Refused::Code(reading::STATE_BUSY));
+                return Worked::unavailable();
+            }
         };
         // The Dashboard's report reads no spend ledger: what it cannot tell the route of it does not count.
         let reach = if self.paths.owned_advanced_files().is_empty() {
@@ -274,16 +284,20 @@ impl Control {
         } else {
             Some(f64::INFINITY)
         };
-        // Seat nufix2 (REVIEW-nu11 NU11R-1): what it cannot tell the route of is not "none". The records no advanced
+        // What it cannot tell the route of is not "none". The records no advanced
         // route carried are placed before the reach is applied too: where one of them is on this version but beyond the
         // reach, the grade cannot say what this version came to - unavailable ("-"), never "none yet" nor a count short
-        // of the truth (design 3.3). The advanced edition's spend ledger would tell more, but core has no plug to it.
+        // of the truth. The advanced edition's spend ledger would tell more, but core has no plug to it.
         let every = rows.clone();
         let (standard, _, _) = evidence::by_route(rows.clone(), &evidence::Paid::new(), None);
         let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
         let clock = self.host.local_clock();
-        let lines =
-            reading::log_lines_with(&self.paths, &*clock, &|path| self.host.read_file(path));
+        // The log that is missing may name another version around any of the records.
+        let read = |path: &std::path::Path| self.host.read_file(path);
+        let Some(lines) = reading::whole_log(&self.paths, &*clock, &read) else {
+            *unread = true;
+            return Worked::unavailable();
+        };
         let timeline = evidence::engine_timeline(&lines);
         let (placed, _elsewhere, _unplaced) = evidence::place(&rows, &timeline, version, version);
         if unknown > 0
@@ -295,13 +309,13 @@ impl Control {
             return Worked::unavailable();
         }
         if placed.is_empty() {
-            // Seat v23w (beta.3 live V23): "none yet" says this product made no recovery on this version here. A record
+            // "none yet" says this product made no recovery on this version here. A record
             // the log's engine lines cannot place (`evidence::placement`'s rule, the own report's, kept as it is) may still
             // be on it: where the log names this version around such a record, the grade cannot say "none" - unavailable
             // ("-"), as for a record whose route it cannot tell. On a PC with the Codex app every watcher start names the
             // command-line engine first and the app's engine only once it is taken up, so every recovery on the app's
             // engine that a later start follows is unplaced ("next_line_other_version") - and was read as "none yet".
-            // Seat v23w2 (beta.6 live V23): still "none yet" over two such recoveries. Three more shapes keep it from
+            // Still "none yet" over two such recoveries. Three more shapes keep it from
             // saying so: a record an advanced route carried (the grade counts the standard route's alone, but it is this
             // product's recovery all the same); a health check's engine lines (`(doctor, pid N) engine ...`, its own
             // discovery's engine, often the command-line one) read as the watcher's and placing a record on another
@@ -362,7 +376,10 @@ impl Control {
                 return worked.clone();
             }
         }
-        let worked = self.count_worked(&version);
+        let Some(worked) = self.count_worked(&version) else {
+            // The files' stamps will not say when they can be read again: asked anew next time.
+            return Worked::unavailable();
+        };
         let mut held = HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         match held.iter_mut().find(|(each, _, _)| *each == home) {
             Some(slot) => {

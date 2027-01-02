@@ -67,6 +67,22 @@ pub(super) fn clear_startup(machine: &super::Machine, home: &str) -> Result<(), 
     Ok(())
 }
 
+/// Only a replacement of the tagged source may advance an existing installation's line.
+pub(super) fn changing(home: &str, from: Option<&str>, edition: &str) -> bool {
+    use car_deploy::records::{Origin, Pending};
+    let Some(before) = from.filter(|old| *old != edition) else {
+        return false;
+    };
+    let root = Path::new(home);
+    root.join("app").join(RECORD).is_file()
+        && fs::read(root.join(RECORD))
+            .ok()
+            .and_then(|bytes| Pending::read(&bytes).ok())
+            .is_some_and(
+                |line| matches!(line.origin, Origin::Existing(old) if old.to_string() == before),
+            )
+}
+
 /// Publish the new edition before the watcher can run. The archive still owns the
 /// install lock and will retire this record after checking the replacement.
 pub(super) fn commit(

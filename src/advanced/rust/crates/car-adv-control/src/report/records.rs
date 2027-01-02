@@ -24,9 +24,9 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_policy::settings::os::Os;
 
-use super::evidence::{self, Paid, Reach};
+use super::evidence::{self, Paid, ProgressCounts, Reach, ReportBody};
 use super::reading::{
-    self, LEDGER_NEWER, LEDGER_UNREADABLE, NO_ENGINE_VERSION, Refused, STATE_BUSY,
+    self, LEDGER_NEWER, LEDGER_UNREADABLE, LOG_UNREADABLE, NO_ENGINE_VERSION, Refused, STATE_BUSY,
     TOO_MANY_RECORDS, VERSION_INVALID, WatcherView,
 };
 use crate::state::journal::{EVENT_LIMIT, EVENT_MAX_AGE};
@@ -56,7 +56,7 @@ impl HistoryRead {
 }
 
 /// What a read asks of the machine it runs on, each replaceable: Windows' answers about paths (`os`), the local clock
-/// the log's times are read back with, and the watcher's own report as a reader takes it (`watcher`, S3.3's reader).
+/// the log's times are read back with, and the watcher's own report as a reader takes it (`watcher`, the reader).
 pub struct World<'a> {
     pub os: Arc<dyn Os + Send + Sync>,
     pub clock: &'a dyn LocalClock,
@@ -71,7 +71,7 @@ pub fn ledger(paths: &Paths, now: f64) -> Result<(Option<i64>, Paid, Reach), Ref
 }
 
 /// The spend ledger's own bounds (`state/journal.py` `EVENT_MAX_AGE`, `EVENT_LIMIT`), which the reach is read by.
-/// TEST SEAM (seat proxy5e): the product reads [`Bounds::LEDGER`] only; the advanced proxy hands the values a test has
+/// TEST SEAM: the product reads [`Bounds::LEDGER`] only; the advanced proxy hands the values a test has
 /// patched on the reference's `journal` (the reference reads them at each call).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bounds {
@@ -157,19 +157,28 @@ pub fn ledger_within(
             db.query_row("SELECT count(*), min(at) FROM spend", [], |row| {
                 Ok((row.get(0)?, reading::column(row.get_ref(1)?, "at")?))
             })?;
-        let sequences: i64 = db.query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'",
-            [],
-            |row| row.get(0),
-        )?;
+        let table = |name: &str| {
+            db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")?
+                .exists([name])
+        };
         // How many units SQLite ever gave the table; null when it keeps no count.
-        let given = if sequences != 0 {
+        let given = if table("sqlite_sequence")? {
             let top: Option<i64> = db.query_row(
                 "SELECT max(seq) FROM sqlite_sequence WHERE name = 'spend'",
                 [],
                 |row| row.get(0),
             )?;
-            Value::from(top.unwrap_or(0))
+            // A unit given back was never pruned: the ledger tells its claim as fully as before it was paid.
+            let returned: i64 = if table("options")? {
+                db.query_row(
+                    "SELECT coalesce(sum(value), 0) FROM options WHERE capability = ?",
+                    [crate::state::spend::RETURNED],
+                    |row| row.get(0),
+                )?
+            } else {
+                0
+            };
+            Value::from(top.unwrap_or(0) - returned)
         } else {
             Value::Null
         };
@@ -185,7 +194,8 @@ pub fn ledger_within(
 }
 
 /// `_counts(db, row)`: how many items of each of the four kinds one record's recovered turn made, or None.
-fn counts(db: &rusqlite::Connection, row: &Map) -> Option<Map> {
+/// The turn is looked for under every id Codex kept the conversation's turns under, the newest first.
+fn counts(source: &LocalSource, db: &rusqlite::Connection, row: &Map) -> Option<ProgressCounts> {
     let thread = row.get("thread_id")?;
     let turn = row.get("recovery_turn_id")?;
     if !ids::is_uuid(thread) || !ids::is_uuid(turn) {
@@ -195,26 +205,31 @@ fn counts(db: &rusqlite::Connection, row: &Map) -> Option<Map> {
         return None;
     };
     let (thread, turn) = (thread.as_str()?, turn.as_str()?);
+    let parts = match source.resolve("state") {
+        Ok(_) => source.turn_places(thread).ok()?,
+        Err(car_codex::Error::Source(_)) => vec![(thread.to_owned(), 0)],
+        Err(_) => return None,
+    };
     let mut statement = db.prepare(PROGRESS_SQL).ok()?;
-    let found: Vec<(Value, Value)> = statement
-        .query_map([thread, turn], |each| {
-            Ok((
-                reading::column(each.get_ref(0)?, "item_type")?,
-                reading::column(each.get_ref(1)?, "count")?,
-            ))
-        })
-        .ok()?
-        .collect::<rusqlite::Result<_>>()
-        .ok()?;
-    let mut counted = Map::new();
-    for kind in evidence::PROGRESS {
-        let many = found
-            .iter()
-            .find(|(name, _)| matches!(name, Value::Str(text) if text.as_str() == Some(kind)))
-            .map_or_else(|| Value::from(0), |(_, many)| many.clone());
-        counted.insert(Str::from(*kind), many);
+    let mut counts = [0_i64; 4];
+    for (part, _) in parts.iter().rev() {
+        let mut found = statement.query([part.as_str(), turn]).ok()?;
+        let mut here = false;
+        while let Some(row) = found.next().ok()? {
+            use rusqlite::types::ValueRef;
+            here = true;
+            if let ValueRef::Text(name) = row.get_ref(0).ok()? {
+                let name = std::str::from_utf8(name).ok()?;
+                if let Some(index) = evidence::PROGRESS.iter().position(|kind| *kind == name) {
+                    counts[index] = row.get(1).ok()?;
+                }
+            }
+        }
+        if here {
+            break;
+        }
     }
-    Some(counted)
+    Some(ProgressCounts::new(counts))
 }
 
 /// `progress(codex_home, rows)`: (what became of the history, each row's counts or None): how many items of each of the
@@ -226,6 +241,21 @@ pub fn progress(
     codex_home: &Path,
     rows: &[Map],
 ) -> (HistoryRead, Vec<Option<Map>>) {
+    let (history, counts) = progress_counts(os, codex_home, rows);
+    (
+        history,
+        counts
+            .into_iter()
+            .map(|count| count.map(ProgressCounts::into_fields))
+            .collect(),
+    )
+}
+
+fn progress_counts(
+    os: &Arc<dyn Os + Send + Sync>,
+    codex_home: &Path,
+    rows: &[Map],
+) -> (HistoryRead, Vec<Option<ProgressCounts>>) {
     let nothing = || vec![None; rows.len()];
     let source = match LocalSource::new(Arc::clone(os), &codex_home.to_string_lossy(), None) {
         Ok(source) => source,
@@ -257,14 +287,14 @@ pub fn progress(
     match opened {
         Ok(db) => (
             HistoryRead::Read,
-            rows.iter().map(|row| counts(&db, row)).collect(),
+            rows.iter().map(|row| counts(&source, &db, row)).collect(),
         ),
         Err(()) => (HistoryRead::Unreadable, nothing()),
     }
 }
 
 /// What `read` found.
-pub struct Found {
+pub struct Found<Body = Value> {
     pub state_schema: i64,
     pub ledger_schema: Option<i64>,
     pub history: HistoryRead,
@@ -276,28 +306,65 @@ pub struct Found {
     pub beyond_reach: i64,
     pub elsewhere: i64,
     pub unplaced: Vec<(&'static str, i64)>,
-    pub body: Value,
+    pub body: Body,
 }
 
-impl Found {
-    /// The reference's answer, as the dict it is.
-    pub fn value(&self) -> Value {
-        fn object(pairs: Vec<(&str, Value)>) -> Value {
-            let mut map = Map::new();
-            for (name, value) in pairs {
-                map.insert(Str::from(name), value);
-            }
-            Value::Object(map)
-        }
-        let mut codes = Map::new();
-        for code in evidence::UNPLACED {
+pub(super) struct VersionEvidence {
+    pub(super) version: String,
+    pub(super) report: ReportBody<'static>,
+}
+
+fn object<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Value {
+    Value::Object(
+        pairs
+            .into_iter()
+            .map(|(name, value)| (Str::from(name), value))
+            .collect(),
+    )
+}
+
+impl<Body> Found<Body> {
+    pub(super) fn left_out(&self) -> Value {
+        let codes = object(evidence::UNPLACED.iter().map(|&code| {
             let many = self
                 .unplaced
                 .iter()
-                .find(|(each, _)| each == code)
-                .map_or(0, |each| each.1);
-            codes.insert(Str::from(*code), Value::from(many));
+                .find(|(name, _)| *name == code)
+                .map_or(0, |entry| entry.1);
+            (code, many.into())
+        }));
+        object([
+            ("hidden", self.hidden.into()),
+            ("another_route", self.another_route.into()),
+            ("beyond_reach", self.beyond_reach.into()),
+            ("elsewhere", self.elsewhere.into()),
+            ("unplaced", codes),
+        ])
+    }
+}
+
+impl Found<VersionEvidence> {
+    fn into_answer(self) -> Found {
+        Found {
+            state_schema: self.state_schema,
+            ledger_schema: self.ledger_schema,
+            history: self.history,
+            paused: self.paused,
+            current: self.current,
+            source: self.source,
+            hidden: self.hidden,
+            another_route: self.another_route,
+            beyond_reach: self.beyond_reach,
+            elsewhere: self.elsewhere,
+            unplaced: self.unplaced,
+            body: self.body.report.to_value(&self.body.version),
         }
+    }
+}
+
+impl Found {
+    /// The complete read result in report order.
+    pub fn value(&self) -> Value {
         object(vec![
             (
                 "read",
@@ -318,16 +385,7 @@ impl Found {
                     ("from", Value::from(self.source)),
                 ]),
             ),
-            (
-                "left_out",
-                object(vec![
-                    ("hidden", Value::from(self.hidden)),
-                    ("another_route", Value::from(self.another_route)),
-                    ("beyond_reach", Value::from(self.beyond_reach)),
-                    ("elsewhere", Value::from(self.elsewhere)),
-                    ("unplaced", Value::Object(codes)),
-                ]),
-            ),
+            ("left_out", self.left_out()),
             ("body", self.body.clone()),
         ])
     }
@@ -366,6 +424,18 @@ pub fn read_within(
     view: Option<&dyn WatcherView>,
     bounds: Bounds,
 ) -> Result<Found, Refused> {
+    collect(paths, world, codex_home, codex_version, now, view, bounds).map(Found::into_answer)
+}
+
+pub(super) fn collect(
+    paths: &Paths,
+    world: &World<'_>,
+    codex_home: &Path,
+    codex_version: Option<&Value>,
+    now: f64,
+    view: Option<&dyn WatcherView>,
+    bounds: Bounds,
+) -> Result<Found<VersionEvidence>, Refused> {
     let mut asked = None;
     if let Some(version) = codex_version {
         asked = evidence::canonical_version(version);
@@ -381,9 +451,10 @@ pub fn read_within(
         ledger_within(paths, now, bounds)?
     };
     let (rows, routed, unknown) = evidence::by_route(rows, &paid, reach.bound());
-    let lines = reading::log_lines(paths, world.clock);
+    let lines = reading::whole_log(paths, world.clock, &|path| std::fs::read(path))
+        .ok_or(Refused::Code(LOG_UNREADABLE))?;
     let seen = view.unwrap_or(world.watcher).view();
-    let (current, source, capabilities) = reading::current_engine(seen.as_ref(), &lines)?;
+    let (current, source, capabilities) = reading::engine_evidence(seen.as_ref(), &lines)?;
     let version = match asked {
         Some(asked) => asked,
         None => evidence::canonical_version(&Value::from(current.as_str()))
@@ -394,14 +465,14 @@ pub fn read_within(
     if placed.len() > evidence::MAX_RECORDS {
         return Err(Refused::Code(TOO_MANY_RECORDS));
     }
-    let (history, counted) = progress(&world.os, codex_home, &placed);
+    let (history, counted) = progress_counts(&world.os, codex_home, &placed);
     let watcher = if version == current {
-        capabilities.as_ref()
+        capabilities
     } else {
         None
     };
-    let body =
-        evidence::body(&version, &placed, &lines, watcher, &counted).map_err(Refused::Raised)?;
+    let report = evidence::report_body(&version, &placed, &lines, watcher, counted)
+        .map_err(Refused::Raised)?;
     let _ = NO_ENGINE_VERSION;
     Ok(Found {
         state_schema,
@@ -415,6 +486,9 @@ pub fn read_within(
         beyond_reach: unknown,
         elsewhere,
         unplaced,
-        body,
+        body: VersionEvidence { version, report },
     })
 }
+
+#[cfg(test)]
+mod tests;

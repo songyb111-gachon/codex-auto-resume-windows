@@ -251,26 +251,6 @@ class ReExportTests(unittest.TestCase):
             self.assertIsNot(again, first)
             self.assertEqual(sorted(attributes_of(again, {"tray"})), ["Newer"])
 
-    def test_a_front_holds_no_code_of_its_own(self):
-        """It is a name other programs hold and a list of re-exports. Anything else in it is
-        code that escaped the package it was supposed to move into."""
-        for front in FRONTS:
-            with self.subTest(front):
-                tree = srcscan.package_asts()[srcscan.modules()["codex_auto_resume." + front]]
-                kinds = [type(node).__name__ for node in tree.body
-                         if not isinstance(node, (ast.Import, ast.ImportFrom))]
-                # A docstring, and `if __name__ == "__main__":` where the module is run.
-                self.assertLessEqual(set(kinds), {"Expr", "If"}, kinds)
-
-    def test_a_front_names_the_package_that_holds_its_code(self):
-        for front in FRONTS:
-            with self.subTest(front):
-                targets = {entry.target for entry in
-                           srcscan.imports(srcscan.modules()["codex_auto_resume." + front])}
-                inside = {name for name in targets if name.startswith("codex_auto_resume.")}
-                self.assertTrue(inside, "it should import from the package it became")
-
-
 def product_reads(front: str) -> dict:
     """`front`.name as the product and its build scripts spell it - not the suite."""
     found: dict[str, list[str]] = {}

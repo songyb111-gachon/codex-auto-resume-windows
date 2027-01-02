@@ -1,6 +1,7 @@
 //! The state as the icon's snapshot reads it.
 
 use super::*;
+use car_policy::plug::{Surface, SurfaceFacts};
 
 /// car-store's `Store` as the icon's snapshot reads it (`ui/tray/model.py`'s `store`).
 pub(super) struct StoreTray<'a>(pub(super) &'a Store);
@@ -65,7 +66,7 @@ fn tray_early_failure_replaces_even_the_first_popup_read() {
                 shared.snapshot = Some(Map::from([("waiting".into(), 1.into())]));
             }
         }
-        publish(&popup, &events, 0, || Err(Fault::named("StoreError", "")));
+        publish(&popup, &events, 0, || Err(Fault::new(FaultKind::Store, "")));
         let Some(Value::Object(event)) = &events.next(std::time::Duration::ZERO) else {
             panic!("unavailable event missing")
         };
@@ -107,7 +108,7 @@ impl App {
             let look = self.tray_control.look(store)?;
             let snapshot = car_surface::tray::model::Counts::try_of(
                 &look.pending,
-                look.disabled.as_ref().map_err(|_| "StoreError"),
+                look.disabled.as_ref().map_err(|_| FaultKind::Store.class()),
                 car_machine::lax::Lax::Typed(look.settings.enabled),
                 &look.marks,
             )
@@ -115,10 +116,11 @@ impl App {
             .to_value();
             let mut snapshot = snapshot.into_object().unwrap_or_default();
             // P10: what the edition's plug adds to what the icon draws from, under its one key.
-            let added = self.plug.surface(
-                car_policy::plug::Surface::Tray,
-                &Value::Object(snapshot.clone()),
-            );
+            let facts = Value::Object(snapshot.clone());
+            let added = self
+                .plug
+                .surface_question(SurfaceFacts::new(Surface::Tray, &facts))
+                .map(Value::from);
             if let car_policy::plug::Answer::Is(found) = &added {
                 snapshot.insert(car_policy::plug::EXTRA.into(), found.clone());
             }
@@ -138,7 +140,7 @@ impl App {
                 snapshot.insert("all_wait".into(), Value::from(line.joined()));
             }
             let source = crate::surface::names(&*self.host, &self.paths.split_chains_file);
-            // REVRACE F3: not behind a click's store writes - that click sends the snapshot this tick skips.
+            // Not behind a click's store writes - that click sends the snapshot this tick skips.
             crate::surface::tick_view(
                 &self.popup,
                 crate::surface::ControlPopup { control, source },

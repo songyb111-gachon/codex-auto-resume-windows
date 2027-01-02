@@ -1,4 +1,4 @@
-//! `marker_free_continuation`'s code (seat S7.2e1b; `engine/markerfree.py`): the advanced edition's answer at P5 and
+//! `marker_free_continuation`'s code (`engine/markerfree.py`): the advanced edition's answer at P5 and
 //! P15 - every continuation sent with no marker, under the client id core derives, as one `thread/queue/add` through
 //! Codex's own app server (M7).
 //!
@@ -6,7 +6,7 @@
 //! says what came of it as core's backend does: accepted (with the queued item's id), unknown, or not started. It
 //! carries a QUEUE_FOR_OPEN answer where MQO passed (`carries`) and pools where MQP passed. Core holds the launch guard
 //! around the whole send here (car-policy's `Channel::send` takes none), so the reference's "consent refused" answer,
-//! which only a guard handed in can give, never arises from core (AUDIT-v0628.md); a guard a caller hands in
+//! which only a guard handed in can give, never arises from core; a guard a caller hands in
 //! ([`LaunchGuard`], a test seam: the reference's `send(..., launch_guard=)`) is entered as the reference's `with` is.
 //!
 //! The pieces the prompt queue's and the chat's channels reuse (their Python classes subclass this one): [`send`],
@@ -17,9 +17,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, Still};
+use car_policy::plug::answers::QueuedRoute;
+use car_policy::plug::{
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, SenderQuestion, Still,
+};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Carried, Code, Raised, Reply};
 use crate::codex::headless::Opener;
 use crate::codex::session::{self, SessionError};
 use crate::state::scoped::Scoped;
@@ -34,7 +37,7 @@ pub const MAX_PROMPT: usize = car_policy::classify::continuation::PROMPT_SEND_LI
 pub type Open = Arc<Mutex<Opener>>;
 
 /// What a code made from `paths` alone opens: nothing (the live session over `inuse.backend` is the entry points'
-/// to hand in, S7.3d) - every send is then "not started", as one with no app server is.
+/// to hand in) - every send is then "not started", as one with no app server is.
 pub fn no_session() -> Open {
     Arc::new(Mutex::new(Box::new(|_: &str| Err(()))))
 }
@@ -90,14 +93,14 @@ pub fn prompt_passes(prompt: &Str) -> bool {
         && !prompt.code_points().any(|point| point == 0)
 }
 
-/// **Test seam** (seat proxy5a2): a launch guard handed in, as the reference's `send(..., launch_guard=)` and the goal's
+/// **Test seam**: a launch guard handed in, as the reference's `send(..., launch_guard=)` and the goal's
 /// `resume(..., launch_guard=)` take one (`with launch_guard as permitted:`). Core's own plug holds its guard around the
 /// whole call and hands none (car-policy's `Channel::send` and `Route::resume` take none).
 pub trait LaunchGuard {
     /// `__enter__()`: Ok(what it gave `is True`), or Err where it raised.
     fn enter(&mut self) -> Result<bool, GuardRaised>;
     /// `__exit__(...)`, `raised` where the block raised: Err where the exit raised. An exit that would suppress the
-    /// block's raise is not taken (AUDIT-v0628.md, seat proxy5a2).
+    /// block's raise is not taken.
     fn exit(&mut self, raised: bool) -> Result<(), GuardRaised>;
 }
 
@@ -266,24 +269,26 @@ pub fn send_in(
 }
 
 /// True where `measurement` passed on the Codex in force, else why not as the statement's warning words say it.
-pub fn measured_or_why(scoped: Option<&Scoped<'_>>, measurement: Measurement) -> Value {
-    if let Some(scoped) = scoped {
-        let name = word(measurement.as_str());
-        if scoped.passed(&name) {
-            return Value::Bool(true);
-        }
-        if scoped.failed(&name) {
-            return word(ArmingWarning::MeasurementFailed.as_str());
-        }
+fn measured_or_why(scoped: &Scoped<'_>, measurement: Measurement) -> Result<(), ArmingWarning> {
+    let name = word(measurement.as_str());
+    if scoped.passed(&name) {
+        Ok(())
+    } else if scoped.failed(&name) {
+        Err(ArmingWarning::MeasurementFailed)
+    } else {
+        Err(ArmingWarning::Unmeasured)
     }
-    word(ArmingWarning::Unmeasured.as_str())
 }
 
 /// `pools()` of a channel bound to `binding`: True where MQP passed, else the warning word.
 pub fn pools_of(binding: Option<&Binding>) -> Value {
-    binding
-        .and_then(|binding| binding.with(|scoped| measured_or_why(Some(scoped), Measurement::Mqp)))
-        .unwrap_or_else(|| word(ArmingWarning::Unmeasured.as_str()))
+    let pools = binding
+        .and_then(|binding| binding.with(|scoped| measured_or_why(scoped, Measurement::Mqp)))
+        .unwrap_or(Err(ArmingWarning::Unmeasured));
+    match pools {
+        Ok(()) => Value::Bool(true),
+        Err(why) => word(why.as_str()),
+    }
 }
 
 /// A second hold of the same binding (for a channel, which outlives the hook).
@@ -328,38 +333,38 @@ impl MarkerFreeContinuation {
     }
 }
 
-/// `carries(word)`: True for QUEUE_FOR_OPEN where MQO passed on the Codex in force; otherwise why not.
-pub fn carries_of(binding: Option<&Binding>, said: &Value) -> Value {
-    let queued = matches!(said, Value::Str(text) if text.as_str() == Some(Alternative::QueueForOpen.as_str()));
-    if queued && let Some(binding) = binding {
-        return binding
-            .with(|scoped| measured_or_why(Some(scoped), Measurement::Mqo))
-            .unwrap_or_else(|| word(ArmingWarning::Unmeasured.as_str()));
-    }
-    word(ArmingWarning::Unmeasured.as_str())
-}
-
 impl Code for MarkerFreeContinuation {
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
         self.binding = Some(binding);
         Some(Ok(()))
     }
 
-    fn carries(&mut self, said: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(carries_of(self.binding.as_ref(), said)))
+    /// Together with QUEUE_FOR_OPEN where MQO passed on the Codex in force; otherwise why not.
+    fn carries(&mut self, earlier: QueuedRoute) -> Option<Result<Carried, Raised>> {
+        let measured = match (&self.binding, earlier) {
+            (Some(binding), QueuedRoute::QueueForOpen) => {
+                binding.with(|scoped| measured_or_why(scoped, Measurement::Mqo))
+            }
+            _ => None,
+        };
+        Some(Ok(match measured {
+            Some(Ok(())) => Carried::Together,
+            Some(Err(why)) => Carried::Apart(Some(why)),
+            None => Carried::Apart(Some(ArmingWarning::Unmeasured)),
+        }))
     }
 
     /// P5: this object is the channel.
-    fn sender(&mut self, _record: &Value) -> Spoke {
-        Ok(Said::Channel(Box::new(MarkerFreeChannel {
+    fn sender(&mut self, _q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        Ok(Answer::Is(Box::new(MarkerFreeChannel {
             binding: rebound(self.binding.as_ref()),
             open: self.open.clone(),
         })))
     }
 
     /// P15: no marker; core derives the client id and proves delivery by it.
-    fn delivery(&mut self, _record: &Value) -> Spoke {
-        Ok(Said::Word(Alternative::ClientId))
+    fn delivery(&mut self, _q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        Ok(Answer::Is(DeliveryDecision::ClientId))
     }
 }
 

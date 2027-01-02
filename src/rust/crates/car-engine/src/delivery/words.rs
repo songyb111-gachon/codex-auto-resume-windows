@@ -127,9 +127,9 @@ impl Engine {
         message: String,
         limits: &LimitsMap,
         resend: bool,
-    ) -> Py<Option<(String, Option<Value>)>> {
+    ) -> Res<Option<(String, Option<Value>)>> {
         let row = rec.row();
-        let key = s(row, "interruption_id");
+        let key = rec.key().to_owned();
         self.once_seen.remove(&key);
         if resend || !rec.state().is_some_and(RecordState::is_waiting) {
             return Ok(Some((message, None)));
@@ -222,8 +222,8 @@ impl Engine {
         once: Option<Value>,
         message: T,
         plain: T,
-    ) -> Py<Option<T>> {
-        let key = s(claim, "interruption_id");
+    ) -> Res<Option<T>> {
+        let key = columns(claim).id().or_empty().to_owned();
         let Some(seen) = self.once_seen.get(&key) else {
             return Ok(Some(plain));
         };
@@ -237,14 +237,15 @@ impl Engine {
                 // A revoked payload cannot be changed inside the guard.
                 // Only rebuild a refused send. A newly due record still
                 // gets its own readable words, even after another's stop.
-                if text_of(before, "last_error") == Some("released_before_send")
+                if columns(before).last_error().as_str() == Some("released_before_send")
                     && self.plain_before_launch(&key)
                 {
                     return Ok(Some(plain));
                 }
                 if file.remove(&key, &words) == Ok(Value::Bool(true)) {
                     self.once_sent.insert(key, words);
-                    self.log(Some(&s(claim, "thread_id")), "once_words_sent", Value::Null);
+                    let thread = columns(claim).thread_id().or_empty();
+                    self.log(Some(thread), "once_words_sent", Value::Null);
                     return Ok(Some(message));
                 }
                 if file.unchanged(&key, &Value::Null) == Ok(Value::Bool(true)) {
@@ -294,21 +295,20 @@ impl Engine {
             return;
         }
         let store = self.store.as_ref();
-        let mut keep = |key: &str| -> Py<bool> {
+        let keep = |key: &str| -> Res<bool> {
             Ok(store
                 .get(key)?
                 .as_ref()
-                .and_then(crate::rec::state_of)
+                .and_then(state_of)
                 .is_some_and(|state| state.is_waiting() || state.is_claimed()))
         };
         self.word_wait
             .0
             .borrow_mut()
             .retain(|key, _| keep(key).unwrap_or(true));
-        let pruned = self
-            .once_words
-            .as_ref()
-            .map_or(Ok(()), |once| once.prune(&mut keep));
+        let pruned = self.once_words.as_ref().map_or(Ok(()), |once| {
+            once.prune(&mut |key| keep(key).map_err(|fault| fault.class()))
+        });
         if pruned.is_err() {
             self.log(None, "once_words_unavailable", Value::Null);
         }

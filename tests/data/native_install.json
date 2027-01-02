@@ -1,0 +1,475 @@
+{
+ "first installation, then the same version again": {
+  "why": "",
+  "differences": {}
+ },
+ "first installation that does not start at sign-in": {
+  "why": "",
+  "differences": {}
+ },
+ "update": {
+  "why": "",
+  "differences": {}
+ },
+ "update from the last Python version": {
+  "why": "",
+  "differences": {}
+ },
+ "update with the watcher stopped by the person": {
+  "why": "",
+  "differences": {}
+ },
+ "older version over a newer one": {
+  "why": "",
+  "differences": {}
+ },
+ "the other edition, not asked for, then asked for": {
+  "why": "",
+  "differences": {}
+ },
+ "back to the standard edition": {
+  "why": "",
+  "differences": {}
+ },
+ "a folder that is not ours": {
+  "why": "",
+  "differences": {}
+ },
+ "Codex is not there": {
+  "why": "",
+  "differences": {}
+ },
+ "a program file is held": {
+  "why": "The script leaves the half-changed tree to the next run, which cannot clear it while the file is held. The native installation puts the version before back in the same run, and that version's own setup starts its watcher.",
+  "differences": {
+   "step 1": {
+    "lines": [
+     "+ <Windows' reason>",
+     "+   [ok] The previous program files were restored",
+     "+     watcher: running",
+     "+     state: <pc>\\profile\\.codex-auto-resume",
+     "+     watcher: running",
+     "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
+     "+   [ok] Its watcher was started again",
+     "-   Starting the watcher that was stopped for this update again",
+     "-     watcher: running",
+     "-     state: <pc>\\profile\\.codex-auto-resume",
+     "-   [ok] The watcher was started again"
+    ],
+    "files": [
+     "- .codex-auto-resume-install-journal.json {\n    \"copied\":  false,\n    \"moved\":  [\n                  {\n                      \"movedAside\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\app.old-<stamp>\",\n                      \"name\":  \"app\",\n                      \"target\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\app\"\n                  },\n                  {\n                      \"movedAside\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\runtime.old-<stamp>\",\n                      \"name\":  \"runtime\",\n                      \"target\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\runtime\"\n                  }\n              ],\n    \"written\":  \"<time>\",\n    \"version\":  1,\n    \"home\":  \"<pc>\\\\profile\\\\.codex-auto-resume\"\n}",
+     "+ app/.mcp.json (new, old)",
+     "- app.old-<stamp>/.codex-auto-resume-installing (written here)",
+     "- app.old-<stamp>/.mcp.json (new, old)"
+    ],
+    "core": [
+     "+ claim-home",
+     "+ watcher-running",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "-   Clearing the half-copied app folder an interrupted installation left",
+     "-   [!]  Could not clear <pc>\\profile\\.codex-auto-resume\\app; it was left as it is, with the whole copy aside.",
+     "-   Keeping app.old-<stamp> until this installation is complete"
+    ]
+   }
+  }
+ },
+ "the watcher does not stop": {
+  "why": "",
+  "differences": {}
+ },
+ "setup fails in an update": {
+  "why": "Both put the version before back. The native installation claims the home again and asks whether the watcher runs before and after it.",
+  "differences": {
+   "step 1": {
+    "lines": [
+     "+     watcher: running"
+    ],
+    "core": [
+     "+ claim-home",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "setup fails in a first installation": {
+  "why": "The native installation keeps its own record of a first installation that is not finished; the next run reads it, asks whether a watcher runs and stops one, then installs as the script does.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped"
+    ],
+    "core": [
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "the health check fails": {
+  "why": "",
+  "differences": {}
+ },
+ "the other edition's preparation fails": {
+  "why": "",
+  "differences": {}
+ },
+ "a first installation cut after claim-home": {
+  "why": "",
+  "differences": {}
+ },
+ "a first installation cut before setup": {
+  "why": "The native installation keeps its own record of a first installation that is not finished; the next run reads it, asks whether a watcher runs and stops one, then installs as the script does.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped"
+    ],
+    "core": [
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "a first installation cut after setup": {
+  "why": "The native installation keeps its own record of a first installation that is not finished; the next run reads it, asks whether a watcher runs and stops one, then installs as the script does. The watcher that setup had started is stopped at that point and not again.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped",
+     "-   Stopping the running watcher so the new version takes over",
+     "-     watcher: stopped",
+     "-   [ok] The previous watcher stopped"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update cut before stop": {
+  "why": "The native installation keeps its own record of the run that was cut until the next run, which installs as the script does.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ },
+ "an update cut after stop": {
+  "why": "The native installation keeps its own record of the run that was cut until the next run, which installs as the script does.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ },
+ "an update cut before setup": {
+  "why": "The native installation keeps its own record of the run that was cut. The next run settles that record first, asks whether a watcher runs and stops one there, says what it puts back, and then installs, all in one run as the script does; so the same work is said in another order, without the two lines about copies it keeps.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update cut after setup": {
+  "why": "The native installation keeps its own record of the run that was cut. The next run settles that record first, asks whether a watcher runs and stops one there, says what it puts back, and then installs, all in one run as the script does; so the same work is said in another order, without the two lines about copies it keeps.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   Stopping the running watcher so the new version takes over",
+     "-   [ok] The previous watcher stopped",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update cut before doctor": {
+  "why": "Setup had answered, so the native installation finishes that update: it checks it and says that it is one. The script does the whole installation again over the new version and calls it a repair.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Stopping the running watcher so the new version takes over",
+     "-     watcher: stopped",
+     "-   [ok] The previous watcher stopped",
+     "-   Copying the program files into place",
+     "-   [ok] The program files are in place",
+     "-   Registering the Codex plugin",
+     "-   Setting up the watcher",
+     "-     watcher: running",
+     "-     state: <pc>\\profile\\.codex-auto-resume",
+     "-   [ok] Codex plugin installed",
+     "+     watcher: running",
+     "- Repaired. Your settings and pending recoveries were kept.",
+     "+ Updated. Your settings and pending recoveries were kept."
+    ],
+    "core": [
+     "- stop",
+     "- setup --keep-state",
+     "+ watcher-running"
+    ],
+    "codex": [
+     "- plugin --help",
+     "- plugin marketplace add <pc>\\profile\\.codex-auto-resume\\app",
+     "- plugin marketplace list --json",
+     "- plugin add codex-auto-resume@codex-auto-resume-windows"
+    ],
+    "watchers": [
+     "- rust stopped",
+     "- rust started"
+    ]
+   }
+  }
+ },
+ "a change of edition cut before its preparation": {
+  "why": "",
+  "differences": {}
+ },
+ "a change of edition cut after its preparation": {
+  "why": "",
+  "differences": {}
+ },
+ "an update today's installer began, cut before setup": {
+  "why": "Both put the version before back and install the new one in one run. The native installation does the first before it looks for Codex and asks once more whether a watcher runs; so the same work is said in another order, without the two lines about copies it keeps.",
+  "differences": {
+   "step 2": {
+    "lines": [
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update today's installer began, cut after setup": {
+  "why": "Both put the version before back and install the new one in one run. The native installation does the first before it looks for Codex and asks once more whether a watcher runs; so the same work is said in another order, without the two lines about copies it keeps.",
+  "differences": {
+   "step 2": {
+    "lines": [
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   Stopping the running watcher so the new version takes over",
+     "-   [ok] The previous watcher stopped",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update cut after stop, the old installer used, then the new one": {
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ },
+ "an update cut before setup, the old installer used, then the new one": {
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ },
+ "an update cut after setup, the old installer used, then the new one": {
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ },
+ "an update cut before doctor, the old installer used, then the new one": {
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ },
+ "an update cut before setup, then a later version": {
+  "why": "The native installation keeps its own record of a run that is not finished. It settles that run first, out of the later archive, and then begins with the lines of every installation. It asks a watcher whose stop was under way to end before it puts the earlier version back.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "a change of edition cut after setup, then this edition's archive": {
+  "why": "The native installation keeps its own record of a run that is not finished. It puts the earlier version back first and then begins with the lines of every installation. It asks whether a watcher still runs before it moves the program files.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   Stopping the running watcher so the new version takes over",
+     "-   [ok] The previous watcher stopped",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update cut after stop, then a removal": {
+  "why": "The native installation keeps its own record of a run that is not finished; the removal takes it away with the rest.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
+ }
+}
