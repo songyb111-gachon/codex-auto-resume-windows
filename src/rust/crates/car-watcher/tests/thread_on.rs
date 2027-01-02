@@ -360,6 +360,29 @@ fn a_copy_of_the_history_in_a_different_home_cannot_claim_the_stop() {
 }
 
 #[test]
+fn a_plain_cancellation_says_nothing_of_a_copy_in_a_different_home() {
+    let (_dir, store, world, _first) = setup();
+    let id = only(&store)["interruption_id"].clone();
+    store
+        .cancel_interruption(car_store::value::text(&id).unwrap(), NOW, "gui")
+        .unwrap();
+    let copy = World {
+        home_key: "b".repeat(64),
+        ..world
+    };
+    let mut other = copy.engine();
+    other.store = Box::new(EngineStore(store.clone(), None));
+    other.collect().unwrap();
+    let rows = store.all_records().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in &rows {
+        let own = row["interruption_id"] == id;
+        let expected = if own { "cancelled" } else { "waiting_reset" };
+        assert_eq!(row["state"], expected.into());
+    }
+}
+
+#[test]
 fn declining_an_old_usage_check_does_not_change_what_cancelled_the_wait() {
     let (_dir, store, _world, mut engine) = setup();
     off(&store);

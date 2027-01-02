@@ -232,13 +232,13 @@ impl Store {
         let home = get(row, "home_key");
         // A copied history may offer the same failure under a second home key.
         // Its engine must not create a fresh wait either before or after the
-        // original engine takes the cancellation back up.
+        // original engine takes back what the conversation's switch cancelled.
+        // Any other cancellation says nothing of the copy, as before.
         if first(
             connection,
-            "SELECT 1 FROM interruptions i WHERE thread_id=? AND turn_id=? AND home_key<>?
-             AND (last_error='user_cancelled' OR EXISTS (
-               SELECT 1 FROM events e WHERE e.interruption_id=i.interruption_id
-               AND e.code='cancel' AND e.flags=?)) LIMIT 1",
+            "SELECT 1 FROM interruptions i JOIN events e USING(interruption_id)
+             WHERE i.thread_id=? AND i.turn_id=? AND i.home_key<>?
+             AND e.code='cancel' AND e.flags=? LIMIT 1",
             &[
                 thread.clone(),
                 turn.clone(),
