@@ -39,7 +39,8 @@ jobs:
 
   tell:
     needs: look
-    runs-on: ubuntu-latest
+    # The judge reads v0.6.26's own tables, and that package loads on Windows alone.
+    runs-on: windows-latest
     timeout-minutes: 5
     permissions:
       issues: write

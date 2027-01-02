@@ -1,4 +1,4 @@
-"""Daily Windows probe, offline judge and Ubuntu issue writer.
+"""Daily Windows probe, offline judge and issue writer, each a job of its own.
 
 Only look runs a package. Its output is untrusted, even when the version was chosen by hand.
 python -I scripts/codex_early.py judge < report.json previews the first issue with an empty history.
