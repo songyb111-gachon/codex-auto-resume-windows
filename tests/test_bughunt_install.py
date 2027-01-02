@@ -80,6 +80,10 @@ class Installs(unittest.TestCase):
     def setups(self) -> list:
         return [words for words in self.scratch.calls("core") if words.split(" ")[0] == "setup"]
 
+    def refused(self, held: Path, why: str) -> None:
+        with self.assertRaises(PermissionError, msg=why):
+            held.open("rb").close()
+
     def install_with_a_held_file(self, stage: Path, **env) -> subprocess.CompletedProcess:
         """The copy fails part way: one file of the archive is held open by another program."""
         held = stage / "payload" / "app" / "LICENSE"
@@ -93,7 +97,11 @@ class Installs(unittest.TestCase):
             creationflags=proofs.NO_WINDOW)
         try:
             self.assertEqual(holder.stdout.readline().strip(), "held")
+            self.refused(held, "the file could be read although another program holds it open")
             first = self.scratch.install(stage, "-Silent", **env)
+            # An installation that went through says nothing unless the file was held all the while.
+            self.assertIsNone(holder.poll(), "the program that held the file ended before the installation did")
+            self.refused(held, "the file was let go before the installation ended")
         finally:
             holder.communicate("\n", timeout=60)
         self.assertEqual(first.returncode, 1, self.said(first))
