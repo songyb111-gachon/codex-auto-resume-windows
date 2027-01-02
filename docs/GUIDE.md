@@ -483,7 +483,8 @@ that its delivery is uncertain - watched for a day and never sent again. From v0
 **Attempts** column shows what a task has used beside what it may have now - `3/4`, or `19/6` after
 the limit was lowered, never cut down to the limit - and while the context-cost guard is on the kind
 of interruption says how many tokens its conversation had used. The **Auto-resume** switch on each row turns automatic recovery off or on for that
-task's conversation. The click carries the exact interruption and conversation the row was
+task's conversation. On Pending, switching it off asks first. Waiting recoveries stay in the list
+and nothing is sent while it is off. The click on a waiting recovery carries the exact interruption and conversation the row was
 drawn from, and a click that reaches a task which has since finished, disappeared or turned
 out to belong to another conversation is refused and changes nothing; either way the switch sends
 nothing. **Retry now** only asks the watcher to look again now — every check still applies, and
@@ -525,8 +526,17 @@ Retry now checks one task, Rescan checks them all. While recovery is paused, Obs
 quiet hours or Windows reports no internet, nothing is read and the note says why (a conversation
 switched off is passed over); with no watcher running nothing is read and it says so. Only your click in
 the Dashboard reads: a rescan asked any other way reads nothing. **Turn off for this conversation** cancels its waiting recoveries and keeps
-automatic recovery off for that conversation until you turn it back on — the Pending and History
-pages then offer **Turn on for this conversation**. From v0.6.11 each row also has a menu of its own,
+automatic recovery off for that conversation until you turn it back on.
+
+On **Pending**, look below the waiting recoveries for conversations with automatic recovery off.
+Even when the count is zero, each has a row unless Codex has deleted it. Select it to see why
+recovery is off and, when available, the kind and time of the interruption the watcher passed over.
+Use the switch (or press Space), the row menu or **Turn on for this conversation** and confirm.
+You can also turn it on from **History** or from **Check why a failure was not taken up...** on
+**Diagnostics**. Check the conversation name in the question. Turning it on sends nothing by itself.
+The watcher can pick up a recent interruption if it still passes the usual checks.
+
+From v0.6.11 each waiting recovery also has a menu of its own,
 on a right click, Shift+F10 or the menu key: **Postpone** holds that task back 30 minutes, an hour,
 three hours or until 09:00 tomorrow, and only ever later - and, last under it, **Don't postpone** takes
 a postponement you made away again, back to what the schedule says without it: an objection window's

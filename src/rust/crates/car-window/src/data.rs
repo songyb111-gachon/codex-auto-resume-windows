@@ -176,6 +176,7 @@ pub struct Data {
     pub(crate) separate_status: bool,
     pub snapshot: Option<Dashboard>,
     pub(crate) tail: Option<Arc<str>>,
+    pub(crate) off_conversations: Option<Vec<PendingRow>>,
     pub(crate) recent: Option<Vec<PendingRow>>,
     retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
@@ -296,15 +297,7 @@ impl Data {
         if r == Read::Failure {
             self.heard.asked += 1
         }
-        let mut call = Call::read(r.command());
-        if r == Read::Seen {
-            call.argument = format!(r#"{{"through":{}}}"#, self.failure_through);
-        }
-        if r == Read::Statistics {
-            call.argument = self
-                .stats_days
-                .map_or_else(|| "{}".into(), |days| format!("{{\"days\":{days}}}"));
-        }
+        let call = self.read_call(r);
         self.out.push((r, call));
     }
     pub fn load(&mut self, page: &str, section: &str, stamp: u64, now: u64) {
@@ -332,7 +325,7 @@ impl Data {
             self.retry_initial();
         }
         if self.page != "settings"
-            && (self.snapshot.is_none() || now.saturating_sub(self.last_good) >= 2000)
+            && (self.needs_dashboard() || now.saturating_sub(self.last_good) >= 2000)
         {
             self.ask(Read::Dashboard)
         }
@@ -472,11 +465,18 @@ impl Data {
             // The rows and week already belong to this snapshot.
             dash.status = Part::Got(status);
         } else {
-            self.recent = reply
-                .as_mut()
-                .and_then(|m| m.shift_remove("recent"))
-                .and_then(|v| v.into_array().ok())
-                .and_then(|rows| rows.into_iter().map(PendingRow::read).collect());
+            let mut rows = |key: &str| {
+                reply
+                    .as_mut()?
+                    .shift_remove(key)?
+                    .into_array()
+                    .ok()?
+                    .into_iter()
+                    .map(PendingRow::read)
+                    .collect()
+            };
+            self.recent = rows("recent");
+            self.off_conversations = rows("off_conversations");
             let next = reply.and_then(|m| Dashboard::read(Value::Object(m)));
             if matches!(next.as_ref().map(|d| &d.status), Some(Part::Failed(_))) {
                 if let Some(Part::Got(status)) = self.snapshot.take().map(|d| d.status) {
@@ -694,4 +694,5 @@ impl Data {
 }
 
 mod heard;
+mod optional;
 mod preview;

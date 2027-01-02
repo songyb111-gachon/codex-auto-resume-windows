@@ -59,6 +59,9 @@ fn entries(w: &Words<'_>, r: &Map, commands: &mut Vec<Action>) -> Vec<Item> {
         i.enabled = idle && action.offered(Some(r), true, w.data.now);
         i
     };
+    if actions::off_only(r) {
+        return vec![item(w.s("action.thread_on"), Action::Thread)];
+    }
     let mut postpone = Item::new(&w.s("menu.postpone"), None);
     postpone.enabled = idle && actions::waiting(r);
     for p in PRESETS {

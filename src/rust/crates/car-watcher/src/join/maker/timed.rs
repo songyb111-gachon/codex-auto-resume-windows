@@ -73,6 +73,9 @@ impl TickEngine for Timed {
     fn detection_failed(&self) -> Option<bool> {
         self.engine.detection_failed()
     }
+    fn disabled_stops(&self) -> &[car_engine::detect::DisabledStop] {
+        self.engine.disabled_stops()
+    }
     fn handed_waits(&self) -> Map {
         self.engine.handed_waits()
     }

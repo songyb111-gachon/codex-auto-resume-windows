@@ -58,6 +58,8 @@ pub struct World {
     pub missing: bool,
     pub lagging: Rc<std::cell::Cell<bool>>,
     pub listed: bool,
+    pub disabled: Rc<std::cell::Cell<bool>>,
+    pub failures: Rc<RefCell<Vec<Row>>>,
     pub unknown_age: Option<f64>,
     pub settings_error: bool,
     pub agent: bool,
@@ -143,7 +145,7 @@ impl car_scheduler::Store for World {
     }
     fn thread_enabled(&self, _: &str) -> Py<bool> {
         self.note("thread_enabled");
-        Ok(true)
+        Ok(!self.disabled.get())
     }
     fn settings(&self) -> Py<Row> {
         self.note("settings");
@@ -216,6 +218,9 @@ impl car_scheduler::Store for World {
     }
 }
 impl Store for World {
+    fn record_facts(&self, id: &str, _: &str) -> Option<Py<car_engine::seam::RecordFacts>> {
+        self.snapshot_for_failure(id)
+    }
     fn queue_digest(&self, key: &str, _: Option<&str>) -> Py<Option<String>> {
         Ok(self
             .stored_queue
@@ -452,8 +457,11 @@ impl Source for World {
         *queued = self.queue_flash();
         !*queued
     }
-    fn latest_failures(&self, _: f64, _: &[&str], _: bool, _: bool) -> Py<Vec<Map>> {
+    fn latest_failures(&self, since: f64, _: &[&str], _: bool, _: bool) -> Py<Vec<Map>> {
         self.note("latest_failures");
+        if let Some(rows) = self.latest_in_window(since) {
+            return Ok(rows);
+        }
         if self.recorded_only {
             Err("SourceError")
         } else if self.failed {
@@ -566,7 +574,12 @@ impl Source for World {
     fn set_kinds(&mut self, _: &BTreeSet<String>, _: &BTreeSet<String>) {
         self.note("set_kinds");
     }
-    fn detect(&self, _: &Value) -> Py<Option<Map>> {
+    fn detect(&self, input: &Value) -> Py<Option<Map>> {
+        if !self.failures.borrow().is_empty()
+            && let Value::Object(row) = input
+        {
+            return Ok(Some(row.clone()));
+        }
         self.note("detect");
         if self.unknown_age.is_some() {
             return Ok(None);

@@ -228,6 +228,7 @@ pub struct Engine {
     pub(crate) skips_told: py::Kept,
     pub(crate) left_out: leftout::LeftOut,
     pub(crate) passed_known: py::Kept,
+    pub(crate) disabled_stops: Vec<detect::DisabledStop>,
     pub(crate) seen_failed: Option<Value>,
     /// A test seam (the scenario proxy; the product sets none): the reference's private
     /// `_record_problem(record, app)` as a test replaced it on the engine (`engine._record_problem = broken`),
@@ -382,6 +383,7 @@ impl Engine {
             skips_told: py::Kept::default(),
             left_out: Default::default(),
             passed_known: py::Kept::default(),
+            disabled_stops: Vec::new(),
             seen_failed: None,
             agent_permission_withdrawn: false,
             off_told: false,

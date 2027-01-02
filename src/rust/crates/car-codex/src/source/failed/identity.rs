@@ -1,6 +1,32 @@
 use super::*;
 
 impl LocalSource {
+    /// Disabled conversations have no record to supply their home. Only a
+    /// successful lookup in a readable threads table can rule a home out.
+    pub fn conversation_labels<'a>(
+        &self,
+        threads: impl IntoIterator<Item = &'a str>,
+    ) -> std::collections::BTreeMap<&'a str, Option<Labels>> {
+        let mut found = std::collections::BTreeMap::new();
+        let _ = self.with_db("state", About::DatabaseOnly, |connection| {
+            let columns = sql::columns(connection, "threads")?;
+            for id in threads {
+                if !is_uuid(id) {
+                    continue;
+                }
+                let labels = sql::first(
+                    connection,
+                    "SELECT 1 FROM threads WHERE id=?",
+                    &[Param::Text(id)],
+                )?
+                .map(|_| identity_in(connection, &columns, id).unwrap_or_default());
+                found.insert(id, labels);
+            }
+            Ok(())
+        });
+        found
+    }
+
     /// `identity(thread_id)`: human-facing labels for one thread, never used to *find* one. Only `threads.name` is
     /// read as a title: `title`, `preview` and `first_user_message` hold the raw first prompt (up to 67 KB seen), so
     /// they are never touched; `name` is capped and single-line-checked anyway. A missing column is no error.

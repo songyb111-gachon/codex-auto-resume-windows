@@ -45,25 +45,23 @@ pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
         }
         Command::Status => Reply::named("status", control.get_status()?),
         Command::Settings if payload.get("editing") == Some(&Value::Bool(true)) => {
-            Reply::named("settings", Value::Object(control.editor_settings()?))
+            Reply::named("settings", control.editor_settings()?.into())
         }
-        Command::Settings => Reply::named("settings", Value::Object(control.get_settings()?)),
-        Command::Describe => Reply::named("schema", Value::Array(control.describe_settings())),
-        Command::Defaults => Reply::named("settings", Value::Object(control.restore_defaults()?)),
+        Command::Settings => Reply::named("settings", control.get_settings()?.into()),
+        Command::Describe => Reply::named("schema", control.describe_settings().into()),
+        Command::Defaults => Reply::named("settings", control.restore_defaults()?.into()),
         Command::Strings => Reply::Whole(strings(control)?),
         Command::Pending => {
             let labels = control.labels();
             Reply::named(
                 "pending",
-                Value::Array(control.list_pending(false, labels.as_ref())?),
+                control.list_pending(false, labels.as_ref())?.into(),
             )
         }
-        Command::PendingAll => {
-            Reply::named("pending", Value::Array(control.list_pending(true, None)?))
-        }
+        Command::PendingAll => Reply::named("pending", control.list_pending(true, None)?.into()),
         Command::History => {
             let labels = control.labels();
-            Reply::named("history", Value::Array(control.history(labels.as_ref())?))
+            Reply::named("history", control.history(labels.as_ref())?.into())
         }
         Command::FailureSeen if payload.contains_key("through") => {
             let through = crate::seen::number(field(payload, "through"))
@@ -171,6 +169,14 @@ pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
         Command::Rescan => Reply::named("result", control.rescan("gui", true)?),
         Command::Demo => Reply::named("result", control.show_demo()?),
         Command::PowerAction => Reply::named("result", control.power_options()?),
+        Command::DetectionCheck if field(payload, "off_conversations") == &true.into() => {
+            Reply::named(
+                "result",
+                control
+                    .host
+                    .window_checkup(std::path::Path::new(&control.paths.home))?,
+            )
+        }
         Command::DetectionCheck => Reply::named("result", control.detection_check()?),
         Command::OwnReport => Reply::named("result", control.own_report()?),
         Command::PowerArm => Reply::named(
@@ -315,15 +321,10 @@ fn dashboard(control: &Control, payload: &Map) -> Res<Reply> {
     let parts: [(&str, Res<Value>); 3] = [
         (
             "pending",
-            control
-                .list_pending(false, labels.as_ref())
-                .map(Value::Array),
+            control.list_pending(false, labels.as_ref()).map(Into::into),
         ),
-        (
-            "history",
-            control.history(labels.as_ref()).map(Value::Array),
-        ),
-        ("week", control.statistics(Some(&Value::from(7)))),
+        ("history", control.history(labels.as_ref()).map(Into::into)),
+        ("week", control.statistics(Some(&7.into()))),
     ];
     for (key, read) in parts {
         match read {
@@ -331,13 +332,10 @@ fn dashboard(control: &Control, payload: &Map) -> Res<Reply> {
                 reply.insert(Str::from(key), value);
             }
             Err(Failure::Control(error)) => {
-                reply.insert(Str::from(format!("{key}_error")), Value::Str(error.message));
+                reply.insert(Str::from(format!("{key}_error")), error.message.into());
             }
             Err(Failure::Other(_)) => {
-                reply.insert(
-                    Str::from(format!("{key}_error")),
-                    Value::from(GENERIC_ERROR),
-                );
+                reply.insert(Str::from(format!("{key}_error")), GENERIC_ERROR.into());
             }
         }
     }
@@ -345,7 +343,14 @@ fn dashboard(control: &Control, payload: &Map) -> Res<Reply> {
         && let Ok(recent) = control.recent_outcomes(labels.as_ref())
         && !recent.is_empty()
     {
-        reply.insert("recent".into(), Value::Array(recent));
+        reply.insert("recent".into(), recent.into());
+    }
+    if field(payload, "off_conversations") == &true.into()
+        && let Value::Array(pending) = field(&reply, "pending")
+        && let Ok(rows) =
+            control.disabled_conversations(pending, labels.as_ref(), field(&reply, "status"))
+    {
+        reply.insert("off_conversations".into(), rows.into());
     }
     Ok(Reply::Whole(reply))
 }

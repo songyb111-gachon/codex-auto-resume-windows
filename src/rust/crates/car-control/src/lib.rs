@@ -18,6 +18,7 @@ pub mod codexstart;
 pub mod commands;
 pub mod compat;
 pub mod diagnostics;
+pub mod disabled;
 pub mod error;
 pub mod homefind;
 pub mod host;

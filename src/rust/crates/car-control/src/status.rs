@@ -151,7 +151,7 @@ pub fn worded_in(mut found: Value, locale: &str) -> Value {
 }
 
 /// The self-check file's document, or None where there is none to read.
-fn stored_self_check(control: &Control) -> Option<Value> {
+pub(crate) fn stored_self_check(control: &Control) -> Option<Value> {
     let path = control.paths.path(car_config::Which::SelfCheckFile);
     let info = std::fs::metadata(path).ok()?;
     if !info.is_file() || control.host.is_symlink(path) || info.len() > 4096 {
