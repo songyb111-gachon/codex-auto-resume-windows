@@ -7,7 +7,7 @@ import rust_lanes as lanes
 # Include readers of fixed older tags and their shared helpers, as well as the readers of the whole list.
 # The setup and GUI documentation checks also depend on the release tree.
 CORE = """
-app_server_check app_server_unmatched_older brand bughunt_install compat continuation
+app_server_check app_server_unmatched_older brand bughunt_install compat compat_readers continuation
 control_v3 convergence conversation_message defaults_golden downgrade gui_own_values
 installer_blocked_program installer_left_launcher installer_ownership installer_today legacy_bootstraps
 native_install place_mark privacy_claims private_release published_programs ref26 released_calls released_calls_1 released_calls_2
