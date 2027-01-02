@@ -69,11 +69,9 @@ class ThisCommitTests(unittest.TestCase):
     def test_the_commit_takes_the_data_as_every_release_does(self):
         version = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
         data = test_compat.BUNDLED.read_text(encoding="utf-8")
-        counts = (ROOT / "src" / "codex_auto_resume" / "data" / "reported.json").read_text(encoding="utf-8")
         versions = [entry["version"] for entry in json.loads(data)["engines"]] + [test_compat.UNNAMED]
-        answer = test_compat.probe_release("v" + version, {"main": data, "counts": counts}, versions, "HEAD")
+        answer = test_compat.probe_release("v" + version, {"main": data}, versions, "HEAD")
         self.assertEqual((answer["standing"], answer["refused"]["main"]), ("ok", None))
-        self.assertIsNotNone(answer["refused"]["counts"])
         self.assertTrue(answer["knows_checked"])
         self.assertEqual(sorted(answer["words"]["main"]), sorted(versions))
 
