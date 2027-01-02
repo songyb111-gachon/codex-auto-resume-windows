@@ -666,6 +666,14 @@ class PickerFloorTests(unittest.TestCase):
                 return schema
         return None
 
+    def schema_of(self, tag, folder):
+        """The state form `tag`'s own store writes. A release without the old Python (v0.6.31 on) says it in its Rust store."""
+        if self.shown(tag, "src/codex_auto_resume/__init__.py") is not None:
+            return released.run(tag, _TAGGED_STORE, folder, "schema")["schema"]
+        said = re.findall(r"^pub const SCHEMA_VERSION: i64 = ([0-9]+);", self.shown(tag, "src/rust/crates/car-store/src/schema.rs") or "", re.M)
+        self.assertEqual(len(said), 1, "%s names no one state form" % tag)
+        return int(said[0])
+
     def from_floor(self):
         return [tag for tag in self.tags if self.order(tag[1:]) >= self.order(self.floor)]
 
@@ -698,8 +706,9 @@ class PickerFloorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             for tag in self.from_floor():
                 with self.subTest(tag):
-                    self.assertEqual(released.run(tag, _TAGGED_STORE, folder, "schema")["schema"],
-                                     self.schema_for(tag[1:]))
+                    self.assertEqual(self.schema_of(tag, folder), self.schema_for(tag[1:]))
+            with self.subTest("the commit that is about to get a tag"):
+                self.assertEqual(self.schema_of("HEAD", folder), self.schemas[0][1])
 
     def test_every_schema_4_tag_opens_what_to_4_wrote_with_every_row(self):
         """v0.6.15-beta: the picker converts with `--to 4` for every offered tag on schema 4, v0.6.11-beta to
