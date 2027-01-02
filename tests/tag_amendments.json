@@ -436,10 +436,11 @@
       "decision": "published-python",
       "commits": [
         "592df7e21",
-        "4c4d8baf9"
+        "4c4d8baf9",
+        "1a958f4bb"
       ],
-      "sha256": "98ecd607516f21c0ace6c3dcde5706cbe863908808450a1472ee023277e8a537",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core ConvertedStateUnderTheInstallLockTests' two checks that hold an install lock of the test's own name (homelock.INSTALL_LOCK patched) - the notification's cancel and the commands under the lock (its notice caught at notifier.deliver), and the installer's own setup switching through the older store - are skipped Check today's plugin front and both schema versions. The tag's source directory no longer locates today's scripts.",
+      "sha256": "0bf047a8852234df3c547941ace08b113bb01718775cd7cb784536479860a6b5",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core ConvertedStateUnderTheInstallLockTests' two checks that hold an install lock of the test's own name (homelock.INSTALL_LOCK patched) - the notification's cancel and the commands under the lock (its notice caught at notifier.deliver), and the installer's own setup switching through the older store - are skipped Check today's plugin front and both schema versions. The tag's source directory no longer locates today's scripts. Every release tag's state form is still held to the picker's table: a tag without the Python (v0.6.31 on) is read at its Rust store's own constant, and the commit under test is asked as well.",
       "twin": "rust/crates/car-bin/tests/twin_downgrade.rs (car-bin's command line in process, the install-lock question answered as held): over a schema-3 state made by downgrade-state --to 3, a notification's cancel and a pause work (exit 0) through the older store, a status is refused, exactly one notice - the cancel's, keyed by its conversation - is announced, nothing is upgraded; enable under the lock upgrades nothing, openers that do not ask for the hold and the watcher's own open upgrade it once, and the switch made through the older store holds",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Keeps the picker-floor checks on the legacy bootstrap and each tag's own installer."
     },
