@@ -47,7 +47,7 @@ class BuildFolderTests(unittest.TestCase):
     def test_a_program_that_says_the_folder_of_a_build_script_is_refused(self):
         for path in (rb"D:\a\tree\build\repeat\src\rust\target\release\build\car-deploy/d6a8db935e0633ef\out/dashboard.rs",
                      rb"/build\target\release\build\car-deploy-d6a8db935e0633ef\out/purge.rs",
-                     rb"/home/x/target/release/build/car-deploy-d6a8db935e0633ef/out/purge.rs"):
+                     rb"/repo/src/rust/target/release/build/car-deploy-d6a8db935e0633ef/out/purge.rs"):
             with self.subTest(path=path):
                 [line] = self.said(b"MZ\0\0words\0" + path + b"\0more")
                 self.assertIn("app/bin/x.exe says where it was built", line)
