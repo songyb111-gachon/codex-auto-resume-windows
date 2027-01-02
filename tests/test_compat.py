@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import unittest
 
+import compat_readers
 from codex_auto_resume import compat, store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -793,9 +794,12 @@ def installed_releases():
     return [tag for _key, tag in sorted(found)]
 
 
-def probe_release(tag, documents, versions):
+def probe_release(tag, documents, versions, revision=None):
     """PROBE's answer for one tag, from that tag's own code - the file, or the package from
-    `git archive` - with every home the product could read pointed at an empty folder."""
+    `git archive` - with every home the product could read pointed at an empty folder.
+
+    A release without the old Python (v0.6.31 on) is answered for by the one it was compared with
+    (tests/compat_readers.py). `revision` is the commit read where the tag does not exist yet."""
     import io
     import os
     import subprocess
@@ -805,7 +809,7 @@ def probe_release(tag, documents, versions):
     import time
 
     def shown(path):
-        done = subprocess.run(["git", "-C", str(ROOT), "show", "%s:%s" % (tag, path)], capture_output=True)
+        done = subprocess.run(["git", "-C", str(ROOT), "show", "%s:%s" % (revision or tag, path)], capture_output=True)
         return done.stdout.decode("utf-8") if done.returncode == 0 else None
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -814,7 +818,9 @@ def probe_release(tag, documents, versions):
             kind, path = "file", Path(scratch) / "compat.py"
             path.write_text(single, encoding="utf-8")
         else:
-            archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume"],
+            answers = compat_readers.reader(tag, shown)
+            archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar",
+                                      (revision or tag) if answers == tag else answers, "src/codex_auto_resume"],
                                      capture_output=True, check=True).stdout
             with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
                 tar.extractall(scratch, filter="data")
