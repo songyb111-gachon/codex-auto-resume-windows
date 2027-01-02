@@ -1,0 +1,47 @@
+name: reader
+on:
+  push:
+    branches: [wip/v0631-reader]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  held:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [direct-pwsh, direct-bash, direct-pwsh-long, lanes-pwsh-reach, lanes-pwsh, lanes-bash]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+      - name: The build the sync used
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 53288358549 -R "$GITHUB_REPOSITORY" -n rust-release-build -D src && ls src/rust/target/release | head -40
+      - name: pwsh
+        if: contains(matrix.way, 'pwsh')
+        shell: pwsh
+        env:
+          WAY: ${{ matrix.way }}
+        run: |
+          if ($env:WAY -like '*long') { $env:TEMP='C:\Users\runneradmin\AppData\Local\Temp'; $env:TMP=$env:TEMP }
+          if ($env:WAY -like '*reach') { $env:CODEX_AR_REACH="$env:RUNNER_TEMP/reach.json" }
+          if ($env:WAY -like 'direct*') { $env:CODEX_AR_EDITION='standard'; python scratch_held.py }
+          else { python tests/rustdiff/rust_lanes.py --lane standard --files tests/test_bughunt_install.py -v }
+      - name: bash
+        if: contains(matrix.way, 'bash')
+        shell: bash
+        env:
+          WAY: ${{ matrix.way }}
+          PYTHONPATH: src
+        run: |
+          case $WAY in direct*) exec python scratch_held.py;; esac
+          exec python tests/rustdiff/rust_lanes.py --lane standard --files tests/test_bughunt_install.py -v
