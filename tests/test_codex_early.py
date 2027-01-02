@@ -50,7 +50,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("cancel-in-progress: false", source)
         self.assertIn("workflow_dispatch:", source)
         self.assertIn("cron:", source)
-        for part, runner, grant in [(look, "windows", "contents: read"), (tell, "ubuntu", "issues: write")]:
+        for part, runner, grant in [(look, "windows", "contents: read"), (tell, "windows", "issues: write")]:
             self.assertIn("runs-on: " + runner + "-latest", part)
             self.assertEqual(part.split("    permissions:\n")[1].split("    steps:")[0].strip(), grant)
             self.assertIn("persist-credentials: false", part)
