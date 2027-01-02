@@ -23,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -309,6 +310,25 @@ class ThePublishedFilesAreProvenTests(unittest.TestCase):
         package = (ROOT / ".github" / "workflows" / "rust.yml").read_text(encoding="utf-8")
         there = re.search(r"run: python -m unittest (test_rust_release .*)", package).group(1).split()
         self.assertEqual({name.split(".")[0] for name in release_proofs.PROOFS}, set(there))
+
+    def test_every_proof_loads_the_way_the_step_starts_them(self):
+        # As a script: Python puts its own folder on the path and not the checkout's root, and the step sets no PYTHONPATH.
+        # A test module that could not be imported there stopped the release at its last step.
+        asked = ("import sys, unittest; sys.path[0] = sys.argv[1]; import release_proofs\n"
+                 "def every(suite):\n"
+                 "    for test in suite:\n"
+                 "        yield from every(test) if isinstance(test, unittest.TestSuite) else (test,)\n"
+                 "for test in every(release_proofs.load()): print(type(test).__module__, test.id())\n")
+        environment = {name: value for name, value in os.environ.items() if name.upper() != "PYTHONPATH"}
+        with tempfile.TemporaryDirectory() as elsewhere:
+            said = subprocess.run([sys.executable, "-X", "utf8", "-c", asked, str(ROOT / "tests")], cwd=elsewhere, env=environment,
+                                  capture_output=True, text=True, encoding="utf-8", timeout=300,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(said.returncode, 0, said.stderr)
+        loaded = [line.split(" ", 1) for line in said.stdout.splitlines()]
+        self.assertEqual([name for module, name in loaded if module == "unittest.loader"], [])
+        import release_proofs
+        self.assertEqual({module for module, _ in loaded}, {name.split(".")[0] for name in release_proofs.PROOFS})
 
     def test_a_proof_that_fails_or_is_skipped_stops_the_release(self):
         import contextlib

@@ -25,15 +25,20 @@ PROOFS = ("test_rust_release.LinkedWindowTests", "test_rust_release.NativeCarrie
           "test_rust_install", "test_installer_blocked_program")
 
 
+def load(proofs=PROOFS) -> unittest.TestSuite:
+    """The proofs, with the folders `python -m unittest` at the root and its PYTHONPATH of "src;tests" give the package job."""
+    for folder in (ROOT, ROOT / "src", ROOT / "tests"):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+    return unittest.TestLoader().loadTestsFromNames(proofs)
+
+
 def main(argv=None, proofs=PROOFS) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--dist", required=True, help="the folder of the two archives and the two setup programs")
     options = parser.parse_args(argv)
     os.environ["CAR_RELEASE_DIST"] = str(Path(options.dist).resolve())
-    for folder in (ROOT / "src", ROOT / "tests"):
-        if str(folder) not in sys.path:
-            sys.path.insert(0, str(folder))
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestLoader().loadTestsFromNames(proofs))
+    result = unittest.TextTestRunner(verbosity=2).run(load(proofs))
     for test, reason in result.skipped:
         print("not proven: %s was skipped (%s)" % (test, reason))
     return 0 if result.testsRun and result.wasSuccessful() and not result.skipped else 1
