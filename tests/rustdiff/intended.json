@@ -932381,29 +932381,37 @@
    "account-watch, st/config/advanced/advanced.sqlite left#daeb2fe9c8f1": {
     "reference": [],
     "rust": [
-     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','hold_seen:<home>:[\"16fa82b086cc4836\",null,2000.0]',1);"
     ]
    },
    "account-watch, st/config/advanced/advanced.sqlite left#0626351cb8db": {
     "reference": [],
     "rust": [
-     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','hold_seen:<home>:[\"16fa82b086cc4836\",null,2000.0]',1);"
     ]
    },
    "account-watch, st/config/advanced/advanced.sqlite left#c4e0500e6386": {
     "reference": [],
     "rust": [
-     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','hold_seen:<home>:[\"16fa82b086cc4836\",null,2000.0]',1);"
     ]
    },
    "account-watch, st/config/advanced/advanced.sqlite left#b487f579b569": {
     "reference": [],
     "rust": [
-     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','hold_seen:<home>:[\"262f26afce643017\",null,2000.0]',1);"
     ]
    }
   },
-  "summary": "An account change keeps a pending hold when a check fails so the watcher can try again."
+  "summary": "An account change keeps a pending hold when a check fails so the watcher can try again, with the account last seen in that Codex home."
  },
  {
   "id": "account-reset-owner",
@@ -932418,18 +932426,86 @@
     "reference": [],
     "rust": [
      "INSERT INTO \"options\" VALUES('reset_credit','home:1:<home>',1);",
-     "INSERT INTO \"options\" VALUES('reset_message','owner:<home>',1);"
+     "INSERT INTO \"options\" VALUES('reset_message','owner:<home>',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"16fa82b086cc4836\",\"plus\",2000.5]',1);"
     ]
    },
    "account-watch, st/config/advanced/advanced.sqlite left#16650853ee5d": {
     "reference": [],
     "rust": [
      "INSERT INTO \"options\" VALUES('reset_credit','home:1:<home>',1);",
-     "INSERT INTO \"options\" VALUES('reset_message','owner:<home>',1);"
+     "INSERT INTO \"options\" VALUES('reset_message','owner:<home>',1);",
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"16fa82b086cc4836\",\"plus\",2000.0]',1);"
     ]
    }
   },
-  "summary": "An account check keeps the reset rule and its usage reading tied to the Codex home that owns them."
+  "summary": "An account check keeps the reset rule, its usage reading and the account last seen tied to the Codex home that owns them."
+ },
+ {
+  "id": "account-seen-per-home",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The account last seen and the banked-reset rules belong to a Codex home (main session, 2027-01-02)"
+  },
+  "family": "diffs_advaccount_engines",
+  "test": "AccountWatchDiff.test_the_watch",
+  "cases": {
+   "account-watch, st/config/advanced/advanced.sqlite left#208965f1afbd": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"16fa82b086cc4836\",\"plus\",2000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#3b87ddb95a48": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",2000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#61dd40eca100": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"16fa82b086cc4836\",\"plus\",4000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#b2bd21ab3a7e": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"03efd00397813393\",\"plus\",2000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#ce2c8e34fc90": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#d26c46c0251b": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#e1545d892c4f": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",1000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#e3ce7d234b9e": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"03efd00397813393\",\"plus\",2000.0]',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#f6b0dc71e223": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','seen:<home>:[\"4d43da498001a21d\",\"plus\",2000.0]',1);"
+    ]
+   }
+  },
+  "summary": "An account check remembers the account last seen for each Codex home, so another home's account is never taken for a change."
  },
  {
   "id": "credit-rule-owner",

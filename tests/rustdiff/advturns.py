@@ -230,7 +230,7 @@ def named_homes(found: dict, home: Path) -> dict:
     for row in found.get("options", []):
         capability, choice, value = row
         kind, _, rest = choice.partition(":")
-        if kind not in ("home", "after", "owner", "window", "reading"):
+        if kind not in ("home", "after", "owner", "window", "reading", "seen", "hold_seen"):
             continue
         fields = rest.split(":")
         if kind == "after":
@@ -251,6 +251,12 @@ def named_homes(found: dict, home: Path) -> dict:
                 if turn and (len(turn) != 1 or not re.fullmatch("[0-9a-f]{64}", turn[0])):
                     raise AssertionError("invalid turn fingerprint: %r" % row)
             row[1] = "home:%s:<home>" % key + (":<turn>" if turn else "")
+        elif kind in ("seen", "hold_seen"):
+            digest = fields[0]
+            account = json.loads(rest.partition(":")[2])
+            if capability != "account_switch" or value != 1 or not isinstance(account, list) or len(account) != 3:
+                raise AssertionError("wrong account of a home: %r" % row)
+            row[1] = choice.replace(digest, "<home>", 1)
         else:
             if capability != "reset_message" or value != 1 or len(found["readings"]) != 1:
                 raise AssertionError("wrong reset owner: %r" % row)
