@@ -890,12 +890,13 @@
     },
     "tests/test_compat.py": {
       "class": "W-i",
-      "decision": "no-upkeep Q3",
+      "decision": "published-python",
       "commits": [
-        "623ef607c"
+        "623ef607c",
+        "37fbdbeb9"
       ],
-      "sha256": "43f1435de20fca933035f1d454621d5f386ef4289d931213a009743c81734cac",
-      "keeps": "every assertion is the tag's; the every-release probe asks document_standing on the day after the data on main was published instead of at the real clock, so the bundled data's expiry (2027-02-12) cannot turn it red",
+      "sha256": "920db6beb7ce66d8638637c6eddf1cdb082643798ac021d88f7e4c6ebcee6974",
+      "keeps": "every assertion is the tag's, and every release from v0.6.5 is still asked with its own version and bundled data. A release whose tag holds no Python (v0.6.31 on) is answered for by v0.6.26's reader, and only where that tag carries the comparison of its Rust reader with it and names no difference there (tests/compat_readers.py, held by tests/test_compat_readers.py). no-upkeep Q3: the every-release probe asks document_standing on the day after the data on main was published instead of at the real clock, so the bundled data's expiry (2027-02-12) cannot turn it red",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_compat_bootstrap.py": {
