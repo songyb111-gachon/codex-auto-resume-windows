@@ -122,6 +122,9 @@ Everyone below is a person outside the project who helped it, in the order they 
   ([#86](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/86)).
 - [@whereisnomu](https://github.com/whereisnomu) asked for the desktop conversations that an agent creates to be recovered too, and sent the
   setting that includes them, off by default, with its words and tests ([#87](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/87)).
+- [@santas99](https://github.com/santas99) found that a conversation switched off by a button whose words did not name it was passed
+  over in silence and could hardly be switched on again, with a timeline, screenshots and the changes that would show it
+  ([#88](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/88)).
 
 ## A note on the AI contributors
 

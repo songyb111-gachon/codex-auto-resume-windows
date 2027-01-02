@@ -113,6 +113,8 @@
   사용량까지 막힌 것으로 읽은 탓임을 밝혀 고치는 코드까지 보내 주셨습니다([#86](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/86)).
 - [@whereisnomu](https://github.com/whereisnomu) 님은 에이전트가 만든 데스크톱 대화도 복구할 수 있게 해 달라고 제안하며, 기본으로는 꺼져 있는 설정을 문구와 테스트까지 갖추어
   보내 주셨습니다([#87](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/87)).
+- [@santas99](https://github.com/santas99) 님은 무엇을 끄는지 말하지 않는 버튼으로 꺼진 대화가 아무 표시 없이 복구에서 빠지고 다시 켜는 곳도 찾기 어렵다는 것을,
+  시간순 기록과 화면, 이를 보이게 할 개선안과 함께 알려 주셨습니다([#88](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/88)).
 
 ## AI 기여자에 대한 참고
 
