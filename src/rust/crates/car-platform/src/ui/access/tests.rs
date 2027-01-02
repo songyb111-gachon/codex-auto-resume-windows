@@ -16,6 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 use super::probe::{Hidden, Kind, Reader, alone, serve};
 use super::*;
 
+mod handoff;
 mod second_reader;
 
 const CLIENT: &str = "ui::access::tests::client";
@@ -475,6 +476,7 @@ fn two_hundred_windows_leave_no_provider_alive() {
     let _alone = alone();
     let mut reader = Reader::start(CLIENT);
     let rest = Hidden::new(Kind::Layered, 10, 10);
+    let mut healed = 0;
     for round in 0..200 {
         let kind = if round % 2 == 0 {
             Kind::Plain
@@ -496,6 +498,13 @@ fn two_hundred_windows_leave_no_provider_alive() {
             kept = reader.ask(&stage.window, json!({"keep": stage.window.handle()}));
         }
         second_reader::check(&stage, &mut reader, kept, round);
+        if stage.access.shared.handoff.borrow().renewed {
+            healed += 1;
+            eprintln!(
+                "round {round}: root replaced, {}",
+                stage.access.shared.trace.describe()
+            );
+        }
         assert_eq!(living.count(), 16, "round {round}: the client holds them");
         stage.access.close();
         drop(stage);
@@ -509,6 +518,12 @@ fn two_hundred_windows_leave_no_provider_alive() {
         assert_eq!(after["all"], 16, "round {round}: {after}");
         assert_eq!(after["gone"], after["all"], "round {round}: {after}");
     }
+    // Keep the summary visible even when libtest captures successful tests.
+    use std::io::Write;
+    let _ = writeln!(
+        std::io::stderr(),
+        "UIA: {healed}/200 windows needed a replacement root"
+    );
 }
 
 /// The objects themselves, held past the window by somebody Windows cannot take them from.

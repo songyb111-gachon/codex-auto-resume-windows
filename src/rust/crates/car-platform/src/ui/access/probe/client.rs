@@ -96,8 +96,7 @@ impl Client {
         let from = self.window(window).expect("a window with a tree");
         let ear = Ear {
             heard: heard.clone(),
-            // SAFETY: a question to an element this frame holds.
-            process: unsafe { from.0.CurrentProcessId() }.unwrap_or_default(),
+            process: process_id(&from.0).unwrap_or_default(),
         };
         let events: IUIAutomationEventHandler = ear.into();
         let changes: IUIAutomationPropertyChangedEventHandler = events.cast().expect("one object");
@@ -169,11 +168,15 @@ struct Ear {
     process: i32,
 }
 
+fn process_id(element: &IUIAutomationElement) -> windows::core::Result<i32> {
+    // SAFETY: a question to the element held by the listener or its event.
+    unsafe { element.CurrentProcessId() }
+}
+
 impl Ear {
     fn hears(&self, what: &str, of: Ref<IUIAutomationElement>) {
         let Some(of) = of.as_ref() else { return };
-        // SAFETY: a question to the element the event brought.
-        if unsafe { of.CurrentProcessId() } != Ok(self.process) {
+        if process_id(of) != Ok(self.process) {
             return;
         }
         let line = format!("{what} {:?}", Found(of.clone()).name());
@@ -275,10 +278,25 @@ fn kind(id: UIA_CONTROLTYPE_ID) -> &'static str {
 }
 
 impl Found {
-    fn is_windows_own(&self) -> bool {
+    pub(super) fn identity(&self) -> String {
+        // SAFETY: ask this client thread's already held element, without another handle lookup.
+        unsafe {
+            format!(
+                "framework={:?} class={:?} name={:?}",
+                self.0.CurrentFrameworkId(),
+                self.0.CurrentClassName(),
+                self.0.CurrentName()
+            )
+        }
+    }
+
+    fn control_type(&self) -> windows::core::Result<UIA_CONTROLTYPE_ID> {
         // SAFETY: a question to an element of this thread.
-        let kind = unsafe { self.0.CurrentControlType() };
-        kind == Ok(UIA_TitleBarControlTypeId)
+        unsafe { self.0.CurrentControlType() }
+    }
+
+    fn is_windows_own(&self) -> bool {
+        self.control_type() == Ok(UIA_TitleBarControlTypeId)
     }
 
     pub(super) fn name(&self) -> String {
@@ -290,8 +308,7 @@ impl Found {
 
     /// Whether it answers that it is not available any more.
     pub(super) fn is_gone(&self) -> bool {
-        // SAFETY: a question to an element of this thread.
-        unsafe { self.0.CurrentControlType() }
+        self.control_type()
             .is_err_and(|error| error.code().0 as u32 == UIA_E_ELEMENTNOTAVAILABLE)
     }
 

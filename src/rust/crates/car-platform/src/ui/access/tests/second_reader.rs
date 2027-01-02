@@ -30,9 +30,21 @@ pub(super) fn check(stage: &Stage, reader: &mut Reader, kept: serde_json::Value,
     let mut fresh = Reader::start(CLIENT);
     let found = fresh.ask(window, json!({"keep": window.handle()}));
     let after = snapshot(stage);
+    // Inspect the held elements only after both walks. Asking for properties
+    // sooner could itself reach the root and change the next walk.
+    let first_id = reader.ask(window, json!({"identity":true}));
+    let second_id = fresh.ask(window, json!({"identity":true}));
     eprintln!(
-        "round {round}: original kept {kept} ({before}), independent client kept {found} ({after})"
+        "round {round}: original kept {kept} {first_id} ({before}), independent client kept {found} {second_id} ({after})"
     );
+    if found != 16 {
+        let host = provider::host(HWND(window.handle() as *mut _));
+        eprintln!(
+            "host probe HRESULT={:#010x}, after identification: {}",
+            host.err().map_or(0, |e| e.code().0),
+            snapshot(stage)
+        );
+    }
     assert_eq!(
         found, 16,
         "round {round}: independent client also failed after original kept {kept}"
@@ -43,7 +55,8 @@ pub(super) fn check(stage: &Stage, reader: &mut Reader, kept: serde_json::Value,
 fn snapshot(stage: &Stage) -> String {
     let model = stage.access.shared.model.borrow();
     format!(
-        "root requests and nonzero replies {:?}, nodes {}, root children {}, living {}",
+        "{} root requests and nonzero replies {:?}, nodes {}, root children {}, living {}",
+        stage.access.shared.trace.describe(),
         stage.replies.get(),
         model.kept.len(),
         model.kept.first().map_or(0, |root| root.children.len()),

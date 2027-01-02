@@ -20,12 +20,33 @@
 
 pub mod document;
 mod events;
+mod handoff;
 mod patterns;
 #[cfg(any(test, feature = "access-probe"))]
 pub mod probe;
 mod provider;
 mod text;
 mod told;
+#[cfg(test)]
+mod trace;
+
+// Keep instrumentation out of shipped windows. The source inventory can
+// exclude whole test items but cannot parse conditional fields.
+#[cfg(not(test))]
+mod trace {
+    pub(super) struct History;
+    pub(super) struct Root;
+
+    impl History {
+        pub fn new(_: isize) -> Self {
+            Self
+        }
+
+        pub fn provider(&self, _: impl FnOnce() -> bool) -> Root {
+            Root
+        }
+    }
+}
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -384,13 +405,21 @@ struct Shared {
     /// The providers clients hold, so that one element has one object and all can be let go of.
     made: RefCell<HashMap<Key, Weak<IRawElementProviderSimple>>>,
     living: Living,
+    handoff: RefCell<handoff::Handoff>,
+    trace: trace::History,
 }
 
 impl Shared {
+    fn existing(&self, key: Key) -> Option<IRawElementProviderSimple> {
+        self.made.borrow().get(&key).and_then(Weak::upgrade)
+    }
+
     fn provider(self: &Rc<Self>, key: Key) -> IRawElementProviderSimple {
-        let found = self.made.borrow().get(&key).and_then(Weak::upgrade);
-        if let Some(found) = found {
+        if let Some(found) = self.existing(key) {
             return found;
+        }
+        if self.model.borrow().root() == Some(key) {
+            self.handoff.borrow_mut().created();
         }
         let new: IRawElementProviderSimple = Provider::new(self, key).into();
         let mut made = self.made.borrow_mut();
@@ -424,9 +453,7 @@ impl Shared {
         }
         waiting.push(request);
         drop(waiting);
-        // SAFETY: a message with no pointer in it, to a window of this thread; one that was destroyed meanwhile is
-        // refused by Windows.
-        let told = unsafe { PostMessageW(Some(window), self.wake, WPARAM(0), LPARAM(0)) }.is_ok();
+        let told = post(window, self.wake, 0);
         if !told {
             // The client hears that it cannot be done, so nobody does it later.
             self.waiting.borrow_mut().pop();
@@ -448,10 +475,27 @@ impl Living {
 /// The access tree of one window. It is dropped with the window, or closed before ([`Access::close`]).
 pub struct Access {
     shared: Rc<Shared>,
+    // A replacement is held only until the next reply, or until the window goes.
+    replacement: Cell<Option<IRawElementProviderSimple>>,
     /// Whether anybody ever asked: from then on the tree is kept.
     asked: Cell<bool>,
     /// Whether Windows was ever handed a provider of this window, hidden since or not: it is told when the window goes.
     handed: Cell<bool>,
+}
+
+fn post(window: HWND, message: u32, value: isize) -> bool {
+    // SAFETY: only integers posted to our window, no pointer to outlive its owner.
+    unsafe { PostMessageW(Some(window), message, WPARAM(0), LPARAM(value)) }.is_ok()
+}
+
+fn listening() -> bool {
+    // SAFETY: a plain question about connected UI Automation clients.
+    unsafe { UiaClientsAreListening() }.as_bool()
+}
+
+fn disconnect(provider: &IRawElementProviderSimple) -> windows::core::Result<()> {
+    // SAFETY: held on the owning thread, with the tree still available to identify it.
+    unsafe { UiaDisconnectProvider(provider) }
 }
 
 impl Access {
@@ -472,7 +516,10 @@ impl Access {
                 waiting: RefCell::default(),
                 made: RefCell::default(),
                 living: Living::default(),
+                handoff: RefCell::default(),
+                trace: trace::History::new(window),
             }),
+            replacement: Cell::default(),
             asked: Cell::new(false),
             handed: Cell::new(false),
         })
@@ -494,11 +541,15 @@ impl Access {
     where
         I: IntoIterator<Item = Node<'a>>,
     {
+        let window = self.shared.window.get()?;
+        if lparam == handoff::RENEW && wparam == 0 && self.shared.handoff.borrow().posted {
+            self.renew(window);
+            return Some(0);
+        }
         // The high half of the number is not said to be the sign's.
         if lparam as i32 != UiaRootObjectId {
             return None;
         }
-        let window = self.shared.window.get()?;
         self.asked.set(true);
         self.handed.set(true);
         if self.shared.model.borrow().kept.is_empty() {
@@ -506,12 +557,9 @@ impl Access {
             self.keep(nodes, focus);
         }
         let root = self.shared.model.borrow().root()?;
-        let root = self.shared.provider(root);
-        // SAFETY: the message's own numbers, on the window's thread, with an object this frame holds; no borrow of ours
-        // is open while Windows may call back.
-        let answer =
-            unsafe { UiaReturnRawElementProvider(window, WPARAM(wparam), LPARAM(lparam), &root) };
-        Some(answer.0)
+        Some(self.hand_out(window, root, |root| {
+            Self::reply(window, wparam, lparam, Some(root))
+        }))
     }
 
     /// The window is otherwise than it was: what changed is kept, and told to whoever listens. Nothing is read when
@@ -525,8 +573,7 @@ impl Access {
         }
         let (nodes, focus) = read();
         let tales = self.keep(nodes, focus);
-        // SAFETY: a plain question.
-        if !tales.is_empty() && unsafe { UiaClientsAreListening() }.as_bool() {
+        if !tales.is_empty() && listening() {
             for tale in tales {
                 tale.tell(&self.shared);
             }
@@ -546,12 +593,9 @@ impl Access {
         if self.shared.window.get().is_none() {
             return;
         }
-        if matches!(event, Popup::MenuOpened(_) | Popup::TipOpened(_)) {
-            // SAFETY: asks only whether UI Automation has any clients.
-            if unsafe { UiaClientsAreListening() }.as_bool() {
-                self.asked.set(true);
-                self.update(|| (nodes.iter().cloned(), focus));
-            }
+        if matches!(event, Popup::MenuOpened(_) | Popup::TipOpened(_)) && listening() {
+            self.asked.set(true);
+            self.update(|| (nodes.iter().cloned(), focus));
         }
         event.tell(&self.shared);
     }
@@ -579,28 +623,29 @@ impl Access {
             return;
         };
         if self.asked.get() || self.handed.get() {
-            // SAFETY: the documented way to say that this window has no provider any more: no message's numbers, no
-            // object.
-            unsafe {
-                UiaReturnRawElementProvider(
-                    window,
-                    WPARAM(0),
-                    LPARAM(0),
-                    None::<&IRawElementProviderSimple>,
-                )
-            };
+            Self::withdraw(window);
         }
         self.let_go();
         self.shared.window.take();
     }
 
+    fn reply(window: HWND, w: usize, l: isize, root: Option<&IRawElementProviderSimple>) -> isize {
+        // SAFETY: our window thread, no borrow across callbacks. Pass the original
+        // message and a live root, or zeroes and no provider to withdraw it.
+        unsafe { UiaReturnRawElementProvider(window, WPARAM(w), LPARAM(l), root) }.0
+    }
+
+    fn withdraw(window: HWND) {
+        Self::reply(window, 0, 0, None);
+    }
+
     /// Windows finds what it is to let go of by asking it who it is, so what is kept goes last.
     fn let_go(&self) {
+        self.replacement.take();
         let made = self.shared.made.take();
         for provider in made.into_values().filter_map(|each| each.upgrade()) {
-            // SAFETY: an object this frame holds, on its own thread. One no client ever had is refused, which changes
-            // nothing.
-            let _ = unsafe { UiaDisconnectProvider(&provider) };
+            // One no client ever had can be refused.
+            let _ = disconnect(&provider);
         }
         *self.shared.model.borrow_mut() = Model::default();
         self.shared.waiting.borrow_mut().clear();

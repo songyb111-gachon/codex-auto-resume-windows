@@ -170,6 +170,8 @@ pub fn serve() -> bool {
             let all = from.iter().flat_map(|from| client.walk(from));
             kept.extend(all.map(|(_, each)| each));
             json!(kept.len())
+        } else if asked["identity"].is_boolean() {
+            json!(kept.first().map(Found::identity))
         } else if asked["gone"].is_string() {
             // Those of `name` alone, or all: how many answer that they are gone, and of how many.
             let name = asked["gone"].as_str().unwrap_or_default();
