@@ -585,6 +585,34 @@ impl car_engine::Store for EngineStore {
     fn register(&self, detection: &Map, now: f64, options: &Register) -> Py<bool> {
         py(self.0.register(detection, now, &registration(options)))
     }
+    fn try_switch_cancel(
+        &self,
+        found: RecordRef<'_>,
+        home: &str,
+        folder: &str,
+    ) -> Result<Option<i64>, Fault> {
+        self.0
+            .switch_cancel(found.to_row(), home, folder)
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_resume_wait(
+        &self,
+        detection: &Detection,
+        now: f64,
+        options: &Register,
+        seen: i64,
+        armed: f64,
+    ) -> Result<bool, Fault> {
+        self.0
+            .resume_wait(
+                detection.as_ref().to_row(),
+                now,
+                &registration(options),
+                seen,
+                armed,
+            )
+            .map_err(car_store::Error::into_fault)
+    }
     fn try_register(
         &self,
         detection: &Detection,

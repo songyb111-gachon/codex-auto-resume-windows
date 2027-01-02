@@ -5,7 +5,7 @@ use car_machine::domain::record::{Record, RecordRef};
 use car_machine::domain::states::RecordState;
 use car_machine::json::{
     Str,
-    Value::{self, Bool, Float, Null},
+    Value::{self, Bool, Float, Int, Null},
 };
 use rusqlite::Connection;
 
@@ -24,7 +24,9 @@ use crate::value::{
 };
 
 mod changes;
+mod thread_on;
 pub use changes::{RecordChanges, RecordEdit};
+pub(crate) use thread_on::{SWITCH_OFF, forget_switch, unsent_wait};
 
 /// `register`'s keywords, at their defaults.
 #[derive(Clone, Debug)]

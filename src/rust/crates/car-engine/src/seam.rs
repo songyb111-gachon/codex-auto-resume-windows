@@ -315,6 +315,25 @@ pub trait Store: car_scheduler::Store {
             .map_err(Fault::from_class)
     }
 
+    fn try_switch_cancel(
+        &self,
+        _found: RecordRef<'_>,
+        _home: &str,
+        _folder: &str,
+    ) -> Result<Option<i64>, Fault> {
+        Ok(None)
+    }
+    fn try_resume_wait(
+        &self,
+        _detection: &Detection,
+        _now: f64,
+        _options: &Register,
+        _seen: i64,
+        _armed: f64,
+    ) -> Result<bool, Fault> {
+        Ok(false)
+    }
+
     fn try_register(
         &self,
         detection: &Detection,

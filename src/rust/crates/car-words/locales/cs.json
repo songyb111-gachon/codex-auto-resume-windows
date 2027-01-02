@@ -302,7 +302,7 @@
   "confirm.stop_watcher": "Zastavit hlídač? Dokončí právě probíhající kontrolu a pak se zastaví. Nic čekajícího se neztratí a nic se neobnoví, dokud znovu nepoběží.",
   "confirm.thread_off": "Vypnout automatické obnovení pro „{name}“? Její čekající obnovení se zruší. Po dalším přerušení se v této konverzaci nebude pokračovat, dokud na stránce Čekající obnovení znovu nezapnete.",
   "confirm.switch_off": "Vypnout automatické obnovení pro „{name}“? Čekající obnovení zůstanou ve frontě a nic se neodešle. Po dalším přerušení se v této konverzaci nebude pokračovat, dokud zde obnovení znovu nezapnete.",
-  "confirm.thread_on": "Znovu zapnout automatické obnovení pro „{name}“? Nic se teď neodešle; všechny kontroly stále platí.",
+  "confirm.thread_on": "Znovu zapnout automatické obnovení pro „{name}“? Nic se teď neodešle; všechny kontroly stále platí. Pokud od přerušení neuplynulo příliš mnoho času, obnova se spustí znovu, i když ji vypnutí zrušilo.",
   "confirm.tier": "Změnit způsob pokračování „{name}“ na „{tier}“? Před odesláním pokračování se vás bude ptát méně. Nic se teď neodešle. Úloha, která už na vás čeká, i tak potřebuje „Nechat pokračovat“.",
   "confirm.update": "Byla vydána verze {latest}. Stáhnout a nainstalovat ji? Archiv se před spuštěním čehokoli zkontroluje podle zveřejněného kontrolního součtu a vaše nastavení, pozastavení, vše čekající i volba spuštění po přihlášení zůstanou zachovány.",
   "continuation.detailed.network_transient": "Předchozí pokus přerušil dočasný problém se sítí. Zkontrolujte stávající kontext konverzace a aktuální stav práce a pak pokračujte ve stejné úloze od místa, kde se zastavila, aniž byste opakovali práci, která už je hotová.",

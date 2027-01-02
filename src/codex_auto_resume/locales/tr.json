@@ -302,7 +302,7 @@
   "confirm.stop_watcher": "İzleyici durdurulsun mu? İçinde bulunduğu kontrolü bitirir ve sonra durur. Bekleyen hiçbir şey kaybolmaz ve yeniden çalışana kadar hiçbir şey kurtarılmaz.",
   "confirm.thread_off": "“{name}” için otomatik kurtarma kapatılsın mı? Bekleyen kurtarmaları iptal edilir. Kurtarmayı Bekleyenler sayfasında yeniden açana kadar bu sohbette daha sonra kesintiye uğrayan işler sürdürülmez.",
   "confirm.switch_off": "“{name}” için otomatik kurtarma kapatılsın mı? Bekleyen kurtarmalar yerinde kalır ve hiçbir şey gönderilmez. Kurtarmayı burada yeniden açana kadar bu sohbette daha sonra kesintiye uğrayan işler sürdürülmez.",
-  "confirm.thread_on": "“{name}” için otomatik kurtarma yeniden açılsın mı? Şimdi hiçbir şey gönderilmez; tüm kontroller geçerliliğini korur.",
+  "confirm.thread_on": "“{name}” için otomatik kurtarma yeniden açılsın mı? Şimdi hiçbir şey gönderilmez; tüm kontroller geçerliliğini korur. Kesintinin üzerinden çok zaman geçmediyse, kapattığınızda iptal edilen kurtarma işlemi de yeniden başlar.",
   "confirm.tier": "“{name}” için sürdürme biçimi “{tier}” olarak değiştirilsin mi? Bir devam mesajı gönderilmeden önce size daha az sorar. Şimdi hiçbir şey gönderilmez. Sizi zaten bekleyen bir görev için yine “Devam etsin” gerekir.",
   "confirm.update": "{latest} sürümü yayımlandı. İndirilip yüklensin mi? Arşiv, herhangi bir şey çalışmadan önce yayımlanan sağlama toplamıyla karşılaştırılır; ayarlarınız, duraklatmanız, bekleyen her şey ve oturum açılışında başlatma seçimi korunur.",
   "continuation.detailed.network_transient": "Önceki deneme geçici bir ağ sorunu nedeniyle kesildi. Mevcut sohbet bağlamını ve işin şu anki durumunu kontrol edin, ardından tamamlanmış işleri tekrarlamadan aynı göreve kaldığı yerden devam edin.",

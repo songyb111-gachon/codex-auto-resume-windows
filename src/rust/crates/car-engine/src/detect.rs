@@ -23,12 +23,22 @@ use crate::relaxed::UNADMITTED_SECONDS;
 use crate::seam::{Register, ResetHint};
 use crate::{Detection, Engine, Rec, Res, Row};
 
+mod disabled;
+pub use disabled::DisabledStop;
 mod passed;
 pub use passed::{PASSED_OVER_SECONDS, SKIPS_AT_ONCE, SKIPS_KEPT};
 use passed::{UNJUDGED, turn_key};
 
 /// `(reason, kind word)` of domain/skips.py.
 pub type Why = (String, Value);
+
+struct Evidence<'a> {
+    shape: &'a Value,
+    admissible: bool,
+    asking: bool,
+    armed: f64,
+    corroborated: Option<ResetHint>,
+}
 
 impl Engine {
     /// `waiting_state(row)`: the wait a record returns to when it goes back to waiting now.
@@ -169,7 +179,8 @@ impl Engine {
         if !settings.enabled().coerced() {
             return Ok(());
         }
-        let since = self.since_armed(settings.armed_at().arithmetic())?;
+        let armed = settings.armed_at().arithmetic().ok_or(WRONG_KIND)?;
+        let since = self.since_armed(Some(armed))?;
         let values = self.policy();
         // v0.6.11: the same read also brings the failures a needs-you notice is raised for, only while one is on.
         let kinds = needsyou::kinds(&values);
@@ -235,20 +246,17 @@ impl Engine {
                 record = offered;
             }
             let Some(record) = record else { continue };
-            // A corroborated failure that could not be registered never stops the read for the other conversations. A
-            // busy database and a refusal read alike here, and neither says anything of the failure: it is said once
-            // and tried again at the next look.
-            if let Some(hint) = hint {
-                if self
-                    .collect_one(&record, &shape, admissible, asking, Some(hint))
-                    .is_err()
-                {
-                    self.unjudged_turn(record.as_ref());
-                }
-                continue;
-            }
-            if let Err(error) = self.collect_one(&record, &shape, admissible, asking, None) {
-                if !self.damaged(record.as_ref().thread_id().or_empty()) {
+            let corroborated = hint.is_some();
+            let evidence = Evidence {
+                shape: &shape,
+                admissible,
+                asking,
+                armed,
+                corroborated: hint,
+            };
+            if let Err(error) = self.collect_one(&record, evidence) {
+                // Failure to register a corroborated turn never stops the other conversations.
+                if !corroborated && !self.damaged(record.as_ref().thread_id().or_empty()) {
                     return Err(error);
                 }
                 self.unjudged_turn(record.as_ref());
@@ -299,6 +307,9 @@ impl Engine {
         }
         match self.store.get(&key) {
             Ok(None) => {}
+            Ok(Some(existing))
+                if state_of(&existing) == Some(RecordState::Cancelled)
+                    && self.switch_cancel(known).is_some() => {}
             Ok(Some(_)) => return Ok(None),
             Err(error) if !self.damaged(thread) => return Err(error.into()),
             Err(_) => {
@@ -360,14 +371,14 @@ impl Engine {
         Ok(None)
     }
 
-    fn collect_one(
-        &mut self,
-        record: &Detection,
-        shape: &Value,
-        admissible: bool,
-        asking: bool,
-        corroborated: Option<ResetHint>,
-    ) -> Res<()> {
+    fn switch_cancel(&self, found: RecordRef<'_>) -> Option<i64> {
+        self.store
+            .try_switch_cancel(found, &self.home_key, &self.default_home_key)
+            .ok()
+            .flatten()
+    }
+
+    fn collect_one(&mut self, record: &Detection, evidence: Evidence<'_>) -> Res<()> {
         let found = record.as_ref();
         let whole = found.to_row();
         let turn_id = get(whole, "turn_id");
@@ -375,17 +386,26 @@ impl Engine {
         let key = found.id().or_empty().to_owned();
         let facts = crate::storeview::admission(self.store.as_ref(), &key, thread)
             .map_err(|error| error.class())?;
+        let seen = facts
+            .record
+            .as_ref()
+            .filter(|r| state_of(r.to_row()) == Some(RecordState::Cancelled))
+            .and_then(|_| self.switch_cancel(found));
         let why = self.refusal(whole, facts.thread_enabled);
         if let Some((reason, kind)) = &why
             && reason == CONVERSATION_OFF
         {
-            if facts.record.is_none() && !self.known_otherwise.contains(&key) && !admissible {
+            if seen.is_some()
+                || (facts.record.is_none()
+                    && !self.known_otherwise.contains(&key)
+                    && !evidence.admissible)
+            {
                 self.remember_disabled(found);
             }
             self.skip(thread, turn_id, reason, kind);
             return Ok(());
         }
-        if facts.record.is_some() || self.known_otherwise.contains(&key) {
+        if seen.is_none() && (facts.record.is_some() || self.known_otherwise.contains(&key)) {
             return Ok(());
         }
         let category = found.category_text().or_empty();
@@ -405,6 +425,34 @@ impl Engine {
             self.skip(thread, turn_id, &reason, &kind);
             return Ok(());
         }
+        let result = self.schedule_failure(record, evidence, seen);
+        // A persistent fault reading one old wait cannot starve other conversations.
+        if seen.is_some() && result.is_err() {
+            self.unjudged_turn(found);
+            return Ok(());
+        }
+        result
+    }
+
+    fn schedule_failure(
+        &mut self,
+        record: &Detection,
+        evidence: Evidence<'_>,
+        switched: Option<i64>,
+    ) -> Res<()> {
+        let Evidence {
+            shape,
+            admissible,
+            asking,
+            armed,
+            corroborated,
+        } = evidence;
+        let found = record.as_ref();
+        let whole = found.to_row();
+        let turn_id = get(whole, "turn_id");
+        let thread = found.thread_id().or_empty();
+        let key = found.id().or_empty().to_owned();
+        let category = found.category_text().or_empty();
         let now = self.now();
         if admissible {
             let Some(completed) = found.timestamp(Timestamp::Completed).arithmetic() else {
@@ -560,8 +608,20 @@ impl Engine {
             task_print: get(&facts, "task_print").clone(),
             context_tokens: get(&facts, "context_tokens").clone(),
         };
-        let registered = self.store.try_register(&detection, now, &options);
-        if !registered.map_err(|error| error.class())? {
+        if let Some(seen) = switched {
+            if !self.draft_cleared(found, seen)?
+                || !self
+                    .store
+                    .try_resume_wait(&detection, now, &options, seen, armed)?
+            {
+                return Ok(());
+            }
+            self.once_back.remove(&key);
+        } else if !self
+            .store
+            .try_register(&detection, now, &options)
+            .map_err(|error| error.class())?
+        {
             if self.known_otherwise.len() > 512 {
                 self.known_otherwise.clear();
             }
@@ -629,56 +689,6 @@ fn wanted_kinds(kinds: &[&'static str], corroborates: bool) -> Vec<&'static str>
         wanted.push(UNKNOWN);
     }
     wanted
-}
-
-#[derive(Debug)]
-pub struct DisabledStop {
-    pub thread: String,
-    pub turn: String,
-    pub category: String,
-    pub completed_at: f64,
-}
-impl Engine {
-    /// The newest unregistered failures of conversations switched off in this home.
-    pub fn disabled_stops(&self) -> &[DisabledStop] {
-        &self.disabled_stops
-    }
-
-    fn remember_disabled(&mut self, row: RecordRef<'_>) {
-        let category = row.category_text().or_empty();
-        let thread = row.thread_id().or_empty();
-        let turn = row.turn_id().or_empty();
-        let Some(at) = row
-            .timestamp(Timestamp::Completed)
-            .arithmetic()
-            .filter(|t| t.is_finite())
-        else {
-            return;
-        };
-        if thread.is_empty() || turn.is_empty() || category.is_empty() || !self.recovers(category) {
-            return;
-        }
-        let stops = &mut self.disabled_stops;
-        if let Some(i) = stops.iter().position(|s| s.thread == thread) {
-            if stops[i].completed_at >= at {
-                return;
-            }
-            stops.remove(i);
-        }
-        let i = stops.partition_point(|s| s.completed_at >= at);
-        if i < 16 {
-            stops.insert(
-                i,
-                DisabledStop {
-                    thread: thread.into(),
-                    turn: turn.into(),
-                    category: category.into(),
-                    completed_at: at,
-                },
-            );
-            stops.truncate(16);
-        }
-    }
 }
 
 #[cfg(test)]

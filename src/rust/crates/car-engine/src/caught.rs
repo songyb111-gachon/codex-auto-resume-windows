@@ -198,6 +198,8 @@ impl Store for Caught<dyn Store> {
         fn try_default_owner(row: RecordRef<'_>) -> Option<String>;
         fn try_claimed_on_thread(thread: &str) -> Vec<Record>;
         fn try_chain_parent(thread: &str, turn: &str, owner: Option<&str>) -> Option<Record>;
+        fn try_switch_cancel(found:RecordRef<'_>, home:&str, folder:&str) -> Option<i64>;
+        fn try_resume_wait(detection:&Detection, now:f64, options:&Register, seen:i64, armed:f64) -> bool;
         fn try_register(detection: &Detection, now: f64, options: &Register) -> bool;
         fn try_usage_checks_asked(now: f64) -> UsageRequests;
         fn try_usage_answered(id: &str, asked: f64, now: f64, read: &str) -> Option<Record>;
