@@ -47,13 +47,12 @@ impl Tokens for Counter {
     }
 }
 
-fn state(name: &str) -> Arc<AdvancedState> {
-    let folder = std::env::temp_dir().join(format!(
-        "car-v0627-nt-b-parallel-{name}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a scratch home");
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
+
+fn state(name: &str) -> (Scratch, Arc<AdvancedState>) {
+    let folder = Scratch::new(name);
     let text = folder.to_string_lossy().into_owned();
     let paths = Paths::new(
         Some(&text),
@@ -62,12 +61,15 @@ fn state(name: &str) -> Arc<AdvancedState> {
         car_config::Os::here(false, Arc::new(Links)),
     )
     .expect("the home's paths");
-    Arc::new(AdvancedState::new(
-        paths,
-        Arc::new(registry::shipped(false).expect("the shipped registry")),
-        Box::new(|| NOW),
-        Arc::new(Counter(Mutex::new(0))) as Arc<dyn Tokens>,
-    ))
+    (
+        folder,
+        Arc::new(AdvancedState::new(
+            paths,
+            Arc::new(registry::shipped(false).expect("the shipped registry")),
+            Box::new(|| NOW),
+            Arc::new(Counter(Mutex::new(0))) as Arc<dyn Tokens>,
+        )),
+    )
 }
 
 fn call(state: &AdvancedState, method: &str, args: Vec<Value>, kwargs: Map) -> Value {
@@ -173,7 +175,7 @@ fn table(entries: &[(Measurement, Verdict, &str)]) -> Table {
 
 #[test]
 fn pd_the_workers_chosen_at_once_where_mq_is_unsettled() {
-    let state = state("unsettled");
+    let (_folder, state) = state("unsettled");
     for workers in [2, 3, 6, 8] {
         choose(&state, workers);
         let narrowed = narrowing(Some(ENGINE), Some(Table::new()));
@@ -192,7 +194,7 @@ fn pd_the_workers_chosen_at_once_where_mq_is_unsettled() {
 
 #[test]
 fn qb_a_fail_made_on_another_codex_no_longer_narrows() {
-    let state = state("elsewhere");
+    let (_folder, state) = state("elsewhere");
     choose(&state, 5);
     let narrowed = narrowing(
         Some(ENGINE),
@@ -206,7 +208,7 @@ fn qb_a_fail_made_on_another_codex_no_longer_narrows() {
 
 #[test]
 fn a_fail_here_an_unreadable_table_and_v0626_keep_two() {
-    let state = state("narrow");
+    let (_folder, state) = state("narrow");
     choose(&state, 6);
     let here = narrowing(
         Some(ENGINE),
@@ -222,7 +224,7 @@ fn a_fail_here_an_unreadable_table_and_v0626_keep_two() {
 
 #[test]
 fn mq_passed_is_v0626s_workers() {
-    let state = state("passed");
+    let (_folder, state) = state("passed");
     choose(&state, 7);
     assert_eq!(partition(&state, Some("pass"), None), Value::from(7));
 }

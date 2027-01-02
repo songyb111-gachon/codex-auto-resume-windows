@@ -130,7 +130,18 @@ fn private() -> std::sync::MutexGuard<'static, ()> {
     guard
 }
 
+// Dispatch installs the app's log sink for the lifetime of a normal CLI
+// process. Here several installations share this process, one at a time.
+struct CommandLog;
+
+impl Drop for CommandLog {
+    fn drop(&mut self) {
+        car_watcher::api::set_log(Arc::new(|_| {}));
+    }
+}
+
 fn command(dir: &Path, words: &[&str]) -> (i32, String) {
+    let _log = CommandLog;
     let home = dir.parent().unwrap();
     let machine = twin_machine::machine(
         Knobs::new(),

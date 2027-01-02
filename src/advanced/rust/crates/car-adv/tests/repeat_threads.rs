@@ -72,18 +72,17 @@ impl Layer for NoLayer {
     }
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let folder =
-        std::env::temp_dir().join(format!("car-repeat-threads-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a scratch home");
-    folder
-}
+#[path = "../../../../../rust/tests/process_home.rs"]
+mod process_home;
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 /// The local API started on a port of this PC alone, asked once and closed: its own thread and one for each request.
 fn api_request() -> Box<dyn FnMut()> {
     let root = car_adv::product::project_root();
-    let home = scratch("api").to_string_lossy().into_owned();
+    let home = PathBuf::from(std::env::var_os("CAR_NO_REAL_REGISTRY").unwrap()).join("api");
+    std::fs::create_dir(&home).unwrap();
+    let home = home.to_string_lossy().into_owned();
     let paths = car_adv::product::hook::paths_of(&home, &root).expect("paths");
     let shared =
         car_adv::runtime::Shared::new(paths.clone(), car_adv::product::options(&paths, &root));
@@ -247,6 +246,14 @@ const SEAM: &str = "threads";
 
 #[test]
 fn every_thread_gives_back_what_it_takes() {
+    if process_home::in_parent(&[
+        "--exact",
+        "every_thread_gives_back_what_it_takes",
+        "--nocapture",
+    ]) {
+        return;
+    }
+    let root = std::env::temp_dir().join(std::process::id().to_string());
     // SAFETY: this program has this one test, and nothing else reads the environment yet.
     unsafe {
         for guard in [
@@ -261,10 +268,7 @@ fn every_thread_gives_back_what_it_takes() {
         ] {
             std::env::set_var(format!("CAR_NO_REAL_{guard}"), "1");
         }
-        std::env::set_var(
-            "CAR_NO_REAL_REGISTRY",
-            std::env::temp_dir().join(format!("car-repeat-hives-{}", std::process::id())),
-        );
+        std::env::set_var("CAR_NO_REAL_REGISTRY", root);
     }
     // Winsock reads which providers there are from HKEY_LOCAL_MACHINE at a process's first socket and keeps them. The
     // private registry below is empty, so a first socket after it is refused (WSAESOCKTNOSUPPORT, 10044; CI run

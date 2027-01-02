@@ -145,13 +145,9 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base =
-        std::env::temp_dir().join(format!("car-v0627-acctmask-{case}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
 
 fn paths_of(base: &Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -335,11 +331,11 @@ fn plain_seal() {
 }
 
 /// A scratch home with SAVED kept as saved accounts, account_switch on, the card reading `card_email`.
-fn with_accounts(case: &str, card_email: &str) -> (PathBuf, Arc<Shared>) {
+fn with_accounts(case: &str, card_email: &str) -> (Scratch, Arc<Shared>) {
     scripted();
     plain_seal();
     *lock(&READS) = vec![account(card_email)];
-    let base = home(case);
+    let base = Scratch::new(case);
     let codex = base.join("codex");
     std::fs::create_dir_all(&codex).expect("codex home");
     std::fs::write(codex.join("auth.json"), b"{}").expect("sign-in file");

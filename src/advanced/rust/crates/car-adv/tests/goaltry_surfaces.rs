@@ -175,16 +175,8 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-/// A scratch home of the case's own.
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-gf3-surfaces-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 fn paths_of(base: &Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -287,7 +279,7 @@ fn m2_here() -> Table {
 
 #[test]
 fn a_world_that_cannot_try_shows_exactly_v0626() {
-    let base = home("cannot");
+    let base = scratch::Scratch::new("cannot");
     let shared = runtime(&base, &world(Some(ENGINE), false), m2_here());
     let said = statement(&shared, GOAL);
     assert_eq!(get(&said, "tried"), None, "no key at all: {said:?}");
@@ -304,12 +296,11 @@ fn a_world_that_cannot_try_shows_exactly_v0626() {
     assert_eq!(words(get(&item, "measurements")), vec!["m2"]);
     assert_eq!(words(get(&item, "warnings")), Vec::<String>::new());
     assert_eq!(get(&item, "check"), Some(&Value::from("measured")));
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn an_unmeasured_engine_warns_of_m2b_as_a_part_and_says_it_was_not_tried_yet() {
-    let base = home("unmeasured");
+    let base = scratch::Scratch::new("unmeasured");
     let shared = runtime(&base, &world(Some(ENGINE), true), m2_here());
     let said = statement(&shared, GOAL);
     assert_eq!(get(&said, "tried"), Some(&tried(ENGINE, [0, 0, 0], None)));
@@ -328,12 +319,11 @@ fn an_unmeasured_engine_warns_of_m2b_as_a_part_and_says_it_was_not_tried_yet() {
     assert_eq!(words(get(&item, "warnings")), vec!["unmeasured"]);
     // The revision stays the tag's: a person who turned it on keeps it on.
     assert_eq!(get(&said, "revision"), Some(&Value::from(2_i64)));
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn the_counts_are_the_engine_in_force_s_alone() {
-    let base = home("counts");
+    let base = scratch::Scratch::new("counts");
     let world = world(Some(ENGINE), true);
     *lock(&world.tries) = vec![
         Results {
@@ -363,7 +353,6 @@ fn the_counts_are_the_engine_in_force_s_alone() {
         get(&statement(&shared, GOAL), "tried"),
         Some(&tried(ENGINE, [0, 0, 0], None))
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
@@ -419,7 +408,7 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
         ),
     ];
     for (name, engine, measured, warned) in cases {
-        let base = home(name);
+        let base = scratch::Scratch::new(name);
         let shared = runtime(&base, &world(engine, true), measured);
         let said = statement(&shared, GOAL);
         let want = if name == "elsewhere" || name == "fail_elsewhere" {
@@ -436,15 +425,14 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
             assert_eq!(shown, Vec::<String>::new(), "{name}");
         }
         assert_eq!(get(&listed(&shared, GOAL), "tried"), Some(&want), "{name}");
-        let _ = std::fs::remove_dir_all(&base);
     }
 }
 
 #[test]
 fn no_other_capability_gains_a_word_or_a_part() {
-    let base = home("others");
+    let base = scratch::Scratch::new("others");
     let can = runtime(&base, &world(Some(ENGINE), true), m2_here());
-    let cannot_base = home("others-cannot");
+    let cannot_base = scratch::Scratch::new("others-cannot");
     let cannot = runtime(&cannot_base, &world(Some(ENGINE), false), m2_here());
     for definition in car_adv_policy::registry::definitions()
         .into_iter()
@@ -462,8 +450,6 @@ fn no_other_capability_gains_a_word_or_a_part() {
         );
         assert_eq!(with, without, "{}", definition.id);
     }
-    let _ = std::fs::remove_dir_all(&base);
-    let _ = std::fs::remove_dir_all(&cannot_base);
 }
 
 /// goal_continuation turned on as a person does it in the Dashboard, the warnings it shows confirmed.
@@ -506,7 +492,7 @@ fn arm(shared: &Shared) {
 #[test]
 fn turned_on_before_the_beta_it_stays_on_and_turning_it_on_now_confirms_the_part() {
     // On in v0.6.26's world (no part to confirm), then the beta's: the new warning is a part's, never a tripwire.
-    let base = home("stays");
+    let base = scratch::Scratch::new("stays");
     let before = runtime(&base, &world(Some(ENGINE), false), m2_here());
     arm(&before);
     drop(before);
@@ -521,14 +507,12 @@ fn turned_on_before_the_beta_it_stays_on_and_turning_it_on_now_confirms_the_part
     );
     drop(after);
     // Turned on in the beta's world: what the statement showed is what the person confirms.
-    let fresh = home("confirms");
+    let fresh = scratch::Scratch::new("confirms");
     let shared = runtime(&fresh, &world(Some(ENGINE), true), m2_here());
     arm(&shared);
     let item = listed(&shared, GOAL);
     assert_eq!(get(&item, "state"), Some(&Value::from("armed")));
     assert_eq!(words(get(&item, "confirmed_warnings")), vec!["unmeasured"]);
-    let _ = std::fs::remove_dir_all(&base);
-    let _ = std::fs::remove_dir_all(&fresh);
 }
 
 #[test]
@@ -542,7 +526,7 @@ fn diagnostics(shared: &Shared) -> Map {
 
 #[test]
 fn diagnostics_carry_each_engine_s_counts_only_where_a_try_was_made() {
-    let base = home("diagnostics");
+    let base = scratch::Scratch::new("diagnostics");
     let trying = world(Some(ENGINE), true);
     let shared = runtime(&base, &trying, m2_here());
     assert_eq!(diagnostics(&shared).get("goal_tries"), None, "never tried");
@@ -587,8 +571,7 @@ fn diagnostics_carry_each_engine_s_counts_only_where_a_try_was_made() {
     let shown = diagnostics(&shared);
     assert_eq!(shown.get("goal_tries"), Some(&want));
     // Whatever the Codex in force: Diagnostics is the record, not the statement's line.
-    let _ = std::fs::remove_dir_all(&base);
-    let other = home("diagnostics-cannot");
+    let other = scratch::Scratch::new("diagnostics-cannot");
     let cannot = world(Some(ENGINE), false);
     *lock(&cannot.tries) = lock(&trying.tries).clone();
     assert_eq!(
@@ -596,13 +579,12 @@ fn diagnostics_carry_each_engine_s_counts_only_where_a_try_was_made() {
         None,
         "a world that cannot try says nothing of tries"
     );
-    let _ = std::fs::remove_dir_all(&other);
 }
 
 #[test]
 fn the_product_reads_goaltries_json_without_writing_and_keeps_only_the_results() {
     use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};
-    let base = home("real");
+    let base = scratch::Scratch::new("real");
     let paths = paths_of(&base);
     let registry =
         Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
@@ -658,7 +640,6 @@ fn the_product_reads_goaltries_json_without_writing_and_keeps_only_the_results()
         std::fs::write(&file, &damaged).expect("write");
         assert_eq!(edges.goal_tries(), Vec::<Results>::new());
     }
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// The five words of the tried line, as the Advanced features page reads them (`advanced-words`).
@@ -749,7 +730,7 @@ fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
 #[test]
 fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
     use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};
-    let base = home("refused");
+    let base = scratch::Scratch::new("refused");
     let paths = paths_of(&base);
     let registry =
         Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
@@ -832,7 +813,6 @@ fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
         }),
         Some(1)
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// The Dashboard's Diagnostics page shows the tries, so the status the window reads carries the same `goal_tries`
@@ -840,7 +820,7 @@ fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
 /// and content-free: an engine's version, counts, a result word and a time.
 #[test]
 fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
-    let base = home("status");
+    let base = scratch::Scratch::new("status");
     let trying = world(Some(ENGINE), true);
     let shared = runtime(&base, &trying, m2_here());
     let status = |shared: &Shared| {
@@ -892,8 +872,7 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
     ] {
         assert!(!said.contains(never), "{never} in {said}");
     }
-    let _ = std::fs::remove_dir_all(&base);
-    let other = home("status-cannot");
+    let other = scratch::Scratch::new("status-cannot");
     let cannot = world(Some(ENGINE), false);
     *lock(&cannot.tries) = lock(&trying.tries).clone();
     assert_eq!(
@@ -901,7 +880,6 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
         None,
         "a world that cannot try: v0.6.26's status"
     );
-    let _ = std::fs::remove_dir_all(&other);
 }
 
 /// The Diagnostics page's words: the title and row, the three result words `{last}` names and the line for a record

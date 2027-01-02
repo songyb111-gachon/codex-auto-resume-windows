@@ -209,6 +209,7 @@ pub trait AnyCode: Send {
     fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
         None
     }
+    fn recall(&mut self, _rows: &[crate::state::sql::Row]) {}
     fn images_of(&mut self, _record: &Value) -> Option<Spoke> {
         None
     }
@@ -440,6 +441,9 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     }
     fn tend(&mut self, view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.0.tend(view)?.map(errand))
+    }
+    fn recall(&mut self, rows: &[crate::state::sql::Row]) {
+        self.0.recall(rows);
     }
     fn pictured(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         let images = self.0.images_of(record.as_value())?;

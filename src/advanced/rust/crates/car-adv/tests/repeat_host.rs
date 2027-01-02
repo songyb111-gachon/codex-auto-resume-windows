@@ -204,9 +204,16 @@ const COMMANDS: &[Command] = &[
     command("advanced-disarm-all", &["{}"]),
 ];
 
+#[path = "../../../../../rust/tests/process_home.rs"]
+mod process_home;
+use world::scratch;
+
 fn main() {
     if let Some(code) = host::as_codex() {
         std::process::exit(code);
+    }
+    if process_home::in_parent(&[]) {
+        return;
     }
     cards::install();
     host::all("advanced", COMMANDS, &[], &|| {

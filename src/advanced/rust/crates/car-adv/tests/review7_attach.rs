@@ -51,17 +51,12 @@ impl Tokens for Counter {
     }
 }
 
-fn scratch() -> std::path::PathBuf {
-    let home =
-        std::env::temp_dir().join(format!("car-v0627-review7-attach-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&home);
-    std::fs::create_dir_all(&home).expect("a scratch home");
-    home
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 #[test]
 fn attach_does_not_wait_for_another_threads_transaction() {
-    let home = scratch();
+    let home = scratch::Scratch::new("attach");
     let text = home.to_string_lossy().into_owned();
     let no_env = |_: &str| None;
     let paths = car_config::Paths::new(
@@ -116,7 +111,6 @@ fn attach_does_not_wait_for_another_threads_transaction() {
     let waited = started.elapsed();
     core.execute_batch("COMMIT").expect("core's claim commits");
     let written = writer.join().expect("the writer thread");
-    let _ = std::fs::remove_dir_all(&home);
 
     assert!(attached);
     assert!(
@@ -132,11 +126,8 @@ fn attach_does_not_wait_for_another_threads_transaction() {
 
 #[test]
 fn the_claim_goes_on_through_the_plug_while_another_plug_call_waits() {
-    let home = std::env::temp_dir().join(format!("car-v0627-review7-plug-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&home);
-    std::fs::create_dir_all(&home).expect("a scratch home");
+    let home = scratch::Scratch::new("plug");
     let said = attach::run(&home);
-    let _ = std::fs::remove_dir_all(&home);
     fn field(value: &Value, name: &str) -> Value {
         match value {
             Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),

@@ -145,14 +145,12 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-d15-account-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
+
+fn home(case: &str) -> Scratch {
+    Scratch::new(&format!("account-{case}"))
 }
 
 fn paths_of(base: &Path) -> car_config::Paths {
@@ -350,7 +348,7 @@ fn scripted() {
 }
 
 /// A scratch installation with account_switch armed (MALR as `measured` says), the faults `set` in force.
-fn armed(case: &str, measured: Table, set: Faults) -> (Arc<Shared>, PathBuf) {
+fn armed(case: &str, measured: Table, set: Faults) -> (Scratch, Arc<Shared>) {
     scripted();
     *lock(&FAULTS) = Faults::default();
     let base = home(case);
@@ -361,7 +359,7 @@ fn armed(case: &str, measured: Table, set: Faults) -> (Arc<Shared>, PathBuf) {
     let shared = runtime(&base, &world(Some(ENGINE), kept(), &measured), measured);
     arm(&shared, Some(ENGINE));
     *lock(&FAULTS) = set;
-    (shared, base)
+    (base, shared)
 }
 
 fn passed() -> Table {
@@ -414,7 +412,7 @@ fn a_sign_in_that_panics_is_recorded_failed() {
         switch: true,
         ..Faults::default()
     };
-    let (shared, _) = armed("switch", passed(), faults);
+    let (_base, shared) = armed("switch", passed(), faults);
     let asked = shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
         get(&asked, "switch"),
@@ -458,7 +456,7 @@ fn a_sign_in_read_that_panics_keeps_signed_in_with_no_account() {
         read: true,
         ..Faults::default()
     };
-    let (shared, _) = armed("signinread", passed(), faults);
+    let (_base, shared) = armed("signinread", passed(), faults);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
         settled(&shared, account::WAITING, |runtime| account::switching(
@@ -481,7 +479,7 @@ fn a_sign_in_read_that_panics_keeps_signed_in_with_no_account() {
 #[test]
 fn a_restart_that_panics_is_recorded_failed() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed("restart", passed(), Faults::default());
+    let (_base, shared) = armed("restart", passed(), Faults::default());
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
         settled(&shared, account::WAITING, |runtime| account::switching(
@@ -516,7 +514,7 @@ fn a_restart_that_panics_is_recorded_failed() {
 #[test]
 fn a_restart_read_back_that_panics_stays_restarted() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed("readback", Table::new(), Faults::default());
+    let (_base, shared) = armed("readback", Table::new(), Faults::default());
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
         settled(&shared, account::WAITING, |runtime| account::switching(
@@ -550,7 +548,7 @@ fn a_read_usage_whose_account_read_panics_ends_unknown() {
         read: true,
         ..Faults::default()
     };
-    let (shared, _) = armed("readusage", passed(), faults);
+    let (_base, shared) = armed("readusage", passed(), faults);
     let asked = shared.enter(|runtime| {
         car_adv_control::control::autoswitch::read(runtime, Some(T0)).expect("read")
     });
@@ -572,7 +570,7 @@ fn a_read_usage_whose_saved_account_read_panics_ends_unknown() {
         read_one: true,
         ..Faults::default()
     };
-    let (shared, base) = armed("readone", passed(), Faults::default());
+    let (base, shared) = armed("readone", passed(), Faults::default());
     let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     store
         .save(
@@ -601,7 +599,7 @@ fn an_add_that_panics_is_not_added() {
         add: true,
         ..Faults::default()
     };
-    let (shared, _) = armed("add", passed(), faults);
+    let (_base, shared) = armed("add", passed(), faults);
     let asked =
         shared.enter(|runtime| car_adv_control::control::autoswitch::add(runtime).expect("add"));
     assert_eq!(
@@ -623,7 +621,7 @@ fn switch_to(case: &str, set: Faults) -> String {
         (Measurement::Mprofile, Verdict::Pass, ENGINE),
         (Measurement::Mswap, Verdict::Pass, ENGINE),
     ]);
-    let (shared, base) = armed(case, measured, Faults::default());
+    let (base, shared) = armed(case, measured, Faults::default());
     let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     let id = store
         .save(

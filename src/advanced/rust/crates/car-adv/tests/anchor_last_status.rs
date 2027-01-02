@@ -148,15 +148,8 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-logs76-anchor-last-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 fn paths_of(base: &Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -333,7 +326,7 @@ fn a_token_count_codex_did_not_report_is_none() {
 
 #[test]
 fn the_status_carries_it_only_while_on_and_only_after_a_start_beside_the_tag_s_view() {
-    let base = home("status");
+    let base = scratch::Scratch::new("status");
     let shared = runtime(&base);
     stamp(&shared, OptionKey::AnchorStartedAt, T0 as i64 - 7200);
     assert_eq!(status(&shared).get(ANCHOR_LAST), None, "off: no key");
@@ -374,24 +367,22 @@ fn the_status_carries_it_only_while_on_and_only_after_a_start_beside_the_tag_s_v
         status(&shared).get(ANCHOR_LAST),
         last(int(T0 as i64 - 60), Some("timed_out"), Some(24138), Some(5)).as_ref()
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn on_and_never_started_carries_no_key() {
-    let base = home("never");
+    let base = scratch::Scratch::new("never");
     let shared = runtime(&base);
     arm(&shared);
     let shown = status(&shared);
     assert!(shown.get(CAP).is_some(), "the view is there");
     assert_eq!(shown.get(ANCHOR_LAST), None);
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// The meter's warning says when it was made, so a watcher that started later knows it was shown (plugnotices.rs).
 #[test]
 fn the_meter_s_warning_says_when_it_was_made() {
-    let base = home("warning-at");
+    let base = scratch::Scratch::new("warning-at");
     let shared = runtime(&base);
     arm_it(&shared, "usage_meter");
     let (codex, five_hours, reset) = (Value::from("codex"), int(300), int(T0 as i64 + 3600));
@@ -429,7 +420,6 @@ fn the_meter_s_warning_says_when_it_was_made() {
     };
     assert_eq!(notices.len(), 1);
     assert_eq!(get(&notices[0], "at"), Some(&made));
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
@@ -437,7 +427,7 @@ fn a_damaged_usage_reading_leaves_the_meter_out_of_status_and_tray() {
     use car_adv_control::surfaces::answer;
     use car_policy::plug::Surface;
 
-    let base = home("damaged-meter");
+    let base = scratch::Scratch::new("damaged-meter");
     let shared = runtime(&base);
     arm_it(&shared, "usage_meter");
     let (shown, damaged) = shared.enter(|runtime| {
@@ -469,7 +459,7 @@ fn a_damaged_usage_reading_leaves_the_meter_out_of_status_and_tray() {
         (shown, damaged)
     });
     drop(shared);
-    std::fs::remove_dir_all(&base).unwrap();
+    drop(base);
     for view in &shown {
         let Some(Value::Array(windows)) = get(get(view, "meter").expect("valid meter"), "windows")
         else {

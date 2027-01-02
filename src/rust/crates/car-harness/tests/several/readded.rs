@@ -2,12 +2,13 @@
 use super::*;
 
 struct Scene {
-    made: twin_common::Made,
     world: World,
     extra: Side,
     homes: Homes,
     settings: With,
     waiting: String,
+    // Release the home after all connections to its state.
+    made: twin_common::Made,
 }
 
 fn list(paths: &[std::path::PathBuf]) -> Value {

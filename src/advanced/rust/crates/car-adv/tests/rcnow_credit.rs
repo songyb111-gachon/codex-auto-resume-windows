@@ -76,21 +76,20 @@ fn reply(used: i64, reset_at: i64, credits: i64, allowed: bool) -> String {
     )
 }
 
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+
 struct Home {
     paths: Paths,
     state: Arc<AdvancedState>,
     clock: Arc<Mutex<f64>>,
     verdicts: Arc<Mutex<Map>>,
+    _folder: scratch::Scratch,
 }
 
 fn home(name: &str) -> Home {
-    let folder = std::env::temp_dir().join(format!(
-        "car-v0627-rcnow-credit-{name}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a scratch home");
-    let text = folder.to_string_lossy().into_owned();
+    let folder = scratch::Scratch::new(&format!("credit-{name}"));
+    let text = folder.to_string_lossy();
     let paths = Paths::new(
         Some(&text),
         &text,
@@ -107,6 +106,7 @@ fn home(name: &str) -> Home {
         Arc::new(Counter(Mutex::new(0))) as Arc<dyn Tokens>,
     ));
     Home {
+        _folder: folder,
         paths,
         state,
         clock,

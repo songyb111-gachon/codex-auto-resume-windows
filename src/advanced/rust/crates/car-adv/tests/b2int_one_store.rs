@@ -24,24 +24,26 @@ impl car_config::Links for Links {
     }
 }
 
-fn scratch_paths(name: &str) -> Paths {
-    let folder =
-        std::env::temp_dir().join(format!("car-v0627-b2int-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a scratch home");
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
+
+fn scratch_paths(name: &str) -> (Scratch, Paths) {
+    let folder = Scratch::new(name);
     let text = folder.to_string_lossy().into_owned();
-    Paths::new(
+    let paths = Paths::new(
         Some(&text),
         &text,
         &|_| None,
         car_config::Os::here(false, Arc::new(Links)),
     )
-    .expect("the home's paths")
+    .expect("the home's paths");
+    (folder, paths)
 }
 
 #[test]
 fn every_helper_answers_the_one_store_of_the_advanced_folder() {
-    let paths = scratch_paths("helpers");
+    let (_folder, paths) = scratch_paths("helpers");
     let looks = car_adv::product::worlds::local_proof(&paths);
     let credits = narrowed::shared(&paths);
     let queue = LocalProof::shared(&paths);
@@ -54,7 +56,7 @@ fn every_helper_answers_the_one_store_of_the_advanced_folder() {
         "narrowed::shared (keep_going, subagent_parent, reset_credit, parallel_dispatch) and LocalProof::shared \
          (prompt_queue, usage_analytics) hold two stores over one localproof.json"
     );
-    let other = scratch_paths("helpers-other");
+    let (_other_folder, other) = scratch_paths("helpers-other");
     assert!(
         !Arc::ptr_eq(&queue, &LocalProof::shared(&other)),
         "two homes never share a store"
@@ -63,7 +65,7 @@ fn every_helper_answers_the_one_store_of_the_advanced_folder() {
 
 #[test]
 fn two_capabilities_writes_through_two_helpers_both_survive_a_restart() {
-    let paths = scratch_paths("restart");
+    let (_folder, paths) = scratch_paths("restart");
     // Each helper's first ask reads the (missing) file, before either writes.
     let looks = car_adv::product::worlds::local_proof(&paths);
     let queue = LocalProof::shared(&paths);
