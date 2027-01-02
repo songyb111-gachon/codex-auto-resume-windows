@@ -77,24 +77,28 @@ struct Home {
     paths: Paths,
     state: Arc<AdvancedState>,
     clock: Arc<Mutex<f64>>,
+    _folder: Scratch,
 }
 
-fn scratch_paths(name: &str) -> Paths {
-    let folder = std::env::temp_dir().join(format!("car-v0627-ntr-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a scratch home");
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
+
+fn scratch_paths(name: &str) -> (Scratch, Paths) {
+    let folder = Scratch::new(name);
     let text = folder.to_string_lossy().into_owned();
-    Paths::new(
+    let paths = Paths::new(
         Some(&text),
         &text,
         &|_| None,
         car_config::Os::here(false, Arc::new(Links)),
     )
-    .expect("the home's paths")
+    .expect("the home's paths");
+    (folder, paths)
 }
 
 fn home(name: &str) -> Home {
-    let paths = scratch_paths(name);
+    let (_folder, paths) = scratch_paths(name);
     let clock = Arc::new(Mutex::new(NOW));
     let reading = Arc::clone(&clock);
     let state = Arc::new(AdvancedState::new(
@@ -104,6 +108,7 @@ fn home(name: &str) -> Home {
         Arc::new(Counter(Mutex::new(0))) as Arc<dyn Tokens>,
     ));
     Home {
+        _folder,
         paths,
         state,
         clock,
@@ -248,7 +253,7 @@ fn rc_wide(proof: &LocalProof) -> bool {
 /// file once and writes it whole.
 #[test]
 fn ntr1_the_merged_product_has_one_evidence_writer_per_home() {
-    let paths = scratch_paths("ntr1-one");
+    let (_folder, paths) = scratch_paths("ntr1-one");
     let looks = car_adv::product::worlds::local_proof(&paths);
     let credits = narrowed::shared(&paths);
     assert!(
@@ -307,7 +312,7 @@ fn ntr1_a_contradiction_lost_to_the_other_store_reopens_spending_after_a_restart
 /// route stays open after a spend whose outcome nobody knows.
 #[test]
 fn ntr1_an_attempt_erased_by_the_other_store_is_not_unknown_after_a_restart() {
-    let paths = scratch_paths("ntr1-orphan");
+    let (_folder, paths) = scratch_paths("ntr1-orphan");
     LocalProof::real(&paths).record_outcome(
         Route::ResetCreditAutoSpend,
         ENGINE,

@@ -148,7 +148,7 @@ impl Store {
 
     /// `set_observe_only(observe_only)`: returns whether it changed.
     pub fn set_observe_only(&self, observe_only: bool) -> Result<bool> {
-        self.transaction(|connection| {
+        let changed = self.transaction(|connection| {
             let before = read_session(connection)?.observe_only();
             if before != observe_only {
                 if !observe_only {
@@ -161,7 +161,14 @@ impl Store {
                 )?;
             }
             Ok(before != observe_only)
-        })
+        })?;
+        if changed
+            && observe_only
+            && let Some(claim) = self.claimed_under.borrow_mut().as_mut()
+        {
+            claim.observe();
+        }
+        Ok(changed)
     }
 
     /// `thread_enabled(thread_id)`.

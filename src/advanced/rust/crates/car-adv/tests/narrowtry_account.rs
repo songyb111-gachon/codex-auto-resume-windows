@@ -149,14 +149,12 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-nt-b-account-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
+
+fn home(case: &str) -> Scratch {
+    Scratch::new(&format!("account-{case}"))
 }
 
 fn paths_of(base: &Path) -> car_config::Paths {
@@ -261,7 +259,8 @@ fn armed_card(
 ) -> Value {
     // A card reads the account through the process's one world: the tests that read take turns.
     let _serial = lock(&SERIAL);
-    let shared = runtime(&home(case), &world(engine, seen, &measured), measured);
+    let base = home(case);
+    let shared = runtime(&base, &world(engine, seen, &measured), measured);
     arm(&shared, engine);
     card(&shared)
 }
@@ -322,8 +321,9 @@ fn a_pass_here_is_v0626s_button_with_no_mark() {
 #[test]
 fn off_is_refused_as_before() {
     let _serial = lock(&SERIAL);
+    let base = home("off");
     let shared = runtime(
-        &home("off"),
+        &base,
         &world(Some(ENGINE), kept(), &Table::new()),
         Table::new(),
     );
@@ -396,11 +396,8 @@ fn switch_and_restart(case: &str, measured: Table, reads: Vec<Value>) -> (String
     let _serial = lock(&SERIAL);
     scripted();
     *lock(&READS) = reads;
-    let shared = runtime(
-        &home(case),
-        &world(Some(ENGINE), kept(), &measured),
-        measured,
-    );
+    let base = home(case);
+    let shared = runtime(&base, &world(Some(ENGINE), kept(), &measured), measured);
     arm(&shared, Some(ENGINE));
     let switched = shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(

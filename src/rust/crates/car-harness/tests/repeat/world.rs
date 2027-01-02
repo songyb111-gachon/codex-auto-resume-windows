@@ -3,6 +3,10 @@
 //! clock the test turns. No process, no network, no real Codex; every write is in one scratch folder.
 #![allow(dead_code)]
 
+#[path = "../../../../tests/scratch.rs"]
+pub(crate) mod scratch;
+use scratch::Scratch;
+
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -676,19 +680,10 @@ pub struct World {
     pub store: Rc<Store>,
     pub clock: Clock,
     pub sim: Sim,
-    base: PathBuf,
-    /// Whether the folder goes with the world.
-    owned: bool,
     conversations: Vec<String>,
     pub turn: usize,
-}
-
-impl Drop for World {
-    fn drop(&mut self) {
-        if self.owned {
-            let _ = std::fs::remove_dir_all(&self.base);
-        }
-    }
+    // Last, after both owners of the store. None for a borrowed installation.
+    owned: Option<Scratch>,
 }
 
 /// How many conversations take turns at an action: a person's, not a new one for each event.
@@ -697,10 +692,9 @@ const CONVERSATIONS: usize = 4;
 impl World {
     /// `plug` is the edition's: NULL, or the advanced edition's over the world's own folder.
     pub fn new(name: &str, plug: &dyn Fn(&Path, &Path, Clock) -> Arc<Guarded>) -> World {
-        let base = std::env::temp_dir().join(format!("car-repeat-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = Scratch::new(&format!("repeat-{name}"));
         let mut world = World::at(&base, BASE, plug);
-        world.owned = true;
+        world.owned = Some(base);
         world
     }
 
@@ -743,8 +737,7 @@ impl World {
             store,
             clock: side.clock,
             sim: side.sim,
-            base: side.base,
-            owned: false,
+            owned: None,
             conversations: side.own,
             turn: 0,
         }

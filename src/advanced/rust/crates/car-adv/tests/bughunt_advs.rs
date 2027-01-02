@@ -42,19 +42,15 @@ impl car_adv_store::state::seam::Tokens for Scratch {
     }
 }
 
-struct Home(AdvancedState, std::path::PathBuf);
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+
+struct Home(AdvancedState, Arc<scratch::Scratch>);
 impl Home {
     fn new(case: &str) -> Self {
-        let folder =
-            std::env::temp_dir().join(format!("car-v0629-hunt-advs-{case}-{}", std::process::id()));
-        std::fs::create_dir(&folder).unwrap();
-        Self::at(folder)
+        Self::at(Arc::new(scratch::Scratch::new(case)))
     }
-    /// The same home as another process has it: closed by whoever opens it, its folder left.
-    fn beside(folder: &Path) -> std::mem::ManuallyDrop<Self> {
-        std::mem::ManuallyDrop::new(Self::at(folder.to_path_buf()))
-    }
-    fn at(folder: std::path::PathBuf) -> Self {
+    fn at(folder: Arc<scratch::Scratch>) -> Self {
         let root = folder.to_str().unwrap();
         let paths = Paths::new(
             Some(root),
@@ -77,7 +73,6 @@ impl Home {
 impl Drop for Home {
     fn drop(&mut self) {
         self.0.close();
-        std::fs::remove_dir_all(&self.1).unwrap();
     }
 }
 impl Runtime for Home {
@@ -229,7 +224,7 @@ fn pass(
     secrets: &Secrets<'_>,
     service: &dyn http::Opener,
 ) -> Result<i64, channels::Raised> {
-    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let catalogs = Catalogs::new(home.1.to_path_buf(), Box::new(|| "en".into()));
     let seams = channels::Seams {
         opener: service,
         smtp: &|| unreachable!(),
@@ -357,7 +352,10 @@ fn resident(
         .write(PUSH, &"telegram_chat".into(), &"42".into())
         .unwrap();
     let words = Words {
-        catalogs: Arc::new(Catalogs::new(&home.1, Box::new(|| "en".into()))),
+        catalogs: Arc::new(Catalogs::new(
+            home.1.to_path_buf(),
+            Box::new(|| "en".into()),
+        )),
         locale: Some("en".into()),
         current: Arc::new(|| "en".into()),
         local: Arc::new(Crt),
@@ -851,7 +849,7 @@ fn refusals_crossing_midnight_trip_the_channel_on_the_twentieth() {
             ..accepted("")
         }
     });
-    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let catalogs = Catalogs::new(home.1.to_path_buf(), Box::new(|| "en".into()));
     let seams = channels::Seams {
         opener: &service,
         smtp: &|| unreachable!(),
@@ -1271,7 +1269,7 @@ fn rows(home: &Home) -> Vec<(String, i64)> {
 }
 /// One pass at `now`, the state's own clock on `clock`.
 fn pass_at(home: &Home, secrets: &Secrets<'_>, service: &dyn http::Opener, now: f64) -> i64 {
-    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let catalogs = Catalogs::new(home.1.to_path_buf(), Box::new(|| "en".into()));
     let seams = channels::Seams {
         opener: service,
         smtp: &|| unreachable!(),
@@ -1414,7 +1412,7 @@ fn a_pause_during_a_pass_leaves_the_rest_waiting() {
         paused.store(true, Ordering::Relaxed);
         accepted("")
     });
-    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let catalogs = Catalogs::new(home.1.to_path_buf(), Box::new(|| "en".into()));
     let seams = channels::Seams {
         opener: &service,
         smtp: &|| unreachable!(),
@@ -1580,10 +1578,10 @@ fn two_saves_at_once_never_mix_two_services() {
             name,
             Box::new(move || {
                 let other = std::thread::spawn(move || {
-                    let home = Home::beside(&folder);
+                    let home = Home::at(folder);
                     let secrets = Secrets::new(home.registry(), shared);
                     assert!(save(&home, &secrets, webhook("https://b.example/b", "b")));
-                    home.0.close();
+                    drop(home);
                     let _ = told.send(());
                 });
                 kept.lock().unwrap().push(other);
@@ -1992,7 +1990,7 @@ impl World {
             home: home.clone(),
             vault,
             opener: Arc::new(opener),
-            catalogs: Catalogs::new(&home.1, Box::new(|| "en".into())),
+            catalogs: Catalogs::new(home.1.to_path_buf(), Box::new(|| "en".into())),
             busy: AtomicU64::new(0),
             paused: Arc::default(),
         }

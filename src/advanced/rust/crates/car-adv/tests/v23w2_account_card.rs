@@ -148,15 +148,8 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-v23w2-account-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 fn paths_of(base: &Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -302,7 +295,7 @@ fn mask(card: &Value) -> Option<Value> {
 #[test]
 fn the_card_asks_codex_again_only_when_its_answer_may_have_changed() {
     scripted();
-    let base = home("reads");
+    let base = scratch::Scratch::new("reads");
     let measured = table(&[(Measurement::Malr, Verdict::Pass, ENGINE)]);
     let shared = runtime(&base, &world(Some(ENGINE), kept(), &measured), measured);
     arm(&shared, Some(ENGINE));
@@ -387,5 +380,4 @@ fn the_card_asks_codex_again_only_when_its_answer_may_have_changed() {
     let mut later = Map::new();
     later.insert(Str::from("now"), Value::Bool(false));
     shared.enter(|runtime| account::restart(runtime, &later).expect("not now"));
-    let _ = std::fs::remove_dir_all(&base);
 }

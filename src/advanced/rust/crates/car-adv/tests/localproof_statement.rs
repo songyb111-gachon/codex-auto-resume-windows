@@ -142,15 +142,8 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-nu2-statement-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 fn paths_of(base: &Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -229,28 +222,32 @@ fn kept(engine: &str) -> Proofs {
 /// the Codex in force: the same, key for key, with no `local`.
 #[test]
 fn nothing_seen_is_v0626s_statement_key_for_key() {
-    let base = home("none");
+    let base = scratch::Scratch::new("none");
     let ids: Vec<String> = car_adv_policy::registry::definitions()
         .into_iter()
         .map(|definition| definition.id)
         .collect();
     let plain = runtime(&base, &world(Some(ENGINE), None), Table::new());
+    let folder = scratch::Scratch::new("empty");
     let empty = runtime(
-        &home("empty"),
+        &folder,
         &world(Some(ENGINE), Some(Some(Proofs::default()))),
         Table::new(),
     );
+    let folder = scratch::Scratch::new("elsewhere");
     let elsewhere = runtime(
-        &home("elsewhere"),
+        &folder,
         &world(Some(ENGINE), Some(Some(kept(OLDER)))),
         Table::new(),
     );
+    let folder = scratch::Scratch::new("noengine");
     let unknown_engine = runtime(
-        &home("noengine"),
+        &folder,
         &world(None, Some(Some(kept(ENGINE)))),
         Table::new(),
     );
-    let plain_unknown = runtime(&home("plainnoengine"), &world(None, None), Table::new());
+    let folder = scratch::Scratch::new("plainnoengine");
+    let plain_unknown = runtime(&folder, &world(None, None), Table::new());
     for id in &ids {
         let tag = statement(&plain, id);
         assert_eq!(get(&tag, "local"), None, "{id}");
@@ -266,19 +263,15 @@ fn nothing_seen_is_v0626s_statement_key_for_key() {
             "{id}: the engine cannot be told"
         );
     }
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_record_on_the_engine_in_force_shows_beside_the_check_and_nowhere_else() {
-    let base = home("record");
+    let base = scratch::Scratch::new("record");
     let seen = world(Some(ENGINE), Some(Some(kept(ENGINE))));
     let shared = runtime(&base, &seen, Table::new());
-    let plain = runtime(
-        &home("record-plain"),
-        &world(Some(ENGINE), None),
-        Table::new(),
-    );
+    let folder = scratch::Scratch::new("record-plain");
+    let plain = runtime(&folder, &world(Some(ENGINE), None), Table::new());
     let said = statement(&shared, "keep_going");
     let local = get(&said, "local").expect("local").clone();
     assert_eq!(get(&local, "engine"), Some(&Value::from(ENGINE)));
@@ -311,13 +304,13 @@ fn a_record_on_the_engine_in_force_shows_beside_the_check_and_nowhere_else() {
     ] {
         assert_eq!(get(&statement(&shared, id), "local"), None, "{id}");
     }
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_fail_on_the_engine_in_force_is_shown_narrow_and_one_made_elsewhere_lets_the_record_decide() {
+    let folder = scratch::Scratch::new("failhere");
     let here = runtime(
-        &home("failhere"),
+        &folder,
         &world(Some(ENGINE), Some(Some(kept(ENGINE)))),
         table(&[(Measurement::Mk, Verdict::Fail, ENGINE)]),
     );
@@ -329,8 +322,9 @@ fn a_fail_on_the_engine_in_force_is_shown_narrow_and_one_made_elsewhere_lets_the
     };
     assert_eq!(get(&routes[0], "standing"), Some(&Value::from("fail_here")));
     assert_eq!(get(&routes[0], "wide"), Some(&Value::Bool(false)));
+    let folder = scratch::Scratch::new("failolder");
     let older = runtime(
-        &home("failolder"),
+        &folder,
         &world(Some(ENGINE), Some(Some(kept(ENGINE)))),
         table(&[(Measurement::Mk, Verdict::Fail, OLDER)]),
     );
@@ -349,11 +343,8 @@ fn a_fail_on_the_engine_in_force_is_shown_narrow_and_one_made_elsewhere_lets_the
 
 #[test]
 fn an_unreadable_file_is_said_on_every_narrowed_capability_and_opens_nothing() {
-    let shared = runtime(
-        &home("unreadable"),
-        &world(Some(ENGINE), Some(None)),
-        Table::new(),
-    );
+    let folder = scratch::Scratch::new("unreadable");
+    let shared = runtime(&folder, &world(Some(ENGINE), Some(None)), Table::new());
     for route in car_adv_policy::proof::ROUTES {
         let local = get(&statement(&shared, route.capability), "local")
             .unwrap_or_else(|| panic!("{}", route.capability))

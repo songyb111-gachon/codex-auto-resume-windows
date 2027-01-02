@@ -30,12 +30,8 @@ use common::{Case, Script, lock};
 
 const NOW: i64 = 1_800_000_000;
 
-fn scratch(name: &str) -> std::path::PathBuf {
-    let home = std::env::temp_dir().join(format!("car-v0627-d15a-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&home);
-    std::fs::create_dir_all(&home).expect("a scratch home");
-    home
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 fn quoted(text: &str) -> String {
     car_machine::json::to_string(&Value::Str(text.into()), &car_machine::json::Options::new())
@@ -143,7 +139,7 @@ fn update_check(
 
 #[test]
 fn an_update_check_that_panicked_says_it_could_not_check_and_runs_again_a_week_later() {
-    let home = scratch("update");
+    let home = scratch::Scratch::new("update");
     let threads: Threads = Arc::default();
     let (made, code, log) = update_check(&home, &threads);
     let errand = errand_of(code.ticked(&Quiet)).expect("a check is due at the first look");
@@ -172,7 +168,7 @@ fn an_update_check_that_panicked_says_it_could_not_check_and_runs_again_a_week_l
 
 #[test]
 fn an_update_check_whose_start_panicked_starts_again_a_week_later() {
-    let home = scratch("update-start");
+    let home = scratch::Scratch::new("update-start");
     let threads: Threads = Arc::default();
     let made = case(&home, updatecheck::CAPABILITY, &[], "[]");
     let scripts = home.join("app").join("scripts");
@@ -237,7 +233,7 @@ impl Timer for PanickyTimer {
 
 #[test]
 fn a_wake_watch_that_panicked_is_started_again_at_the_next_tick() {
-    let home = scratch("wake");
+    let home = scratch::Scratch::new("wake");
     // wake_for_reset not standing on: the watch's first look takes the timer back, and that cancel panics.
     let made = case(&home, "wake_for_reset", &[], "[]");
     let threads: Threads = Arc::default();
@@ -282,7 +278,7 @@ fn a_wake_watch_that_panicked_is_started_again_at_the_next_tick() {
 
 #[test]
 fn a_wake_watch_whose_start_panicked_is_started_again_at_the_next_tick() {
-    let home = scratch("wake-start");
+    let home = scratch::Scratch::new("wake-start");
     let made = case(&home, "wake_for_reset", &["wake_for_reset"], "[]");
     let starts = Arc::new(AtomicUsize::new(0));
     let counted = starts.clone();
@@ -370,16 +366,15 @@ enum Begun {
 /// window_anchor from a reset seen gone by through two idle reads to its request (no core store), the
 /// request ending as `ends` says and its waiting thread begun as `begun` says. The case's log, every line said.
 fn anchor_through_its_request(
-    name: &str,
+    home: &std::path::Path,
     ends: Ends,
     begun: Begun,
 ) -> (Case, WindowAnchor, Arc<Mutex<Vec<String>>>) {
-    let home = scratch(name);
     let setup = format!(
         r#"[["stamp", ["window_anchor", "anchor_seen_reset", {}], {{}}]]"#,
         NOW - 120
     );
-    let made = case(&home, "window_anchor", &["window_anchor"], &setup);
+    let made = case(home, "window_anchor", &["window_anchor"], &setup);
     let script = format!(
         r#"{{"call:account/read": [{{"account": {{"type": "chatgpt"}}}}],
             "call:account/rateLimits/read": [{a}, {b}]}}"#,
@@ -449,25 +444,28 @@ fn settles_as_exited(made: &Case, code: &WindowAnchor, log: &Arc<Mutex<Vec<Strin
 
 #[test]
 fn an_anchor_request_whose_wait_panicked_is_settled_and_the_anchor_goes_on() {
-    let (made, code, log) = anchor_through_its_request("anchor-panic", Ends::Panics, Begun::Thread);
+    let home = scratch::Scratch::new("anchor-panic");
+    let (made, code, log) = anchor_through_its_request(&home, Ends::Panics, Begun::Thread);
     settles_as_exited(&made, &code, &log);
 }
 
 #[test]
 fn an_anchor_request_whose_wait_raised_is_settled_and_the_anchor_goes_on() {
-    let (made, code, log) = anchor_through_its_request("anchor-raise", Ends::Raises, Begun::Thread);
+    let home = scratch::Scratch::new("anchor-raise");
+    let (made, code, log) = anchor_through_its_request(&home, Ends::Raises, Begun::Thread);
     settles_as_exited(&made, &code, &log);
 }
 
 #[test]
 fn an_anchor_request_whose_thread_could_not_begin_is_waited_for_in_place() {
-    let (made, code, log) = anchor_through_its_request("anchor-begin", Ends::Raises, Begun::Panics);
+    let home = scratch::Scratch::new("anchor-begin");
+    let (made, code, log) = anchor_through_its_request(&home, Ends::Raises, Begun::Panics);
     settles_as_exited(&made, &code, &log);
 }
 
 #[test]
 fn a_wake_already_armed_for_this_instant_is_cancelled() {
-    let home = scratch("wake-due-now");
+    let home = scratch::Scratch::new("wake-due-now");
     let made = case(&home, "wake_for_reset", &[], "[]");
     let cancels = Arc::new(AtomicUsize::new(1));
     let code = WakeForReset::new(
@@ -483,7 +481,7 @@ fn a_wake_already_armed_for_this_instant_is_cancelled() {
     let due = code.due();
     drop(code);
     made.close();
-    std::fs::remove_dir_all(&home).unwrap();
+    drop(home);
     assert!(answer.is_ok());
     assert_eq!(due, None);
     assert_eq!(cancels.load(Ordering::SeqCst), 2);

@@ -16,6 +16,8 @@ use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 use super::probe::{Hidden, Kind, Reader, alone, serve};
 use super::*;
 
+mod second_reader;
+
 const CLIENT: &str = "ui::access::tests::client";
 const WAKE: u32 = WM_APP + 1;
 
@@ -176,6 +178,7 @@ struct Stage {
     window: Hidden,
     access: Rc<Access>,
     page: Rc<RefCell<Page>>,
+    replies: Rc<Cell<(usize, usize)>>,
 }
 
 impl Stage {
@@ -184,13 +187,24 @@ impl Stage {
         let access = Rc::new(Access::new(window.handle(), WAKE, "ko").expect("an apartment"));
         let page = Rc::new(RefCell::new(page()));
         let (answering, read) = (access.clone(), page.clone());
+        let replies = Rc::new(Cell::new((0, 0)));
+        let counts = replies.clone();
         window.answers(move |wparam, lparam| {
-            answering.get_object(wparam, lparam, || {
+            let reply = answering.get_object(wparam, lparam, || {
                 let page = read.borrow();
                 (page.nodes.clone(), page.focus)
-            })
+            });
+            if lparam as i32 == UiaRootObjectId {
+                let (asked, answered) = counts.get();
+                counts.set((
+                    asked + 1,
+                    answered + usize::from(reply.unwrap_or_default() != 0),
+                ));
+            }
+            reply
         });
         Stage {
+            replies,
             window,
             access,
             page,
@@ -284,9 +298,8 @@ fn what_a_client_asks_for_waits_for_the_window() {
         .nodes
         .iter_mut()
         .for_each(|each| each.said.focus = Focus::Never);
-    let window = &stage.window;
     let mut did = |name: &str, verb: &str, with: serde_json::Value| {
-        let said = reader.act(window, name, verb, with);
+        let said = second_reader::act(&stage, &mut reader, name, verb, with);
         let asked: Vec<Act> = stage
             .access
             .take_requests()
@@ -482,7 +495,7 @@ fn two_hundred_windows_leave_no_provider_alive() {
             stage.window.pump(Duration::from_millis(pause), || false);
             kept = reader.ask(&stage.window, json!({"keep": stage.window.handle()}));
         }
-        assert_eq!(kept, 16, "round {round}");
+        second_reader::check(&stage, &mut reader, kept, round);
         assert_eq!(living.count(), 16, "round {round}: the client holds them");
         stage.access.close();
         drop(stage);
@@ -493,6 +506,7 @@ fn two_hundred_windows_leave_no_provider_alive() {
             living.count()
         );
         let after = reader.ask(&rest, json!({"gone": "drop"}));
+        assert_eq!(after["all"], 16, "round {round}: {after}");
         assert_eq!(after["gone"], after["all"], "round {round}: {after}");
     }
 }

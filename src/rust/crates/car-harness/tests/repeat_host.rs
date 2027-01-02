@@ -16,9 +16,16 @@ mod world;
 #[global_allocator]
 static RECORDING: meter::Recording = meter::Recording;
 
+#[path = "../../../tests/process_home.rs"]
+mod process_home;
+use world::scratch;
+
 fn main() {
     if let Some(code) = host::as_codex() {
         std::process::exit(code);
+    }
+    if process_home::in_parent(&[]) {
+        return;
     }
     host::all("standard", &[], &[], &|| {});
 }

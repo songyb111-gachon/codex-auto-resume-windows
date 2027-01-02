@@ -26,8 +26,8 @@ impl Timer for ClockTimer {
     }
 }
 
-fn armed(name: &str) -> (Case, std::path::PathBuf) {
-    let home = scratch(name);
+fn armed(name: &str) -> (Scratch, Case) {
+    let home = Scratch::new(name);
     let made = case(&home, true);
     made.held
         .state
@@ -40,7 +40,7 @@ fn armed(name: &str) -> (Case, std::path::PathBuf) {
             },
         )
         .unwrap();
-    (made, home)
+    (home, made)
 }
 
 fn watched(made: &Case) -> (WakeForReset, Receiver<()>, Receiver<()>) {
@@ -67,7 +67,7 @@ fn watched(made: &Case) -> (WakeForReset, Receiver<()>, Receiver<()>) {
 
 #[test]
 fn without_another_tick_the_first_deadline_after_resume_takes_back_a_stale_timer() {
-    let (made, home) = armed("stale-wait");
+    let (home, made) = armed("stale-wait");
     let (code, looks, done) = watched(&made);
     code.apply(Some((NOW + 3600) as f64)).unwrap();
     looks.recv_timeout(Duration::from_secs(3)).unwrap();
@@ -79,7 +79,7 @@ fn without_another_tick_the_first_deadline_after_resume_takes_back_a_stale_timer
     let elapsed = start.elapsed();
     let outcome = (looks.try_iter().count(), code.due());
     made.close();
-    std::fs::remove_dir_all(home).unwrap();
+    drop(home);
     eprintln!("stale timer retired after {elapsed:?}");
     assert_eq!(outcome, (1, None));
     assert!((Duration::from_secs(14)..Duration::from_secs(21)).contains(&elapsed));
@@ -87,7 +87,7 @@ fn without_another_tick_the_first_deadline_after_resume_takes_back_a_stale_timer
 
 #[test]
 fn cancelling_a_timer_releases_its_wait_and_the_next_timer_gets_a_watch() {
-    let (made, home) = armed("cancel-wait");
+    let (home, made) = armed("cancel-wait");
     let (code, looks, done) = watched(&made);
     let mut delays = Vec::new();
     for idle in [Duration::from_secs(10), Duration::from_millis(40)] {
@@ -110,7 +110,7 @@ fn cancelling_a_timer_releases_its_wait_and_the_next_timer_gets_a_watch() {
         delays.push(start.elapsed());
     }
     made.close();
-    std::fs::remove_dir_all(home).unwrap();
+    drop(home);
     assert!(
         delays.iter().all(|d| *d < Duration::from_secs(2)),
         "{delays:?}"
@@ -119,7 +119,7 @@ fn cancelling_a_timer_releases_its_wait_and_the_next_timer_gets_a_watch() {
 
 #[test]
 fn a_clock_jump_past_stale_and_a_live_timer_on_resume() {
-    let (made, home) = armed("resume-clock");
+    let (home, made) = armed("resume-clock");
     let (inspected, _) = sync_channel(1);
     let code = WakeForReset::new(
         made.paths.clone(),
@@ -139,7 +139,7 @@ fn a_clock_jump_past_stale_and_a_live_timer_on_resume() {
         trace.push((code.look().unwrap(), code.due()));
     }
     made.close();
-    std::fs::remove_dir_all(home).unwrap();
+    drop(home);
     assert_eq!(
         trace,
         [(true, Some(now + 3480.0)), (false, None), (false, None)]

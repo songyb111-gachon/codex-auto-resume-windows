@@ -223,13 +223,8 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base =
-        std::env::temp_dir().join(format!("car-v0627-gf4-claim-{case}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
 
 fn paths_of(base: &std::path::Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -413,7 +408,7 @@ fn word_of(answer: &Answer<car_policy::plug::Alternative>) -> String {
 /// One whole try, from P5 to the release, in a home of its own: after a claim (core's real store asked the plug's ledger,
 /// which attached advanced.sqlite to core's connection) or not, the channel's send inside core's launch guard or not.
 fn run(case: &str, claimed: bool, send_in_the_guard: bool) -> (Trace, Duration) {
-    let base = home(case);
+    let base = scratch::Scratch::new(case);
     let paths = paths_of(&base);
     let codex = Arc::new(Codex::default());
     *lock(&codex.goal) = (GOAL_ID.to_owned(), "usage_limited".to_owned());
@@ -518,7 +513,6 @@ fn run(case: &str, claimed: bool, send_in_the_guard: bool) -> (Trace, Duration) 
     let journal = journal_of(&base);
     drop(guarded);
     drop(store);
-    let _ = std::fs::remove_dir_all(&base);
     (
         Trace {
             steps,
@@ -581,7 +575,7 @@ fn the_channels_send_inside_cores_launch_guard_after_a_claim_writes_no_advanced_
 /// connection inside core's launch guard waits out its busy time and fails - the reason the try keeps its writes out.
 #[test]
 fn control_a_state_write_inside_the_launch_guard_after_a_claim_would_wait() {
-    let base = home("control");
+    let base = scratch::Scratch::new("control");
     let paths = paths_of(&base);
     let codex = Arc::new(Codex::default());
     let clock = Arc::new(Mutex::new(NOW));
@@ -626,7 +620,6 @@ fn control_a_state_write_inside_the_launch_guard_after_a_claim_would_wait() {
     let waited = started.elapsed();
     drop(guarded);
     drop(store);
-    let _ = std::fs::remove_dir_all(&base);
     assert!(
         wrote.is_err() && waited > Duration::from_secs(5),
         "the claim attached advanced.sqlite, so a write of the state's own inside core's guard must wait and fail: {wrote:?} after {waited:?}"

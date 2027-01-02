@@ -45,10 +45,24 @@ fn phased(record: &Map, phase: &str) -> Record {
     Record::from_row(told)
 }
 
-/// The consent one record was claimed under: its id, when recovery was last turned on, and the last time a
-/// conversation was. A switch turned off and on again reads as on, and only these say that it moved.
+/// Consent belongs to this claim. Another connection can turn observation on and off
+/// without moving either the arming time or the conversation event. A changed core
+/// snapshot therefore requires a new claim, never a failure of the plug.
 #[derive(PartialEq)]
-pub(crate) struct Under(Value, f64, i64);
+pub(crate) struct Under {
+    key: Value,
+    armed: f64,
+    thread: i64,
+    version: i64,
+    observed: bool,
+}
+
+impl Under {
+    // SQLite's data_version only changes for commits by other connections.
+    pub(crate) fn observe(&mut self) {
+        self.observed = true;
+    }
+}
 
 fn under(connection: &rusqlite::Connection, key: &Value) -> Result<Box<Under>> {
     let (armed, thread) = connection.query_row(
@@ -57,7 +71,15 @@ fn under(connection: &rusqlite::Connection, key: &Value) -> Result<Box<Under>> {
         [],
         |row| row.try_into(),
     )?;
-    Ok(Box::new(Under(key.clone(), armed, thread)))
+    let (version,): (i64,) =
+        connection.query_row("PRAGMA main.data_version", [], |row| row.try_into())?;
+    Ok(Box::new(Under {
+        key: key.clone(),
+        armed,
+        thread,
+        version,
+        observed: false,
+    }))
 }
 
 impl Store {
@@ -171,7 +193,7 @@ impl Store {
                 // The consent of the claim, or of the first check where this store did not make it, unmoved since.
                 let now = under(connection, field(record, "record_id")?)?;
                 let mut kept = self.claimed_under.borrow_mut();
-                let seen = kept.take().filter(|seen| seen.0 == now.0);
+                let seen = kept.take().filter(|seen| seen.key == now.key);
                 permitted = seen.as_ref().is_none_or(|seen| *seen == now);
                 *kept = Some(seen.unwrap_or(now));
             }
@@ -195,6 +217,10 @@ impl Store {
         if !opening && self.launch_guard(|db| consent(db, "launch"), |answer| answer)? != Some(true)
         {
             return Ok(body(false));
+        }
+        #[cfg(test)]
+        if !opening {
+            consent::observe::after_launch();
         }
         let phase = if opening { "launch" } else { "confirm" };
         self.launch_guard(|db| consent(db, phase), |answer| body(answer == Some(true)))
@@ -281,7 +307,11 @@ mod fix72 {
 #[cfg(test)]
 mod consent {
     //! A launch goes under the consent its claim was made with, not under one given again since.
-    use std::path::{Path, PathBuf};
+    pub(super) mod observe;
+    #[path = "../../../../../tests/scratch.rs"]
+    mod scratch;
+    use scratch::Scratch;
+    use std::path::Path;
     use std::sync::Arc;
 
     use car_machine::json::Map;
@@ -307,11 +337,8 @@ mod consent {
         }
     }
 
-    fn scratch(name: &str) -> (PathBuf, Store) {
-        let folder =
-            std::env::temp_dir().join(format!("car-consent-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
+    fn scratch(name: &str) -> (Scratch, Store) {
+        let folder = Scratch::new(name);
         let store = Store::open(&folder, Arc::new(NoLinks)).unwrap();
         store.set_enabled(true, NOW - 100.).unwrap();
         (folder, store)
@@ -359,7 +386,7 @@ mod consent {
             assert!(store.reserve_record(&row, NOW + 3., &plug, None).unwrap().0);
             assert!(guard(), "{what}");
             drop(store);
-            let _ = std::fs::remove_dir_all(&folder);
+            drop(folder);
         }
     }
 
@@ -386,7 +413,7 @@ mod consent {
                 let gone = store.record_guard(&row, &plug, NOW, |yes| yes).unwrap();
                 assert_eq!(gone, goes, "{what} {claimed}");
                 drop(store);
-                let _ = std::fs::remove_dir_all(&folder);
+                drop(folder);
             }
         }
     }

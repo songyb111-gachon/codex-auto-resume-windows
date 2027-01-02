@@ -148,14 +148,12 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-fn home(case: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "car-v0627-d15-request-{case}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
+
+fn home(case: &str) -> Scratch {
+    Scratch::new(&format!("account-{case}"))
 }
 
 fn paths_of(base: &Path) -> car_config::Paths {
@@ -372,7 +370,7 @@ fn passed() -> Table {
 }
 
 /// A scratch installation with account_switch armed (and the saved accounts' switch offered), `set` in force.
-fn armed(case: &str, set: Faults) -> (Arc<Shared>, PathBuf) {
+fn armed(case: &str, set: Faults) -> (Scratch, Arc<Shared>) {
     scripted();
     *lock(&FAULTS) = NONE;
     let base = home(case);
@@ -383,7 +381,7 @@ fn armed(case: &str, set: Faults) -> (Arc<Shared>, PathBuf) {
     let shared = runtime(&base, &world(Some(ENGINE), kept(), &passed()), passed());
     arm(&shared, Some(ENGINE));
     *lock(&FAULTS) = set;
-    (shared, base)
+    (base, shared)
 }
 
 fn settled(
@@ -438,7 +436,7 @@ fn the_card_whose_measurement_read_panics_offers_no_button() {
         arm_measured: true,
         ..NONE
     };
-    let (shared, _) = armed("button", faults);
+    let (_base, shared) = armed("button", faults);
     let card = shared.enter(|runtime| account::view(runtime).expect("card"));
     *lock(&FAULTS) = NONE;
     assert_eq!(get(&card, "done"), Some(&Value::Bool(true)), "{card:?}");
@@ -460,7 +458,7 @@ fn a_switch_whose_measurement_read_panics_is_refused_unmeasured() {
         measured_once: true,
         ..NONE
     };
-    let (shared, _) = armed("offered", faults);
+    let (_base, shared) = armed("offered", faults);
     let asked = shared.enter(|runtime| account::switch(runtime).expect("switch"));
     *lock(&FAULTS) = NONE;
     assert_eq!(
@@ -480,7 +478,7 @@ fn a_switch_whose_measurement_read_panics_is_refused_unmeasured() {
 #[test]
 fn a_restart_whose_count_panics_still_runs() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed("count", NONE);
+    let (_base, shared) = armed("count", NONE);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
         settled(&shared, account::WAITING, |runtime| account::switching(
@@ -509,7 +507,7 @@ fn a_restart_whose_count_panics_still_runs() {
 #[test]
 fn a_switch_whose_start_panics_is_failed() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed(
+    let (_base, shared) = armed(
         "switchstart",
         Faults {
             spawn: true,
@@ -531,7 +529,7 @@ fn a_switch_whose_start_panics_is_failed() {
 #[test]
 fn a_restart_whose_start_panics_is_failed() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed("restartstart", NONE);
+    let (_base, shared) = armed("restartstart", NONE);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
         settled(&shared, account::WAITING, |runtime| account::switching(
@@ -557,7 +555,7 @@ fn a_restart_whose_start_panics_is_failed() {
 #[test]
 fn a_read_usage_whose_start_panics_is_unknown() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed(
+    let (_base, shared) = armed(
         "readstart",
         Faults {
             spawn: true,
@@ -580,7 +578,7 @@ fn a_read_usage_whose_start_panics_is_unknown() {
 #[test]
 fn an_add_whose_start_panics_is_not_added() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed(
+    let (_base, shared) = armed(
         "addstart",
         Faults {
             spawn: true,
@@ -603,7 +601,7 @@ fn an_add_whose_start_panics_is_not_added() {
 #[test]
 fn a_switch_to_whose_start_panics_leaves_nothing_switching() {
     let _serial = lock(&SERIAL);
-    let (shared, base) = armed("switchtostart", NONE);
+    let (base, shared) = armed("switchtostart", NONE);
     let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     let id = store
         .save(
@@ -629,7 +627,7 @@ fn a_switch_to_whose_start_panics_leaves_nothing_switching() {
 #[test]
 fn the_accounts_card_whose_codex_home_panics_says_unreadable() {
     let _serial = lock(&SERIAL);
-    let (shared, _) = armed(
+    let (_base, shared) = armed(
         "usable",
         Faults {
             codex_home: true,
@@ -650,7 +648,7 @@ fn the_accounts_card_whose_codex_home_panics_says_unreadable() {
 #[test]
 fn a_delete_all_whose_codex_home_panics_still_deletes() {
     let _serial = lock(&SERIAL);
-    let (shared, base) = armed("deleteall", NONE);
+    let (base, shared) = armed("deleteall", NONE);
     let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     store
         .save(

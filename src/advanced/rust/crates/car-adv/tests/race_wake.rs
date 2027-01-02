@@ -25,13 +25,9 @@ mod waits;
 
 const NOW: i64 = 1_800_000_000;
 
-fn scratch(name: &str) -> std::path::PathBuf {
-    let home =
-        std::env::temp_dir().join(format!("car-v0627-auditbugs-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&home);
-    std::fs::create_dir_all(&home).expect("a scratch home");
-    home
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
 
 /// wake_for_reset's case in `home`, standing on or not.
 fn case(home: &std::path::Path, armed: bool) -> Case {
@@ -89,7 +85,7 @@ fn joined(threads: &Threads) -> Vec<bool> {
 
 #[test]
 fn a_wake_watch_whose_cancel_raised_is_started_again_at_the_next_tick() {
-    let home = scratch("wake-raise");
+    let home = Scratch::new("wake-raise");
     // wake_for_reset not standing on: the watch's first look takes the timer back, and that cancel raises.
     let made = case(&home, false);
     let threads: Threads = Arc::default();
@@ -164,7 +160,7 @@ impl Timer for StillSet {
 
 #[test]
 fn a_wake_that_is_still_set_is_watched_until_it_is_gone() {
-    let home = scratch("wake-still-set");
+    let home = Scratch::new("wake-still-set");
     let made = case(&home, false);
     let timer = StillSet {
         due: None,

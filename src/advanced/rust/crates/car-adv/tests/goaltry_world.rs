@@ -352,14 +352,9 @@ fn locales() -> PathBuf {
         .join("../../../src/codex_auto_resume_advanced/locales")
 }
 
-/// A scratch home of the case's own.
-fn home(case: &str) -> PathBuf {
-    let base =
-        std::env::temp_dir().join(format!("car-v0627-gf2-world-{case}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).expect("scratch home");
-    base
-}
+#[path = "../../../../../rust/tests/scratch.rs"]
+mod scratch;
+use scratch::Scratch;
 
 fn paths_of(base: &std::path::Path) -> car_config::Paths {
     let home = base.to_string_lossy().into_owned();
@@ -826,12 +821,12 @@ impl Host for Core {
 
 /// One case: the fake Codex, the plug's seams and file, core around them.
 struct Case {
-    base: PathBuf,
     codex: Arc<Codex>,
     seams: Arc<Seams>,
     file: Arc<MemoryFile>,
     clock: Arc<Mutex<f64>>,
     core: Core,
+    base: Scratch,
 }
 
 impl Case {
@@ -842,7 +837,7 @@ impl Case {
     }
 
     fn with(name: &str, state: &str, also: &[&str]) -> Case {
-        let base = home(name);
+        let base = Scratch::new(&format!("world-{name}"));
         let codex = Arc::new(Codex::default());
         *lock(&codex.fresh) = true;
         codex.goal("usage_limited");
@@ -1088,12 +1083,6 @@ impl Case {
 
     fn ordinary(&self) -> usize {
         self.codex.ordinary.load(Ordering::SeqCst)
-    }
-}
-
-impl Drop for Case {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.base);
     }
 }
 

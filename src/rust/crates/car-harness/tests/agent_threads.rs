@@ -1,4 +1,6 @@
 //! Real engine, scratch SQLite databases, simulated clock and launch guard.
+#[path = "agent_threads/cleanup.rs"]
+mod cleanup;
 #[path = "repeat/world.rs"]
 mod world;
 mod meter {

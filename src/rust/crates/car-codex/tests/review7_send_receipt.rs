@@ -16,16 +16,13 @@
 //! itself (`--review7-linger`, CREATE_NO_WINDOW) that sleeps LINGER seconds and holds the pipe. It failed when written.
 //! Run: `cargo test --locked -p car-codex --test review7_send_receipt` (in src/rust/; about 75 s).
 
-use std::os::windows::process::CommandExt;
-use std::sync::Arc;
+mod lingering;
 use std::time::{Duration, Instant};
 
 use car_codex::errors::{Error, Result};
 use car_codex::system::System;
-use car_codex::transport::Backend;
 use car_machine::json::Value;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const THREAD: &str = "11111111-2222-4333-8444-555555555555";
 const QUEUED: &str = "66666666-7777-4888-8999-aaaaaaaaaaaa";
 const LINGER: u64 = 75;
@@ -83,15 +80,7 @@ fn engine(args: &[String]) {
     }
     if let Some(at) = args.iter().position(|each| each == "--thread") {
         let thread = args.get(at + 1).cloned().unwrap_or_default();
-        if let Ok(me) = std::env::current_exe() {
-            let _ = std::process::Command::new(me)
-                .arg("--review7-linger")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn();
-        }
+        lingering::start(&["--review7-linger"]);
         println!("Queued message {QUEUED} for thread {thread}.");
     }
 }
@@ -104,24 +93,12 @@ fn main() {
         engine(&args);
         return;
     }
-    let scratch =
-        std::env::temp_dir().join(format!("car-v0627-review7-send-{}", std::process::id()));
-    let bin = scratch.join("bin");
-    let home = scratch.join("home");
-    std::fs::create_dir_all(&bin).expect("a scratch bin");
-    std::fs::create_dir_all(&home).expect("a scratch home");
-    let exe = bin.join("codex.exe");
-    std::fs::copy(std::env::current_exe().expect("this test"), &exe).expect("the engine copy");
-    let mut backend = Backend::new(
-        Arc::new(Stand),
-        &home.to_string_lossy(),
-        &exe.to_string_lossy(),
-        false,
-        "0.6.27-alpha",
-    );
+    let (scratch, mut backend) = lingering::backend("send", LINGER);
     let started = Instant::now();
     let answer = backend.send(THREAD, &Value::from("keep going"), None);
     let took = started.elapsed();
+    drop(backend);
+    drop(scratch);
     println!("send answered {answer:?} in {took:?}");
     let outcome = answer.get("outcome").cloned().unwrap_or(Value::Null);
     let code = answer.get("error_code").cloned().unwrap_or(Value::Null);

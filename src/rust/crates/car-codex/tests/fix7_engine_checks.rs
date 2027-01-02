@@ -14,16 +14,13 @@
 //! (`--fix7-linger N`, CREATE_NO_WINDOW) that sleeps N seconds holding the pipe, where the scratch folder's name says
 //! so. Run: `cargo test --locked -p car-codex --test fix7_engine_checks` (in src/rust/; about 45 s).
 
-use std::os::windows::process::CommandExt;
-use std::sync::Arc;
+mod lingering;
 use std::time::{Duration, Instant};
 
 use car_codex::errors::{Error, Result};
 use car_codex::system::System;
-use car_codex::transport::Backend;
 use car_machine::json::Value;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Past `codex --version`'s 10 s, and past `codex queue --help`'s 20 s.
 const VERSION_LINGER: u64 = 12;
 const HELP_LINGER: u64 = 22;
@@ -81,15 +78,7 @@ fn lingering(which: &str) -> bool {
 }
 
 fn linger(seconds: u64) {
-    if let Ok(me) = std::env::current_exe() {
-        let _ = std::process::Command::new(me)
-            .args(["--fix7-linger", &seconds.to_string()])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn();
-    }
+    lingering::start(&["--fix7-linger", &seconds.to_string()]);
 }
 
 /// The engine's part: what `codex.exe` answers.
@@ -133,31 +122,9 @@ fn engine(args: &[String]) {
     }
 }
 
-/// The engine copied into `<scratch>-<which>/bin`, and a Backend on it.
-fn backend(which: &str) -> (std::path::PathBuf, Backend) {
-    let scratch = std::env::temp_dir().join(format!(
-        "car-v0627-fix7-checks-{}-{which}",
-        std::process::id()
-    ));
-    let bin = scratch.join("bin");
-    let home = scratch.join("home");
-    std::fs::create_dir_all(&bin).expect("a scratch bin");
-    std::fs::create_dir_all(&home).expect("a scratch home");
-    let exe = bin.join("codex.exe");
-    std::fs::copy(std::env::current_exe().expect("this test"), &exe).expect("the engine copy");
-    let backend = Backend::new(
-        Arc::new(Stand),
-        &home.to_string_lossy(),
-        &exe.to_string_lossy(),
-        false,
-        "0.6.27-alpha",
-    );
-    (scratch, backend)
-}
-
 /// The App Server helper opened and closed: whether it opened, and how long open and close took together.
 fn helper(which: &str) -> (bool, Duration) {
-    let (scratch, mut backend) = backend(which);
+    let (scratch, mut backend) = lingering::backend(which, HELP_LINGER);
     let started = Instant::now();
     let opened = match car_codex::appserver::Protocol::open(&mut backend) {
         Ok(mut client) => {
@@ -167,17 +134,19 @@ fn helper(which: &str) -> (bool, Duration) {
         Err(_) => false,
     };
     let took = started.elapsed();
-    let _ = std::fs::remove_dir_all(&scratch);
+    drop(backend);
+    drop(scratch);
     (opened, took)
 }
 
 /// `engine_checks()` with the engine copied into `<scratch>-<which>/bin`: the checks and how long they took.
 fn checks(which: &str) -> (Value, Value, Duration) {
-    let (scratch, mut backend) = backend(which);
+    let (scratch, mut backend) = lingering::backend(which, HELP_LINGER);
     let started = Instant::now();
     let found = backend.engine_checks();
     let took = started.elapsed();
-    let _ = std::fs::remove_dir_all(&scratch);
+    drop(backend);
+    drop(scratch);
     let get = |key: &str| found.get(key).cloned().unwrap_or(Value::Null);
     (get("version_runs"), get("queue_flags"), took)
 }

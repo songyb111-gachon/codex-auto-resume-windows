@@ -13,6 +13,9 @@
 //! car-adv's code back (`{"call": "p5a2", "method": "hooked.inner"}`), on the view this hook was handed - the inner
 //! code and the view reached through `INNER` while the ask waits, as worlds.rs's gates are.
 
+#[cfg(test)]
+mod tests;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -486,6 +489,9 @@ impl AnyCode for Hooked {
     }
     fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
         self.own("tend", |code| Asked(code).tend(view))
+    }
+    fn recall(&mut self, rows: &[car_adv_store::state::sql::Row]) {
+        self.inner.recall(rows);
     }
     fn images_of(&mut self, record: &Value) -> Option<Spoke> {
         self.own("images_of", |code| Asked(code).images_of(record))
