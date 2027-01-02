@@ -60,7 +60,7 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "7c5f5427abcf5ba98dce38655eb851397e36f3ea3322e0264acc30b944372fec",
+    "docs/CHANGELOG.md": "6c3440538de684dbfd3249a6da7b8b795ef9596ace2f8eb0def94813c7d1e226",
     "docs/CONTRIBUTING.md": "b276f1166f53fc7aec591d0d14ccdb256b1f8b83280256a88e4126eb4ce76ee8",
     "docs/CONTRIBUTORS.md": "dedbb316689bc6fa2080bd4333585a2a4a604d523f6a6c9a0cb1385208a633b5",
     "docs/PRIVACY.md": "f267aa9752481a0ea5159a3bacb72e45668f206a4790d6c4786896b777fb478a",
@@ -74,7 +74,7 @@
     "docs/VERIFY.md": "f670fb54bb55383cf1790b750621e20ea4fcb141d4867ff44664de05528eff19",
     "docs/FEATURE_MATRIX.md": "abd0ea639559ed0484b141f3f8ed78c20b7ddd75062ab00c264e4d272bea5c06",
     "docs/LIVE_ACCEPTANCE.md": "5450e890bf95559e6e56d87bdcd79d9c0161041b953ad2adb7288cd3b34689be",
-    "docs/ROADMAP.md": "1a33485cbbadd10daedadac02f492f79c9702b3a1bac8478cffce06e28bf03b6",
+    "docs/ROADMAP.md": "9a72e23149fc536d6c4797545724d41a9b3c0a511312247733ab57ae84b06a01",
     "docs/GUIDE.md": "3df962c8ad9e6152d2f7ccf66d2ae79a1fbda7a382a8159148b01fb81d7c41ee",
     "docs/STANDARDS.md": "ac92e3571d28b8a9326a365a965991b0224aefd72273f8ac9e9826afe530616e",
     "docs/EDITIONS.md": "a2bcb8755e49bf4ea8368b4a5033e99182ba85e6198bebf5b975ba6f3e0d02ce"

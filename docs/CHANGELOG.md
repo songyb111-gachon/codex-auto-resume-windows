@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.6.31-beta.2 — Conversations with recovery off are shown, and pick up again once you switch them on
+
+> **No conversation is passed over in silence.** One whose recovery you switched off stays on the *Pending* page, says which interruption was passed over, and is switched on right there. Switched on again, it takes up the recovery that switching off had cancelled.
+
+**Kind:** New features · Bug fixes
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.31-beta...v0.6.31-beta.2)
+
+**A pre-release: the second of v0.6.31.** It is a GitHub pre-release, so `releases/latest` stays v0.6.30. *Check for updates* offers it where
+pre-releases are offered - the check asks first and says it is tested less - and *Install another version...* lists it, in the edition you
+pick. Like v0.6.30, it is not signed. All of it is in both editions.
+
+**From v0.6.31-beta, v0.6.30, its pre-release, v0.6.29, v0.6.28, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings, history,
+armed choices and waiting recoveries. The update from v0.6.31-beta is the first that the installed app puts in its place by itself.
+
+**Going back.** *Install another version...* on Diagnostics takes you back with everything kept. In an earlier version a recovery that
+switching off had cancelled stays cancelled.
+
+### Both editions
+
+- **Conversations with recovery off are listed on *Pending*.** They come below what waits, also when nothing waits, and are not counted as
+  waiting. Select one to see that recovery is off there and, where the watcher passed a recent interruption over, its kind and time. Its
+  switch, its menu and its button turn recovery on again. (reported by [@santas99](https://github.com/santas99), [#88](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/88))
+- **Switching on again takes up what switching off had cancelled.** At its next check the watcher goes on with that recovery if the
+  interrupted turn is still the latest one, recent enough, and nothing else waits in the conversation. Switching on sends nothing by itself,
+  attempts already used count, and every check still applies. What you stopped with *Cancel*, *Cancel all* or from a notification stays
+  stopped, and so does what an earlier version had cancelled. (reported by [@santas99](https://github.com/santas99), [#88](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/88))
+- **The question before switching off says what it means.** It tells you that later interruptions in the conversation are not continued,
+  and where to switch it on again. The switch in the *Pending* list asks as well. In Russian, French, Hungarian and Indonesian the buttons
+  now name the conversation instead of "here". (reported by [@santas99](https://github.com/santas99), [#88](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/88))
+- **Diagnostics offers the way back.** Where *Check why a failure was not taken up...* finds that recovery is off for the conversation, a
+  button under the answer switches it on. (reported by [@santas99](https://github.com/santas99), [#88](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/88))
+- **A window no longer stays empty for a screen reader.** Now and then a window gave a screen reader nothing of what it showed, for as long
+  as it was open. The app notices this now and gives the screen reader a new way in.
+
 ## v0.6.31-beta — Updates that start fewer programs, and recoveries that keep going
 
 > **What waits goes on, your choices stay.** An update no longer starts a new program out of the temporary folder, which some antivirus programs stopped. One damaged record no longer holds every recovery back, and advanced messages leave only as you meant.
